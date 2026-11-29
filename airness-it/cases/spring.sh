@@ -14,7 +14,7 @@ cat > "${spring_fixture}/pom.xml" <<'POM'
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-spring-boot</artifactId>
-        <version>1.0.14-SNAPSHOT</version>
+        <version>1.0.14</version>
     </parent>
 
     <groupId>org.sample</groupId>
