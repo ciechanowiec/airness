@@ -12,10 +12,11 @@ import java.util.stream.Stream;
 
 /**
  * The simple type names one source file can resolve, which is what decides whether a name in its
- * Javadoc had to be a link. A file resolves what it imports, what its own package declares, and what
- * {@code java.lang} exports, so those three make up the set, and they are the same three the compiler
+ * Javadoc had to be a link. A file resolves what it imports, the top-level types of its own package, and
+ * what {@code java.lang} exports, so those three make up the set, and they are the same three the compiler
  * uses. That is the point: a name outside them cannot be linked without qualifying it, so naming it in
- * prose is a choice rather than an omission.
+ * prose is a choice rather than an omission. A type nested in a neighbouring file is one of those names,
+ * reached only through its enclosing type, while the types a file nests itself resolve inside it.
  *
  * <p>Membership of {@code java.lang} is asked of the runtime rather than kept as a list here, so the
  * answer is the whole package and cannot drift from it.
@@ -36,15 +37,14 @@ final class JavadocScope {
     }
 
     /**
-     * The scope of every source in {@code sources}, indexed so each file can be told what its own
-     * package declares.
+     * The scope of every source in {@code sources}, indexed so each file can be told the top-level types
+     * of its own package, each named by its file.
      */
     static JavadocScope over(Collection<Path> sources) {
         return new JavadocScope(
             sources.stream().collect(
                 Collectors.groupingBy(
-                    Path::getParent,
-                    Collectors.flatMapping(JavadocScope::declaredBy, Collectors.toUnmodifiableSet())
+                    Path::getParent, Collectors.mapping(JavadocScope::typeName, Collectors.toUnmodifiableSet())
                 )
             )
         );
@@ -52,7 +52,7 @@ final class JavadocScope {
 
     /**
      * Whether a simple name resolves from {@code source}, whose content is {@code text}, through what the
-     * file names itself: an import, a type its own package declares, or a type it declares. A type of
+     * file names itself: an import, a top-level type of its own package, or a type it declares. A type of
      * {@code java.lang}, which no file names, is {@link #inJavaLang(String)} instead.
      */
     Predicate<String> named(Path source, CharSequence text) {
@@ -84,12 +84,6 @@ final class JavadocScope {
     private static Stream<String> declared(CharSequence text) {
         return DECLARED_TYPE.matcher(JavadocLinkRules.codeOnly(text)).results()
             .map(match -> match.group(1));
-    }
-
-    private static Stream<String> declaredBy(Path source) {
-        return Stream.concat(
-            Stream.of(typeName(source)), Repository.readText(source).stream().flatMap(JavadocScope::declared)
-        );
     }
 
     private static String simpleName(String importLine) {

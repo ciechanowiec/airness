@@ -44,6 +44,32 @@ class JavadocLinkCheckTest {
         }
         """;
 
+    private static final String OPENS_ON_ENDING = """
+        package sample;
+
+        /**
+         * Ending one that already ended does nothing.
+         */
+        class Subject {
+        }
+        """;
+
+    private static final String NESTED_ENDING = """
+            private record Ending(Thread awaited) implements ForkJoinPool.ManagedBlocker {
+
+                @Override
+                public boolean block() throws InterruptedException {
+                    this.awaited.join();
+                    return true;
+                }
+
+                @Override
+                public boolean isReleasable() {
+                    return !this.awaited.isAlive();
+                }
+            }
+        """;
+
     @Test
     void reportsANeighbouringTypeNamedInProse() {
         Path root = new GitFixture("javadoc-link-broken")
@@ -101,21 +127,56 @@ class JavadocLinkCheckTest {
     }
 
     @Test
-    void reportsANestedTypeNamedInProse() {
-        String nested = """
-            package sample;
+    void acceptsASiblingsNestedTypeNamedInProse() {
+        Path root = new GitFixture("javadoc-link-sibling-nested")
+            .write(
+                "src/main/java/sample/Gathered.java", """
+                    package sample;
 
-            class Container {
-                static class NestedType {
-                }
-            }
-            """;
-        Path root = new GitFixture("javadoc-link-nested")
-            .write("src/main/java/sample/Container.java", nested)
-            .write(SUBJECT, NAMED_IN_PROSE.replace("Neighbour", "NestedType"))
+                    import java.util.concurrent.ForkJoinPool;
+
+                    class Gathered {
+                    """ + NESTED_ENDING + "}\n"
+            ).write(SUBJECT, OPENS_ON_ENDING)
             .root();
-        List<String> offences = Verdicts.offences(new JavadocLinkCheck(root, MAIN).findings(), "Javadoc names");
-        assertEquals(1, offences.size(), "nested declarations are resolvable types too");
-        assertTrue(offences.getFirst().contains("NestedType"), "and the offence names it: " + offences);
+        assertTrue(
+            Verdicts.clean(new JavadocLinkCheck(root, MAIN).findings()),
+            "a type nested in a neighbouring file does not resolve by its simple name, so it is a word here"
+        );
+    }
+
+    @Test
+    void reportsTheSameFilesNestedTypeNamedInProse() {
+        Path root = new GitFixture("javadoc-link-own-nested")
+            .write(
+                SUBJECT, """
+                    package sample;
+
+                    import java.util.concurrent.ForkJoinPool;
+
+                    /**
+                     * Ending one that already ended does nothing.
+                     */
+                    class Subject {
+                    """ + NESTED_ENDING + "}\n"
+            ).root();
+        assertEquals(
+            List.of(Path.of(SUBJECT) + ": Ending"),
+            Verdicts.offences(new JavadocLinkCheck(root, MAIN).findings(), "Javadoc names"),
+            "a type the file nests itself resolves inside it, even where it opens a sentence"
+        );
+    }
+
+    @Test
+    void reportsASiblingsTopLevelTypeNamedInProse() {
+        Path root = new GitFixture("javadoc-link-sibling-top-level")
+            .write("src/main/java/sample/Ending.java", "package sample;\n\nclass Ending {\n}\n")
+            .write(SUBJECT, OPENS_ON_ENDING)
+            .root();
+        assertEquals(
+            List.of(Path.of(SUBJECT) + ": Ending"),
+            Verdicts.offences(new JavadocLinkCheck(root, MAIN).findings(), "Javadoc names"),
+            "a neighbouring top-level type resolves by its simple name, even where it opens a sentence"
+        );
     }
 }
