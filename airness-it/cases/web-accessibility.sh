@@ -77,7 +77,7 @@ import org.junit.jupiter.api.Test;
 
 class PageAccessibilityTest {
 
-    private static final String RULES = "META-INF/resources/webjars/axe-core/4.13.0/axe.min.js";
+    private static final String RULES = "META-INF/resources/webjars/axe-core/4.14.0/axe.min.js";
 
     private static final String VIOLATIONS = """
         const done = arguments[arguments.length - 1];

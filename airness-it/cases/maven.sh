@@ -303,7 +303,7 @@ XML
     expect_match license_bsd3_alias 'licenses: the installed license goal actually ran' \
         'license:[^:]+:add-third-party'
     expect_match license_bsd3_alias 'licenses: JobRunr selects its allowed LGPL alternative' \
-        "Commercial License.*org.jobrunr:jobrunr.*also licensed under 'LGPL-3.0'"
+        "Commercial License.*org.jobrunr:jobrunr.*also (it is )?licensed under 'LGPL-3[.]0'"
 }
 
 run_suppression_boundaries() {

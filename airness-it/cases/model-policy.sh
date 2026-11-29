@@ -33,7 +33,7 @@ run_model_policy_cases() {
     cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
     model_reactive='<profiles><profile><id>reactive</id><dependencies><dependency>'
     model_reactive="${model_reactive}<groupId>org.springframework.boot</groupId>"
-    model_reactive="${model_reactive}<artifactId>spring-boot-starter-webflux</artifactId><version>4.1.2</version>"
+    model_reactive="${model_reactive}<artifactId>spring-boot-starter-webflux</artifactId><version>4.2.0</version>"
     model_reactive="${model_reactive}</dependency></dependencies></profile></profiles>"
     MODEL_REACTIVE="${model_reactive}" perl -0pi -e \
         's{</project>}{$ENV{MODEL_REACTIVE}."</project>"}e' "${model_consumer}/pom.xml"
