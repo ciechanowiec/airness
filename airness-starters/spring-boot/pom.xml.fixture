@@ -52,7 +52,7 @@
         -->
         <airness.node.projects>.</airness.node.projects>
         <airness.package.root>@PACKAGE@</airness.package.root>
-        <aws.sdk.version>2.59.3</aws.sdk.version>
+        <aws.sdk.version>2.59.11</aws.sdk.version>
         <pdfbox.version>3.0.8</pdfbox.version>
     </properties>
 

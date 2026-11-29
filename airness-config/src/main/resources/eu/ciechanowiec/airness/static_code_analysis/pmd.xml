@@ -12,6 +12,14 @@
     Taken whole but for the exclusions below. Among the rules it brings in is
     UnnecessaryWarningSuppression, which makes "a suppression is never useless" a check rather
     than a wish: a @SuppressWarnings that suppresses nothing fails the build.
+
+    ControlFlowInTest, new in PMD 7.30.0, reports every conditional, switch, throw and try written inside a
+    test method, the bodies of the lambdas the test hands to the code it exercises included. Of its fourteen
+    findings in the harness's own tests one guarded an assertion. The rest were stand-ins and cleanup: a stub
+    HTTP handler answering by path, a collaborator that throws so the test can prove the failure is reported,
+    the try and finally that restore the interrupt flag a test set, and a ternary choosing the operand of an
+    assertEquals that runs either way. Its only option admits loops, so taking it would move each stand-in
+    into a named class of its own without making any assertion clearer.
     -->
     <rule ref="category/java/bestpractices.xml/OnDemandImport">
         <properties>
@@ -32,6 +40,7 @@
     </rule>
     <rule ref="category/java/bestpractices.xml">
         <exclude name="ConstantsInInterface"/>
+        <exclude name="ControlFlowInTest"/>
         <exclude name="DoubleBraceInitialization"/>
         <exclude name="GuardLogStatement"/>
         <exclude name="UnitTestAssertionsShouldIncludeMessage"/>

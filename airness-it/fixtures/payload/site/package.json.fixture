@@ -5,25 +5,25 @@
   "license": "LicenseRef-Proprietary",
   "type": "module",
   "dependencies": {
-    "@payloadcms/db-postgres": "3.92.1",
-    "@payloadcms/next": "3.92.1",
-    "graphql": "16.14.2",
+    "@payloadcms/db-postgres": "3.94.2",
+    "@payloadcms/next": "3.94.2",
+    "graphql": "16.15.0",
     "next": "16.4.6",
-    "payload": "3.92.1",
+    "payload": "3.94.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.5"
   },
   "devDependencies": {
     "@airness/node": "@AIRNESS_VERSION@",
-    "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitest/coverage-v8": "5.0.5",
+    "@vitest/coverage-v8": "5.1.2",
     "@airness/payload": "@AIRNESS_VERSION@",
     "typescript": "6.0.3",
-    "vitest": "5.0.5",
-    "@playwright/test": "1.64.1"
+    "vitest": "5.1.2",
+    "@playwright/test": "1.65.1"
   },
   "airness": {
     "coverageExclude": [

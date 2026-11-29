@@ -719,20 +719,6 @@ class C { int m(int x) { return switch (x) { case 1: yield 1; default: yield 2; 
 ]]></source>
         </case>
     </rule>
-    <rule tool="PMD" id="AddEmptyString" kind="reuse">
-        <case name="scvo1" flagged="true" scope="main">
-            <source><![CDATA[package example.scvo1;
-
-class C { String m(int a) { return "" + a; } }
-]]></source>
-        </case>
-        <case name="scvo4" flagged="true" scope="main">
-            <source><![CDATA[package example.scvo4;
-
-class C { String m(Object a) { return "" + a; } }
-]]></source>
-        </case>
-    </rule>
     <rule tool="PMD" id="AvoidRethrowingException" kind="reuse">
         <case name="crt1" flagged="true" scope="main">
             <source><![CDATA[package example.crt1;

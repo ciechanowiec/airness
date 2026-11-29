@@ -392,8 +392,8 @@ CSS
   },
   "devDependencies": {
     "@airness/node": "1.0.15-SNAPSHOT",
-    "@playwright/test": "1.64.1",
-    "@types/node": "26.6.6"
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11"
   },
   "airness": {
     "serve": "serve",

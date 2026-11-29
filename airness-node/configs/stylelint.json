@@ -47,7 +47,6 @@
     "comment-empty-line-before": null,
     "declaration-empty-line-before": null,
     "custom-property-empty-line-before": null,
-    "declaration-block-single-line-max-declarations": null,
     "value-keyword-case": null,
     "lightness-notation": "number",
     "hue-degree-notation": "number",
@@ -65,10 +64,11 @@
         "function-no-unknown": null,
         "scss/function-no-unknown": true,
         "declaration-property-value-no-unknown": null,
+        "value-no-invalid": null,
         "color-no-invalid-hex": true,
         "no-empty-source": null
       },
-      "$comment": "An empty stylesheet is valid: a framework template often ships an empty stylesheet for optional application styles."
+      "$comment": "An empty stylesheet is valid: a framework template often ships an empty stylesheet for optional application styles. value-no-invalid parses a value as CSS, so a Sass function call or map lookup such as map-get($colors, primary) reads as malformed; it is off here for the reason declaration-property-value-no-unknown is, and both still judge every plain stylesheet."
     }
   ]
 }

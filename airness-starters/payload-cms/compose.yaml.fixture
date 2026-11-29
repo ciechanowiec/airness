@@ -26,7 +26,7 @@ services:
   # S3-compatible storage for uploads. The health check creates the upload bucket, so it answers once RustFS
   # accepts requests and the bucket the application writes to exists.
   objects:
-    image: rustfs/rustfs:1.0.5
+    image: rustfs/rustfs:1.0.7
     command: ["/data"]
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID}

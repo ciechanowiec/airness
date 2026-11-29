@@ -33,12 +33,12 @@ public final class Containers {
     /**
      * The image of the object store, which compose.yaml and the verification wrapper run too.
      */
-    public static final String STORAGE_IMAGE = "rustfs/rustfs:1.0.6";
+    public static final String STORAGE_IMAGE = "rustfs/rustfs:1.0.7";
 
     /**
      * The image of the renderer, which compose.yaml and the verification wrapper run too.
      */
-    public static final String IMAGING_IMAGE = "darthsim/imgproxy:v4.0.24";
+    public static final String IMAGING_IMAGE = "darthsim/imgproxy:v4.0.25";
 
     // Read by Spring rather than by this file, which is why it is not private.
     @ServiceConnection

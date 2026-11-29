@@ -463,6 +463,10 @@ export const guidelineRules: RuleTable = {
   'unicorn/no-unused-builtin-method-return': 'off',
   // A local function with only known callers owns a conversion every caller repeats.
   'unicorn/no-repeated-call-wrappers': 'error',
+  // Kept from the recommended set unicorn 80 removed it from. An async finally callback that rejects replaces the
+  // outcome of the promise it was meant only to clean up after; cleanup that handles its own errors awaits it in a
+  // try block instead.
+  'unicorn/no-async-promise-finally': 'error',
   // Explicit arguments document behavior even when they match today's dependency defaults.
   'unicorn/no-unnecessary-default-arguments': 'off',
   // The harness exists to invoke analyzers, and it invokes them by name so the project's own installed
@@ -479,6 +483,10 @@ export const guidelineRules: RuleTable = {
   // Defaults handle undefined only; this syntax-only rule also proposes them for nullish fallbacks.
   'unicorn/prefer-default-parameters': 'off',
   'unicorn/no-keyword-prefix': 'off',
+  // Reads any trailing parameter of a record type as an options object and asks every optional parameter before it
+  // to move inside. An injected port after an optional context, and a helper taking two partial records, are both
+  // reported, and folding one argument into the other changes what each one means rather than naming it.
+  'unicorn/prefer-options-parameter': 'off',
   // A DIRECT contradiction rather than a preference. Biome's `useNumberNamespace` requires
   // `Number.NaN` and `Number.POSITIVE_INFINITY`; this rule requires the bare globals, so no source
   // text satisfies both linters and the only escapes are a suppression or contorting the code to

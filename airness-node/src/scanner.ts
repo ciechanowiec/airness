@@ -201,6 +201,7 @@ const analyzed = async (page: Page, builder: AxeBuilder, retries: number): Promi
     if (retries <= 0 || !(error instanceof Error && error.message.includes(AXE_BUSY))) {
       throw error
     }
+    // eslint-disable-next-line sonarjs/no-fixed-wait-in-tests -- the other axe copy's run lock exposes no event or state to wait on, so the scan backs off between bounded retries
     await page.waitForTimeout(AXE_BUSY_WAIT_MS)
     return await analyzed(page, builder, retries - 1)
   }

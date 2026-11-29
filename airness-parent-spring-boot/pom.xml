@@ -130,6 +130,25 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!--
+                The Spring Cloud release train, owned here for the reason the platform above is. A train
+                supports only some Spring Boot lines, and this parent decides the Spring Boot one, so a train a
+                project pinned for itself would fall out of step with the platform the first time the parent
+                moved it, and nothing would say so until a starter failed to start. Pinning both in one place
+                keeps them a pair the harness chose together: a project declares a Spring Cloud starter with a
+                scope and no version, as it declares a Spring Boot one.
+
+                After the platform, because the first match in a dependencyManagement block wins: where the
+                train and the platform manage the same library, the platform's version is the one Spring Boot
+                was tested with. The versioned import is also what the freshness check reads for the train.
+            -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

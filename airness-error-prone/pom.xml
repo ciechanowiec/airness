@@ -40,6 +40,11 @@
         Error Prone's own pin of the dataflow library shades a Guava with published advisories, and the
         vulnerability scan reads it here because the checks compile and test against it. The later
         release shades a Guava past both fixes.
+
+        Held at 3.49.5-eisop1 rather than the newest release. 3.55.1-eisop1 stops carrying the checker
+        framework's dataflow annotations and the JSR 305 copy, so Error Prone's nullness analysis fails on a
+        missing org.checkerframework.dataflow.qual.AssertMethod and the javax.annotation fixtures stop
+        compiling. This moves when Error Prone moves its own dataflow pin past that split.
     -->
     <dependencyManagement>
         <dependencies>
@@ -141,7 +146,7 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>3.21.0</version>
+            <version>3.22.0</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -185,7 +190,7 @@
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-commons</artifactId>
-            <version>4.1.2</version>
+            <version>4.2.0</version>
             <scope>test</scope>
             <exclusions>
                 <exclusion>
@@ -197,7 +202,7 @@
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-jpa</artifactId>
-            <version>4.1.2</version>
+            <version>4.2.0</version>
             <scope>test</scope>
             <exclusions>
                 <exclusion>

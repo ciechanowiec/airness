@@ -57,6 +57,7 @@ run_analysis_cases() {
     run_analysis_lifecycle
     run_early_analysis_lifecycle
     run_jspecify_annotation_locations
+    run_platform_shadowing_cases
     run_modernization_cases
     run_project_metadata_cases
 }
@@ -239,6 +240,31 @@ JAVA
     expect_exit jspecify_repaired 'nullness: a valid array annotation and repaired primitive compile' 0
     expect_no_match jspecify_repaired 'nullness: the repaired source carries no annotation-location finding' \
         '\[JSpecifyUnrecognizedAnnotationLocation\]'
+}
+
+# javac refuses a class in a package a platform module exports, and compiles one into a package the module
+# keeps to itself. The JVM then never loads it from the class path, so the copy ships and the platform's own
+# class runs in its place: the compiler is the only point at which the shadow can be seen.
+run_platform_shadowing_cases() {
+    new_consumer platform-shadowing
+    shadowing_consumer="${consumer_directory}"
+    mkdir -p "${shadowing_consumer}/src/main/java/sun/nio/ch"
+    cat > "${shadowing_consumer}/src/main/java/sun/nio/ch/Net.java" <<'JAVA'
+package sun.nio.ch;
+
+/**
+ * A copy of a class the platform keeps in a package it does not export.
+ */
+public final class Net {
+
+    private Net() {
+    }
+}
+JAVA
+    run_maven platform_shadowing analysis "${shadowing_consumer}" clean compiler:compile
+    expect_exit platform_shadowing 'compiler: a class shadowing a platform class fails compilation' 1
+    expect_match platform_shadowing 'compiler: the shadowing class is named' \
+        'Net[.]java:.*BootclasspathShadowing'
 }
 
 run_modernization_cases() {

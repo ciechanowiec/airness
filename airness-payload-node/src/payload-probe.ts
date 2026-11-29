@@ -13,6 +13,8 @@
 // Identity with Payload's default is judged by reference first and by source text second, because a loader can
 // register the same module twice under two URLs, and a project function cannot be byte-identical to Payload's
 // by accident. Nothing here imports `payload` by name: the copy that matters is the one the project installed.
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isArray, isRecord, readKey } from '@airness/node/json-shapes'
 import {
@@ -78,6 +80,27 @@ const defaultAccessIn = async (defaultAccessFile: string): Promise<unknown> => {
   return defaultAccess
 }
 
+// Payload 3.94 gives the collections it builds itself, the folder tree among them, `defaultAdminPanelUserAccess`
+// in place of `defaultAccess`: every signed-in user of the admin collection passes every operation, which on a
+// configuration with one user collection is every signed-in user, as before. It sits beside `defaultAccess` in the
+// same directory, and a Payload that predates it has no such module, so it is read where it exists.
+const ADMIN_PANEL_ACCESS: string = 'defaultAdminPanelUserAccess'
+
+const adminPanelAccessIn = async (defaultAccessFile: string): Promise<readonly unknown[]> => {
+  const sibling: string = path.join(
+    path.dirname(defaultAccessFile),
+    `${ADMIN_PANEL_ACCESS}${path.extname(defaultAccessFile)}`,
+  )
+  if (!existsSync(sibling)) {
+    return []
+  }
+  const access: unknown = readKey(await import(pathToFileURL(sibling).href), ADMIN_PANEL_ACCESS)
+  if (typeof access !== 'function') {
+    throw new TypeError(`Payload's admin panel default access could not be established from ${sibling}`)
+  }
+  return [access]
+}
+
 /**
  * Import a built Payload configuration and report the access it leaves to Payload's defaults.
  * @param configFile the absolute path of the configuration.
@@ -85,12 +108,15 @@ const defaultAccessIn = async (defaultAccessFile: string): Promise<unknown> => {
  * @returns the report line the gate parses, marker included.
  */
 export const inheritedAccessProbe = async (configFile: string, defaultAccessFile: string): Promise<string> => {
-  const defaultAccess: unknown = await defaultAccessIn(defaultAccessFile)
-  const defaultAccessSource: string = String(defaultAccess)
+  const defaults: readonly unknown[] = [
+    await defaultAccessIn(defaultAccessFile),
+    ...(await adminPanelAccessIn(defaultAccessFile)),
+  ]
+  const defaultSources: ReadonlySet<string> = new Set(defaults.map(String))
   // Undeclared counts as inherited: handed nothing, Payload falls through to `if (req.user) return true`, so a
   // missing rule is an open one, indistinguishable at runtime from Payload's own default.
   const isInherited = (rule: unknown): boolean =>
-    rule === undefined || rule === defaultAccess || (typeof rule === 'function' && String(rule) === defaultAccessSource)
+    rule === undefined || defaults.includes(rule) || (typeof rule === 'function' && defaultSources.has(String(rule)))
   // Awaited either way: `buildConfig` returns a promise, and a configuration handed over as a plain object is
   // read the same.
   const config: unknown = await readKey(await import(pathToFileURL(configFile).href), 'default')

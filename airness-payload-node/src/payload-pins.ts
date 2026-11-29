@@ -8,13 +8,13 @@
 const PAYLOAD_SCOPE: string = '@payloadcms/'
 
 /** The Payload version every first-party Payload package must equal. */
-const PAYLOAD_VERSION: string = '3.92.1'
+const PAYLOAD_VERSION: string = '3.94.2'
 
 /** The packages a Payload application must declare, each at the version the layer decides. */
 export const REQUIRED_PINS: Readonly<Record<string, string>> = {
   payload: PAYLOAD_VERSION,
-  // Held on 16: graphql 17 exists, and Payload declares graphql ^16.8.1 as a peer.
-  graphql: '16.14.2',
+  // Held on 16: graphql 17 exists, and Payload 3.94.2 still declares graphql ^16.8.1 as a peer.
+  graphql: '16.15.0',
   sharp: '0.35.5',
   next: '16.4.6',
   react: '19.3.1',
@@ -23,7 +23,7 @@ export const REQUIRED_PINS: Readonly<Record<string, string>> = {
 
 /** The packages a Payload application may declare, held to the layer's version when it does. */
 const OPTIONAL_PINS: Readonly<Record<string, string>> = {
-  '@types/react': '19.3.0',
+  '@types/react': '19.3.3',
   '@types/react-dom': '19.3.0',
 }
 

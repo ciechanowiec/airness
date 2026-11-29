@@ -38,7 +38,7 @@ process.exitCode = await withServices({
     },
     {
       key: 'objects',
-      image: 'rustfs/rustfs:1.0.5',
+      image: 'rustfs/rustfs:1.0.7',
       environment: { RUSTFS_ACCESS_KEY: storageAccessKey, RUSTFS_SECRET_KEY: storageSecretKey },
       ports: ['9000/tcp'],
       command: ['/data'],

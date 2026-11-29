@@ -32,13 +32,13 @@
     </prerequisites>
 
     <properties>
-        <maven.api.version>3.10.0</maven.api.version>
-        <jackson.version>2.22.4</jackson.version>
+        <maven.api.version>3.10.2</maven.api.version>
+        <jackson.version>2.23.0</jackson.version>
         <javaparser.version>3.28.2</javaparser.version>
         <guava.version>33.8.0-jre</guava.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-logging.version>1.4.0</commons-logging.version>
-        <plexus-utils.version>4.1.0</plexus-utils.version>
+        <plexus-utils.version>4.2.0</plexus-utils.version>
         <!--
             Held at what the JDT the formatter brings asks for, rather than at the newest release. The
             formatter-maven-plugin below carries org.eclipse.jdt.core 3.43.0, which names org.eclipse.text at
@@ -55,16 +55,16 @@
         <eclipse-equinox-common.version>3.20.200</eclipse-equinox-common.version>
         <eclipse-text.version>3.14.400</eclipse-text.version>
         <commons-compress.version>1.28.0</commons-compress.version>
-        <playwright.version>1.64.0</playwright.version>
+        <playwright.version>1.65.1</playwright.version>
         <formatter-maven-plugin.version>2.29.0</formatter-maven-plugin.version>
         <impsort-maven-plugin.version>1.13.0</impsort-maven-plugin.version>
         <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
         <!--
             This is a provided dependency, so its API must match the resolver Maven supplies at runtime.
-            Maven 3.10.0 brings Resolver 2.0.24, sharing the 2.x line with Maven 4. The Maven prerequisite
+            Maven 3.10.2 brings Resolver 2.0.26, sharing the 2.x line with Maven 4. The Maven prerequisite
             moves with this pin so a consumer cannot load it under Maven 3.9's Resolver 1.x.
         -->
-        <maven-resolver.version>2.0.24</maven-resolver.version>
+        <maven-resolver.version>2.0.26</maven-resolver.version>
         <pdfbox.version>3.0.8</pdfbox.version>
         <!--
             Held on the 3.x line because the 4.x line was rebuilt on Maven 4's maven-xml-api and functions
@@ -243,7 +243,7 @@
         </dependency>
         <!--
             1.0.3 is a jakarta-branded artifact that still ships the javax.inject package, which is the one
-            Maven 3.10.0 brings as javax.inject-1.jar and the one its Sisu 1.1.0 and Guice 5.1.0 scan for.
+            Maven 3.10.2 brings as javax.inject-1.jar and the one its Sisu 1.1.2 and Guice 5.1.0 scan for.
             The 2.x line renames that package to jakarta.inject. Nothing would fail to compile: the injection
             points would simply stop being found, and a component that is never registered reads as a null
             field far from here.
@@ -453,14 +453,14 @@
             <scope>compile</scope>
         </dependency>
         <!--
-            The container the tests build their components in, at the 1.1.0 Maven 3.10.0 itself ships, so
-            a test wires a component exactly as the runtime that loads this plugin does. The update report
-            names 1.1.1 every build; this pin moves when the Maven prerequisite does.
+            The container the tests build their components in, at the 1.1.2 Maven 3.10.2 itself ships, so
+            a test wires a component exactly as the runtime that loads this plugin does. This pin moves when
+            the Maven prerequisite does.
         -->
         <dependency>
             <groupId>org.eclipse.sisu</groupId>
             <artifactId>org.eclipse.sisu.plexus</artifactId>
-            <version>1.1.0</version>
+            <version>1.1.2</version>
             <scope>test</scope>
             <exclusions>
                 <exclusion>

@@ -38,6 +38,29 @@ describe('inheritedAccessProbe', () => {
     expect(report?.globals).toStrictEqual([{ slug: 'header', inherited: ['update'] }])
   })
 
+  it("reports an entity Payload built with its admin panel default as keeping Payload's access", async () => {
+    const root: string = projectForTest({
+      'defaultAccess.mjs': DEFAULT_ACCESS,
+      'defaultAdminPanelUserAccess.mjs':
+        'export const defaultAdminPanelUserAccess = ({ req }) => Boolean(req.user) && req.user.collection === "users"\n',
+      'payload.config.mjs': [
+        "import { defaultAdminPanelUserAccess } from './defaultAdminPanelUserAccess.mjs'",
+        'const access = defaultAdminPanelUserAccess',
+        'export default {',
+        "  collections: [{ slug: 'payload-folders', access: { create: access, read: access, update: access, delete: access } }],",
+        '  globals: [],',
+        '}',
+      ].join('\n'),
+    })
+    const output: string = await inheritedAccessProbe(
+      path.join(root, 'payload.config.mjs'),
+      path.join(root, 'defaultAccess.mjs'),
+    )
+    expect(parseInheritedAccessReport(output)?.collections).toStrictEqual([
+      { slug: 'payload-folders', inherited: ['create', 'read', 'update', 'delete'] },
+    ])
+  })
+
   it('asks a drafts-enabled read what it answers a stranger, and reports a throw as undecidable', async () => {
     const output: string = await probeOf(
       [

@@ -25,12 +25,11 @@ describe('the installed security-override catalogue', () => {
     expect(securityOverrideCatalog([layer([APPROVAL])])).toEqual([...SECURITY_OVERRIDES, APPROVAL])
   })
 
-  it('approves the patched minimatch under every typescript-estree release a consumer resolves', () => {
+  it('approves the patched minimatch only under the analyzer whose range still admits the vulnerable line', () => {
     const parents: readonly string[] = SECURITY_OVERRIDES.filter(
-      (approval: SecurityOverride): boolean =>
-        approval.dependency === 'minimatch' && approval.parent.startsWith('@typescript-eslint/typescript-estree@'),
+      (approval: SecurityOverride): boolean => approval.dependency === 'minimatch',
     ).map((approval: SecurityOverride): string => approval.parent)
-    expect(parents).toEqual(['@typescript-eslint/typescript-estree@8.72.2'])
+    expect(parents).toEqual(['type-coverage-core@2.31.2'])
   })
 
   it('refuses malformed layer policy rather than silently granting an exception', () => {

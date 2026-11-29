@@ -373,9 +373,31 @@ fi
 
 # A Spring Cloud starter is published the way a Boot one is: it declares no type of its own, so the
 # dependency analysis reads it as unused unless the parent names Spring Cloud's starters beside Boot's.
-# The gateway starter stands for them, because a Spring Cloud Gateway declares it and nothing else.
+# The gateway starter stands for them, because a Spring Cloud Gateway declares it and nothing else. It is
+# declared with a scope and no version: the parent imports the release train beside the platform.
 spring_cloud_starter="${scratch}/spring-cloud-starter"
 clone_tree "${spring_app}" "${spring_cloud_starter}"
+# Written after the test starter, so the list stays in the order the recipe set sorts it into.
+spring_cloud_dependency='        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-gateway-server-webmvc</artifactId>
+            <scope>compile</scope>
+        </dependency>
+'
+SPRING_CLOUD_DEPENDENCY="${spring_cloud_dependency}" perl -0pi -e '
+    s{(<artifactId>spring-boot-starter-test</artifactId>\n            <scope>test</scope>\n        </dependency>\n)}{$1$ENV{SPRING_CLOUD_DEPENDENCY}};
+' "${spring_cloud_starter}/pom.xml"
+git -C "${spring_cloud_starter}" add --all
+run_maven spring_cloud_starter spring "${spring_cloud_starter}" \
+    clean test-compile dependency:analyze-only@airness-analyze-dependencies
+expect_exit spring_cloud_starter 'spring: a Spring Cloud starter resolves from the train the parent imports' 0
+expect_no_match spring_cloud_starter 'spring: the dependency analysis reports no unused declaration' \
+    'Unused declared dependencies found'
+
+# The train is the parent's, as the platform is: a project importing one of its own would pin a train the
+# parent's next Spring Boot move could leave unsupported, so the import is refused before anything resolves.
+spring_cloud_own_train="${scratch}/spring-cloud-own-train"
+clone_tree "${spring_cloud_starter}" "${spring_cloud_own_train}"
 spring_cloud_bom='    <dependencyManagement>
         <dependencies>
             <dependency>
@@ -389,23 +411,35 @@ spring_cloud_bom='    <dependencyManagement>
     </dependencyManagement>
 
 '
-# Written after the test starter, so the list stays in the order the recipe set sorts it into.
-spring_cloud_dependency='        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-gateway-server-webmvc</artifactId>
+SPRING_CLOUD_BOM="${spring_cloud_bom}" perl -0pi -e '
+    s{(    <dependencies>\n)}{$ENV{SPRING_CLOUD_BOM}$1};
+' "${spring_cloud_own_train}/pom.xml"
+git -C "${spring_cloud_own_train}" add --all
+run_maven spring_cloud_own_train spring "${spring_cloud_own_train}" validate
+expect_exit spring_cloud_own_train 'spring: a release train the project imports itself is refused' 1
+expect_match spring_cloud_own_train 'spring: the refusal names the train the parent owns' \
+    'Remove child declaration of org[.]springframework[.]cloud:spring-cloud-dependencies'
+
+# Spring Session 4.1.1, which Spring Boot 4.1 manages, names a license in its Maven metadata other than the
+# Apache License its archive ships, and the license check refused it. The platform the parent pins now
+# manages a release whose metadata names the Apache License, so a project declaring the Redis store with a
+# scope and no version passes the check without a correction of its own.
+spring_session="${scratch}/spring-session"
+clone_tree "${spring_app}" "${spring_session}"
+spring_session_dependency='        <dependency>
+            <groupId>org.springframework.session</groupId>
+            <artifactId>spring-session-data-redis</artifactId>
             <scope>compile</scope>
         </dependency>
 '
-SPRING_CLOUD_BOM="${spring_cloud_bom}" SPRING_CLOUD_DEPENDENCY="${spring_cloud_dependency}" perl -0pi -e '
-    s{(    <dependencies>\n)}{$ENV{SPRING_CLOUD_BOM}$1};
-    s{(<artifactId>spring-boot-starter-test</artifactId>\n            <scope>test</scope>\n        </dependency>\n)}{$1$ENV{SPRING_CLOUD_DEPENDENCY}};
-' "${spring_cloud_starter}/pom.xml"
-git -C "${spring_cloud_starter}" add --all
-run_maven spring_cloud_starter spring "${spring_cloud_starter}" \
-    clean test-compile dependency:analyze-only@airness-analyze-dependencies
-expect_exit spring_cloud_starter 'spring: a Spring Cloud starter is not reported as unused' 0
-expect_no_match spring_cloud_starter 'spring: the dependency analysis reports no unused declaration' \
-    'Unused declared dependencies found'
+SPRING_SESSION_DEPENDENCY="${spring_session_dependency}" perl -0pi -e '
+    s{(<artifactId>spring-boot-starter-test</artifactId>\n            <scope>test</scope>\n        </dependency>\n)}{$1$ENV{SPRING_SESSION_DEPENDENCY}};
+' "${spring_session}/pom.xml"
+git -C "${spring_session}" add --all
+run_maven spring_session spring "${spring_session}" airness:license-metadata license:add-third-party
+expect_exit spring_session 'spring: Spring Session from the managed platform passes the license check' 0
+expect_no_match spring_session 'spring: no Spring Session artifact reports the Broadcom metadata license' \
+    'Broadcom Foundation License'
 
 run_repository_proxy_cases
 

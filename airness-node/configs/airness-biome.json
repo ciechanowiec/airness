@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -107,7 +107,8 @@
         "useThrowNewError": "error",
         "useThrowOnlyError": "error",
         "useNumberNamespace": "error",
-        "noEnum": "error"
+        "noEnum": "error",
+        "noDescendingSpecificity": "off"
       },
       "performance": {
         "noBarrelFile": "off",

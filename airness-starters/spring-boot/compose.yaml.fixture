@@ -21,7 +21,7 @@ services:
   # S3-compatible storage for every attached file. The health check creates the bucket with the image's own
   # client, so it answers once RustFS accepts requests and the bucket the application writes to exists.
   objects:
-    image: rustfs/rustfs:1.0.6
+    image: rustfs/rustfs:1.0.7
     command: ["/data"]
     environment:
       RUSTFS_ACCESS_KEY: ${APP_STORAGE_ACCESS_KEY}
@@ -42,7 +42,7 @@ services:
   # signed with the key and salt the application shares, decodes no file larger than the application keeps,
   # reads no source but the bucket, keeps no metadata of a picture and reports the size of each rendition.
   images:
-    image: darthsim/imgproxy:v4.0.24
+    image: darthsim/imgproxy:v4.0.25
     depends_on:
       objects:
         condition: service_healthy

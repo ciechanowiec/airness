@@ -1,5 +1,5 @@
-# Qodana image: jetbrains/qodana-jvm-community:2026.2@sha256:464cb2f73a7f4e4b06cb805ff90695cd98c710a765686a689761fab983f554b8
-# PMD: 7.29.0; SpotBugs: 4.10.5; Checkstyle: 14.3.0
+# Qodana image: jetbrains/qodana-jvm-community:2026.2@sha256:c02357f477503428a607022ecb3dba9e09bb9550536700f27429fe0ca41537f9
+# PMD: 7.30.0; SpotBugs: 4.10.5; Checkstyle: 14.3.0
 # existing means overlapping prevention, not an assertion that the two complete predicates are equivalent.
 # retained means no validated new counterpart; it does not claim a theoretical source implementation is impossible.
 analyzer	rule	coverage	counterpart	boundary
@@ -7,7 +7,6 @@ PMD	AbstractClassWithoutAbstractMethod	retained	-	Retains original rule-specific
 PMD	AbstractClassWithoutAnyMethod	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 PMD	AccessorClassGeneration	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 PMD	AccessorMethodGeneration	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
-PMD	AddEmptyString	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 PMD	AppendCharacterWithChar	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 PMD	ArrayIsStoredDirectly	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 PMD	AssertEqualsArgumentOrder	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.

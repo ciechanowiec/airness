@@ -42,7 +42,7 @@ process.exitCode = await withServices({
     {
       key: 'objects',
       alias: 'objects',
-      image: 'rustfs/rustfs:1.0.6',
+      image: 'rustfs/rustfs:1.0.7',
       environment: { RUSTFS_ACCESS_KEY: STORAGE_KEY, RUSTFS_SECRET_KEY: storageCredential },
       ports: ['9000/tcp'],
       command: ['/data'],
@@ -58,7 +58,7 @@ process.exitCode = await withServices({
     {
       key: 'images',
       alias: 'images',
-      image: 'darthsim/imgproxy:v4.0.24',
+      image: 'darthsim/imgproxy:v4.0.25',
       environment: {
         IMGPROXY_KEY: signingKey,
         IMGPROXY_SALT: signingSalt,

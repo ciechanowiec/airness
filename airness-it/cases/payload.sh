@@ -103,7 +103,7 @@ run_payload_browser() (
 
     docker run --detach --name "${browser_container}" --publish 127.0.0.1::5432 \
         --env POSTGRES_USER=fixture --env POSTGRES_PASSWORD=fixture --env POSTGRES_DB=fixture \
-        postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5 > /dev/null
+        postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 > /dev/null
     database_waited=0
     until docker exec "${browser_container}" pg_isready --host=127.0.0.1 --username=fixture --dbname=fixture \
         > /dev/null 2>&1; do
@@ -316,7 +316,7 @@ run_payload_cases() {
     run_maven payload_report payload "${payload_site}" verify -Dairness.enforce=false
     expect_exit payload_report 'payload: report-only mode prints every planted finding' 0
     expect_match payload_report 'payload: preflight reports a type package at another version than the layer pins' \
-        '@types/react resolves to 19[.]2[.]2, but the Payload layer runs 19[.]3[.]0'
+        '@types/react resolves to 19[.]2[.]2, but the Payload layer runs 19[.]3[.]3'
     expect_match payload_report 'payload: payload-blocklist reports a driver Payload has no adapter for' \
         'tedious is refused by the Payload layer'
     expect_match payload_report 'payload: payload-source-rules reports an unbounded read' \

@@ -183,6 +183,12 @@
                     unannotated and left alone, which is why a wrong value there disables the checker
                     while leaving it in the log looking configured.
 
+                    BootclasspathShadowing is off by default in Error Prone and on here. javac refuses a
+                    class in a package a platform module exports, but it compiles one into a package the
+                    module keeps to itself, such as sun.nio.ch. The JVM never loads that class from the
+                    class path, because the package belongs to the module, so the copy compiles, ships and
+                    is ignored while the platform's own class runs in its place.
+
                     -parameters is a literal member of the protected compiler argument list rather than
                     a project property. It therefore reaches main and test compilation in every mode,
                     and a command-line maven.compiler.parameters value cannot remove it. The
@@ -210,7 +216,7 @@
                         <arg>-XDcompilePolicy=simple</arg>
                         <arg>--should-stop=ifError=FLOW</arg>
                         <arg>-parameters</arg>
-                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
+                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -Xep:BootclasspathShadowing:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
                         <arg>-Werror</arg>
                         <arg>-Xlint:deprecation</arg>
                         <arg>-Xdoclint:all,-missing</arg>
@@ -807,7 +813,7 @@
                                 <arg>-XDcompilePolicy=simple</arg>
                                 <arg>--should-stop=ifError=FLOW</arg>
                                 <arg>-parameters</arg>
-                                <arg>-Xplugin:ErrorProne -XepAllErrorsAsWarnings -Xep:NullAway:WARN -Xep:JSpecifyUnrecognizedAnnotationLocation:WARN -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
+                                <arg>-Xplugin:ErrorProne -XepAllErrorsAsWarnings -Xep:NullAway:WARN -Xep:JSpecifyUnrecognizedAnnotationLocation:WARN -Xep:BootclasspathShadowing:WARN -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
                                 <arg>-Xlint:deprecation</arg>
                                 <arg>-Xdoclint:all,-missing</arg>
                                 <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
