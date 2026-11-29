@@ -23,6 +23,7 @@ const filtered = (fields: Partial<FilterFacts>): FilterFacts => ({
   hasMask: false,
   isMoving: false,
   hasMovingInside: false,
+  hasOnlyCompositedMotion: false,
   animatedProperties: [],
   ...fields,
 })
@@ -58,8 +59,45 @@ describe('a filter or a mask in motion', () => {
     ])
   })
 
+  it('passes a mask over what only slides or fades, and fails one over what moves otherwise or a filter over it', () => {
+    const sliding: Partial<FilterFacts> = {
+      hasBlur: false,
+      hasMask: true,
+      hasMovingInside: true,
+    }
+    expect([
+      filterInMotionMessage('div.strip', filtered({ ...sliding, hasOnlyCompositedMotion: true }), PHONE),
+      filterInMotionMessage(
+        'div.strip',
+        filtered({ ...sliding, isMoving: true, hasOnlyCompositedMotion: true }),
+        PHONE,
+      ),
+      filterInMotionMessage('div.strip', filtered(sliding), PHONE),
+      filterInMotionMessage('div.glow', filtered({ hasMovingInside: true, hasOnlyCompositedMotion: true }), PHONE),
+      filterInMotionMessage(
+        'div.pane',
+        filtered({
+          ...sliding,
+          hasBackdrop: true,
+          hasOnlyCompositedMotion: true,
+        }),
+        PHONE,
+      ),
+    ]).toEqual([
+      undefined,
+      undefined,
+      `div.strip is drawn through a mask over content that moves, so the effect is computed again on every frame; ${REPAIR}`,
+      `div.glow is drawn through a filter over content that moves, so the effect is computed again on every frame; ${REPAIR}`,
+      `div.pane is drawn through a backdrop filter and mask over content that moves, so the effect is computed again on every frame; ${REPAIR}`,
+    ])
+  })
+
   it('fails a blur larger than the viewport that moves, and passes one that fits or stays put', () => {
-    const large: Partial<FilterFacts> = { width: 1200, height: 900, isMoving: true }
+    const large: Partial<FilterFacts> = {
+      width: 1200,
+      height: 900,
+      isMoving: true,
+    }
     expect([
       filterInMotionMessage('div.haze', filtered(large), PHONE),
       filterInMotionMessage('div.pane', filtered({ ...large, hasBlur: false, hasBackdrop: true }), PHONE),
@@ -100,8 +138,18 @@ describe('the area of composited layers', () => {
     const measure: LayerMeasure = layerMeasure(
       [
         layer({}),
-        layer({ width: 195, height: 422, label: 'div.card', reasons: ['ActiveTransformAnimation'] }),
-        layer({ width: 390, height: 60, label: 'header', reasons: ['Overlap'] }),
+        layer({
+          width: 195,
+          height: 422,
+          label: 'div.card',
+          reasons: ['ActiveTransformAnimation'],
+        }),
+        layer({
+          width: 390,
+          height: 60,
+          label: 'header',
+          reasons: ['Overlap', 'WillChangeTransform'],
+        }),
       ],
       PHONE,
     )
@@ -111,11 +159,27 @@ describe('the area of composited layers', () => {
     ])
   })
 
+  it('leaves out a layer the browser gives an element only for being drawn over another layer', () => {
+    expect(
+      layerMeasure(
+        [
+          layer({ reasons: ['Overlap'], label: 'div.copy' }),
+          layer({ reasons: ['AssumedOverlap'], label: 'nav.bar' }),
+          layer({ reasons: ['WillChangeTransform'], label: 'div.drift' }),
+        ],
+        PHONE,
+      ).largest.map((share) => share.label),
+    ).toEqual(['div.drift'])
+  })
+
   it('leaves out the document, its scrolling areas, the viewport and layers that draw nothing', () => {
     expect(
       layerMeasure(
         [
-          layer({ reasons: ['RootScroller', 'OverflowScrolling'], height: 4000 }),
+          layer({
+            reasons: ['RootScroller', 'OverflowScrolling'],
+            height: 4000,
+          }),
           layer({ reasons: ['OverflowScrolling'] }),
           layer({ reasons: ['Viewport'], drawsContent: false }),
           layer({ isDocument: true }),
@@ -126,6 +190,22 @@ describe('the area of composited layers', () => {
         PHONE,
       ),
     ).toEqual({ viewports: 0, largest: [] })
+  })
+
+  it('leaves out a video or a canvas the browser composites for being one, and counts one promoted beyond it', () => {
+    expect(
+      layerMeasure(
+        [
+          layer({ reasons: ['Video'], label: 'video.film' }),
+          layer({ reasons: ['Canvas'], label: 'canvas.scene' }),
+          layer({
+            reasons: ['Canvas', 'WillChangeTransform'],
+            label: 'canvas.drifting',
+          }),
+        ],
+        PHONE,
+      ).largest.map((share) => share.label),
+    ).toEqual(['canvas.drifting'])
   })
 
   it('counts of a layer only what lies within a viewport of what is shown', () => {

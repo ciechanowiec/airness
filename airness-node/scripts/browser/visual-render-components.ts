@@ -121,14 +121,15 @@ export const RENDER_PAGES: Readonly<Record<string, RenderVariant>> = {
   },
   'graphic-contrast': { defect: '<Gallery pale={true} />', valid: '<Gallery pale={false} />' },
   'tap-ignored': { defect: '<Swatches touch={false} />', valid: '<Swatches touch={true} />' },
-  // An aurora banner and its companions. The defect blurs, frosts or masks a box with something moving
-  // inside it, and animates a glow's own filter; repaired, the same boxes draw their effect as a still
-  // gradient or a plain tint, and the glow keeps its blur still.
+  // An aurora banner and its companions. The defect blurs or frosts a box with something sliding inside it,
+  // masks one with something inside it that is laid out again as it moves, and animates a glow's own filter;
+  // repaired, the same boxes draw their effect as a still gradient or a plain tint, and the glow keeps its blur
+  // still.
   'filter-in-motion': {
     defect:
       '<div className="aurora aurora-blurred"><span className="drifter" /></div>' +
       '<div className="pane pane-frosted"><span className="drifter" /></div>' +
-      '<div className="pane pane-veiled"><span className="drifter" /></div>' +
+      '<div className="pane pane-veiled"><span className="drifter drifter-wandering" /></div>' +
       '<div className="glow glow-pulsing" />',
     valid:
       '<div className="aurora aurora-painted"><span className="drifter" /></div>' +
@@ -180,9 +181,11 @@ export const RENDER_STYLES: string = `
 .lantern-glass { display: block; height: 100%; background: #fbbf24; }
 .lantern-promoted, .lantern-promoted .lantern, .lantern-promoted .lantern-glass { will-change: transform; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(120px); } }
+@keyframes wander { from { left: 20px; } to { left: 140px; } }
 @keyframes pulse { from { filter: blur(2px); } to { filter: blur(10px); } }
 @media (prefers-reduced-motion: no-preference) {
   .drifter { animation: drift 3s linear infinite alternate; }
+  .drifter-wandering { animation: wander 3s linear infinite alternate; }
   .glow-pulsing { animation: pulse 2s linear infinite alternate; }
 }
 `

@@ -112,19 +112,36 @@ const watchAnimationsInPage = async ([attribute, ms, pollMs]: readonly [string, 
   await watch(ms)
 }
 
-// Reads every rendered element's placement - its transforms and its insets - and marks as moving each whose
-// placement differs from the reading before, which the element keeps in an attribute of its own. The first
+// Reads every rendered element's placement - its transforms, and apart from them its insets - and marks as moving
+// each whose placement differs from the reading before, which the element keeps in an attribute of its own: a
+// changed transform as `placed`, a changed inset, which lays the element out again, as `reflowed`. The first
 // reading of an element only records it.
 const readPlacementsInPage = ([moving, placed]: readonly [string, string]): void => {
+  // A placement is its transforms and its inset, kept apart by a bar.
+  const fields: number = 2
+  const mark = (element: Element, changes: readonly string[]): void => {
+    const marks: readonly string[] = (element.getAttribute(moving) ?? '').split(' ').filter(Boolean)
+    element.setAttribute(moving, [...new Set<string>([...marks, ...changes])].join(' '))
+  }
   const elements: readonly Element[] = Array.from(document.querySelectorAll('body *')).filter(
     (element: Element): boolean => element.checkVisibility(),
   )
   for (const element of elements) {
     const style: CSSStyleDeclaration = getComputedStyle(element)
-    const placement: string = [style.transform, style.translate, style.rotate, style.scale, style.inset].join(' ')
-    const previous: string | null = element.getAttribute(placed)
-    if (previous !== null && previous !== placement && !element.hasAttribute(moving)) {
-      element.setAttribute(moving, 'placed')
+    const transforms: string = [style.transform, style.translate, style.rotate, style.scale].join(' ')
+    const placement: string = `${transforms}|${style.inset}`
+    const [earlierTransforms, earlierInset]: readonly string[] = (element.getAttribute(placed) ?? placement).split(
+      '|',
+      fields,
+    )
+    const changes: readonly string[] = [
+      ['placed', earlierTransforms, transforms],
+      ['reflowed', earlierInset, style.inset],
+    ]
+      .filter(([, before, now]: readonly (string | undefined)[]): boolean => before !== now)
+      .map(([change]: readonly (string | undefined)[]): string => change ?? '')
+    if (changes.length > 0) {
+      mark(element, changes)
     }
     element.setAttribute(placed, placement)
   }
@@ -135,8 +152,20 @@ const scrollInPage = (share: number): void => {
 }
 
 // Every rendered element drawn through a filter, a backdrop filter or a mask, marked with its index, with
-// whether it or anything inside it was marked as moving.
+// whether it or anything inside it was marked as moving, and whether all of that moved by a transform or its
+// opacity alone.
 const filterFactsInPage = ([filtered, moving]: readonly [string, string]): readonly FilterFacts[] => {
+  const composited: ReadonlySet<string> = new Set<string>([
+    'animated',
+    'placed',
+    'transform',
+    'translate',
+    'rotate',
+    'scale',
+    'opacity',
+  ])
+  const marksOf = (element: Element): readonly string[] =>
+    (element.getAttribute(moving) ?? '').split(' ').filter(Boolean)
   const earlier: readonly Element[] = Array.from(document.querySelectorAll(`[${CSS.escape(filtered)}]`))
   for (const marked of earlier) {
     marked.removeAttribute(filtered)
@@ -156,7 +185,8 @@ const filterFactsInPage = ([filtered, moving]: readonly [string, string]): reado
   return shaded.map(([element, style]: readonly [Element, CSSStyleDeclaration], index: number): FilterFacts => {
     element.setAttribute(filtered, String(index))
     const box: DOMRect = element.getBoundingClientRect()
-    const marks: readonly string[] = (element.getAttribute(moving) ?? '').split(' ').filter(Boolean)
+    const marks: readonly string[] = marksOf(element)
+    const inside: readonly Element[] = Array.from(element.querySelectorAll(selector))
     return {
       width: box.width,
       height: box.height,
@@ -164,8 +194,11 @@ const filterFactsInPage = ([filtered, moving]: readonly [string, string]): reado
       hasBackdrop: style.backdropFilter !== 'none',
       hasMask: style.maskImage !== 'none' || (style.getPropertyValue('-webkit-mask-image') || 'none') !== 'none',
       isMoving: marks.length > 0,
-      hasMovingInside: element.querySelector(selector) !== null,
-      animatedProperties: marks.filter((mark: string): boolean => mark !== 'animated' && mark !== 'placed'),
+      hasMovingInside: inside.length > 0,
+      hasOnlyCompositedMotion: [element, ...inside]
+        .flatMap((each: Element): readonly string[] => marksOf(each))
+        .every((mark: string): boolean => composited.has(mark)),
+      animatedProperties: marks.filter((mark: string): boolean => !['animated', 'placed', 'reflowed'].includes(mark)),
     }
   })
 }

@@ -16,7 +16,17 @@
 // again, and costs a texture the size of the element. A few small ones cost nothing a device notices; many, or
 // one far larger than the screen, hold so much memory that a phone's browser may discard the page. Only the
 // part of each layer within a viewport of what is shown counts, since a browser draws no further ahead; the
-// document's own layer, its scrolling areas and the viewport are what every page has, and are not counted.
+// document's own layer, its scrolling areas and the viewport are what every page has, and are not counted. Nor is
+// a video or a canvas the browser composites only because it is one: that texture is the content itself, which no
+// author choice short of removing it makes smaller, so only a promotion beyond it counts. Nor is a layer the browser
+// gives an element only because it is drawn over another layer, which keeps the page painted in order: the layer
+// under it, which the author promoted, is counted, and the one over it goes with it.
+//
+// WHY A MASK OVER WHAT SLIDES IS NOT A DEFECT. A mask is no more than an alpha the compositor multiplies what lies
+// under it by, drawn once. While everything moving inside it, and the masked element itself, moves only by a
+// transform or its opacity, which the compositor applies without painting again, the browser keeps the mask and
+// the content as they are and blends them anew on each frame, as it does any two layers. A blur or a drop shadow
+// spreads each pixel over its neighbours, so it is computed again whatever moves.
 
 import type { Viewport } from './browser-findings.js'
 import { MOTION_MIN_AREA } from './reduced-motion-policy.js'
@@ -42,6 +52,11 @@ export interface FilterFacts {
   readonly isMoving: boolean
   /** Whether an element inside it was animated, or its placement changed, while the page was sampled. */
   readonly hasMovingInside: boolean
+  /**
+   * Whether everything that moved, it and what is inside it, moved only by a transform or its opacity, which the
+   * compositor applies without painting again.
+   */
+  readonly hasOnlyCompositedMotion: boolean
   /** The CSS properties its own running animations change. */
   readonly animatedProperties: readonly string[]
 }
@@ -63,6 +78,11 @@ const effectsOf = (facts: FilterFacts): string =>
     .map((effect: { readonly name: string; readonly isSet: boolean }): string => effect.name)
     .join(' and ') || 'filter'
 
+// Whether the element is only masked and everything that moves, inside it or itself, slides or fades, which the
+// compositor blends with the mask kept as it was drawn.
+const isMaskOverSliding = (facts: FilterFacts): boolean =>
+  facts.hasMask && !facts.hasBlur && !facts.hasBackdrop && facts.hasOnlyCompositedMotion
+
 // How many viewports a moving blur covers, or zero when it is no larger than one, does not blur or stays put.
 const movingBlurViewports = (facts: FilterFacts, viewport: Viewport): number => {
   const screens: number = (facts.width * facts.height) / (viewport.width * viewport.height)
@@ -73,7 +93,7 @@ const movingBlurViewports = (facts: FilterFacts, viewport: Viewport): number => 
  * What is wrong with an element drawn through a filter or a mask (rule `filter-in-motion`): its own animation
  * changes the filter or the mask; something inside it moves, so the filter is computed again on every frame;
  * or it blurs over more than the viewport and itself moves. An element smaller than a fingertip target is not
- * judged, nor one that stays still with everything inside it.
+ * judged, nor one that stays still with everything inside it, nor a mask over what only slides or fades.
  * @param label the element, as a finding names it.
  * @param facts what the browser reports about it.
  * @param viewport the viewport it was sampled at.
@@ -87,7 +107,7 @@ export const filterInMotionMessage = (label: string, facts: FilterFacts, viewpor
   if (animated.length > 0) {
     return `${label} animates its own ${animated.join(', ')}, which is computed again on every frame; ${REPAIR}`
   }
-  if (facts.hasMovingInside) {
+  if (facts.hasMovingInside && !isMaskOverSliding(facts)) {
     return (
       `${label} is drawn through a ${effectsOf(facts)} over content that moves, so the effect is computed again ` +
       `on every frame; ${REPAIR}`
@@ -130,11 +150,21 @@ const STRUCTURAL_REASONS: ReadonlySet<string> = new Set<string>([
   'ViewportScrollbar',
 ])
 
+// The reasons a video or a canvas carries for being one, which the content needs rather than the author chose.
+const MEDIA_REASONS: ReadonlySet<string> = new Set<string>(['Video', 'Canvas'])
+
+// The reasons the browser gives an element for being drawn over another layer, which keeps the page painted in
+// order rather than being any choice of the author's.
+const FORCED_REASONS: ReadonlySet<string> = new Set<string>(['Overlap', 'AssumedOverlap'])
+
 const isPromoted = (layer: CompositedLayer): boolean =>
   layer.drawsContent &&
   !layer.isDocument &&
   layer.centreX !== undefined &&
-  layer.reasons.some((reason: string): boolean => !STRUCTURAL_REASONS.has(reason))
+  layer.reasons.some(
+    (reason: string): boolean =>
+      !(STRUCTURAL_REASONS.has(reason) || MEDIA_REASONS.has(reason) || FORCED_REASONS.has(reason)),
+  )
 
 // The part of a layer that lies within a viewport of what is shown on every side.
 const nearArea = (layer: CompositedLayer, viewport: Viewport): number => {
