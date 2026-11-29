@@ -37,6 +37,7 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
     private static final String REPORT = "qodana.sarif.json";
     private static final int FINDINGS = 255;
     private static final String REPOSITORY = "/opt/maven-repository";
+    private static final String UNIX_VIEW = "unix";
 
     @Parameter(property = "qodana.image", required = true)
     private @Nullable String image;
@@ -55,11 +56,30 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
         this.trustedRoots(roots);
         QodanaPaths.Environment environment = new QodanaPaths.Environment(roots, this.localRepository());
         return dockerCommand(
-            new QodanaPaths(root, output, profile, environment, QodanaSnapshot.volumes(root)), this.image()
+            new QodanaPaths(root, output, profile, environment, QodanaSnapshot.volumes(root)), this.image(),
+            owner(output)
         );
     }
 
-    static List<String> dockerCommand(QodanaPaths paths, String image) {
+    /**
+     * The user and group that own the output directory the build created, as {@code uid:gid}. The scan runs as
+     * root inside its image, which it needs to extend the image's trust store, so whatever it writes into the
+     * mounted output would belong to root on a host whose daemon keeps container users, as a rootful Linux
+     * daemon does, and the next clean could not delete it. The container hands its results back to this owner
+     * before it exits. A file system without Unix owners, such as one on Windows, has nobody to hand them to.
+     *
+     * @param directory the output directory, which exists
+     * @return the owner, or nothing where the file system keeps no Unix owners
+     * @throws IOException when the owner cannot be read
+     */
+    static Optional<String> owner(Path directory) throws IOException {
+        if (!directory.getFileSystem().supportedFileAttributeViews().contains(UNIX_VIEW)) {
+            return Optional.empty();
+        }
+        return Optional.of(Files.getAttribute(directory, "unix:uid") + ":" + Files.getAttribute(directory, "unix:gid"));
+    }
+
+    static List<String> dockerCommand(QodanaPaths paths, String image, Optional<String> owner) {
         String linked = paths.metadata().isEmpty() ? "" : " " + QodanaSnapshot.OWN + " " + QodanaSnapshot.COMMON;
         List<String> mounts = List.of(
             "-v", paths.root() + ":/opt/project:ro",
@@ -70,7 +90,7 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
         List<Path> layers = paths.localRepository().layers();
         return Stream.of(
             Stream.of("docker", "run", "--rm"), mounts.stream(), repositoryMounts(layers), paths.metadata().stream(),
-            Stream.of("--entrypoint", "/bin/sh", image, "-c", script(linked, layers.size()))
+            Stream.of("--entrypoint", "/bin/sh", image, "-c", script(linked, layers.size(), owner))
         ).flatMap(Function.identity()).toList();
     }
 
@@ -88,7 +108,11 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
     // The scan reads one repository, so the chain is merged into it. The last tail is linked first and every
     // repository before it replaces what it also holds, which leaves each file from the first repository of
     // the chain that holds it, the one Maven itself resolves.
-    private static String script(String linked, int layers) {
+    //
+    // The scan runs as a child of the shell rather than in its place, so the shell outlives it to hand the results
+    // back to the owner of the output directory, and then exits with the scan's own status, which tells findings
+    // from a failure. A stop signal is passed on to the scan, and the shell waits again until the scan has ended.
+    private static String script(String linked, int layers, Optional<String> owner) {
         String merged = IntStream.iterate(layers - 1, layer -> layer >= 0, layer -> layer - 1)
             .mapToObj(layer -> "cp -as --remove-destination " + mountPoint(layer) + "/. /data/cache/.m2/; ")
             .collect(Collectors.joining());
@@ -102,8 +126,13 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
             + "\\) -delete; "
             + "bundle=\"$(readlink -f /etc/ssl/certs/ca-certificates.crt)\"; "
             + "[ -s /opt/hostca.pem ] && cat /opt/hostca.pem >> \"$bundle\"; "
-            + "exec /opt/idea/bin/qodana scan --disable-update-checks "
-            + "--profile-path /opt/inspection-profile.xml";
+            + "/opt/idea/bin/qodana scan --disable-update-checks "
+            + "--profile-path /opt/inspection-profile.xml & scan=$!; "
+            + "trap 'kill -TERM \"$scan\" 2>/dev/null' INT TERM; "
+            + "wait \"$scan\"; status=$?; "
+            + "while kill -0 \"$scan\" 2>/dev/null; do wait \"$scan\"; status=$?; done; "
+            + owner.map(given -> "chown -R " + given + " /data/results; ").orElse("")
+            + "exit \"$status\"";
     }
 
     /**
