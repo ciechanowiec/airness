@@ -112,6 +112,8 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
     // The scan runs as a child of the shell rather than in its place, so the shell outlives it to hand the results
     // back to the owner of the output directory, and then exits with the scan's own status, which tells findings
     // from a failure. A stop signal is passed on to the scan, and the shell waits again until the scan has ended.
+    // The script runs under errexit, so each wait is a condition: a scan that reports findings exits non-zero, and
+    // a bare wait would end the shell there and leave the results owned by the container's user.
     private static String script(String linked, int layers, Optional<String> owner) {
         String merged = IntStream.iterate(layers - 1, layer -> layer >= 0, layer -> layer - 1)
             .mapToObj(layer -> "cp -as --remove-destination " + mountPoint(layer) + "/. /data/cache/.m2/; ")
@@ -129,8 +131,8 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
             + "/opt/idea/bin/qodana scan --disable-update-checks "
             + "--profile-path /opt/inspection-profile.xml & scan=$!; "
             + "trap 'kill -TERM \"$scan\" 2>/dev/null' INT TERM; "
-            + "wait \"$scan\"; status=$?; "
-            + "while kill -0 \"$scan\" 2>/dev/null; do wait \"$scan\"; status=$?; done; "
+            + "status=0; wait \"$scan\" || status=$?; "
+            + "while kill -0 \"$scan\" 2>/dev/null; do status=0; wait \"$scan\" || status=$?; done; "
             + owner.map(given -> "chown -R " + given + " /data/results; ").orElse("")
             + "exit \"$status\"";
     }

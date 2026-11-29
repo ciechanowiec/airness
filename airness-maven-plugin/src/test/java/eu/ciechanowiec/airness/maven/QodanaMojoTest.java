@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -97,6 +98,21 @@ class QodanaMojoTest {
             () -> assertTrue(scan >= 0 && handBack > scan, "the results are handed back after the scan"),
             () -> assertTrue(script.contains("trap 'kill -TERM \"$scan\" 2>/dev/null' INT TERM; ")),
             () -> assertTrue(script.endsWith("exit \"$status\""), "the scan's status tells findings from failure")
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void handsTheResultsBackEvenWhenTheScanReportsFindingsUnderErrexit(@TempDir Path directory) {
+        String script = command(directory, Optional.of("1000:1001")).getLast();
+        String tail = script.substring(script.indexOf(" & scan=$!; "))
+            .replace("chown -R 1000:1001 /data/results", "echo handed back");
+        Process shell = new ProcessBuilder("sh", "-c", "set -eu; (exit 255)" + tail).redirectErrorStream(true).start();
+        String printed = new String(shell.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        int exit = shell.waitFor();
+        assertAll(
+            () -> assertEquals("handed back", printed.strip(), "the hand-back runs after a failing scan"),
+            () -> assertEquals(255, exit, "the scan's own status is the container's")
         );
     }
 
