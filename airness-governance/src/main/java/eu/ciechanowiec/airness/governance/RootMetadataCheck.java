@@ -156,18 +156,14 @@ public final class RootMetadataCheck {
         return Stream.concat(tokens, repeated).toList();
     }
 
+    // A developer of Airness may develop the project too, so only the fields that describe a project are compared.
     private List<String> copied() {
         Map<String, Function<ProjectMetadata, String>> fields = fields();
-        Stream<String> values = fields.entrySet().stream()
+        return fields.entrySet().stream()
             .filter(field -> !"inceptionYear".equals(field.getKey()))
             .filter(field -> this.value(field.getValue()).filter(this::harnessValue).isPresent())
-            .map(field -> "<" + field.getKey() + "> repeats Airness's own");
-        Stream<String> developers = this.declared.ownership().developers().isEmpty()
-            ? Stream.empty()
-            : this.effective.ownership().developers().stream()
-                .filter(developer -> this.harnessDeveloper(folded(developer)))
-                .map(developer -> "<developer> " + developer + " is Airness's own");
-        return Stream.concat(values, developers).toList();
+            .map(field -> "<" + field.getKey() + "> repeats Airness's own")
+            .toList();
     }
 
     private boolean harnessValue(String value) {
@@ -177,13 +173,6 @@ public final class RootMetadataCheck {
             .filter(harness -> !harness.isBlank())
             .map(RootMetadataCheck::folded)
             .anyMatch(folded::equals);
-    }
-
-    private boolean harnessDeveloper(String developer) {
-        return !developer.isEmpty() && this.bounds.harness().stream()
-            .flatMap(metadata -> metadata.ownership().developers().stream())
-            .map(RootMetadataCheck::folded)
-            .anyMatch(developer::equals);
     }
 
     // A value the pom declares, read as the effective model resolves it.

@@ -82,7 +82,7 @@ class RootMetadataPresenceTest {
         );
         assertEquals(
             List.of(
-                "<description> repeats Airness's own", "<developer> herman ciechanowiec is Airness's own",
+                "<description> repeats Airness's own",
                 "<scm/connection> repeats Airness's own", "<scm/developerConnection> repeats Airness's own",
                 "<scm/url> repeats Airness's own", "<url> repeats Airness's own"
             ),
@@ -96,6 +96,17 @@ class RootMetadataPresenceTest {
             List.of(),
             Verdicts.offences(
                 RootMetadataFixtures.findings(RootMetadataFixtures.with("licenses", "MIT-0")), "copy Airness"
+            )
+        );
+    }
+
+    @Test
+    void admitsADeveloperOfAirnessAsADeveloperOfTheProject() {
+        assertEquals(
+            List.of(),
+            Verdicts.offences(
+                RootMetadataFixtures.findings(RootMetadataFixtures.with("developers", "herman ciechanowiec")),
+                "copy Airness"
             )
         );
     }
