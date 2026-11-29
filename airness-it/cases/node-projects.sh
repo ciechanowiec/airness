@@ -173,7 +173,7 @@ write_node_consumer() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-java</artifactId>
-        <version>1.0.14</version>
+        <version>1.0.15-SNAPSHOT</version>
     </parent>
 
     <groupId>org.sample</groupId>

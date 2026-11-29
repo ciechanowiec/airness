@@ -69,7 +69,7 @@ prepare_compliance_frontend() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-node</artifactId>
-        <version>1.0.14</version>
+        <version>1.0.15-SNAPSHOT</version>
         <relativePath/>
     </parent>
 
