@@ -391,7 +391,8 @@ PY
 
 # The refresh a build binds before its frozen install, against the registry the fixtures install from. With the
 # CI variable set it refuses the stale lock and leaves it as it is. Without it, it refreshes a stale lock, and one
-# a merge left with conflict markers, or one written before a harness version bump, with the pinned pnpm, then
+# a merge left with conflict markers, one written before a dependency was removed, or one written before a harness
+# version bump, with the pinned pnpm, then
 # exits with an error, so the build stops on the tracked file it rewrote. Against the lock it wrote, it exits 0.
 run_lock_refresh_cases() {
     auto_case="${lock_case}/auto"
@@ -458,6 +459,35 @@ PY
     else
         fail 'node gates: the lock refresh resolves a merge conflict in the lock' "see ${auto_case}/conflict.log"
     fi
+
+    # A lock written before a dependency was removed, which still records a specifier for it although package.json
+    # no longer names it. A frozen install refuses it just as it refuses a lock that disagrees about the harness.
+    python3 - "${auto_case}/pnpm-lock.yaml" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding='utf-8') as stream:
+    lockfile = stream.read()
+anchor = 'importers:\n\n  .:\n'
+if anchor not in lockfile:
+    sys.exit('the fixture lockfile records no root importer')
+removed = '    dependencies:\n      left-pad:\n        specifier: 1.3.0\n        version: 1.3.0\n'
+with open(path, 'w', encoding='utf-8') as stream:
+    stream.write(lockfile.replace(anchor, anchor + removed, 1))
+PY
+    run_lock_refresh removed ''
+    if [ "${lock_refresh_status}" -eq 0 ]; then
+        fail 'node gates: the lock refresh drops a dependency package.json no longer names' \
+            'npm-registry.py --refresh-with exited 0 after refreshing'
+    elif ! grep -q 'left-pad' "${auto_case}/pnpm-lock.yaml" \
+        && python3 -c "${locks_packed_integrity}" "${packed_tarball}" "${auto_case}/pnpm-lock.yaml"; then
+        pass 'node gates: the lock refresh drops a dependency package.json no longer names'
+    else
+        fail 'node gates: the lock refresh drops a dependency package.json no longer names' \
+            "see ${auto_case}/removed.log"
+    fi
+    expect_file_match "${auto_case}/removed.log" 'node gates: the lock refresh names the dependency it dropped' \
+        'left-pad in importer [.]: the lockfile records specifier 1[.]3[.]0, but its package[.]json no longer names it'
 
     # A lock written before a harness version bump, which records an earlier @airness/node version than the one
     # package.json asks for and the registry serves.

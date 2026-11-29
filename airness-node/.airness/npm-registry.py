@@ -40,7 +40,9 @@ old integrity, hence the fresh cache. A workspace keeps one lockfile, at its roo
 With --refresh-with it serves nothing: it runs that refresh itself, with the given pnpm, found on the search path
 when it is a bare name, once a registry this helper started serves the tarballs and the .npmrc routes their scope
 to it. It refreshes a lock that is stale, or that a merge left with conflict markers, which pnpm resolves, and
-leaves any other lock as it is. Having refreshed one, it exits with an error, so a build that binds it before its
+leaves any other lock as it is. A lock is stale there too when the dependencies an importer's package.json names
+differ from the specifiers the lockfile records for it, as after a dependency is added, removed or given another
+version, which a frozen install refuses just the same. Having refreshed one, it exits with an error, so a build that binds it before its
 frozen install stops rather than going on with a tracked file it rewrote; the next build runs on the refreshed
 lock. Under a CI variable that is set and is not false or 0, it refreshes nothing and fails as the check above
 does, so a branch whose committed lock is stale fails there.
@@ -182,8 +184,79 @@ def stale_entries(arguments):
     return stale
 
 
+# The dependencies the package.json of the importer at the path given, relative to the lockfile's directory, names
+# with their specifiers, of every kind pnpm locks, or nothing where that package.json does not exist.
+def declared_dependencies(lockfile, importer):
+    path = os.path.join(os.path.dirname(os.path.abspath(lockfile)), importer, 'package.json')
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding='utf-8') as stream:
+        manifest = json.load(stream)
+    declared = {}
+    for kind in ('dependencies', 'devDependencies', 'optionalDependencies'):
+        if isinstance(manifest.get(kind), dict):
+            declared.update({name: given for name, given in manifest[kind].items() if isinstance(given, str)})
+    return declared
+
+
+# The packages an override of the workspace replaces wherever they occur, read from the keys of the overrides of the
+# pnpm-workspace.yaml beside the lockfile, such as 'left-pad' or 'left-pad@<2'. pnpm may record such a dependency
+# under the specifier the override gives rather than the one package.json names, so its specifier proves nothing.
+# An override scoped to a parent, such as 'parent@1.0.0>child', replaces no dependency an importer names itself.
+def overridden(lockfile):
+    path = os.path.join(os.path.dirname(os.path.abspath(lockfile)), 'pnpm-workspace.yaml')
+    if not os.path.isfile(path):
+        return set()
+    with open(path, encoding='utf-8') as stream:
+        text = stream.read()
+    section = re.search(r'^overrides:\n(.*?)(?=^\S|\Z)', text, re.MULTILINE | re.DOTALL)
+    if section is None:
+        return set()
+    names = set()
+    for line in section.group(1).splitlines():
+        if not line.startswith('  ') or line.startswith('   ') or ':' not in line:
+            continue
+        key = unquoted(line.strip().rsplit(':', 1)[0].strip())
+        if '>' not in key:
+            names.add(key[0] + key[1:].split('@', 1)[0])
+    return names
+
+
+# Each dependency on which an importer's package.json and the lockfile disagree: one the package.json names that the
+# lockfile records no specifier of, one the lockfile records that the package.json no longer names, and one whose
+# specifier differs. The packages this registry serves are left to stale_entries, which says more about them.
+def drifted_entries(arguments):
+    served = set()
+    for path in arguments.fresh:
+        if os.path.isfile(path):
+            served.add(manifest_of(read(path))['name'])
+    skipped = served | overridden(arguments.lockfile)
+    drifted = []
+    for importer, recorded in locked_specifiers(arguments.lockfile).items():
+        declared = declared_dependencies(arguments.lockfile, importer)
+        if declared is None:
+            continue
+        for name in sorted((set(declared) | set(recorded)) - skipped):
+            if name not in recorded:
+                drifted.append(
+                    f'{name} in importer {importer}: its package.json asks for {declared[name]}, but the lockfile'
+                    ' records no specifier'
+                )
+            elif name not in declared:
+                drifted.append(
+                    f'{name} in importer {importer}: the lockfile records specifier {recorded[name]}, but its'
+                    ' package.json no longer names it'
+                )
+            elif declared[name] != recorded[name]:
+                drifted.append(
+                    f'{name} in importer {importer}: its package.json asks for {declared[name]}, but the lockfile'
+                    f' records specifier {recorded[name]}'
+                )
+    return drifted
+
+
 def stale_lines(arguments, stale):
-    lines = [f'the lockfile {arguments.lockfile} is stale, so a frozen install would refuse what this registry serves:']
+    lines = [f'the lockfile {arguments.lockfile} is stale, so a frozen install would refuse it:']
     lines.extend(f'  {entry}' for entry in stale)
     return lines
 
@@ -250,7 +323,7 @@ def lock_problems(arguments):
         return [f'the lockfile {arguments.lockfile} does not exist yet']
     if conflicted(arguments.lockfile):
         return [f'the lockfile {arguments.lockfile} holds merge conflict markers']
-    stale = stale_entries(arguments)
+    stale = stale_entries(arguments) + drifted_entries(arguments)
     return stale_lines(arguments, stale) if stale else []
 
 
@@ -287,7 +360,7 @@ def refresh_stale_lock(arguments):
         sys.exit('\n'.join(['the refresh did not repair the lock:'] + left))
     sys.exit(
         f'Refreshed {arguments.lockfile}, a tracked file, so this build stops here. Build again, and commit the\n'
-        'lockfile with the change that altered the served tarballs.'
+        'lockfile with the change that altered the served tarballs or the dependencies.'
     )
 
 
