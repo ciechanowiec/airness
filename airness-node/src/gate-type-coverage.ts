@@ -1,7 +1,7 @@
 // Full type coverage on hand-written logic: no implicit or explicit `any`, and no type assertion, survives.
 import path from 'node:path'
-import { fromRun, runNode } from './exec.js'
-import { failed, type GateResult } from './gate-result.js'
+import { fromRun, type RunResult, runNode } from './exec.js'
+import { failed, type GateResult, notApplicable } from './gate-result.js'
 import { asRecord, asStringRecord, isArray } from './json-shapes.js'
 import { harnessDirectory, type Member, readJson, resolveTool, writeJson } from './project.js'
 
@@ -73,32 +73,34 @@ const renderedTsconfig = (member: Member): string => {
 // ignore catch clauses, assertions or nested anys. Only the harness decides them.
 const OWN_SETTINGS: string = 'typeCoverage'
 
-const measured = (member: Member): GateResult =>
-  fromRun(
-    runNode(
-      resolveTool('type-coverage'),
-      [
-        '--project',
-        renderedTsconfig(member),
-        '--at-least',
-        '100',
-        '--strict',
-        // `--cache false` passes the text "false", which is truthy, so it switched the cache on: a cache written
-        // into the member and read back on the next run. `--no-cache` is the spelling that switches it off.
-        '--no-cache',
-        ...[
-          ...new Set([
-            ...TYPE_COVERAGE_IGNORE,
-            ...member.settings.generatedArtefacts,
-            ...member.settings.frameworkGlue,
-          ]),
-        ].flatMap((pattern: string): readonly string[] => ['--ignore-files', pattern]),
-      ],
-      { cwd: member.root },
-    ),
-    'hand-written logic is fully typed',
-    'some hand-written logic is not fully typed',
+// What type-coverage prints, from 2.31.2 on, when every file of the program is ignored, rather than reporting
+// 0 / 0 as full coverage. It guards a hand-written --project or ignore list that matches nothing, and here both
+// are the harness's own, so a member it fires on holds no hand-written logic in scope, such as one whose only
+// TypeScript is its tests: there is nothing to measure, which is not a finding.
+const NOTHING_MEASURED: string = 'No files were measured for type coverage'
+
+const measured = (member: Member): GateResult => {
+  const result: RunResult = runNode(
+    resolveTool('type-coverage'),
+    [
+      '--project',
+      renderedTsconfig(member),
+      '--at-least',
+      '100',
+      '--strict',
+      // `--cache false` passes the text "false", which is truthy, so it switched the cache on: a cache written
+      // into the member and read back on the next run. `--no-cache` is the spelling that switches it off.
+      '--no-cache',
+      ...[
+        ...new Set([...TYPE_COVERAGE_IGNORE, ...member.settings.generatedArtefacts, ...member.settings.frameworkGlue]),
+      ].flatMap((pattern: string): readonly string[] => ['--ignore-files', pattern]),
+    ],
+    { cwd: member.root },
   )
+  return result.code !== 0 && result.output.includes(NOTHING_MEASURED)
+    ? notApplicable('the member holds no hand-written logic to measure')
+    : fromRun(result, 'hand-written logic is fully typed', 'some hand-written logic is not fully typed')
+}
 
 /** Hand-written logic is fully typed. */
 export const typeCoverage = (member: Member): GateResult =>

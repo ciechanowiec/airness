@@ -302,6 +302,32 @@ describe('type-coverage', PROCESS_TIME, () => {
   )
 })
 
+describe('type-coverage over tests alone', PROCESS_TIME, () => {
+  it(
+    'is not applicable to a member whose only TypeScript is its tests',
+    () => {
+      const root: string = temporaryProject({
+        ...Object.fromEntries(
+          Object.entries(CONFORMING).filter(([file]: readonly [string, string]) => file !== 'src/total.ts'),
+        ),
+        'tests/total.spec.ts':
+          "import { expect, it } from 'vitest'\n\nit('adds two amounts', () => {\n  expect(1 + 2).toBe(3)\n})\n",
+      })
+      try {
+        const result: GateResult = typeCoverage(memberAt(root))
+        expect([result.ok, result.isApplicable, result.summary]).toStrictEqual([
+          true,
+          false,
+          'the member holds no hand-written logic to measure',
+        ])
+      } finally {
+        removeProject(root)
+      }
+    },
+    TOOL_TIMEOUT_MS,
+  )
+})
+
 describe('knip', PROCESS_TIME, () => {
   it('counts a supplied Vite transform peer as used by the declared test engine', () => {
     const manifest: Readonly<Record<string, unknown>> = {
