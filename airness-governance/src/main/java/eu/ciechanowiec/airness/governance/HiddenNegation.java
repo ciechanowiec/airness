@@ -22,10 +22,9 @@ record HiddenNegation(IgnorePattern negation, IgnorePattern exclusion, String di
             : "exclude the directory's contents (%s/*) instead of the directory, or remove this line".formatted(
                 this.directory
             );
-        return "%s: %s - %s excludes the directory %s, and git never looks inside an excluded directory; %s"
-            .formatted(
-                this.negation.file() + ':' + this.negation.line(), this.negation.text(), this.exclusion.location(),
-                this.directory, repair
-            );
+        return "%s: %s - %s excludes the directory %s, and git never looks inside an excluded directory; %s".formatted(
+            this.negation.file() + ':' + this.negation.line(), this.negation.text(), this.exclusion.location(),
+            this.directory, repair
+        );
     }
 }

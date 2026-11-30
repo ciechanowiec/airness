@@ -110,8 +110,7 @@ final class CommitMessageRules {
         boolean withinRange = length >= MIN_SUBJECT && length <= MAX_SUBJECT;
         return withinRange ? Optional.empty()
             : Optional.of(
-                "Subject length %d is outside %d..%d: %s"
-                    .formatted(length, MIN_SUBJECT, MAX_SUBJECT, header)
+                "Subject length %d is outside %d..%d: %s".formatted(length, MIN_SUBJECT, MAX_SUBJECT, header)
             );
     }
 

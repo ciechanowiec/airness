@@ -48,6 +48,60 @@ class LoneChainReceiverCheckTest {
     }
 
     @Test
+    void rejectsAStringLiteralAloneAboveACallThatFitsBesideIt(@TempDir Path directory) {
+        String source = """
+            class Sample {
+                String build(Object command, Object answer) {
+                    use(
+                        "The %s command refused the PDF, saying: %s"
+                            .formatted(command, answer)
+                    );
+                    use(other,
+                        "quoted \\"%s\\""
+                            .formatted(command));
+                    return "%s: %s"
+                        .formatted(command, answer);
+                }
+            }
+            """;
+        assertEquals(3, findings(directory, source));
+    }
+
+    @Test
+    void acceptsAStringLiteralWhoseFirstCallDoesNotFitBesideIt(@TempDir Path directory) {
+        String source = """
+            class Sample {
+                String build(Object command, Object answer) {
+                    return "The %s command refused the document it was handed, saying only this: %s"
+                        .formatted(command.toString().strip(), answer.toString().strip());
+                }
+            }
+            """;
+        assertEquals(0, findings(directory, source));
+    }
+
+    @Test
+    void acceptsATextBlockAndAConcatenationEndingThePrecedingLine(@TempDir Path directory) {
+        String source = """
+            class Sample {
+                String block(Object command) {
+                    return \"""
+                        %s refused
+                        \"""
+                        .formatted(command);
+                }
+
+                String joined(Object command) {
+                    return "The command "
+                        + "%s refused"
+                        .formatted(command);
+                }
+            }
+            """;
+        assertEquals(0, findings(directory, source));
+    }
+
+    @Test
     void acceptsTheFirstCallOnTheLineOfItsReceiver(@TempDir Path directory) {
         assertEquals(0, findings(directory, LONE.replace(GAP, "builder.first")));
     }

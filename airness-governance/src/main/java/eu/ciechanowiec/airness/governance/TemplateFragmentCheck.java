@@ -102,10 +102,9 @@ public final class TemplateFragmentCheck {
             int arguments = FragmentSignature.arguments(declaration);
             if (arguments > CAP) {
                 this.offences.add(
-                    "%s:%d:%d: %s takes %d arguments, and the cap is %d"
-                        .formatted(
-                            this.named, line, column, FragmentSignature.name(declaration), arguments, CAP
-                        )
+                    "%s:%d:%d: %s takes %d arguments, and the cap is %d".formatted(
+                        this.named, line, column, FragmentSignature.name(declaration), arguments, CAP
+                    )
                 );
             }
         }

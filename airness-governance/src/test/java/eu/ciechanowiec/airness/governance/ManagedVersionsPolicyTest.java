@@ -119,8 +119,7 @@ class ManagedVersionsPolicyTest {
             Element properties = Xml.firstChild(parse(repository().resolve("pom.xml")), "properties").orElseThrow();
             assertTrue(Xml.text(properties, property).filter(value -> !value.isBlank()).isPresent(), property);
             Element child = Xml.parse(
-                "<project><properties><%s>1</%s></properties></project>"
-                    .formatted(property, property)
+                "<project><properties><%s>1</%s></properties></project>".formatted(property, property)
             ).getDocumentElement();
             assertEquals(
                 List.of("Remove child property " + property + "; it can bypass the Airness verdict"),

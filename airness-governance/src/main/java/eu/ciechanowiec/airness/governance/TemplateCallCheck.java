@@ -157,8 +157,7 @@ public final class TemplateCallCheck {
                 document -> this.declared(call, document, placement),
                 () -> this.add(
                     Rule.UNRESOLVED, placement,
-                    "names the template %s, and no markup resource of this module answers it"
-                        .formatted(call.template())
+                    "names the template %s, and no markup resource of this module answers it".formatted(call.template())
                 )
             );
         }
