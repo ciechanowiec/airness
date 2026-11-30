@@ -319,8 +319,9 @@
                 stops with Maven. Before the frozen install, a lockfile whose recorded integrity the installed
                 package no longer matches is refreshed and the build stops, so the next build runs on the
                 refreshed lock. The refresh is bound to validate, which always precedes the frozen install at
-                initialize, whatever order the plugins take. A released harness package installs from the
-                public registry instead.
+                initialize, whatever order the plugins take. node-install puts the pinned pnpm in place only at
+                initialize, so the refresh runs it first when that pnpm is missing, as on the first build after
+                an upgrade raises the pin. A released harness package installs from the public registry instead.
             -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
@@ -390,11 +391,12 @@
                             <executable>sh</executable>
                             <arguments>
                                 <argument>-c</argument>
-                                <argument>version="$(unzip -p "$0" eu/ciechanowiec/airness/node/toolchain.properties | sed -n 's/^pnpm[.]version=//p')"; case "$(uname -s)" in Darwin) system=darwin ;; *) system=linux ;; esac; case "$(uname -m)" in arm64 | aarch64) architecture=arm64 ;; *) architecture=x64 ;; esac; exec python3 "$1" --refresh-with "$2/pnpm-$version-$system-$architecture/pnpm" --lockfile "$3" --fresh "$4"</argument>
+                                <argument>version="$(unzip -p "$0" eu/ciechanowiec/airness/node/toolchain.properties | sed -n 's/^pnpm[.]version=//p')"; case "$(uname -s)" in Darwin) system=darwin ;; *) system=linux ;; esac; case "$(uname -m)" in arm64 | aarch64) architecture=arm64 ;; *) architecture=x64 ;; esac; pnpm="$2/.airness/toolchain/pnpm-$version-$system-$architecture/pnpm"; [ -x "$pnpm" ] || "$4/bin/mvn" --batch-mode --no-transfer-progress "-Dmaven.repo.local=$2" eu.ciechanowiec:airness-maven-plugin:${project.parent.version}:node-install || exit; exec python3 "$1" --refresh-with "$pnpm" --lockfile "$3" --fresh "$5"</argument>
                                 <argument>${settings.localRepository}/eu/ciechanowiec/airness-maven-plugin/${project.parent.version}/airness-maven-plugin-${project.parent.version}.jar</argument>
                                 <argument>${project.basedir}/.airness/npm-registry.py</argument>
-                                <argument>${settings.localRepository}/.airness/toolchain</argument>
+                                <argument>${settings.localRepository}</argument>
                                 <argument>${project.basedir}/pnpm-lock.yaml</argument>
+                                <argument>${maven.home}</argument>
                                 <argument>${settings.localRepository}/eu/ciechanowiec/airness-node/${project.parent.version}/airness-node-${project.parent.version}.tgz</argument>
                             </arguments>
                         </configuration>

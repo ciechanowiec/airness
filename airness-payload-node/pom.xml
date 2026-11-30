@@ -117,7 +117,7 @@
                         </configuration>
                     </execution>
                     <!--
-                        Bound at initialize, where this plugin runs before node-dependencies, with the pnpm the
+                        Bound at validate, before node-dependencies at initialize, with the pnpm the
                         reactor's airness-maven-plugin pins, which airness-node has installed into the toolchain
                         cache of the local repository before this module builds.
                     -->
