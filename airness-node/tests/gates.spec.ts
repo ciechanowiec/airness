@@ -124,12 +124,36 @@ describe('the gate registry', PROCESS_TIME, () => {
       'install-scripts',
       'release-age',
       'npm-inventory',
+      'browser-image',
       'npm-sbom',
       'build',
       'bundle',
       'e2e',
       'image',
     ])
+  })
+})
+
+describe('browser-image', PROCESS_TIME, () => {
+  it('does not apply to a member that is not a browser application', async () => {
+    const result: GateResult = await registered('browser-image', memberAt(conforming))
+    expect(result.isApplicable).toBe(false)
+  })
+
+  it('refuses a browser application whose Playwright the pinned image carries no browsers for', async () => {
+    const planted: Readonly<Record<string, string>> = Object.fromEntries(
+      ['@playwright/test', 'playwright', 'playwright-core'].map((name: string) => [
+        `node_modules/${name}/package.json`,
+        JSON.stringify({ name, version: '0.0.1' }),
+      ]),
+    )
+    const root: string = temporaryProject(planted)
+    try {
+      const result: GateResult = await registered('browser-image', memberAt(root, { airness: { serve: 'serve' } }))
+      expect(result.summary).toBe('the harness browser image pin does not match the installed Playwright')
+    } finally {
+      removeProject(root)
+    }
   })
 })
 

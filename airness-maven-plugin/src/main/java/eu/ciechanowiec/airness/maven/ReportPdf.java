@@ -48,10 +48,7 @@ final class ReportPdf {
             verifyPagination(pages, ReportPdfContents.read(printed));
             return printed;
         } catch (PlaywrightException exception) {
-            throw new IllegalStateException(
-                "Could not print the compliance PDF; install its pinned browser with "
-                    + "mvn airness:report-browser-install and the Chromium system libraries", exception
-            );
+            throw new IllegalStateException("Could not print the compliance PDF; " + ReportBrowser.REPAIR, exception);
         }
     }
 

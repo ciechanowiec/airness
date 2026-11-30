@@ -58,7 +58,8 @@ class ParentPlacementTest {
                     "node-dependencies", "node-gate", "node-install", "node-projects", "npm-dependencies",
                     "plugin-inputs", "project-settings",
                     "publication-content", "publication-metadata", "repository-policy", "require-full-history",
-                    "require-online", "required-profiles", "runner-images", "scan-secrets", "shellcheck", "skills",
+                    "require-online", "require-report-browser", "required-profiles", "runner-images", "scan-secrets",
+                    "shellcheck", "skills",
                     "tree-snapshot", "tree-verify", "typography",
                     /*
                      * Java checks bound here only for their position: a child parent's verify executions run
@@ -132,7 +133,8 @@ class ParentPlacementTest {
                 "node-gate-tailwind-tokens@prepare-package", "node-gate-arch@prepare-package",
                 "node-gate-type-coverage@prepare-package", "node-gate-knip@prepare-package",
                 "node-gate-install-scripts@prepare-package", "node-gate-release-age@prepare-package",
-                "node-gate-tests@prepare-package", "extended:node-gate-npm-sbom@prepare-package",
+                "node-gate-tests@prepare-package", "extended:node-gate-browser-image@process-classes",
+                "extended:node-gate-npm-sbom@prepare-package",
                 "extended:node-gate-build@post-integration-test", "extended:node-gate-bundle@post-integration-test",
                 "extended:node-gate-e2e@post-integration-test", "extended:node-gate-image@post-integration-test"
             ),

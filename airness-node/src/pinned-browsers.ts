@@ -21,7 +21,7 @@ import {
   sweepWorkersAcross,
 } from './browser-run.js'
 import { type RunResult, run } from './exec.js'
-import { failed, type GateResult } from './gate-result.js'
+import { failed, type GateResult, passed } from './gate-result.js'
 import { asText, readKey } from './json-shapes.js'
 import { type ContainerOwner, claimOwnership, isOwnershipFailure, type OwnershipFailure } from './owned-containers.js'
 import { STOP_SIGNALS } from './process-tree.js'
@@ -135,6 +135,34 @@ const readyImage = (context: Context, version: string): GateResult | { readonly 
   return { image }
 }
 
+interface ReadyBrowsers {
+  readonly image: string
+  readonly playwright: ResolvedPlaywright
+}
+
+// The project's own Playwright and the pinned image that carries its browsers, or why either is missing.
+const readyBrowsers = (context: Context): GateResult | ReadyBrowsers => {
+  const playwright: ResolvedPlaywright | undefined = resolvePlaywrightCore(context)
+  if (playwright === undefined) {
+    return failed("playwright-core could not be resolved through the project's @playwright/test", [
+      "install the project dependencies; the pinned browsers run the project's own Playwright",
+    ])
+  }
+  const ready: GateResult | { readonly image: string } = readyImage(context, playwright.version)
+  return 'image' in ready ? { image: ready.image, playwright } : ready
+}
+
+/**
+ * Whether the pinned browsers could start, asked early in the build so that a missing image fails it before the
+ * slower phases run rather than when the end-to-end suite starts.
+ * @param context the member under test.
+ * @returns a pass naming the image, or the failure the end-to-end suite would report.
+ */
+export const pinnedBrowsersReady = (context: Context): GateResult => {
+  const ready: GateResult | ReadyBrowsers = readyBrowsers(context)
+  return 'image' in ready ? passed(`the pinned browser image ${ready.image} is available locally`) : ready
+}
+
 /**
  * Start the pinned browser server for one end-to-end run.
  * @param context the member under test.
@@ -145,17 +173,11 @@ export const startPinnedBrowsers = async (
   context: Context,
   avoid: readonly number[] = [],
 ): Promise<PinnedBrowsers | GateResult> => {
-  const playwright: ResolvedPlaywright | undefined = resolvePlaywrightCore(context)
-  if (playwright === undefined) {
-    return failed("playwright-core could not be resolved through the project's @playwright/test", [
-      "install the project dependencies; the pinned browsers run the project's own Playwright",
-    ])
-  }
-  const ready: GateResult | { readonly image: string } = readyImage(context, playwright.version)
+  const ready: GateResult | ReadyBrowsers = readyBrowsers(context)
   if (!('image' in ready)) {
     return ready
   }
-  const image: string = ready.image
+  const { image, playwright } = ready
   const owner: ContainerOwner | GateResult = ownerAfterRemovingOrphans(context)
   if (!('pid' in owner)) {
     return owner

@@ -123,6 +123,21 @@ class ReportRenderingTest {
     }
 
     @Test
+    void startsTheReportBrowserFromTheOwnedCache() {
+        assertEquals(List.of(), ReportBrowser.problems(ReportBrowser.environment()));
+    }
+
+    @Test
+    void namesTheInstallCommandWhenTheCacheHoldsNoBrowser() {
+        Map<String, String> empty = Map.of(
+            "PLAYWRIGHT_BROWSERS_PATH", this.directory.toString(), "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"
+        );
+        List<String> problems = ReportBrowser.problems(empty);
+        assertEquals(1, problems.size());
+        assertTrue(problems.getFirst().endsWith(ReportBrowser.REPAIR));
+    }
+
+    @Test
     void rejectsPaginationThatMovedAfterFillingTheContents() {
         assertThrows(
             IllegalStateException.class,

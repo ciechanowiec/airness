@@ -1,7 +1,7 @@
 // The gates this package ships. Each one judges one member at a time; `node-gate` runs each in every
 // declared node project through `airness-node gate <id> --result <file>`.
 
-import { hasScriptSources } from './facets.js'
+import { hasScriptSources, isBrowserApp } from './facets.js'
 import { architecture } from './gate-architecture.js'
 import { biome } from './gate-biome.js'
 import { build } from './gate-build.js'
@@ -25,6 +25,7 @@ import { tests } from './gate-tests.js'
 import { typeCoverage } from './gate-type-coverage.js'
 import { types } from './gate-types.js'
 import { wiring } from './gate-wiring.js'
+import { pinnedBrowsersReady } from './pinned-browsers.js'
 import type { Member } from './project.js'
 
 /** One gate: its stable id, what it checks, and the rule it applies to one member. */
@@ -45,6 +46,11 @@ const forScripts =
     hasScriptSources(member)
       ? run(member, context)
       : notApplicable(`${member.path} holds no JavaScript or TypeScript source of its own`)
+
+// The pinned browsers the end-to-end suite runs in, asked for early in Extended verification, since the suite itself
+// starts only after every other phase has run.
+const browserImage = (member: Member): GateResult =>
+  isBrowserApp(member) ? pinnedBrowsersReady(member) : notApplicable(`${member.path} is not a browser application`)
 
 /** Every gate this package ships, in the order the parent binds them. */
 export const GATES: readonly Gate[] = [
@@ -69,6 +75,7 @@ export const GATES: readonly Gate[] = [
   { id: 'install-scripts', title: 'install-script decisions', run: installScripts },
   { id: 'release-age', title: 'release-age floor', run: releaseAge },
   { id: 'npm-inventory', title: 'npm dependency evidence', run: npmInventory },
+  { id: 'browser-image', title: 'pinned browser image', run: browserImage },
   { id: 'npm-sbom', title: 'npm software bill of materials', run: npmSbom },
   { id: 'build', title: 'production build', run: build },
   { id: 'bundle', title: 'client bundle budget', run: bundle },

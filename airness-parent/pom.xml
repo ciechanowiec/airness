@@ -801,6 +801,18 @@
                                 </goals>
                             </execution>
                             <execution>
+                                <!--
+                                    The browser that prints the compliance report, which the closing step of the
+                                    last module needs, started here so that a missing one fails the run before it
+                                    has spent minutes on the rest.
+                                -->
+                                <id>airness-report-browser-preflight</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>require-report-browser</goal>
+                                </goals>
+                            </execution>
+                            <execution>
                                 <id>airness-governance-extended</id>
                                 <phase>package</phase>
                                 <goals>
@@ -820,6 +832,23 @@
                                     <goal>docker</goal>
                                     <goal>actions</goal>
                                 </goals>
+                            </execution>
+                            <!--
+                                The pinned browser image the end-to-end suite runs in, asked for at process-classes,
+                                the first phase in which every node project can run a gate, since the harness's own
+                                package builds itself at compile. The suite starts only after every other phase, so
+                                a missing image would otherwise fail the run minutes later.
+                            -->
+                            <execution>
+                                <id>node-gate-browser-image</id>
+                                <phase>process-classes</phase>
+                                <goals>
+                                    <goal>node-gate</goal>
+                                </goals>
+                                <configuration>
+                                    <gate>browser-image</gate>
+                                    <command>airness-node gate browser-image</command>
+                                </configuration>
                             </execution>
                             <!--
                                 The npm software bill of materials of every declared node project, at prepare-

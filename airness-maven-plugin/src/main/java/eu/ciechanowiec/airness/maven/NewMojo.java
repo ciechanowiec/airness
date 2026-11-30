@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.PackageManifest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
@@ -68,15 +70,29 @@ public final class NewMojo extends AbstractMojo {
             this.run(this.assetsInit(), destination, "assets-init.log");
             this.lock(destination);
             this.commit(request, destination);
+            this.getLog().info(
+                "Made " + request.name() + " in " + destination + ". Run mvn clean verify there for its first verdict."
+            );
+            this.getLog().info(
+                "Extended verification never fetches the browsers it starts, so fetch them there before its first "
+                    + "run: " + browsers(destination)
+            );
         } catch (IOException exception) {
             throw new MojoExecutionException(
                 "Could not make " + destination + " from the " + this.starter() + " starter: "
                     + exception.getMessage(), exception
             );
         }
-        this.getLog().info(
-            "Made " + request.name() + " in " + destination + ". Run mvn clean verify there for its first verdict."
-        );
+    }
+
+    // The image of the installed node harness's pinned browsers and the compliance report browser, as commands.
+    private static String browsers(Path destination) throws IOException {
+        Path manifest = destination.resolve("node_modules/@airness/node/package.json");
+        String image = Files.isRegularFile(manifest)
+            ? new ObjectMapper().readTree(manifest.toFile()).path("airness").path("browserImage").asText("") : "";
+        return Stream.of(image.isEmpty() ? "" : "docker pull " + image, "mvn airness:report-browser-install")
+            .filter(command -> !command.isEmpty())
+            .collect(Collectors.joining(" and "));
     }
 
     private Path destination(StarterRequest request) throws MojoFailureException {
