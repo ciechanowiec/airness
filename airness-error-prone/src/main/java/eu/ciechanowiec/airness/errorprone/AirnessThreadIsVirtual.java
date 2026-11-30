@@ -36,9 +36,10 @@ import java.util.Set;
  * processor. The check admits no suppression.
  */
 @BugPattern(
-    summary = "Run the work on a virtual thread: Executors.newVirtualThreadPerTaskExecutor() or Thread.ofVirtual(),"
-        + " in Spring the AsyncTaskExecutor or TaskScheduler Spring Boot configures, and work bound by the"
-        + " processor on a parallel stream",
+    summary = "Run the work on a virtual thread: in a Spring module on the AsyncTaskExecutor Spring Boot configures,"
+        + " injected with @Qualifier(\"applicationTaskExecutor\"), or on its TaskScheduler, elsewhere on"
+        + " Executors.newVirtualThreadPerTaskExecutor() or Thread.ofVirtual(), and work bound by the processor on a"
+        + " parallel stream",
     severity = BugPattern.SeverityLevel.ERROR,
     suppressionAnnotations = {}
 )

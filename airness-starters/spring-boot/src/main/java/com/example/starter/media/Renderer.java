@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.stream.Stream;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.stereotype.Component;
 
@@ -33,9 +34,13 @@ final class Renderer {
      * @param storage  the object store the renditions are written into
      * @param images   the renderer the renditions are made by
      * @param records  the rows that say which renditions exist
-     * @param executor the application's task executor, on which the renditions are asked for
+     * @param executor the application's task executor, on which the renditions are asked for, named because the
+     *                 scheduler that scheduling adds is a task executor too
      */
-    Renderer(MediaStorage storage, ImageProcessor images, MediaRecords records, AsyncTaskExecutor executor) {
+    Renderer(
+        MediaStorage storage, ImageProcessor images, MediaRecords records,
+        @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor
+    ) {
         this.storage = storage;
         this.images = images;
         this.records = records;

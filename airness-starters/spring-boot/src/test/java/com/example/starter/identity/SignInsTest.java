@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -38,10 +39,14 @@ class SignInsTest {
 
     private final JdbcTemplate database;
 
-    // The executor the container runs work on, so the attempts that race run on threads it manages.
+    // The executor the container runs work on, so the attempts that race run on threads it manages. It is named,
+    // because the scheduler that scheduling adds is a task executor too.
     private final AsyncTaskExecutor crowd;
 
-    SignInsTest(SignIns signIns, Users users, JdbcTemplate database, AsyncTaskExecutor crowd) {
+    SignInsTest(
+        SignIns signIns, Users users, JdbcTemplate database,
+        @Qualifier("applicationTaskExecutor") AsyncTaskExecutor crowd
+    ) {
         this.signIns = signIns;
         this.users = users;
         this.database = database;
