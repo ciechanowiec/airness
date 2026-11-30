@@ -309,6 +309,25 @@ class CheckstyleConfigurationTest {
 
     @Test
     @SneakyThrows
+    void leavesALiteralToTestSourcesAndRefusesItInProductionSources(@TempDir Path directory) {
+        String source = """
+            package example;
+            final class Expected {
+                int total() {
+                    return 50;
+                }
+            }
+            """;
+        Fixture testSource = new Fixture("src/test/java/example/Expected.java", source, "MagicNumber", 4);
+        Fixture mainSource = new Fixture("src/main/java/example/Expected.java", source, "MagicNumber", 4);
+        List<Finding> testFindings = inspect(directory, testSource, false);
+        List<Finding> mainFindings = inspect(directory, mainSource, false);
+        assertTrue(testFindings.stream().noneMatch(finding -> finding.is("MagicNumber")), testFindings::toString);
+        assertTrue(mainFindings.stream().anyMatch(finding -> finding.matches(mainSource)), mainFindings::toString);
+    }
+
+    @Test
+    @SneakyThrows
     void exemptsFromTheFinalClassRuleEveryBeanTheContainerProxies(@TempDir Path directory) {
         List<String> demanded = PROXIED.stream()
             .filter(annotation -> reports(directory, bean(annotation, "", FINAL_DEMANDED), FINAL_DEMANDED))

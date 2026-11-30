@@ -791,6 +791,16 @@
             <property name="ignoreNumbers"
                       value="-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"/>
         </module>
+        <module name="SuppressionXpathSingleFilter">
+            <!--
+                A test states the values it expects, and the literal is the clearest form of that statement.
+                A fixture row named by its identifier or an expected total read beside its assertion says
+                what it is where it stands, and a constant named after it would only repeat the number one
+                screen away. Production code stays under the rule.
+            -->
+            <property name="checks" value="MagicNumber"/>
+            <property name="files" value="[/\\]src[/\\]test[/\\]"/>
+        </module>
         <!--
             MissingNullCaseInSwitch is not used: it asks every pattern switch for a case null, while
             every production package is @NullMarked, where Qodana DataFlowIssue reports that case as
