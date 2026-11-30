@@ -3736,12 +3736,16 @@
                 cached context just as inheritance would, and the inheritance rule above admits only its
                 allowlist, so a shared test superclass is refused by the rule set that would have asked for
                 it.
+
+                The composed annotation itself is an annotation declaration, which carries the properties
+                by design, so a declaration is left out. A second configuration is a second composed
+                annotation, and every test of it shares its context in the same way.
             -->
             <property name="id" value="AirnessSpringTestSharesTheContext"/>
             <property name="query"
-                      value="//ANNOTATION[./IDENT[@text='SpringBootTest'] and .//IDENT[@text='properties']] | //ANNOTATION/IDENT[@text='TestPropertySource']"/>
+                      value="//ANNOTATION[./IDENT[@text='SpringBootTest'] and .//IDENT[@text='properties'] and not(parent::MODIFIERS/parent::ANNOTATION_DEF)] | //ANNOTATION[not(parent::MODIFIERS/parent::ANNOTATION_DEF)]/IDENT[@text='TestPropertySource']"/>
             <message key="matchxpath.match"
-                     value="Inline test properties give this class its own application context rather than the shared one. Declare them once on a composed annotation that each test carries, which names the same context without a shared base class."/>
+                     value="Inline test properties give this class its own application context rather than the shared one. Declare them once on a composed annotation that each test carries, which names the same context without a shared base class. Test a second configuration with a second composed annotation."/>
         </module>
         <module name="SuppressionXpathSingleFilter">
             <property name="id" value="AirnessSpringTestSharesTheContext"/>
