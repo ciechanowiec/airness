@@ -205,7 +205,11 @@ html {
     font-weight: 600;
 }
 
-/* A choice of a few, side by side. The chosen one is lifted onto white. */
+/*
+ * A choice of a few, side by side. The chosen one is lifted onto white inside a ring of the muted ink, which stands
+ * at 6.1:1 against the group around it and 7.4:1 against the white it encloses, where white alone stands at 1.2:1
+ * against the group: the graphic contrast of 3:1 a state needs is carried by the ring.
+ */
 .segmented {
     display: inline-flex;
     flex-wrap: wrap;
@@ -243,7 +247,7 @@ html {
 .segmented > form > [aria-pressed="true"],
 .segmented > label:has(input:checked) {
     background: var(--color-base-100);
-    box-shadow: 0 0 0 1px #d6d3cb;
+    box-shadow: 0 0 0 1px var(--color-muted);
     color: var(--color-ink);
     font-weight: 600;
 }
