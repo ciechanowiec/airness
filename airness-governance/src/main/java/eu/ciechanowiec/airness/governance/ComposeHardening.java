@@ -43,6 +43,10 @@ final class ComposeHardening {
     private static final Pattern REFERENCE = Pattern.compile(
         "^\\$(?:\\{[A-Za-z_]\\w*(?::?\\?[^}]*)?}|[A-Za-z_]\\w*)$"
     );
+    // A switch, outright or as a variable's default, which turns a feature on or off and carries no secret.
+    private static final Pattern SWITCH = Pattern.compile(
+        "^(?:true|false|\\$\\{[A-Za-z_]\\w*:?-(?:true|false)})$", Pattern.CASE_INSENSITIVE
+    );
     private static final String ASSIGNMENT = "=";
 
     /**
@@ -78,7 +82,8 @@ final class ComposeHardening {
 
     /**
      * Every credential a service's environment gives a value the file writes: a literal, or a variable's default.
-     * A credential the file leaves to the environment that starts it, as {@code ${NAME}} does, is not one.
+     * A credential the file leaves to the environment that starts it, as {@code ${NAME}} does, is not one, and
+     * neither is a switch, {@code true} or {@code false} in any case, written outright or as a variable's default.
      *
      * @param yaml the text of the file
      * @return the service and the name of the credential, with the line, in file order
@@ -89,7 +94,8 @@ final class ComposeHardening {
     }
 
     private static boolean valued(Assignment assignment) {
-        return EnvironmentRules.privateCredential(assignment.name()) && !supplied(assignment.value());
+        return EnvironmentRules.privateCredential(assignment.name()) && !supplied(assignment.value())
+            && !SWITCH.matcher(Quotes.stripped(assignment.value())).matches();
     }
 
     private static Located<String> described(Assignment assignment) {

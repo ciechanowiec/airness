@@ -97,6 +97,18 @@ class ComposeHardeningTest {
             environment: {CRON_SECRET: fixed, CRON_PASSWORD: "${CRON_PASSWORD}"}
         """;
 
+    private static final String SWITCHES = """
+        services:
+          app:
+            environment:
+              APP_SIGN_IN_PASSWORD: "true"
+              APP_RESET_TOKEN: False
+              APP_REMEMBER_PASSWORD: ${APP_REMEMBER_PASSWORD:-false}
+              APP_SHARED_SECRET: ${APP_SHARED_SECRET-TRUE}
+              APP_ADMIN_PASSWORD: truest
+              APP_SESSION_SECRET: ${APP_SESSION_SECRET:-yes}
+        """;
+
     private static final String OUTSIDE = """
         x-defaults:
           privileged: true
@@ -163,6 +175,14 @@ class ComposeHardeningTest {
                 "21: cron gives CRON_SECRET a value"
             ),
             described(ComposeHardening.valuedCredentials(ENVIRONMENTS))
+        );
+    }
+
+    @Test
+    void passesASwitchUnderACredentialNameAndRefusesAnythingElse() {
+        assertEquals(
+            List.of("8: app gives APP_ADMIN_PASSWORD a value", "9: app gives APP_SESSION_SECRET a value"),
+            described(ComposeHardening.valuedCredentials(SWITCHES))
         );
     }
 
