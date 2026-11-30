@@ -791,7 +791,13 @@
             <property name="ignoreNumbers"
                       value="-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"/>
         </module>
-        <module name="MissingNullCaseInSwitch"/>
+        <!--
+            MissingNullCaseInSwitch is not used: it asks every pattern switch for a case null, while
+            every production package is @NullMarked, where Qodana DataFlowIssue reports that case as
+            unreachable. Checkstyle reads one file and cannot see the package-info that marks it, so the
+            rule cannot be scoped to unmarked code. NullAway already refuses a switch over a value that
+            may be null, which is the defect the missing case would have hidden.
+        -->
         <module name="MatchXpath">
             <!--
                 Dependency-injection frameworks: inject through the constructor, so a built object is whole.

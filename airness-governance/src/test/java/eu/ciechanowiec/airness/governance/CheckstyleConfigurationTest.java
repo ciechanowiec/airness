@@ -316,6 +316,32 @@ class CheckstyleConfigurationTest {
 
     @Test
     @SneakyThrows
+    void leavesAPatternSwitchWithoutANullCaseToTheNullnessChecker(@TempDir Path directory) {
+        Fixture marked = new Fixture(
+            "Shape.java",
+            """
+                package example;
+                final class Shape {
+                    String describe(Object shape) {
+                        return switch (shape) {
+                            case String text -> text;
+                            default -> "other";
+                        };
+                    }
+                }
+                """,
+            "MissingNullCaseInSwitch",
+            4
+        );
+        List<Finding> findings = inspect(directory, marked, false);
+        assertTrue(
+            findings.stream().noneMatch(finding -> finding.is("MissingNullCaseInSwitch")),
+            () -> "a case null is unreachable in a null-marked package, but reported " + findings
+        );
+    }
+
+    @Test
+    @SneakyThrows
     void appliesOrdinaryTestAndSpringSpecificScopes(@TempDir Path directory) {
         Fixture testSource = new Fixture(
             "src/test/java/example/UndocumentedTest.java",
