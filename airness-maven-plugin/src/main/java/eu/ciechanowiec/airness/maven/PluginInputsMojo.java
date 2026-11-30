@@ -88,6 +88,7 @@ public final class PluginInputsMojo extends AbstractPreflightMojo {
             new MavenReportArtifacts(this.builder, this.session().getProjectBuildingRequest())
         );
         ScannerResources.copy("eclipse-suppressions.xml", directory);
+        ScannerResources.copy("testcontainers-suppressions.xml", directory);
         ScannerResources.copyApplicable(
             directory,
             resolved.stream().map(

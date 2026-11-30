@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Product identifications that Dependency-Check guesses wrongly, rather than advisories it reports. The
+    scanner names a product (CPE) for every jar from its name and group, and a Testcontainers module named
+    after a database server is identified as that server, so every advisory ever published against the
+    server is reported against a test helper that holds no server code and never ships.
+
+    The rule removes the server identification from those modules alone, so an advisory against
+    Testcontainers itself, or against any dependency they bring, is still reported. Naming each advisory
+    instead would leave every project to write a dated entry for each advisory the server collects.
+
+    The rule is a base rule, the kind Dependency-Check's own bundled suppressions are, because the
+    plugin runs with failBuildOnUnusedSuppressionRule: a project that uses none of these modules would
+    otherwise fail on a rule that matches nothing. A base rule is never reported as unused.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <suppress base="true">
+        <notes><![CDATA[
+            Added 2026-11-30. A Testcontainers module named after a database server starts that server in a
+            container during the tests. It contains no server code, so no advisory of the server can apply to
+            it. Dependency-Check identifies the module as the server by its name alone.
+
+            Mitigation: The modules run only in the tests and never ship. The server image a test starts is
+            pulled at its own tag, and Testcontainers itself and its dependencies stay scanned. The entry is
+            removed once Dependency-Check stops identifying these modules as the servers they are named after.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.testcontainers/(?:testcontainers-)?(?:cassandra|clickhouse|cockroachdb|couchbase|db2|influxdb|mariadb|mongodb|mssqlserver|mysql|neo4j|oracle-free|oracle-xe|postgresql)@.*$</packageUrl>
+        <cpe regex="true">cpe:/a:(?:apache:cassandra|clickhouse:clickhouse|cockroachlabs:cockroachdb|couchbase:couchbase_server|ibm:db2|influxdata:influxdb|mariadb:mariadb|mongodb:mongodb|microsoft:sql_server|mysql:mysql|oracle:mysql|neo4j:neo4j|oracle:database_server|postgresql:postgresql)(?::.*)?</cpe>
+    </suppress>
+</suppressions>

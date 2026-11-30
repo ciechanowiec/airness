@@ -724,6 +724,7 @@
                                 <suppressionFile>${project.build.directory}/airness/plugin-inputs/tool-suppressions.xml</suppressionFile>
                                 <suppressionFile>${project.build.directory}/airness/plugin-inputs/self-tool-suppressions.xml</suppressionFile>
                                 <suppressionFile>${project.build.directory}/airness/plugin-inputs/spring-tool-suppressions.xml</suppressionFile>
+                                <suppressionFile>${project.build.directory}/airness/plugin-inputs/testcontainers-suppressions.xml</suppressionFile>
                             </suppressionFiles>
                             <failBuildOnCVSS>${airness.dependency-check.fail-build-on-cvss}</failBuildOnCVSS>
                             <failBuildOnUnusedSuppressionRule>true</failBuildOnUnusedSuppressionRule>
