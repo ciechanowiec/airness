@@ -4,7 +4,6 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.stereotype.Component;
 
 /**
  * What the application knows about somebody trying to sign in, answered to the part of the framework
@@ -14,14 +13,16 @@ import org.springframework.stereotype.Component;
  * It has to: it runs while the caller holds no role, because deciding who they are is what it is for.
  * Every attempt on an account takes one of the attempts the policy on refused sign-ins allows before
  * the password is compared, and an account that has none left, or is disabled, is answered as one.
- * The framework compares the password of every attempt all the same, including one under an address
- * nobody signs in with, so each refusal takes as long as any other. The sign-in page says the same thing
- * about every refusal, so none of them tells whoever is guessing which addresses exist.
+ * The provider {@link WebSecurity} configures compares the password of every attempt all the same, before
+ * it asks whether the account is locked or disabled, and compares one under an address nobody signs in
+ * with against a stand-in hash, so each refusal takes as long as any other. The sign-in page says the same
+ * thing about every refusal, so none of them tells whoever is guessing which addresses exist. Only that
+ * provider reads accounts through this class, so the container holds no other reader of them for the
+ * framework to configure a sign-in of its own with.
  *
  * <p>The {@link User} imported below is the framework's own, and not the persistent type of the same
  * name, which is never named in this file.
  */
-@Component
 public final class Credentials implements UserDetailsService {
 
     private static final String UNKNOWN = "No account signs in under that address";

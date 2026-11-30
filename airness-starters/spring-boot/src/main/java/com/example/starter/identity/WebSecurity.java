@@ -6,6 +6,9 @@ import lombok.SneakyThrows;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -129,6 +132,30 @@ public final class WebSecurity {
     @Bean
     HttpSessionEventPublisher sessionEvents() {
         return new HttpSessionEventPublisher();
+    }
+
+    /**
+     * Answers what proves the password typed into the sign-in form. It compares the password before it asks
+     * whether the account is locked or disabled, where the framework would ask first and answer such an
+     * account sooner than a wrong password, so no refusal takes less time than another. An address nobody
+     * signs in under is compared against a stand-in hash for the same reason.
+     *
+     * @param repository the accounts as the database holds them
+     * @param signIns    every attempt to prove a password, as the policy counts it
+     * @param encoder    what compares the typed password with the stored hash
+     * @return the one way a password typed into the sign-in form is proved
+     */
+    @Bean
+    AuthenticationProvider signIn(UserRepository repository, SignIns signIns, PasswordEncoder encoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(new Credentials(repository, signIns));
+        provider.setPasswordEncoder(encoder);
+        provider.setPreAuthenticationChecks(
+            _ -> {
+                // Nothing is asked of the account before its password is compared.
+            }
+        );
+        provider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
+        return provider;
     }
 
     /**

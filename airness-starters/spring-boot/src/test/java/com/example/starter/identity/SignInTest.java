@@ -1,6 +1,7 @@
 package com.example.starter.identity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.starter.Caller;
@@ -8,11 +9,17 @@ import com.example.starter.DatabaseTest;
 import java.net.http.HttpResponse;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @DatabaseTest
 class SignInTest {
@@ -29,11 +36,20 @@ class SignInTest {
 
     private final JdbcTemplate database;
 
-    SignInTest(Users users, SignIns signIns, UserRepository repository, JdbcTemplate database) {
+    private final WebSecurity security;
+
+    private final PasswordEncoder encoder;
+
+    SignInTest(
+        Users users, SignIns signIns, UserRepository repository, JdbcTemplate database, WebSecurity security,
+        PasswordEncoder encoder
+    ) {
         this.users = users;
         this.signIns = signIns;
         this.repository = repository;
         this.database = database;
+        this.security = security;
+        this.encoder = encoder;
     }
 
     private String reference(String email) {
@@ -68,6 +84,28 @@ class SignInTest {
     @Test
     void refusesAnAddressNobodySignsInUnderTheSameWay(@LocalServerPort int port) {
         assertTrue(landing(new Caller(port).signIn(Accounts.fresh("nobody"), Accounts.SECRET)).endsWith(REFUSED));
+    }
+
+    @Test
+    void comparesThePasswordOfALockedAccountAndRefusesItAsAWrongOne() {
+        String email = Accounts.admitted(this.users, "compared", Role.USER);
+        IntStream.range(0, Lockout.LIMIT).forEach(_ -> this.signIns.reserved(email));
+        Comparisons comparisons = new Comparisons(this.encoder);
+        AuthenticationProvider provider = this.security.signIn(this.repository, this.signIns, comparisons);
+        UsernamePasswordAuthenticationToken attempt = UsernamePasswordAuthenticationToken.unauthenticated(email, WRONG);
+        assertThrows(BadCredentialsException.class, () -> provider.authenticate(attempt));
+        assertEquals(1, comparisons.made());
+    }
+
+    @Test
+    void comparesThePasswordTypedUnderAnAddressNobodySignsInUnder() {
+        Comparisons comparisons = new Comparisons(this.encoder);
+        AuthenticationProvider provider = this.security.signIn(this.repository, this.signIns, comparisons);
+        UsernamePasswordAuthenticationToken attempt = UsernamePasswordAuthenticationToken.unauthenticated(
+            Accounts.fresh("unknown"), Accounts.SECRET
+        );
+        assertThrows(BadCredentialsException.class, () -> provider.authenticate(attempt));
+        assertEquals(1, comparisons.made());
     }
 
     @Test
@@ -133,5 +171,33 @@ class SignInTest {
         String email = Accounts.admitted(this.users, "refused", Role.USER);
         new Caller(port).signIn(email, WRONG);
         assertEquals(1, this.recorded(email, "SIGN_IN", "REFUSED"));
+    }
+
+    // The application's encoder, counting the comparisons it makes, because a comparison is what a refusal costs.
+    private static final class Comparisons implements PasswordEncoder {
+
+        private final PasswordEncoder encoder;
+
+        private final AtomicInteger count;
+
+        Comparisons(PasswordEncoder encoder) {
+            this.encoder = encoder;
+            this.count = new AtomicInteger();
+        }
+
+        int made() {
+            return this.count.get();
+        }
+
+        @Override
+        public @Nullable String encode(@Nullable CharSequence password) {
+            return this.encoder.encode(password);
+        }
+
+        @Override
+        public boolean matches(@Nullable CharSequence password, @Nullable String hash) {
+            this.count.incrementAndGet();
+            return this.encoder.matches(password, hash);
+        }
     }
 }
