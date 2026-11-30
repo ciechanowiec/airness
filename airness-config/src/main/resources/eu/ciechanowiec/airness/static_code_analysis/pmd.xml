@@ -165,6 +165,19 @@
     <rule ref="category/java/design.xml/ExcessivePublicCount">
         <properties>
             <property name="minimum" value="20"/>
+            <!--
+                The rule counts every public declaration of a type, and an enum constant is one, so a
+                vocabulary of twenty values was refused as a type with twenty members although it names one
+                concept. PMD offers no property for it, so the exemption is written as the shape it applies
+                to: an enum is passed over while its public methods, fields and nested types, counted the way
+                the rule counts them with the constants left out, stay under the same minimum of 20. An enum
+                carrying that much public behaviour beside its constants is still reported.
+            -->
+            <property name="violationSuppressXPath"
+                      value="./self::EnumDeclaration[count(EnumBody/*[not(self::EnumConstant)]
+                                [pmd-java:modifiers() = 'public']
+                                [not(self::FieldDeclaration[pmd-java:modifiers() = 'static']
+                                    [pmd-java:modifiers() = 'final'])]) &lt; 20]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/NcssCount">

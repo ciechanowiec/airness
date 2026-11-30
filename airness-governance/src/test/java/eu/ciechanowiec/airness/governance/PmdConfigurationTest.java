@@ -8,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.SneakyThrows;
 import net.sourceforge.pmd.PMDConfiguration;
 import net.sourceforge.pmd.PmdAnalysis;
@@ -328,6 +330,66 @@ class PmdConfigurationTest {
             ),
             () -> "assertion methods from one class must stay available, but reported " + describe(report)
         );
+    }
+
+    @Test
+    void countsThePublicMembersOfATypeWithoutItsEnumConstants(@TempDir Path directory) {
+        String constants = IntStream.rangeClosed(1, 25)
+            .mapToObj("VALUE_%d"::formatted)
+            .collect(Collectors.joining(", ", "", ";"));
+        String methods = IntStream.rangeClosed(1, 20)
+            .mapToObj("    public int first%d() { return 1; }"::formatted)
+            .collect(Collectors.joining(System.lineSeparator()));
+        Fixture vocabulary = new Fixture(
+            "Vocabulary.java",
+            """
+                package example;
+                public enum Vocabulary {
+                    %s
+                    static { }
+                }
+                """.formatted(constants),
+            "ExcessivePublicCount",
+            2
+        );
+        Fixture behaviour = new Fixture(
+            "Behaviour.java",
+            """
+                package example;
+                public enum Behaviour {
+                    %s
+                %s
+                }
+                """.formatted(constants, methods),
+            "ExcessivePublicCount",
+            2
+        );
+        Fixture wide = new Fixture(
+            "Wide.java",
+            """
+                package example;
+                public final class Wide {
+                %s
+                }
+                """.formatted(methods),
+            "ExcessivePublicCount",
+            2
+        );
+        Report vocabularyReport = inspect(directory, vocabulary);
+        assertTrue(
+            vocabularyReport.getProcessingErrors().isEmpty(), () -> "PMD: " + vocabularyReport.getProcessingErrors()
+        );
+        assertTrue(
+            vocabularyReport.getViolations().stream().noneMatch(vocabulary::matches),
+            () -> "an enum of many constants names one concept, but reported " + describe(vocabularyReport)
+        );
+        for (Fixture refused : List.of(behaviour, wide)) {
+            Report report = inspect(directory, refused);
+            assertTrue(
+                report.getViolations().stream().anyMatch(refused::matches),
+                () -> "%s has twenty public methods, but reported %s".formatted(refused.file(), describe(report))
+            );
+        }
     }
 
     @Test
