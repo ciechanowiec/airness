@@ -64,6 +64,14 @@ describe('the application lint scopes', () => {
     },
   )
 
+  it.each(['src/page.ts', 'src/component.tsx'])(
+    'leaves data attributes in %s to the type checker rather than a dotted dataset fix',
+    async (file: string) => {
+      const rules: Record<string, unknown> = await rulesAt(file)
+      expect(rules['unicorn/dom-node-dataset']).toEqual(expect.arrayContaining([0]))
+    },
+  )
+
   it('keeps user-facing component assertions and configuration composition in their proper scopes', async () => {
     const component: Record<string, unknown> = await rulesAt('tests/component/form.component.spec.tsx')
     expect(component['testing-library/no-container']).toEqual([2])

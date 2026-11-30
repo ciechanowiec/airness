@@ -560,6 +560,12 @@ export const guidelineRules: RuleTable = {
   // carries both spellings, and Biome's own rules still hold the markup.
   'unicorn/prefer-dom-node-append': 'off',
   'unicorn/prefer-dom-node-remove': 'off',
+  // `dom-node-dataset` rewrites `element.setAttribute('data-pick', value)` to `element.dataset.pick = value`
+  // and suggests the same dotted read for `getAttribute`. `DOMStringMap` is an index signature, and the shipped
+  // `noPropertyAccessFromIndexSignature` refuses a dotted read of one, so `airness-node format` wrote code the
+  // `types` gate then rejected. No option makes the fixer write `dataset['pick']`, the one form both accept,
+  // so the attribute methods and the bracketed `dataset` read both stay legal.
+  'unicorn/dom-node-dataset': 'off',
   // Two more fixers that write what another gate then rejects, so `airness-node format` left a project
   // failing on code it had just produced.
   //
