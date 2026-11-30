@@ -23,6 +23,8 @@ class EarlyInventoryTest {
     private static final String PMD_RULES
         = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/pmd.xml";
     private static final String PROFILE = "airness-assets/src/main/resources/qodana/profile.xml";
+    private static final String CHECKSTYLE
+        = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/checkstyle.xml";
 
     @Test
     @SneakyThrows
@@ -97,10 +99,24 @@ class EarlyInventoryTest {
 
     @Test
     @SneakyThrows
+    void keepsTheMethodNameCapOfTheEarlyCounterpart() {
+        Document profile = Xml.parse(Files.readString(SelfModules.repository().resolve(PROFILE)));
+        Element inspection = ProjectFiles.descendants(profile, "inspection_tool")
+            .filter(candidate -> "NewMethodNamingConvention".equals(candidate.getAttribute("class")))
+            .findFirst().orElseThrow();
+        List<String> caps = Xml.children(inspection, "extension").stream()
+            .flatMap(extension -> Xml.children(extension, "option").stream())
+            .filter(candidate -> "m_maxLength".equals(candidate.getAttribute("name")))
+            .map(candidate -> candidate.getAttribute("value")).toList();
+        String checkstyle = Files.readString(SelfModules.repository().resolve(CHECKSTYLE));
+        assertEquals(List.of("40", "40"), caps, "the instance and the static method conventions share one cap");
+        assertTrue(checkstyle.contains("/IDENT[string-length(@text) &gt; 40]"), "the early counterpart reads it");
+    }
+
+    @Test
+    @SneakyThrows
     void keepsTheQuestionableNamesListIdentical() {
-        Path configuration = SelfModules.repository().resolve(
-            "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/checkstyle.xml"
-        );
+        Path configuration = SelfModules.repository().resolve(CHECKSTYLE);
         Document profile = Xml.parse(Files.readString(SelfModules.repository().resolve(PROFILE)));
         String names = option(profile, "QuestionableName", "nameString");
         String checkstyle = Files.readString(configuration);

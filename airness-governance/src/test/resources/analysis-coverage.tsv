@@ -646,7 +646,7 @@ Qodana	NestedTryStatement	existing	NestedTryDepth	Related source forms already f
 Qodana	NestingDepth	retained	-	The original metric has its own counting and exclusion model; existing caps are recorded separately, without assuming equal thresholds imply equal findings.
 Qodana	NewClassNamingConvention	retained	-	The remaining declaration cases depend on resolved hierarchy, annotations, generated members or the original configured naming policy.
 Qodana	NewExceptionWithoutArguments	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
-Qodana	NewMethodNamingConvention	retained	-	The remaining declaration cases depend on resolved hierarchy, annotations, generated members or the original configured naming policy.
+Qodana	NewMethodNamingConvention	partial	NewMethodNamingConvention	Written method names longer than 40 characters, instance, static and interface methods alike, with no exemption for a repository query. Executable JUnit test methods and @Override methods are passed over as the original passes over test methods and overrides. The pattern and the minimum stay with MethodName and PMD.ShortMethodName.
 Qodana	NewObjectEquality	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 Qodana	NewStringBufferWithCharArgument	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 Qodana	NoExplicitFinalizeCalls	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.

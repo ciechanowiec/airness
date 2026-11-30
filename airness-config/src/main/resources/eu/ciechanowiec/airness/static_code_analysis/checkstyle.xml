@@ -170,6 +170,22 @@
             <message key="matchxpath.match" value="This declaration uses a placeholder name from the Qodana profile. Name the concept it represents."/>
         </module>
         <module name="MatchXpath">
+            <!--
+                The method name cap of the Qodana naming convention, 40 characters for an instance and a
+                static method alike, met here in Default verification rather than minutes into Extended.
+                The original passes over an executable test method, which a test naming convention of its
+                own judges, and over a method overriding another, whose name was chosen where it was
+                declared, so both are passed over here by the annotations that mark them. A repository
+                method is an ordinary method: a derived query long enough to reach the cap is the name the
+                cap exists to stop.
+            -->
+            <property name="id" value="NewMethodNamingConvention"/>
+            <property name="query"
+                      value="//METHOD_DEF[not(./MODIFIERS/ANNOTATION/IDENT[@text=('Override','Test','ParameterizedTest','RepeatedTest','TestFactory','TestTemplate')] or ./MODIFIERS/ANNOTATION/DOT/IDENT[@text=('Override','Test','ParameterizedTest','RepeatedTest','TestFactory','TestTemplate')])]/IDENT[string-length(@text) &gt; 40]"/>
+            <message key="matchxpath.match"
+                     value="This method name is longer than the 40 characters the Qodana naming convention allows. Name what the method does and leave the detail to its parameters."/>
+        </module>
+        <module name="MatchXpath">
             <property name="id" value="PMD.SuppressionNeedsJustification"/>
             <property name="query" value="//ANNOTATION[(IDENT|DOT/IDENT)[last()][@text='SuppressWarnings']][not(../ANNOTATION[(IDENT|DOT/IDENT)[last()][@text='Justification']])]"/>
             <message key="matchxpath.match" value="A suppression must carry a Justification explaining why the rule does not apply."/>
