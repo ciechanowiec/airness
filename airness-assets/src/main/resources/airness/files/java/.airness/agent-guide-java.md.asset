@@ -15,7 +15,7 @@ Airness governs all of the following domains in a Java module:
   - **Thymeleaf message keys in Spring Boot applications:** literal `#{key}` references in production HTML `th:*` and `data-th-*` processing attributes must resolve through the message source used by the application's template engine during its existing startup tests. Bare or quoted keys may contain ASCII letters, digits, dots, underscores and hyphens, with optional arguments. The lookup checks the base messages with `Locale.ROOT`; message parity continues to own translation completeness. Computed keys, quoted examples, fragment declarations, inline text and JavaScript, and application-code lookups are outside this check. Assessment covers a single standard Spring template engine with a standard classpath HTML resolver and a parentless `ResourceBundleMessageSource` whose base bundles are available, including dependency bundles, or an empty parentless `DelegatingMessageSource`. Custom engines, resolvers, message sources and external templates are explicitly reported as unassessed. Current-build evidence binds the production application and reference inventory to the startup test run; missing or stale evidence and missing keys fail verification, and a passing context cannot erase another supported context's failure. Evidence records keys and source locations, never translated values.
 - **Web interface:** a Java module is a web interface when it resolves `spring-webmvc` and declares a `@Controller`, view controllers or a static HTML page under `static`, `public`, `resources` or `META-INF/resources`; a library or a JSON-only service is not, and no setting relabels a detected interface. At `validate`, a web interface must declare a node project whose `airness.serve` script launches `$AIRNESS_APPLICATION_ARTIFACT`, for example `"$JAVA_HOME/bin/java" -jar "$AIRNESS_APPLICATION_ARTIFACT" --server.port=$PORT`, and start what the application needs through `airness.testWrapper`, never against a developer's data. In Extended, `e2e` exports the artifact this invocation packaged, the Maven JVM's `JAVA_HOME` and a route inventory: the HTML routes of the annotated Spring MVC handlers and the view controllers the application's startup tests recorded in this build, and its static pages. A missing artifact, missing or stale evidence, an empty inventory, or a web interface whose every `e2e` result is not applicable is unassessed, and unassessed fails. The generic guide's Browser Verification states how each inventory route is discovered and covered. A Java web interface is always swept completely, because no Java change maps to its pages.
 - **Artifacts:** the finished JAR contains no unsafe or duplicate paths, development or source files, test-only output, machine-local repository paths, or recognizable secret material, and its manifest declares the versioned classes the archive ships and the restricted native access the classes of the module reach for. Production and test output are recognized both at the archive root and under Spring Boot's `BOOT-INF/classes/`; diagnostics retain the packaged path. An executable JAR declaring `Enable-Native-Access` must give it exactly `ALL-UNNAMED`, even when no restricted call is detected, because the launcher refuses every other value before application startup.
-- **Tests and evidence:** test execution, test integrity and determinism, a default timeout on every test, a shuffled execution order under a declared seed, an assertion in every test, assertions that literals alone cannot settle, production-to-test boundaries, per-class line and branch coverage, current-build coverage evidence, and current-build evidence that a framework-assembled production application reached ready. Consumer lifecycle verification, including incremental `mvn verify`, starts each module's JaCoCo execution data and Spring context evidence afresh at `initialize`, once per Maven session. Surefire, Failsafe and lifecycle forks in that session then append to the same evidence. Old startup records, security findings and covered probes cannot carry over from a previous invocation. Include `initialize` before standalone test goals when preparing their evidence; standalone goals give no verification verdict. Failsafe is an optional managed plugin: declare it without a version in the module that uses it. It supplies `integration-test` and `verify` executions for the standard `IT*`, `*IT` and `*ITCase` names, shares Surefire's timeout and ordering, and fails when the opted-in module has no integration tests. Run through `verify`: coverage combines both test phases, Spring runtime evidence reads both, and the final tree check includes integration-test writes. A test reaches no network beyond the machine it runs on. The parent supplies `airness-network-guard` at test scope, a host name resolver the runtime loads in place of its own: it answers `localhost` and the names below it, the machine's own name and the Docker host, and refuses every other name with an `UnknownHostException` that names this rule. Run a remote service's protocol on the machine instead, for example in a container the test starts. The guard cannot see an address literal, so never dial a remote address directly either.
+- **Tests and evidence:** test execution, test integrity and determinism, a default timeout on every test, a shuffled execution order under a declared seed, an assertion in every test, assertions that literals alone cannot settle, production-to-test boundaries, per-class line and branch coverage, current-build coverage evidence, and current-build evidence that a framework-assembled production application reached ready. Consumer lifecycle verification, including incremental `mvn verify`, starts each module's JaCoCo execution data and Spring context evidence afresh at `initialize`, once per Maven session. Surefire, Failsafe and lifecycle forks in that session then append to the same evidence. Old startup records, security findings and covered probes cannot carry over from a previous invocation. Include `initialize` before standalone test goals when preparing their evidence; standalone goals give no verification verdict. Failsafe is an optional managed plugin: declare it without a version in the module that uses it. It supplies `integration-test` and `verify` executions for the standard `IT*`, `*IT` and `*ITCase` names, shares Surefire's timeout and ordering, and fails when the opted-in module has no integration tests. Run through `verify`: coverage combines both test phases, Spring runtime evidence reads both, and the final tree check includes integration-test writes. A test reaches no network beyond the machine it runs on. The parent supplies `airness-network-guard` at test scope, a host name resolver the runtime loads in place of its own: it answers `localhost` and the names below it, the machine's own name and the Docker host, and refuses every other name with an `UnknownHostException` that names this rule. Run a remote service's protocol on the machine instead, for example in a container the test starts, or, for an HTTP or SOAP integration with no container to run, in the stub server Java Exceptions and Repairs shows. The guard cannot see an address literal, so never dial a remote address directly either.
 - **Execution model:** work runs on virtual threads, and a library's asynchronous or reactive result is waited on where it is received. Six compiler checks hold this and admit no suppression, so a `@SuppressWarnings` with a `@Justification` beside it changes nothing:
   - `AirnessThreadIsVirtual` reports the `Executors` factories that build a platform pool or a platform thread factory, a new `Thread` of any class, `Thread.ofPlatform()`, and a new `ThreadPoolExecutor`, `ScheduledThreadPoolExecutor`, `ForkJoinPool`, `Timer`, `ThreadPoolTaskExecutor` or `ThreadPoolTaskScheduler`, as a call, a construction or a method reference. In a Spring module, where `AirnessSpringNoUnmanagedThreads` refuses every thread the container did not create, use the `AsyncTaskExecutor` Spring Boot configures, injected with `@Qualifier("applicationTaskExecutor")` because the scheduler `@EnableScheduling` adds is an `AsyncTaskExecutor` too, or the `TaskScheduler` it configures, and hand that executor to a library that asks for an `Executor`, such as the JDK `HttpClient`. Elsewhere use `Executors.newVirtualThreadPerTaskExecutor()` or `Thread.ofVirtual()`. Everywhere use a `Semaphore` to bound concurrency and a parallel stream for work bound by the processor. Only `new Thread(group, task, name, stackSize)` with a positive constant stack size passes, because a chosen stack size is what a virtual thread cannot have.
   - `AirnessContextIsAScopedValue` reports a new `ThreadLocal` of any class, `ThreadLocal.withInitial` and a class extending `ThreadLocal`, because a value held per virtual thread is held per task. Carry the context in a `ScopedValue`, a request-scoped bean or a parameter.
@@ -83,6 +83,52 @@ Airness governs all of the following domains in a Java module:
   public void send() {
       if (this.claims.claim("digest", LocalDate.now(this.clock).toString())) {
           this.digest.send();
+      }
+  }
+  ```
+- Test an outbound HTTP or SOAP integration, which has no container to run, against a stub server on the machine: a JDK `HttpServer` bound to the loopback address when its class loads, so that `@DynamicPropertySource` hands its address to the shared context beside the containers, and started by a bean of that context on the `AsyncTaskExecutor` Spring Boot configures, since `AirnessSpringNoUnmanagedThreads` refuses a pool of the test's own. Name the class twice in the annotation the tests share, in `@ImportTestcontainers` beside the containers for its address and in `@Import` for its bean, so every test reaches the one stub as it reaches the one context. The production client keeps its own connect and read timeouts, which the stub never replaces.
+
+  ```java
+  @TestConfiguration(proxyBeanMethods = false)
+  public final class Stubs {
+
+      // Bound when the class loads, so its address is known before the context starts.
+      private static final HttpServer FORECASTS = bound();
+
+      @DynamicPropertySource
+      static void addresses(DynamicPropertyRegistry registry) {
+          registry.add(
+              "app.forecasts.url", () -> "http://%s:%d".formatted(
+                  FORECASTS.getAddress().getHostString(), FORECASTS.getAddress().getPort()
+              )
+          );
+      }
+
+      // Served by the executor Spring Boot configures, and stopped with the context.
+      @Bean
+      Closeable forecasts(@Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor) {
+          FORECASTS.setExecutor(executor);
+          FORECASTS.start();
+          return () -> FORECASTS.stop(0);
+      }
+
+      private static HttpServer bound() {
+          try {
+              HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+              server.createContext("/forecast", Stubs::forecast);
+              return server;
+          } catch (IOException exception) {
+              throw new UncheckedIOException("Could not bind the forecast stub", exception);
+          }
+      }
+
+      private static void forecast(HttpExchange exchange) throws IOException {
+          byte[] body = "{\"temperature\":21}".getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(HttpURLConnection.HTTP_OK, body.length);
+          try (OutputStream response = exchange.getResponseBody()) {
+              response.write(body);
+          }
       }
   }
   ```
