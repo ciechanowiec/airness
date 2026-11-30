@@ -27,6 +27,12 @@ class PmdConfigurationTest {
     private static final int CPD_MINIMUM_TOKENS = 100;
     private static final String CONFIGURATION
         = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/pmd.xml";
+    private static final String ENUM_CONSTANTS = IntStream.rangeClosed(1, 25)
+        .mapToObj("VALUE_%d"::formatted)
+        .collect(Collectors.joining(", ", "", ";"));
+    private static final String PUBLIC_METHODS = IntStream.rangeClosed(1, 20)
+        .mapToObj("    public int first%d() { return 1; }"::formatted)
+        .collect(Collectors.joining(System.lineSeparator()));
     private static final List<Fixture> SEMANTIC_FIXTURES = List.of(
         new Fixture(
             "BlankJustification.java",
@@ -334,13 +340,7 @@ class PmdConfigurationTest {
 
     @Test
     void countsThePublicMembersOfATypeWithoutItsEnumConstants(@TempDir Path directory) {
-        String constants = IntStream.rangeClosed(1, 25)
-            .mapToObj("VALUE_%d"::formatted)
-            .collect(Collectors.joining(", ", "", ";"));
-        String methods = IntStream.rangeClosed(1, 20)
-            .mapToObj("    public int first%d() { return 1; }"::formatted)
-            .collect(Collectors.joining(System.lineSeparator()));
-        Fixture vocabulary = new Fixture(
+        Fixture vocabulary = publicCountFixture(
             "Vocabulary.java",
             """
                 package example;
@@ -348,11 +348,19 @@ class PmdConfigurationTest {
                     %s
                     static { }
                 }
-                """.formatted(constants),
-            "ExcessivePublicCount",
-            2
+                """.formatted(ENUM_CONSTANTS)
         );
-        Fixture behaviour = new Fixture(
+        Report report = inspect(directory, vocabulary);
+        assertTrue(report.getProcessingErrors().isEmpty(), () -> "PMD: " + report.getProcessingErrors());
+        assertTrue(
+            report.getViolations().stream().noneMatch(vocabulary::matches),
+            () -> "an enum of many constants names one concept, but reported " + describe(report)
+        );
+    }
+
+    @Test
+    void refusesATypeOfManyPublicMethodsBesideItsEnumConstants(@TempDir Path directory) {
+        Fixture behaviour = publicCountFixture(
             "Behaviour.java",
             """
                 package example;
@@ -360,28 +368,16 @@ class PmdConfigurationTest {
                     %s
                 %s
                 }
-                """.formatted(constants, methods),
-            "ExcessivePublicCount",
-            2
+                """.formatted(ENUM_CONSTANTS, PUBLIC_METHODS)
         );
-        Fixture wide = new Fixture(
+        Fixture wide = publicCountFixture(
             "Wide.java",
             """
                 package example;
                 public final class Wide {
                 %s
                 }
-                """.formatted(methods),
-            "ExcessivePublicCount",
-            2
-        );
-        Report vocabularyReport = inspect(directory, vocabulary);
-        assertTrue(
-            vocabularyReport.getProcessingErrors().isEmpty(), () -> "PMD: " + vocabularyReport.getProcessingErrors()
-        );
-        assertTrue(
-            vocabularyReport.getViolations().stream().noneMatch(vocabulary::matches),
-            () -> "an enum of many constants names one concept, but reported " + describe(vocabularyReport)
+                """.formatted(PUBLIC_METHODS)
         );
         for (Fixture refused : List.of(behaviour, wide)) {
             Report report = inspect(directory, refused);
@@ -433,6 +429,10 @@ class PmdConfigurationTest {
     }
 
     @SneakyThrows
+    private static Fixture publicCountFixture(String file, String source) {
+        return new Fixture(file, source, "ExcessivePublicCount", 2);
+    }
+
     private static Report inspect(Path directory, Fixture fixture) {
         PMDConfiguration configuration = new PMDConfiguration();
         configuration.setDefaultLanguageVersion(JavaLanguageModule.getInstance().getVersion("25"));

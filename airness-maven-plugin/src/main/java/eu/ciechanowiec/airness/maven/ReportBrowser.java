@@ -51,7 +51,7 @@ final class ReportBrowser {
             Browser _ = playwright.chromium().launch(new BrowserType.LaunchOptions().setTimeout(TIMEOUT))
         ) {
             return List.of();
-        } catch (PlaywrightException exception) {
+        } catch (PlaywrightException _) {
             return List.of(
                 "The compliance report browser does not start, so Extended verification would fail when it "
                     + "prints the report; " + REPAIR
