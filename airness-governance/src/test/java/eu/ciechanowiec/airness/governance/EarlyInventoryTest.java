@@ -53,6 +53,20 @@ class EarlyInventoryTest {
 
     @Test
     @SneakyThrows
+    void inventoriesNoQodanaInspectionTheProfileTurnsOff() {
+        Document profile = Xml.parse(Files.readString(SelfModules.repository().resolve(PROFILE)));
+        Set<String> disabled = ProjectFiles.descendants(profile, "inspection_tool")
+            .filter(inspection -> "false".equals(inspection.getAttribute("enabled")))
+            .map(inspection -> inspection.getAttribute("class")).collect(Collectors.toSet());
+        Set<String> inventoried = Files.readAllLines(SelfModules.repository().resolve(INVENTORY)).stream()
+            .filter(line -> line.startsWith("Qodana\t")).map(EarlyInventoryTest::ruleName)
+            .filter(disabled::contains).collect(Collectors.toSet());
+        assertEquals(Set.of(), inventoried, "an inspection the profile turns off is retained by nothing");
+        assertTrue(disabled.contains("SameReturnValue"), "a literal view name is the Spring MVC idiom");
+    }
+
+    @Test
+    @SneakyThrows
     void pinsTheAuditToTheConfiguredAnalyzerVersions() {
         String inventory = Files.readString(SelfModules.repository().resolve(INVENTORY));
         for (String property : List.of("qodana.image", "pmd.version", "checkstyle.version")) {

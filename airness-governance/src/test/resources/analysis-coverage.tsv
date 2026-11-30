@@ -789,7 +789,6 @@ Qodana	SafeVarargsHasNoEffect	retained	-	Retains original rule-specific API, typ
 Qodana	SafeVarargsOnNonReifiableType	retained	-	Requires resolved operand types, numeric promotion, compile-time evaluation or conversion semantics.
 Qodana	SamePackageImport	existing	RedundantImport	Related source forms already fail this Checkstyle gate; the original retains its own scope and semantics.
 Qodana	SameParameterValue	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
-Qodana	SameReturnValue	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 Qodana	ScheduledThreadPoolExecutorWithZeroCoreThreads	retained	-	Requires the original model of monitor ownership, shared state, resolved APIs or concurrent execution.
 Qodana	SequencedCollectionMethodCanBeUsed	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 Qodana	SerialAnnotationUsedOnWrongMember	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.

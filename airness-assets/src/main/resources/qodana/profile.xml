@@ -137,6 +137,10 @@
            where that class declares it, so no entry can accept a helper whatever type declares it.
            PMD UnitTestShouldIncludeAssert and the Airness assertion check still report a test that
            reaches no assertion, and both recognize a helper by its assert or verify prefix
+         - SameReturnValue: reports a Spring MVC handler that returns its literal view name, which is the
+           framework's canonical idiom and the same on every request by design. The inspection has no
+           option, so no exclusion can spare a request-mapping method, and the workaround it leaves, a
+           ModelAndView, says the same thing in more words
     -->
 
     <option name="myName" value="HC" />
@@ -681,6 +685,7 @@
     <inspection_tool class="RuntimeExecWithNonConstantString" enabled="true" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="SafeLock" enabled="true" level="WARNING" enabled_by_default="true" />
     <inspection_tool class="SamePackageImport" enabled="true" level="WARNING" enabled_by_default="true" />
+    <inspection_tool class="SameReturnValue" enabled="false" level="WARNING" enabled_by_default="true" />
     <inspection_tool class="SerializableDeserializableClassInSecureContext" enabled="true" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="SerialPersistentFieldsWithWrongSignature" enabled="true" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="SetReplaceableByEnumSet" enabled="true" level="WARNING" enabled_by_default="true" />
