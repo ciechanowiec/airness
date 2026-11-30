@@ -46,7 +46,7 @@ public final class EnvironmentCheck {
 
     private static final String VALUED_CREDENTIALS
         = "Credentials an example environment file gives a value (leave each empty, as NAME=, so no copy of the"
-            + " file supplies a default credential)";
+            + " file supplies a default credential, unless it is a true or false switch)";
     private static final String UNDECLARED
         = "Environment variables a Next.js build inlines that a Dockerfile building it does not declare (add ARG"
             + " <NAME> to the stage that runs the build)";

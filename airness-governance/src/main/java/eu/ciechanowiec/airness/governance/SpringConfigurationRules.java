@@ -255,7 +255,7 @@ final class SpringConfigurationRules {
 
     private static Stream<String> secret(String path, SpringConfiguration.Setting setting) {
         boolean literal = SENSITIVE.matcher(setting.key()).find()
-            && !SpringPlaceholders.environmentOnly(QUOTES.matcher(setting.value().strip()).replaceFirst("$2"));
+            && !SpringPlaceholders.secretless(QUOTES.matcher(setting.value().strip()).replaceFirst("$2"));
         return literal
             ? Stream.of(
                 offence(

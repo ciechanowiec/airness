@@ -115,4 +115,29 @@ class SpringConfigurationSecretsTest {
             "both halves come from the environment"
         );
     }
+
+    @Test
+    void acceptsASwitchWrittenOutrightOrAsTheDefault() {
+        String configuration = """
+            app:
+              archive:
+                password: ${ARCHIVE_PASSWORD:false}
+              upload:
+                token: TRUE
+              report:
+                secret: "${REPORT_SECRET:${REPORT_FALLBACK_SECRET:False}}"
+            """;
+
+        assertEquals(List.of(), secrets(YAML, configuration), "true or false carries no secret in any case");
+    }
+
+    @Test
+    void reportsEveryOtherLiteralBesideASwitch() {
+        List<String> values = List.of("${DB_PASSWORD:yes}", "${DB_PASSWORD}false", "true-secret", "${DB_PASSWORD:0}");
+
+        assertEquals(
+            List.of(), values.stream().filter(value -> password(value).isEmpty()).toList(),
+            "only a whole true or false is a switch, written outright or as the whole default"
+        );
+    }
 }

@@ -32,6 +32,8 @@ final class EnvironmentRules {
     private static final Pattern TRAILING_COMMENT = Pattern.compile("[ \\t]#.*$");
     // Quotation marks around nothing, which a dotenv reader reads as the empty value.
     private static final Pattern EMPTY_QUOTES = Pattern.compile("^(?:\"\"|'')$");
+    // A switch, bare or in quotation marks, which says whether a feature is on and carries no secret.
+    private static final Pattern SWITCH = Pattern.compile("^([\"']?)(?:true|false)\\1$", Pattern.CASE_INSENSITIVE);
     // A name that marks its value as a credential, matched in any case.
     private static final Pattern CREDENTIAL = Pattern.compile(
         "PASSWORD|PASSWD|SECRET|TOKEN|KEY$", Pattern.CASE_INSENSITIVE
@@ -82,15 +84,16 @@ final class EnvironmentRules {
     /**
      * The credentials an example file gives a value. A developer copies the example file to supply the
      * environment, so a value written there becomes the credential of every copy that is not edited, a
-     * deployment's among them. An empty assignment documents the name and supplies nothing.
+     * deployment's among them. An empty assignment documents the name and supplies nothing, and a switch,
+     * {@code true} or {@code false} in any case, turns a feature on or off and carries no secret.
      *
      * @param example the example file
-     * @return the name of each credential assigned a non-empty value, sorted
+     * @return the name of each credential assigned a value that is neither empty nor a switch, sorted
      */
     static Set<String> valuedCredentials(CharSequence example) {
         return VALUED.matcher(example).results()
             .filter(assignment -> credential(assignment.group(NAME)))
-            .filter(assignment -> !value(assignment.group("value")).isEmpty())
+            .filter(assignment -> secret(value(assignment.group("value"))))
             .map(assignment -> assignment.group(NAME))
             .collect(Collectors.toCollection(TreeSet::new));
     }
@@ -177,6 +180,10 @@ final class EnvironmentRules {
             .map(token -> token.split("=", 2)[0])
             .filter(name -> !name.isEmpty())
             .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static boolean secret(String value) {
+        return !value.isEmpty() && !SWITCH.matcher(value).matches();
     }
 
     private static String value(CharSequence written) {

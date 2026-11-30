@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.governance;
 
+import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -9,6 +10,9 @@ import lombok.experimental.UtilityClass;
  * written after the colon is what the application runs with wherever the variable is unset, so it ships
  * inside the artifact as surely as a value written outright. An empty default carries nothing, and a default
  * that is itself such a placeholder reads the environment again.
+ *
+ * <p>A switch is the one literal let through, written whole or as a default: {@code true} or {@code false},
+ * in any case, says whether a feature is on and carries no secret, whatever the key holding it is called.
  */
 @UtilityClass
 final class SpringPlaceholders {
@@ -17,9 +21,22 @@ final class SpringPlaceholders {
     private static final char OPENS = '{';
     private static final char CLOSES = '}';
     private static final char FALLBACK = ':';
+    private static final Pattern SWITCH = Pattern.compile("true|false", Pattern.CASE_INSENSITIVE);
 
     /**
-     * Answers whether the given value is nothing but placeholders, none of which falls back to a literal.
+     * Answers whether the given value carries no secret: a switch, or nothing but placeholders whose
+     * defaults carry none.
+     *
+     * @param text the value as written, without its quotation marks
+     * @return whether the value ships no secret inside the artifact
+     */
+    static boolean secretless(String text) {
+        return SWITCH.matcher(text).matches() || environmentOnly(text);
+    }
+
+    /**
+     * Answers whether the given value is nothing but placeholders, none of which falls back to a literal other
+     * than a switch.
      *
      * @param text the value as written, without its quotation marks
      * @return whether the value carries nothing of its own
@@ -44,7 +61,7 @@ final class SpringPlaceholders {
 
     private static boolean defaultless(String inner) {
         int fallback = depthless(inner, FALLBACK);
-        return fallback < 0 || environmentOnly(inner.substring(fallback + 1));
+        return fallback < 0 || secretless(inner.substring(fallback + 1));
     }
 
     // The first occurrence of a character outside every brace the text opens, or -1 when there is none.

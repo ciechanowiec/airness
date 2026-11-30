@@ -81,6 +81,23 @@ class EnvironmentRulesTest {
     }
 
     @Test
+    void leavesASwitchAloneAndKeepsEveryOtherValueReported() {
+        String example = """
+            ARCHIVE_PASSWORD=true
+            export MIRROR_TOKEN=FALSE
+            REPORT_SECRET="False" # off by default
+            UPLOAD_KEY='true'
+            DB_PASSWORD=truest
+            API_KEY=yes
+            SESSION_SECRET="true'
+            """;
+        assertEquals(
+            Set.of("API_KEY", "DB_PASSWORD", "SESSION_SECRET"), EnvironmentRules.valuedCredentials(example),
+            "true or false in any case, bare or quoted, is a switch, and anything else is still a value"
+        );
+    }
+
+    @Test
     void readsEveryWayAWorkflowSuppliesAName() {
         String workflow = """
             env:
