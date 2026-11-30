@@ -14,7 +14,7 @@ import java.util.Optional;
 public enum Language {
 
     /**
-     * The language the application falls back to.
+     * English.
      */
     ENGLISH(Locale.ENGLISH, "English"),
 
@@ -22,6 +22,11 @@ public enum Language {
      * Polish.
      */
     POLISH(Locale.of("pl"), "Polski");
+
+    /**
+     * The language the application falls back to where nothing names one it speaks, declared here alone.
+     */
+    public static final Language FALLBACK = ENGLISH;
 
     private final Locale locale;
 

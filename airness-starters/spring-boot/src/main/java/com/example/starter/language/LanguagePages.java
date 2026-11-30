@@ -27,7 +27,7 @@ public final class LanguagePages {
     /**
      * Keeps the language the reader chose, and sends them back to the page they chose it on.
      *
-     * @param language the name of the language chosen, where an unknown name keeps English
+     * @param language the name of the language chosen, where an unknown name keeps the fallback language
      * @param back     the path of the page the reader chose the language on
      * @return the redirect to that page, setting the cookie that keeps the choice
      */
@@ -36,7 +36,7 @@ public final class LanguagePages {
         @RequestParam(name = "language", required = true) String language,
         @RequestParam(name = "back", defaultValue = "/") String back
     ) {
-        Language chosen = Language.named(language).orElse(Language.ENGLISH);
+        Language chosen = Language.named(language).orElse(Language.FALLBACK);
         return ResponseEntity.status(HttpStatus.FOUND)
             .location(URI.create(LocalAddress.of(back).path()))
             .header(HttpHeaders.SET_COOKIE, ReaderLanguage.kept(chosen).toString())

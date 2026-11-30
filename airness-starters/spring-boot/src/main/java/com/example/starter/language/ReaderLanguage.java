@@ -18,9 +18,9 @@ import org.springframework.web.servlet.LocaleResolver;
  *
  * <p>A reader who chose a language with the switch is answered in it, whether or not they have signed in,
  * because the choice is held in a cookie of its own. A reader who never chose is answered in the language
- * their browser asks for, where the application speaks it, and in English otherwise. A request that asks
- * for no language at all is answered in English too, rather than in the language of the machine the
- * server happens to run on.
+ * their browser asks for, where the application speaks it, and otherwise in the language
+ * {@link Language#FALLBACK} names. A request that asks for no language at all is answered in that one too,
+ * rather than in the language of the machine the server happens to run on.
  *
  * <p>The cookie holds a language and nothing else, so it is sent over plain HTTP as readily as over HTTPS:
  * whoever carries the traffic learns which language a reader reads, which the page they are shown says
@@ -38,7 +38,7 @@ public final class ReaderLanguage implements LocaleResolver {
 
     @Override
     public Locale resolveLocale(HttpServletRequest request) {
-        return chosen(request).or(() -> asked(request)).orElse(Language.ENGLISH).locale();
+        return chosen(request).or(() -> asked(request)).orElse(Language.FALLBACK).locale();
     }
 
     /**
