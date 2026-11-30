@@ -163,7 +163,7 @@
         </case>
     </rule>
     <rule tool="Qodana" name="NewMethodNamingConvention" id="NewMethodNamingConvention" coverage="partial">
-        <boundary>Written method names longer than 40 characters, instance, static and interface methods alike, with no exemption for a repository query. Executable JUnit test methods and methods annotated @Override are passed over, as the original passes over test methods and overrides. The pattern and the minimum length stay with MethodName and PMD.ShortMethodName.</boundary>
+        <boundary>Written method names longer than 40 characters, instance, static and interface methods alike, with no exemption for a repository query. Executable JUnit test methods and methods annotated @Override are passed over, as the original passes over test methods and overrides; the original recognizes a test method only by an annotation that resolves, so on the shared fixture, whose test annotations do not resolve in main sources, it still reports them. The pattern and the minimum length stay with MethodName and PMD.ShortMethodName.</boundary>
         <case findings="1">
             <source>package example;&#10;class Sample { void findEveryOrderPlacedByCustomerSinceTheDay() { } }&#10;</source>
         </case>
@@ -173,7 +173,7 @@
         <case findings="2">
             <source>package example;&#10;interface Sample { java.util.List&lt;String&gt; findEveryOrderPlacedByCustomerSinceTheDay(); static void countEveryOrderPlacedByCustomerSinceTheDay() { } }&#10;</source>
         </case>
-        <case findings="0">
+        <case findings="0" original="3">
             <source>package example;&#10;class Sample { @Test void findEveryOrderPlacedByCustomerSinceTheDay() { } @org.junit.jupiter.api.Test void countEveryOrderPlacedByCustomerSinceTheDay() { } @ParameterizedTest @ValueSource(ints = 1) void listEveryOrderPlacedByCustomerSinceTheDay(int day) { } }&#10;</source>
         </case>
         <case findings="0">
