@@ -42,40 +42,47 @@ class SelfStarterLockRefreshTest {
 
     @Test
     void installsTheMissingPinnedPnpmBeforeTheRefresh(@TempDir Path directory) {
-        assertAll(starters().stream().map(starter -> () -> {
-            Path repository = directory.resolve(starter).resolve("repository");
-            String output = refresh(starter, directory.resolve(starter), 0, false);
-            assertEquals(
-                List.of(
-                    "--batch-mode --no-transfer-progress -Dmaven.repo.local=" + repository
-                        + " eu.ciechanowiec:airness-maven-plugin:" + HARNESS_VERSION + ":node-install"
-                ),
-                Files.readAllLines(mavenArguments(directory.resolve(starter))), output
-            );
-            assertTrue(
-                Files.readString(registryArguments(directory.resolve(starter)))
-                    .startsWith("--refresh-with " + pnpm(repository) + " --lockfile "),
-                output
-            );
-        }));
+        assertAll(starters().stream().map(starter -> () -> installsBeforeRefreshing(starter, directory)));
     }
 
     @Test
     void refreshesWithAnInstalledPinnedPnpmWithoutInstallingIt(@TempDir Path directory) {
-        assertAll(starters().stream().map(starter -> () -> {
-            String output = refresh(starter, directory.resolve(starter), 0, true);
-            assertFalse(Files.exists(mavenArguments(directory.resolve(starter))), output);
-            assertTrue(Files.exists(registryArguments(directory.resolve(starter))), output);
-        }));
+        assertAll(starters().stream().map(starter -> () -> refreshesWithoutInstalling(starter, directory)));
     }
 
     @Test
     void stopsBeforeTheRefreshWhenTheInstallFails(@TempDir Path directory) {
-        assertAll(starters().stream().map(starter -> () -> {
-            String output = refresh(starter, directory.resolve(starter), FAILED_INSTALL, false);
-            assertTrue(output.startsWith("exit " + FAILED_INSTALL + "\n"), output);
-            assertFalse(Files.exists(registryArguments(directory.resolve(starter))), output);
-        }));
+        assertAll(starters().stream().map(starter -> () -> stopsAfterAFailedInstall(starter, directory)));
+    }
+
+    @SneakyThrows
+    private static void installsBeforeRefreshing(String starter, Path directory) {
+        Path repository = directory.resolve(starter).resolve("repository");
+        String output = refresh(starter, directory.resolve(starter), 0, false);
+        assertEquals(
+            List.of(
+                "--batch-mode --no-transfer-progress -Dmaven.repo.local=" + repository
+                    + " eu.ciechanowiec:airness-maven-plugin:" + HARNESS_VERSION + ":node-install"
+            ),
+            Files.readAllLines(mavenArguments(directory.resolve(starter))), output
+        );
+        assertTrue(
+            Files.readString(registryArguments(directory.resolve(starter)))
+                .startsWith("--refresh-with " + pnpm(repository) + " --lockfile "),
+            output
+        );
+    }
+
+    private static void refreshesWithoutInstalling(String starter, Path directory) {
+        String output = refresh(starter, directory.resolve(starter), 0, true);
+        assertFalse(Files.exists(mavenArguments(directory.resolve(starter))), output);
+        assertTrue(Files.exists(registryArguments(directory.resolve(starter))), output);
+    }
+
+    private static void stopsAfterAFailedInstall(String starter, Path directory) {
+        String output = refresh(starter, directory.resolve(starter), FAILED_INSTALL, false);
+        assertTrue(output.startsWith("exit " + FAILED_INSTALL + "\n"), output);
+        assertFalse(Files.exists(registryArguments(directory.resolve(starter))), output);
     }
 
     @SneakyThrows
@@ -105,7 +112,6 @@ class SelfStarterLockRefreshTest {
     private static String refresh(String starter, Path directory, int installExit, boolean installed) {
         Path repository = directory.resolve("repository");
         Path project = directory.resolve("project");
-        Path maven = directory.resolve("maven");
         Files.createDirectories(project.resolve(".airness"));
         Path pluginDirectory = Files.createDirectories(
             repository.resolve("eu/ciechanowiec/airness-maven-plugin").resolve(HARNESS_VERSION)
@@ -123,11 +129,14 @@ class SelfStarterLockRefreshTest {
         Files.writeString(
             project.resolve(".airness/npm-registry.py"),
             "import pathlib, sys\n"
-                + "pathlib.Path(sys.argv[0]).with_name('" + REGISTRY_ARGUMENTS + "').write_text(' '.join(sys.argv[1:]))\n"
+                + "pathlib.Path(sys.argv[0]).with_name('" + REGISTRY_ARGUMENTS + "')"
+                + ".write_text(' '.join(sys.argv[1:]))\n"
         );
         String install = installExit == 0
-            ? "mkdir -p '" + pnpm.getParent() + "' && printf '#!/bin/sh\\n' > '" + pnpm + "' && chmod +x '" + pnpm + "'\n"
+            ? "mkdir -p '" + pnpm.getParent() + "' && printf '#!/bin/sh\\n' > '" + pnpm + "'"
+                + " && chmod +x '" + pnpm + "'\n"
             : "";
+        Path maven = directory.resolve("maven");
         executable(
             maven.resolve("bin/mvn"),
             "#!/bin/sh\nprintf '%s\\n' \"$*\" > '" + maven.resolve(MAVEN_ARGUMENTS) + "'\n" + install

@@ -15,6 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 class QodanaMojoTest {
 
+    private static final int SCAN_EXIT = 255;
+
     @Test
     void mountsOnlyTheResolvedMavenRepositoryReadOnly(
         @TempDir Path directory
@@ -107,12 +109,13 @@ class QodanaMojoTest {
         String script = command(directory, Optional.of("1000:1001")).getLast();
         String tail = script.substring(script.indexOf(" & scan=$!; "))
             .replace("chown -R 1000:1001 /data/results", "echo handed back");
-        Process shell = new ProcessBuilder("sh", "-c", "set -eu; (exit 255)" + tail).redirectErrorStream(true).start();
+        String failingScan = "set -eu; (exit " + SCAN_EXIT + ")" + tail;
+        Process shell = new ProcessBuilder("sh", "-c", failingScan).redirectErrorStream(true).start();
         String printed = new String(shell.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         int exit = shell.waitFor();
         assertAll(
             () -> assertEquals("handed back", printed.strip(), "the hand-back runs after a failing scan"),
-            () -> assertEquals(255, exit, "the scan's own status is the container's")
+            () -> assertEquals(SCAN_EXIT, exit, "the scan's own status is the container's")
         );
     }
 
