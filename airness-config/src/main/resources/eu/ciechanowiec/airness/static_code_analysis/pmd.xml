@@ -203,6 +203,18 @@
                 value="./ancestor::ClassDeclaration[ModifierList/Annotation[@SimpleName = 'Entity' or @SimpleName = 'Embeddable' or @SimpleName = 'MappedSuperclass']]"/>
         </properties>
     </rule>
+    <!--
+    AirnessSpringTransactionalIsPublic and AirnessSpringEventListenerIsPublic in the Checkstyle configuration
+    require a public method, so that the answer is the same under every proxy the container builds. A bean
+    nothing outside its package names is package-private, and there this rule refuses the same keyword, so
+    the two leave such a bean no shape that passes. The Spring rules decide for the methods they govern.
+    -->
+    <rule ref="category/java/design.xml/PublicMemberInNonPublicType">
+        <properties>
+            <property name="violationSuppressXPath"
+                value="./ancestor-or-self::MethodDeclaration[ModifierList/Annotation[@SimpleName = 'Transactional' or @SimpleName = 'EventListener' or @SimpleName = 'TransactionalEventListener']]"/>
+        </properties>
+    </rule>
     <rule ref="category/java/design.xml">
         <exclude name="LawOfDemeter"/>
         <exclude name="LoosePackageCoupling"/>

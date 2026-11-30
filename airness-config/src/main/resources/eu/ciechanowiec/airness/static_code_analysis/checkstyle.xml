@@ -1796,10 +1796,14 @@
                 one advises neither. Requiring public is what makes the answer the same under both, so a
                 project that ever moves to interface proxies does not quietly lose its transactions. A
                 private method is beyond both, and there the transaction is never opened at all.
+
+                A method of an interface, such as a repository the container implements, is public without
+                the keyword, and RedundantModifier refuses the keyword there, so interfaces are left out as
+                they are for event listeners.
             -->
             <property name="id" value="AirnessSpringTransactionalIsPublic"/>
             <property name="query"
-                      value="//METHOD_DEF[./MODIFIERS/ANNOTATION/IDENT[@text='Transactional'] and not(./MODIFIERS/LITERAL_PUBLIC)]"/>
+                      value="//METHOD_DEF[./MODIFIERS/ANNOTATION/IDENT[@text='Transactional'] and not(./MODIFIERS/LITERAL_PUBLIC) and not(parent::OBJBLOCK/parent::INTERFACE_DEF)]"/>
             <message key="matchxpath.match"
                      value="A non-public @Transactional depends on which proxy the container builds, and opens no transaction at all when the method is private. Make the method public, or move the annotation to a method that is."/>
         </module>
