@@ -44,6 +44,8 @@ class StarterCopyTest {
         </plugins>
         """;
     private static final String IMAGE = "src/main/resources/static/images/empty.webp";
+    // The print width of the Prettier configuration the node gates check the pages of an application against.
+    private static final int PRINT_WIDTH = 120;
     private static final StarterRequest REQUEST = StarterRequest.of(
         "org.sample", "task-tracker", Optional.of("org.sample.tracker"), Optional.of("Task Tracker")
     ).owned(
@@ -250,6 +252,27 @@ class StarterCopyTest {
     }
 
     @Test
+    @SneakyThrows
+    void keepsEveryLineOfAPageALongNameLandsOnWithinThePrintWidth() {
+        String name = "A Considerably Longer Application Name";
+        StarterRequest request = StarterRequest.of(
+            "org.sample", "task-tracker", Optional.of("org.sample.tracker"), Optional.of(name)
+        ).owned(REQUEST.owner());
+        try (StarterTemplate starter = StarterTemplate.open(StarterCopyTest.class.getClassLoader(), "spring-boot")) {
+            StarterCopy.write(starter.root(), this.directory, request, VERSION);
+        }
+
+        try (Stream<Path> files = Files.walk(this.directory.resolve("src/main/resources/templates"))) {
+            assertEquals(
+                List.of(),
+                files.filter(Files::isRegularFile).flatMap(StarterCopyTest::lines)
+                    .filter(line -> line.contains(name) && line.length() > PRINT_WIDTH).toList(),
+                "no line of a page that names the application outgrows the print width"
+            );
+        }
+    }
+
+    @Test
     void writesARootPomThatStatesMetadataOfItsOwnAndPassesTheModelRules() {
         assertEquals(List.of(), modelVerdicts(this.directory, "spring-boot"));
     }
@@ -284,6 +307,11 @@ class StarterCopyTest {
         try (Reader reader = Files.newBufferedReader(pom)) {
             return ProjectFacts.metadata(new MavenXpp3Reader().read(reader));
         }
+    }
+
+    @SneakyThrows
+    private static Stream<String> lines(Path file) {
+        return Files.readAllLines(file).stream();
     }
 
     @SneakyThrows
