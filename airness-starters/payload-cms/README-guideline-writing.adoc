@@ -11,10 +11,13 @@
 :toc: left
 :toclevels: 5
 :icons: font
+:iconfont-remote!:
 :linkcss:
 :sourcedir: {docdir}
 :stylesdir: https://www.ciechanowiec.eu/linux_mantra/
 :stylesheet: adoc-css-style.css
+:source-highlighter: rouge
+:rouge-css: style
 :!table-caption:
 :!figure-caption:
 :!example-caption:
@@ -613,7 +616,7 @@ The document presents its subject as a coherent whole, with related material gro
 . [[no-restatement]]Within the xref:#topic-place[place], each statement is made once. A later sentence doesn't reword it, and the paragraph doesn't end by summarizing it.
 . [[outside-place-rule]]A statement about a topic can appear outside the topic's xref:#topic-place[place] only in two cases.
 .. The xref:#abstract-content[abstract] repeats the statements it summarizes.
-.. Another passage repeats a statement when the passage can't be understood or acted on without that statement. Such a passage repeats only the statements it needs and carries a xref:#cross-reference[cross-reference] to each of them in the xref:#topic-place[place] of its topic.
+.. A passage other than the xref:#abstract-content[abstract] repeats a statement when the passage can't be understood or acted on without that statement. Such a passage repeats only the statements it needs and carries a xref:#cross-reference[cross-reference] to each of them in the xref:#topic-place[place] of its topic.
 
 [.bad-example]
 .{bad-icon} Bad example
@@ -1437,6 +1440,7 @@ Attach the receipts, sign the form, and keep a copy. Send the original to the of
 ====
 The tenant pays a rental deposit and monthly rent.
 
+// adocent-disable-next-line Prose.ReferenceOpening
 This amount is returned when the agreement ends.
 
 (The supplied agreement identifies the rental deposit as the amount returned.)
@@ -1668,6 +1672,36 @@ Following the guideline, I'll use direct verbs and keep this concise. Here is a 
 The proposal extends library opening hours to 20:00 on weekdays.
 ====
 
+[[plain-typography]]
+==== Straight Quotes, Hyphens, and Three Periods for Ellipses
+
+. Author-written prose uses only the quotation marks, hyphen, and ellipsis that a standard keyboard types: the straight quotation marks `"` and `'`, the hyphen `-`, and three periods `+...+`. It doesn't contain curly quotation marks, the en dash, the em dash, or the one-character ellipsis, and it avoids AsciiDoc notation that renders those characters, such as `+--+` between words.
++
+[.bad-example]
+.{bad-icon} Bad example
+====
+[source,asciidoc,subs="+replacements"]
+----
+The invitation reads &#8220;Doors open at 18:00.&#8221; The program runs 18:00&#8211;20:00 and begins with &#8220;Welcome&#8230;&#8221;
+----
+
+(The quotation marks are curly, the time range uses an en dash, and the ellipsis is one character.)
+====
++
+[.good-example]
+.{good-icon} Good example
+====
+[source,asciidoc]
+----
+The invitation reads "Doors open at 18:00." The program runs 18:00-20:00 and begins with "Welcome..."
+----
+====
+
+. A xref:#quote[quote] keeps the exact characters of its xref:#source[source], and a xref:#technical-literal-formatting[technical literal] keeps the characters it has in the system it comes from, curly quotation marks and dashes included. A changed character would misquote the source or break the literal.
+
+[[wording-for-every-reader]]
+=== Wording for Every Reader
+
 [[inclusive-language]]
 ==== People Described Without Irrelevant Identity Labels
 
@@ -1725,24 +1759,6 @@ The fee is $100.
 .{good-icon} Good example
 ====
 The fee is 100 Canadian dollars.
-====
-
-[[plain-typography]]
-==== Straight Quotes, Hyphens, and Three Periods for Ellipses
-
-Author-written source prose uses straight double and single quotation marks, plain hyphens, and three periods for an ellipsis. Verbatim quotations and technical literals preserve their exact characters, because a changed character can alter the evidence or identifier.
-
-[.bad-example]
-.{bad-icon} Bad example
-====
-The author replaces straight quotation marks with typographic quotation marks and uses a single-character ellipsis to mark an omission.
-====
-
-[.good-example]
-.{good-icon} Good example
-====
-[subs="specialcharacters"]
-The invitation reads "Doors open at 18:00." The evening's program begins with "Welcome..."
 ====
 
 [[examples-and-presentation]]
@@ -1939,7 +1955,7 @@ Authorization: Bearer eyJhbGciOi...
 ----
 // adocent-enable Markup.SourceSyntax
 
-This request omits a complete credential and HTTP body framing. It's incomplete and can't be replayed as shown.
+The request above omits a complete credential and HTTP body framing. It's incomplete and can't be replayed as shown.
 
 The response below illustrates response syntax only. It doesn't establish that the incomplete request succeeds.
 
@@ -2888,7 +2904,6 @@ adocent watch "{docname}{docfilesuffix}"
 ifdef::backend-html5[]
 ifndef::env-github[]
 ++++
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tocbot/4.32.2/tocbot.min.js"></script>
 <script src="https://www.ciechanowiec.eu/linux_mantra/adoc-docinfo-footer.js"></script>
 ++++
 endif::[]
