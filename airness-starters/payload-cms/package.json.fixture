@@ -86,6 +86,13 @@
     ],
     "vulnerabilityAllowlist": [
       {
+        "package": "glob",
+        "advisory": "GHSA-qxr8-q827-836c",
+        "reason": "glob 13.0.7 reaches the project only through @joshwooding/vite-plugin-react-docgen-typescript, which @storybook/react-vite loads into the Storybook development server to read the project's own component files. It never runs in the application or its image, and the advisory needs ignore patterns an attacker writes, while the plugin's patterns come from the project's own Storybook configuration.",
+        "mitigation": "Storybook is a development dependency, served only on a developer's loopback port and by the Extended browser sweep. Remove this entry once @storybook/react-vite allows @joshwooding/vite-plugin-react-docgen-typescript 0.9, which replaces glob with tinyglobby, or the plugin allows glob 14.0.6 or later.",
+        "addedOn": "2026-12-01"
+      },
+      {
         "package": "minimatch",
         "advisory": "GHSA-g3hv-75wg-m249",
         "reason": "minimatch 10.2.6 reaches the project only through glob 13.0.7 inside the Storybook development server's docgen plugin, which matches the fixed story and component patterns the project's own Storybook configuration names. No pattern comes from a request or from content, so the amplified pattern the advisory needs is never built.",
