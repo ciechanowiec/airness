@@ -8,14 +8,12 @@ import {
   FOCUS_CONTRAST_RATIO,
   FOCUS_RING_WIDTH,
   type FocusArea,
-  type FocusObscuring,
   type FocusPosition,
   type FocusSample,
   focusSamplePoints,
   isFocusBackwards,
-  obscuringContent,
 } from './browser-rules.js'
-import { PERIMETER_THICKNESS, type PerimeterBox, perimeterArea } from './focus-perimeter.js'
+import { PERIMETER_THICKNESS, perimeterArea } from './focus-perimeter.js'
 import { type FocusGeometry, focusGeometry } from './focus-reach.js'
 import { type FocusVerdict, judgeFocusIndicator } from './focus-region.js'
 import { type TargetFacts, targetFacts } from './layout.js'
@@ -23,6 +21,16 @@ import { isPerceivableWithin } from './perceivable.js'
 import { projectSettings } from './project-settings.js'
 import { axeFindings, settleFindings } from './scanner.js'
 import { settleForScan } from './settle.js'
+import {
+  type FocusMeasurement,
+  focusSamplesInPage,
+  focusShapeInPage,
+  obscuredVisit,
+  shiftTabThrough,
+  WALK_START,
+  type WalkStop,
+  walkFocus,
+} from './sweep-focus-walk.js'
 import { graphicContrastVisit } from './sweep-graphic-contrast.js'
 import { hitTargetInPage } from './sweep-hit-target.js'
 import { type InteractionPlace, type InteractionPlan, interactionPlan, placeUnits } from './sweep-interaction-plan.js'
@@ -39,7 +47,6 @@ import {
   type DomDocument,
   type DomElement,
   type DomRect,
-  type DomStyle,
   EMPTY_VISIT,
   finishPass,
   healthOf,
@@ -162,68 +169,6 @@ interface FocusState {
   readonly area: FocusArea
 }
 
-// Where the focused element is, and its shape.
-interface FocusMeasurement {
-  readonly box: readonly [number, number, number, number]
-  /** Its box fragments in the viewport, one per line for an inline element that wraps. */
-  readonly fragments: readonly PerimeterBox[]
-  /** Its computed corner radii, top-left, top-right, bottom-right and bottom-left. */
-  readonly radii: readonly string[]
-  readonly width: number
-  readonly height: number
-}
-
-const focusShapeInPage = (): FocusMeasurement | undefined => {
-  const active: DomElement | null = document.activeElement
-  if (active === null || active === document.body) {
-    return undefined
-  }
-  const box: DomRect = active.getBoundingClientRect()
-  const style: DomStyle = getComputedStyle(active)
-  return {
-    box: [box.left, box.top, box.right, box.bottom],
-    fragments: Array.from(
-      active.getClientRects(),
-      (fragment: DomRect): PerimeterBox => ({
-        left: fragment.left,
-        top: fragment.top,
-        right: fragment.right,
-        bottom: fragment.bottom,
-      }),
-    ),
-    radii: [
-      'border-top-left-radius',
-      'border-top-right-radius',
-      'border-bottom-right-radius',
-      'border-bottom-left-radius',
-    ].map((property: string): string => style.getPropertyValue(property)),
-    width: document.documentElement.clientWidth,
-    height: document.documentElement.clientHeight,
-  }
-}
-
-// Whether fixed or sticky content covers the focused element at each point.
-const focusSamplesInPage = (points: readonly (readonly [number, number])[]): readonly FocusSample[] => {
-  const active: DomElement | null = document.activeElement
-  if (active === null) {
-    return []
-  }
-  const pinned = (element: DomElement | null): DomElement | null =>
-    element === null || ['fixed', 'sticky'].includes(getComputedStyle(element).position)
-      ? element
-      : pinned(element.parentElement)
-  const describe = (element: DomElement): string =>
-    [element.tagName.toLowerCase(), ...(element.id.length > 0 ? [element.id] : [])].join('#')
-  return points.map(([pointX, pointY]: readonly [number, number]): FocusSample => {
-    const hit: DomElement | null = document.elementFromPoint(pointX, pointY)
-    const cover: DomElement | null = hit === null || active.contains(hit) || hit.contains(active) ? null : pinned(hit)
-    return {
-      isCovered: cover !== null && !cover.contains(active),
-      coveredBy: cover === null ? '' : describe(cover),
-    }
-  })
-}
-
 declare const scrollX: number
 declare const scrollY: number
 
@@ -315,14 +260,6 @@ interface PreviousStop {
   readonly label: string
 }
 
-interface FocusStop {
-  readonly visit: Visit
-  /** The order finding, kept apart because a stop the walk has already visited is the walk wrapping. */
-  readonly order: Visit
-  readonly key: string | undefined
-  readonly previous: PreviousStop | undefined
-}
-
 const focusOrder = (
   place: FindingPlace,
   facts: TargetFacts,
@@ -357,19 +294,6 @@ const focusAppearance = async (
   return merged([indicator, { ...EMPTY_VISIT, findings: contrast }])
 }
 
-// Whether fixed or sticky content hides any part of the focused element, as the focus rules report it.
-const obscuredVisit = (place: FindingPlace, facts: TargetFacts, samples: readonly FocusSample[]): Visit => {
-  const covering: FocusObscuring | undefined = obscuringContent(samples)
-  if (covering === undefined) {
-    return EMPTY_VISIT
-  }
-  const share: string = covering.isEntire ? 'entirely' : 'partly'
-  return carried(
-    findingAt(place, 'focus-obscured', `${facts.label} is focused and ${share} hidden by ${covering.coveredBy}`),
-    facts,
-  )
-}
-
 // The focused element's covers, screenshot region and the area its indicator must reach; nothing when none
 // of it is in the viewport.
 const focusState = async (page: Page): Promise<Omit<FocusState, 'facts'>> => {
@@ -387,14 +311,18 @@ const focusState = async (page: Page): Promise<Omit<FocusState, 'facts'>> => {
   }
 }
 
-const focusStop = async (page: Page, place: FindingPlace, previous: PreviousStop | undefined): Promise<FocusStop> => {
+const focusStop = async (
+  page: Page,
+  place: FindingPlace,
+  previous: PreviousStop | undefined,
+): Promise<WalkStop<PreviousStop>> => {
   const facts: TargetFacts | undefined = await targetFacts(page, null)
   if (facts === undefined) {
     return {
       visit: EMPTY_VISIT,
       order: EMPTY_VISIT,
       key: undefined,
-      previous: undefined,
+      carry: undefined,
     }
   }
   if (!(await isPerceivableWithin(page.locator(':focus')))) {
@@ -402,7 +330,7 @@ const focusStop = async (page: Page, place: FindingPlace, previous: PreviousStop
       visit: carried(findingAt(place, 'focus-visible', `${facts.label} holds focus but is not perceivable`), facts),
       order: EMPTY_VISIT,
       key: facts.key,
-      previous,
+      carry: previous,
     }
   }
   const state: Omit<FocusState, 'facts'> = await focusState(page)
@@ -413,58 +341,24 @@ const focusStop = async (page: Page, place: FindingPlace, previous: PreviousStop
   const position: FocusPosition | undefined = await page.evaluate(focusPositionInPage, [LANDMARKS, DIALOGS] as const)
   const order: Visit = focusOrder(focusPlace, facts, previous, position)
   const here: PreviousStop | undefined = position === undefined ? undefined : { position, label: facts.label }
-  const obscured: Visit = obscuredVisit(focusPlace, facts, state.samples)
+  const obscured: Visit = obscuredVisit(focusPlace, facts, state.samples, carried)
   const appearance: Visit =
     place.state === 'normal motion' ? EMPTY_VISIT : await focusAppearance(page, focusPlace, facts, state)
-  return { visit: merged([obscured, appearance]), order, key: facts.key, previous: here }
+  return { visit: merged([obscured, appearance]), order, key: facts.key, carry: here }
 }
 
-/** Where the keyboard walk is: the elements it has visited, the stop before, and the presses it spent inside it. */
-interface Walked {
-  readonly seen: ReadonlySet<string>
-  readonly previous: PreviousStop | undefined
-  readonly last: string | undefined
-  readonly inside: number
-}
-
-const WALK_START: Walked = { seen: new Set<string>(), previous: undefined, last: undefined, inside: 0 }
-
-// A date, time or similar field takes a Tab press for each of its parts while focus stays on the one element, so
-// a press that leaves focus where the stop before left it moves within that control rather than coming back to
-// it. The walk presses on without judging the control again, up to this many presses, beyond which the control
-// is taken to hold focus.
-const MAX_PRESSES_INSIDE: number = 8
-
-// Tab through the page once from its start: each stop is judged, and the walk ends when focus leaves
-// the document or comes back to an element already visited.
-const tabThrough = async (
-  page: Page,
-  place: FindingPlace,
-  remaining: number,
-  walked: Walked,
-): Promise<readonly Visit[]> => {
-  if (remaining <= 0) {
-    return []
-  }
-  await page.keyboard.press('Tab')
-  const stop: FocusStop = await focusStop(page, place, walked.previous)
-  if (stop.key !== undefined && stop.key === walked.last && walked.inside < MAX_PRESSES_INSIDE) {
-    return await tabThrough(page, place, remaining, { ...walked, inside: walked.inside + 1 })
-  }
-  if (stop.key === undefined || walked.seen.has(stop.key)) {
-    return [stop.visit]
-  }
-  return [
-    stop.visit,
-    stop.order,
-    ...(await tabThrough(page, place, remaining - 1, {
-      seen: new Set<string>([...walked.seen, stop.key]),
-      previous: stop.previous,
-      last: stop.key,
-      inside: 0,
-    })),
-  ]
-}
+// Tab through the page once from its start, judging every rule a focused element answers to.
+const tabThrough = async (page: Page, place: FindingPlace, cap: number): Promise<readonly Visit[]> =>
+  await walkFocus(
+    page,
+    {
+      key: 'Tab',
+      stopAt: async (previous: PreviousStop | undefined): Promise<WalkStop<PreviousStop>> =>
+        await focusStop(page, place, previous),
+    },
+    cap,
+    WALK_START,
+  )
 
 // The tab walk may take this many stops beyond the controls discovery counted.
 const EXTRA_TAB_STOPS: number = 2
@@ -515,15 +409,17 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
   if (isStill) {
     await trackKeyboardReach(page)
   }
-  const focused: readonly Visit[] = await tabThrough(page, place, item.location.controls + EXTRA_TAB_STOPS, WALK_START)
-  const afterWalk: readonly Visit[] = isStill
-    ? await stillChecks(page, place, item.location.controls + EXTRA_TAB_STOPS)
-    : []
+  const cap: number = item.location.controls + EXTRA_TAB_STOPS
+  const focused: readonly Visit[] = await tabThrough(page, place, cap)
+  const afterWalk: readonly Visit[] = isStill ? await stillChecks(page, place, cap) : []
+  // Walked back last, so what the still checks read of the walk forward is left as that walk left it.
+  const walkedBack: Visit = await shiftTabThrough(page, place, { cap, isStill }, carried)
   return merged([
     { ...EMPTY_VISIT, findings: [...loaded, ...unsettled, ...reloaded] },
     ...hovered,
     ...focused,
     ...afterWalk,
+    walkedBack,
     await healthOf(page, place),
   ])
 }

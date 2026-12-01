@@ -1,10 +1,11 @@
-// The sweep's rendering pass (rules `filter-in-motion` and `layer-area`): one route per template and one story
-// per component, loaded at a phone's width and a desktop's with normal motion and nothing held still, are
-// watched still and across two scroll steps. Every element that animates or whose placement changes is marked
-// as moving; every element drawn through a filter or a mask is then read with whether it or anything inside it
-// moved; and the browser's composited layers are read at rest and after each step through the Chrome DevTools
-// Protocol. Every verdict is decided in `render-cost-policy`; the page functions are self-contained:
-// Playwright ships them as text.
+// The sweep's rendering pass (rules `filter-in-motion`, `layer-area` and `document-restyle`): one route per
+// template and one story per component, loaded at a phone's width and a desktop's with normal motion and nothing
+// held still, are watched still and across two scroll steps. Every element that animates or whose placement
+// changes is marked as moving; every element drawn through a filter or a mask is then read with whether it or
+// anything inside it moved; the browser's composited layers are read at rest and after each step through the
+// Chrome DevTools Protocol; and across the two steps the browser traces its style recalculations, each with how
+// many elements it computed again, while the page records what changed on its root and its body. Every verdict is
+// decided in `render-cost-policy`; the page functions are self-contained: Playwright ships them as text.
 import type { CDPSession, Page } from '@playwright/test'
 import { test } from '@playwright/test'
 import { type BrowserFinding, type FindingPlace, findingAt, type Viewport } from './browser-findings.js'
@@ -13,12 +14,18 @@ import { type TargetFacts, targetFacts } from './layout.js'
 import { projectSettings } from './project-settings.js'
 import {
   type CompositedLayer,
+  documentRestyleMessage,
   type FilterFacts,
   filterInMotionMessage,
   type LayerMeasure,
+  largestRecalculation,
   layerAreaMessage,
   layerMeasure,
   RENDERING_RULES,
+  type RestyleFacts,
+  type RootAttributeChange,
+  type TraceEvent,
+  traceEventsOf,
 } from './render-cost-policy.js'
 import { settleFindings } from './scanner.js'
 import { carried } from './sweep-interaction.js'
@@ -70,6 +77,15 @@ const SCROLL_SHARE: number = 0.5
 
 /** How long the browser has to report its layers after it is asked, in milliseconds. */
 const LAYERS_MS: number = 3000
+
+/** The global the page keeps what changed on its root and its body in while it scrolls. */
+const ROOT_CHANGES_KEY: string = 'airnessRootChanges'
+
+/** How long the browser has to hand over its trace after it is ended, in milliseconds. */
+const TRACE_MS: number = 5000
+
+/** The trace category whose events include each style recalculation and how many elements it computed again. */
+const TIMELINE_CATEGORY: string = 'devtools.timeline'
 
 /** One place the pass loads a location at. */
 interface RenderingPlace {
@@ -149,6 +165,48 @@ const readPlacementsInPage = ([moving, placed]: readonly [string, string]): void
 
 const scrollInPage = (share: number): void => {
   scrollBy({ top: document.documentElement.clientHeight * share, behavior: 'instant' })
+}
+
+// Starts recording, with `isStart`, each attribute that changes on the root or the body, the harness's own marks
+// left out; without it, stops and answers each one recorded, once, with how many elements the document holds.
+const rootChangesInPage = ([key, isStart]: readonly [string, boolean]): {
+  readonly changes: readonly RootAttributeChange[]
+  readonly elements: number
+} => {
+  const observerKey: string = `${key}Observer`
+  const previous: unknown = Reflect.get(globalThis, observerKey)
+  if (previous instanceof MutationObserver) {
+    previous.disconnect()
+  }
+  if (isStart) {
+    Reflect.set(globalThis, key, '')
+    const observer: MutationObserver = new MutationObserver((records: readonly MutationRecord[]): void => {
+      const stored: unknown = Reflect.get(globalThis, key)
+      const earlier: readonly string[] = typeof stored === 'string' && stored !== '' ? stored.split('\n') : []
+      const changed: readonly string[] = records
+        .filter((record: MutationRecord): boolean => !(record.attributeName ?? '').startsWith('data-airness'))
+        .map(
+          (record: MutationRecord): string =>
+            `${record.target === document.body ? 'body' : 'html'} ${record.attributeName ?? ''}`,
+        )
+      Reflect.set(globalThis, key, [...earlier, ...changed].join('\n'))
+    })
+    observer.observe(document.documentElement, { attributes: true })
+    observer.observe(document.body, { attributes: true })
+    Reflect.set(globalThis, observerKey, observer)
+    return { changes: [], elements: 0 }
+  }
+  const recorded: unknown = Reflect.get(globalThis, key)
+  const lines: readonly string[] = typeof recorded === 'string' && recorded !== '' ? recorded.split('\n') : []
+  const changes: readonly RootAttributeChange[] = [...new Set<string>(lines)]
+    .map((entry: string): readonly string[] => entry.split(' '))
+    .map(
+      ([element, attribute]: readonly string[]): RootAttributeChange => ({
+        element: element === 'body' ? 'body' : 'html',
+        attribute: attribute ?? '',
+      }),
+    )
+  return { changes, elements: document.querySelectorAll('*').length }
 }
 
 // Every rendered element drawn through a filter, a backdrop filter or a mask, marked with its index, with
@@ -366,9 +424,58 @@ const filterVisits = async (page: Page, place: FindingPlace, viewport: Viewport)
   return merged(visits)
 }
 
-// Watches the page still, then across two scroll steps, reading the layers at rest and after each step.
-const sampleRendering = async (page: Page, session: CDPSession, viewport: Viewport): Promise<LayerMeasure> => {
+/** A trace being recorded: ending it answers every event it collected. */
+interface Recording {
+  readonly end: () => Promise<readonly TraceEvent[]>
+}
+
+// Starts tracing the style recalculations of the page. The events arrive as the trace collects them and once it
+// is ended; a trace the browser does not hand over within the wait reads as no events, which judges nothing.
+const startRecording = async (session: CDPSession): Promise<Recording> => {
+  const events: TraceEvent[] = []
+  const collect = (event: { readonly value: readonly unknown[] }): void => {
+    // eslint-disable-next-line functional/immutable-data -- each batch the trace hands over is kept until it ends
+    events.push(...traceEventsOf(event.value))
+  }
+  session.on('Tracing.dataCollected', collect)
+  await session.send('Tracing.start', {
+    traceConfig: { includedCategories: [TIMELINE_CATEGORY], excludedCategories: ['*'] },
+    transferMode: 'ReportEvents',
+  })
+  return {
+    end: async (): Promise<readonly TraceEvent[]> => {
+      const completed: Promise<boolean> = Promise.race([
+        new Promise<boolean>((resolve: (isComplete: boolean) => void): void => {
+          session.once('Tracing.tracingComplete', (): void => {
+            resolve(true)
+          })
+        }),
+        new Promise<boolean>((resolve: (isComplete: boolean) => void): void => {
+          setTimeout((): void => {
+            resolve(false)
+          }, TRACE_MS)
+        }),
+      ])
+      await session.send('Tracing.end')
+      const isComplete: boolean = await completed
+      session.off('Tracing.dataCollected', collect)
+      return isComplete ? events : []
+    },
+  }
+}
+
+/** What the pass reads of a page across its samples. */
+interface RenderingSample {
+  readonly layers: LayerMeasure
+  readonly restyle: RestyleFacts
+}
+
+// Watches the page still, then across two scroll steps, reading the layers at rest and after each step. The
+// style recalculations are traced across the two steps alone, so what the page does once as it loads is not
+// counted.
+const sampleRendering = async (page: Page, session: CDPSession, viewport: Viewport): Promise<RenderingSample> => {
   const { root } = await session.send('DOM.getDocument', { depth: 0 })
+  const { frameTree } = await session.send('Page.getFrameTree')
   const watch = async (): Promise<readonly CompositedLayer[]> => {
     await page.evaluate(watchAnimationsInPage, [MOVING_ATTRIBUTE, WATCH_MS, POLL_MS] as const)
     await page.evaluate(readPlacementsInPage, [MOVING_ATTRIBUTE, PLACEMENT_ATTRIBUTE] as const)
@@ -376,17 +483,24 @@ const sampleRendering = async (page: Page, session: CDPSession, viewport: Viewpo
   }
   await page.evaluate(readPlacementsInPage, [MOVING_ATTRIBUTE, PLACEMENT_ATTRIBUTE] as const)
   const rested: readonly CompositedLayer[] = await watch()
+  await page.evaluate(rootChangesInPage, [ROOT_CHANGES_KEY, true] as const)
+  const recording: Recording = await startRecording(session)
   await page.evaluate(scrollInPage, SCROLL_SHARE)
   const once: readonly CompositedLayer[] = await watch()
   await page.evaluate(scrollInPage, SCROLL_SHARE)
   const twice: readonly CompositedLayer[] = await watch()
-  return [rested, once, twice]
-    .map((layers: readonly CompositedLayer[]): LayerMeasure => layerMeasure(layers, viewport))
-    .reduce(
-      (largest: LayerMeasure, measure: LayerMeasure): LayerMeasure =>
-        measure.viewports > largest.viewports ? measure : largest,
-      { viewports: 0, largest: [] },
-    )
+  const events: readonly TraceEvent[] = await recording.end()
+  const { changes, elements } = await page.evaluate(rootChangesInPage, [ROOT_CHANGES_KEY, false] as const)
+  return {
+    layers: [rested, once, twice]
+      .map((layers: readonly CompositedLayer[]): LayerMeasure => layerMeasure(layers, viewport))
+      .reduce(
+        (largest: LayerMeasure, measure: LayerMeasure): LayerMeasure =>
+          measure.viewports > largest.viewports ? measure : largest,
+        { viewports: 0, largest: [] },
+      ),
+    restyle: { restyled: largestRecalculation(events, frameTree.frame.id), elements, rootChanges: changes },
+  }
 }
 
 const renderingVisit = async (page: Page, item: RenderingPlace): Promise<Visit> => {
@@ -398,12 +512,18 @@ const renderingVisit = async (page: Page, item: RenderingPlace): Promise<Visit> 
   const unsettled: readonly BrowserFinding[] = await settleFindings(page, place, false)
   const session: CDPSession = await page.context().newCDPSession(page)
   try {
-    const measure: LayerMeasure = await sampleRendering(page, session, item.viewport)
-    const layers: string | undefined = layerAreaMessage(measure, projectSettings.layerAreaBudget)
+    const sample: RenderingSample = await sampleRendering(page, session, item.viewport)
+    const layers: string | undefined = layerAreaMessage(sample.layers, projectSettings.layerAreaBudget)
+    const restyle: string | undefined = documentRestyleMessage(sample.restyle)
     return merged([
       {
         ...EMPTY_VISIT,
-        findings: [...loaded, ...unsettled, ...(layers === undefined ? [] : [findingAt(place, 'layer-area', layers)])],
+        findings: [
+          ...loaded,
+          ...unsettled,
+          ...(layers === undefined ? [] : [findingAt(place, 'layer-area', layers)]),
+          ...(restyle === undefined ? [] : [findingAt(place, 'document-restyle', restyle)]),
+        ],
       },
       await filterVisits(page, place, item.viewport),
       await healthOf(page, place),
@@ -416,7 +536,8 @@ const renderingVisit = async (page: Page, item: RenderingPlace): Promise<Visit> 
 /**
  * Load one shard of one route per template and one story per component at a phone's width and a desktop's,
  * with normal motion and nothing held still, and judge whether a filter or a mask is computed again on every
- * frame and whether the page's composited layers stay within the budget.
+ * frame, whether the page's composited layers stay within the budget, and whether a scroll has the browser
+ * compute the style of most of the document again.
  * @param page the test's page.
  * @param shard the part of the pass this test visits.
  */

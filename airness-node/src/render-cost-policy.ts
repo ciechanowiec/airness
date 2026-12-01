@@ -1,7 +1,8 @@
-// What the rendering pass holds a page to: what it draws stays cheap to draw again as it moves. Two rules judge
+// What the rendering pass holds a page to: what it draws stays cheap to draw again as it moves. Three rules judge
 // it, each from facts the browser reports rather than from a frame rate, which changes with the machine and
-// the moment: a filter or mask redrawn on every frame (rule `filter-in-motion`), and composited layers that
-// hold more of the device's graphics memory than the page's content needs (rule `layer-area`). The page is
+// the moment: a filter or mask redrawn on every frame (rule `filter-in-motion`), composited layers that hold
+// more of the device's graphics memory than the page's content needs (rule `layer-area`), and a scroll that
+// has the browser compute the style of the whole document again (rule `document-restyle`). The page is
 // loaded with normal motion and nothing held still, at a phone's width and a desktop's, since a page may turn
 // its effects off on a small screen; it is sampled still and across two scroll steps. Everything that decides
 // a verdict is here.
@@ -27,12 +28,22 @@
 // transform or its opacity, which the compositor applies without painting again, the browser keeps the mask and
 // the content as they are and blends them anew on each frame, as it does any two layers. A blur or a drop shadow
 // spreads each pixel over its neighbours, so it is computed again whatever moves.
+//
+// WHY A WHOLE-DOCUMENT RESTYLE IS A DEFECT. A change to the style of one element has the browser compute again
+// the style of that element and of whatever reads the change. A value every element inherits - a custom property
+// set on the root, by a script or by a rule such as `:root:has(...)` - is read by all of them, so changing it
+// while the page scrolls has the browser compute every element's style again in the middle of the scroll, which on
+// a phone stalls the page and then lets it leap. The count is the browser's own: each style recalculation reports
+// how many elements it computed again, which depends on the page and not on how fast the machine is. A class or an
+// attribute on the root read only through descendant selectors is not such a change: the browser computes again
+// only the elements those selectors match. Below a few hundred elements, a whole restyle costs nothing a device
+// notices.
 
 import type { Viewport } from './browser-findings.js'
 import { MOTION_MIN_AREA } from './reduced-motion-policy.js'
 
 /** The rules the rendering pass judges, on one route per template rather than on every route. */
-export const RENDERING_RULES: readonly string[] = ['filter-in-motion', 'layer-area']
+export const RENDERING_RULES: readonly string[] = ['filter-in-motion', 'layer-area', 'document-restyle']
 
 // A filtered property animated by the element's own keyframes, as CSS names it.
 const FILTERED_PROPERTY: RegExp = /(?:^|-)(?:filter|mask)/u
@@ -236,3 +247,154 @@ export const layerAreaMessage = (measure: LayerMeasure, budget: number): string 
         .map((share: LayerShare): string => `${share.label} (${viewportsOf(share.viewports)})`)
         .join(', ') +
       '; drop will-change and promoting transforms from what does not move, and keep layers no larger than they show'
+
+/** The arguments of a trace event, as far as a style recalculation's are read. */
+interface TraceArguments {
+  /** The frame whose document a style recalculation began in. */
+  readonly beginData?: { readonly frame?: string }
+  /** How many elements a style recalculation computed again. */
+  readonly elementCount?: number
+}
+
+/** One event of a Chromium trace, as far as the rendering pass reads it. */
+export interface TraceEvent {
+  readonly name: string
+  /** The phase: `X` for a complete event, `B` and `E` for the begin and end of one on the same thread. */
+  readonly ph: string
+  readonly tid: number
+  readonly args?: TraceArguments
+}
+
+const fieldOf = (value: unknown, name: string): unknown =>
+  typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined
+
+// One raw event's arguments, as far as a style recalculation's are read.
+const argumentsOf = (raw: unknown): TraceArguments => {
+  const given: unknown = fieldOf(raw, 'args')
+  const frame: unknown = fieldOf(fieldOf(given, 'beginData'), 'frame')
+  const elementCount: unknown = fieldOf(given, 'elementCount')
+  return {
+    ...(typeof frame === 'string' && { beginData: { frame } }),
+    ...(typeof elementCount === 'number' && { elementCount }),
+  }
+}
+
+/**
+ * The events of a trace as the protocol hands them over, each read as far as the pass reads one; an event
+ * without a name, a phase or a thread is left out.
+ * @param raw the events, as untyped objects.
+ * @returns the events read.
+ */
+export const traceEventsOf = (raw: readonly unknown[]): readonly TraceEvent[] =>
+  raw.flatMap((event: unknown): readonly TraceEvent[] => {
+    const name: unknown = fieldOf(event, 'name')
+    const ph: unknown = fieldOf(event, 'ph')
+    const tid: unknown = fieldOf(event, 'tid')
+    return typeof name === 'string' && typeof ph === 'string' && typeof tid === 'number'
+      ? [{ name, ph, tid, args: argumentsOf(event) }]
+      : []
+  })
+
+// The trace event of one style recalculation, which reports how many elements it computed again.
+const STYLE_RECALCULATION: string = 'UpdateLayoutTree'
+
+// The event that closes a recalculation begun at the given index: the next end on the same thread.
+const endOf = (recalculations: readonly TraceEvent[], index: number): TraceEvent | undefined => {
+  const begun: TraceEvent | undefined = recalculations[index]
+  return recalculations
+    .slice(index + 1)
+    .find((later: TraceEvent): boolean => later.ph === 'E' && later.tid === begun?.tid)
+}
+
+// The event that carries a recalculation's count: a complete one itself, a begun one its end, any other none.
+const closingOf = (recalculations: readonly TraceEvent[], index: number): TraceEvent | undefined => {
+  const event: TraceEvent | undefined = recalculations[index]
+  if (event?.ph === 'X') {
+    return event
+  }
+  return event?.ph === 'B' ? endOf(recalculations, index) : undefined
+}
+
+// The element counts of the style recalculations of one frame. A complete event carries the frame and the
+// count together; a begun event carries the frame and its end, the next on the same thread, the count.
+const recalculationCounts = (events: readonly TraceEvent[], frame: string): readonly number[] => {
+  const recalculations: readonly TraceEvent[] = events.filter(
+    (event: TraceEvent): boolean => event.name === STYLE_RECALCULATION,
+  )
+  return recalculations.flatMap((event: TraceEvent, index: number): readonly number[] => {
+    if (event.args?.beginData?.frame !== frame) {
+      return []
+    }
+    const closing: TraceEvent | undefined = closingOf(recalculations, index)
+    return closing === undefined ? [] : [closing.args?.elementCount ?? 0]
+  })
+}
+
+/**
+ * The most elements any one style recalculation of a frame computed again.
+ * @param events the trace recorded while the page was sampled.
+ * @param frame the frame whose document is judged, as the trace names it.
+ * @returns the largest count, or zero when the frame recalculated no style.
+ */
+export const largestRecalculation = (events: readonly TraceEvent[], frame: string): number =>
+  Math.max(0, ...recalculationCounts(events, frame))
+
+/** An attribute of the root or of the body that changed while the page was sampled. */
+export interface RootAttributeChange {
+  readonly element: 'html' | 'body'
+  readonly attribute: string
+}
+
+/** What the browser reports about the style recalculations of a page while it scrolled. */
+export interface RestyleFacts {
+  /** The most elements one style recalculation computed again. */
+  readonly restyled: number
+  /** How many elements the document holds. */
+  readonly elements: number
+  /** The attributes of the root and of the body that changed meanwhile, each once. */
+  readonly rootChanges: readonly RootAttributeChange[]
+}
+
+/** The share of the document one recalculation may compute again before it is the whole document's. */
+const RESTYLE_SHARE: number = 0.5
+
+/** The fewest elements a recalculation must compute again to be judged: below it, a whole restyle is cheap. */
+const RESTYLE_MIN_ELEMENTS: number = 300
+
+const PERCENT: number = 100
+
+// How a finding names what changed on the root and the body: each element with its attributes, in order.
+const rootChangesOf = (changes: readonly RootAttributeChange[]): string =>
+  (['html', 'body'] as const)
+    .map((element: 'html' | 'body'): string => {
+      const attributes: readonly string[] = changes
+        .filter((change: RootAttributeChange): boolean => change.element === element)
+        .map((change: RootAttributeChange): string => change.attribute)
+      return attributes.length === 0 ? '' : `${element} changed ${attributes.join(', ')}`
+    })
+    .filter((text: string): boolean => text !== '')
+    .join(' and ')
+
+/**
+ * What is wrong with a page whose scroll has the browser compute the style of most of its document again (rule
+ * `document-restyle`): one recalculation computed again at least half of its elements, and at least a few hundred.
+ * @param facts what the browser reports about the page while it scrolled.
+ * @returns the message, or undefined when no recalculation reached the whole document.
+ */
+export const documentRestyleMessage = (facts: RestyleFacts): string | undefined => {
+  // A document read after the scroll may hold fewer elements than a recalculation during it computed.
+  const total: number = Math.max(facts.elements, facts.restyled)
+  if (facts.restyled < RESTYLE_MIN_ELEMENTS || facts.restyled < total * RESTYLE_SHARE) {
+    return undefined
+  }
+  const share: number = Math.round((facts.restyled / total) * PERCENT)
+  const changed: string = rootChangesOf(facts.rootChanges)
+  return (
+    `a style recalculation while the page scrolled computed again ${String(facts.restyled)} of its ` +
+    `${String(total)} elements (${String(share)}%)` +
+    (changed === '' ? '' : `, while ${changed}`) +
+    '; keep state that changes as the page scrolls off the root and the body, on the element it belongs to, and ' +
+    'let what reads it reach it through a sibling or a descendant selector rather than an inherited custom ' +
+    'property or :root:has()'
+  )
+}

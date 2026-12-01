@@ -1,16 +1,22 @@
 // How the rendering pass judges what a page costs to draw again: an element drawn through a filter or a mask
 // while it or what is inside it moves, and how many viewports' worth of composited layers a page keeps near
-// what it shows. Each element is stated as the facts the browser reads off it, each layer as the layer tree
-// reports it.
+// what it shows, and how much of its document one style recalculation computes again while it scrolls. Each
+// element is stated as the facts the browser reads off it, each layer as the layer tree reports it, each
+// recalculation as the trace reports it.
 import { describe, expect, it } from 'vitest'
 import type { Viewport } from '@/browser-findings'
 import {
   type CompositedLayer,
+  documentRestyleMessage,
   type FilterFacts,
   filterInMotionMessage,
   type LayerMeasure,
+  largestRecalculation,
   layerAreaMessage,
   layerMeasure,
+  type RestyleFacts,
+  type TraceEvent,
+  traceEventsOf,
 } from '@/render-cost-policy'
 
 const PHONE: Viewport = { width: 390, height: 844 }
@@ -227,5 +233,107 @@ describe('the area of composited layers', () => {
         'and keep layers no larger than they show',
       undefined,
     ])
+  })
+})
+
+const FRAME: string = 'MAIN'
+
+const recalculation = (elementCount: number, frame: string = FRAME): TraceEvent => ({
+  name: 'UpdateLayoutTree',
+  ph: 'X',
+  tid: 1,
+  args: { beginData: { frame }, elementCount },
+})
+
+const restyle = (fields: Partial<RestyleFacts>): RestyleFacts => ({
+  restyled: 804,
+  elements: 809,
+  rootChanges: [],
+  ...fields,
+})
+
+const RESTYLE_REPAIR: string =
+  'keep state that changes as the page scrolls off the root and the body, on the element it belongs to, and let ' +
+  'what reads it reach it through a sibling or a descendant selector rather than an inherited custom property or ' +
+  ':root:has()'
+
+describe('a whole-document restyle while the page scrolls', () => {
+  it('reads the largest recalculation of the frame from complete events and from begun and ended ones', () => {
+    expect([
+      largestRecalculation([recalculation(1), recalculation(804), recalculation(12)], FRAME),
+      largestRecalculation(
+        [
+          { name: 'UpdateLayoutTree', ph: 'B', tid: 7, args: { beginData: { frame: FRAME } } },
+          { name: 'UpdateLayoutTree', ph: 'B', tid: 8, args: { beginData: { frame: FRAME } } },
+          { name: 'UpdateLayoutTree', ph: 'E', tid: 8, args: { elementCount: 3 } },
+          { name: 'UpdateLayoutTree', ph: 'E', tid: 7, args: { elementCount: 640 } },
+        ],
+        FRAME,
+      ),
+    ]).toEqual([804, 640])
+  })
+
+  it('reads the events the protocol hands over, leaving out what is not an event', () => {
+    expect(
+      traceEventsOf([
+        { name: 'UpdateLayoutTree', ph: 'X', tid: 4, ts: 10, args: { beginData: { frame: FRAME }, elementCount: 9 } },
+        { name: 'Paint', ph: 'X', tid: 4, args: { data: { frame: FRAME } } },
+        { name: 'UpdateLayoutTree', ph: 'X' },
+        'not an event',
+      ]),
+    ).toEqual([
+      { name: 'UpdateLayoutTree', ph: 'X', tid: 4, args: { beginData: { frame: FRAME }, elementCount: 9 } },
+      { name: 'Paint', ph: 'X', tid: 4, args: {} },
+    ])
+  })
+
+  it('ignores other frames, other events and a begun recalculation that never ended', () => {
+    expect([
+      largestRecalculation([recalculation(900, 'STORY')], FRAME),
+      largestRecalculation([{ name: 'Layout', ph: 'X', tid: 1, args: { elementCount: 900 } }], FRAME),
+      largestRecalculation(
+        [{ name: 'UpdateLayoutTree', ph: 'B', tid: 7, args: { beginData: { frame: FRAME } } }],
+        FRAME,
+      ),
+      largestRecalculation([], FRAME),
+    ]).toEqual([0, 0, 0, 0])
+  })
+
+  it('fails a recalculation of most of the document, naming what changed on the root and the body', () => {
+    expect([
+      documentRestyleMessage(restyle({})),
+      documentRestyleMessage(
+        restyle({
+          rootChanges: [
+            { element: 'body', attribute: 'class' },
+            { element: 'html', attribute: 'style' },
+            { element: 'html', attribute: 'data-scrolled' },
+          ],
+        }),
+      ),
+    ]).toEqual([
+      `a style recalculation while the page scrolled computed again 804 of its 809 elements (99%); ${RESTYLE_REPAIR}`,
+      'a style recalculation while the page scrolled computed again 804 of its 809 elements (99%), while html ' +
+        `changed style, data-scrolled and body changed class; ${RESTYLE_REPAIR}`,
+    ])
+  })
+
+  it('judges the share at half the document and the count at three hundred elements', () => {
+    expect([
+      documentRestyleMessage(restyle({ restyled: 500, elements: 1000 })) === undefined,
+      documentRestyleMessage(restyle({ restyled: 499, elements: 1000 })) === undefined,
+      documentRestyleMessage(restyle({ restyled: 300, elements: 300 })) === undefined,
+      documentRestyleMessage(restyle({ restyled: 299, elements: 299 })) === undefined,
+    ]).toEqual([false, true, false, true])
+  })
+
+  it('counts a document that lost elements during the scroll as large as what was computed again', () => {
+    expect(documentRestyleMessage(restyle({ restyled: 400, elements: 350 }))).toBe(
+      `a style recalculation while the page scrolled computed again 400 of its 400 elements (100%); ${RESTYLE_REPAIR}`,
+    )
+  })
+
+  it('passes a page whose recalculations stayed with the elements that read the change', () => {
+    expect(documentRestyleMessage(restyle({ restyled: 1 }))).toBeUndefined()
   })
 })

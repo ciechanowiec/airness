@@ -450,15 +450,19 @@ export const focusSamplePoints = (
 
 /** What hides part of a focused element. */
 export interface FocusObscuring {
-  /** The labels of the fixed or sticky content covering it. */
+  /**
+   * The labels of the content covering it: fixed or sticky content, or content drawn over an element that lies on
+   * fixed or sticky content itself.
+   */
   readonly coveredBy: string
   /** Whether every sample is covered, so none of the element shows. */
   readonly isEntire: boolean
 }
 
 /**
- * Whether any part of a focused element is hidden by fixed or sticky content (rule `focus-obscured`). WCAG
- * 2.4.12 Focus Not Obscured (Enhanced) allows no part of it hidden, where 2.4.11 allows all but the whole.
+ * Whether any part of a focused element is hidden by fixed or sticky content, or, when the element lies on fixed or
+ * sticky content itself, by content drawn over it (rule `focus-obscured`). WCAG 2.4.12 Focus Not Obscured
+ * (Enhanced) allows no part of it hidden, where 2.4.11 allows all but the whole.
  * @param samples points spread over the part of the element inside the viewport.
  * @returns what covers it, or undefined when every sample of the element shows.
  */

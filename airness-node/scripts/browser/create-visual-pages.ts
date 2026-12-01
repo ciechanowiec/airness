@@ -11,7 +11,7 @@ import path from 'node:path'
 import { ANSWER_COMPONENTS, ANSWER_PAGES, writeAnswerRoutes } from '#browser/answer-pages'
 import { ARIA_COMPONENTS, ARIA_PAGES, ARIA_STYLES } from '#browser/aria-components'
 import { AXE_PAGES, AXE_STYLES, ORIENTATION_PAGE, ORIENTATION_ROUTE, ORIENTATION_STYLES } from '#browser/axe-pages'
-import { PINNED_PAGES, PINNED_STYLES, pinnedModule } from '#browser/focus-pages'
+import { FOCUS_ROUTES, focusModules, PINNED_STYLES } from '#browser/focus-pages'
 import { INTERACTION_COMPONENTS, INTERACTION_PAGES, INTERACTION_STYLES } from '#browser/interaction-components'
 import { RENDER_COMPONENTS, RENDER_PAGES, RENDER_STYLES } from '#browser/render-components'
 import { SCROLL_COMPONENTS, SCROLL_PAGES, SCROLL_STYLES } from '#browser/scroll-components'
@@ -497,7 +497,7 @@ const pageModule = (heading: string, body: string): string =>
 const appRoot: string = path.join(directory, 'src', 'app')
 const linked: readonly string[] = [
   ...Object.keys(PAGES),
-  ...Object.keys(PINNED_PAGES),
+  ...FOCUS_ROUTES,
   ORIENTATION_ROUTE,
   ...(mode === 'defects' ? ['nowhere'] : []),
 ]
@@ -513,8 +513,9 @@ for (const [route, variant] of everyPage) {
     pageModule(route, mode === 'defects' ? variant.defect : variant.valid),
   )
 }
-for (const [route, link] of Object.entries(PINNED_PAGES)) {
-  writeModule(path.join(appRoot, route, 'page.tsx'), pinnedModule(mode, link))
+const focusPages: readonly (readonly [string, string])[] = Object.entries(focusModules(mode))
+for (const [route, source] of focusPages) {
+  writeModule(path.join(appRoot, route, 'page.tsx'), source)
 }
 writeModule(path.join(appRoot, ORIENTATION_ROUTE, 'page.tsx'), ORIENTATION_PAGE)
 writeModule(path.join(appRoot, ORIENTATION_ROUTE, 'orientation.css'), ORIENTATION_STYLES[mode])

@@ -1,7 +1,7 @@
 // The visual fixture's pages that only what a page draws, and how it draws it again, shows to be wrong: text
 // wrapped line by line, controls carrying no text that blend into their ground, controls that answer a mouse
-// and ignore a finger, effects computed again on every frame, and layers that hold more memory than the page
-// shows. Each page renders the same markup in both modes; the defect is only in how it is drawn or answers.
+// and ignore a finger, effects computed again on every frame, layers that hold more memory than the page
+// shows, and a scroll that has every element's style computed again. Each page renders the same markup in both modes; the defect is only in how it is drawn or answers.
 
 /** A fixture page's body with its defect, and the same markup repaired. */
 interface RenderVariant {
@@ -108,8 +108,60 @@ const LANTERNS: number = 18
 // A lantern, its glass filling it.
 const LANTERN: string = '<span className="lantern"><span className="lantern-glass" /></span>'
 
+/**
+ * A long ledger under a title bar that marks itself once the page has scrolled, and a badge beside the entries
+ * that turns blue then. With `onRoot` set, the mark is a custom property on the document's root, which every
+ * element inherits, so the browser computes every element's style again when it changes; repaired, the title bar
+ * carries the mark itself and the badge reads it through a sibling selector, so only the badge is computed again.
+ */
+const LEDGER: string = [
+  "'use client'",
+  "import { useEffect, useRef } from 'react'",
+  '',
+  'const ENTRIES: readonly string[] = Array.from(',
+  '  { length: 600 },',
+  '  (_unused: unknown, index: number): string => String(index + 1),',
+  ')',
+  '',
+  'export function Ledger({ onRoot }: { onRoot: boolean }): React.JSX.Element {',
+  '  const title = useRef<HTMLParagraphElement>(null)',
+  '  useEffect((): (() => void) => {',
+  '    const mark = (): void => {',
+  '      const isScrolled: boolean = window.scrollY > 0',
+  '      if (onRoot) {',
+  "        document.documentElement.style.setProperty('--ledger-tone', isScrolled ? '#1d4ed8' : '#0f766e')",
+  '      } else {',
+  "        title.current?.toggleAttribute('data-scrolled', isScrolled)",
+  '      }',
+  '    }',
+  "    window.addEventListener('scroll', mark, { passive: true })",
+  '    return (): void => {',
+  "      window.removeEventListener('scroll', mark)",
+  '    }',
+  '  }, [onRoot])',
+  '  return (',
+  '    <div className="ledger">',
+  '      <p ref={title} className="ledger-title">Ledger</p>',
+  '      <div className="ledger-body">',
+  `        <span className={onRoot ? 'ledger-badge ledger-badge-root' : 'ledger-badge'} aria-hidden="true" />`,
+  '        <ol>',
+  '          {ENTRIES.map((entry: string): React.JSX.Element => (',
+  '            <li key={entry}>Entry {entry}</li>',
+  '          ))}',
+  '        </ol>',
+  '      </div>',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
 /** The client components these pages render, by the name a page imports each under. */
-export const RENDER_COMPONENTS: Readonly<Record<string, string>> = { Gallery: GALLERY, Swatches: SWATCHES }
+export const RENDER_COMPONENTS: Readonly<Record<string, string>> = {
+  Gallery: GALLERY,
+  Swatches: SWATCHES,
+  Ledger: LEDGER,
+}
 
 /** Each page's body in both modes, by its route. */
 export const RENDER_PAGES: Readonly<Record<string, RenderVariant>> = {
@@ -144,6 +196,9 @@ export const RENDER_PAGES: Readonly<Record<string, RenderVariant>> = {
     defect: `<div className="lantern-field lantern-promoted">${LANTERN.repeat(LANTERNS)}</div>`,
     valid: `<div className="lantern-field">${LANTERN.repeat(LANTERNS)}</div>`,
   },
+  // A ledger whose title bar marks the scrolled page. The defect sets the mark as a custom property on the root;
+  // repaired, the title bar carries it and only the badge that reads it changes.
+  'document-restyle': { defect: '<Ledger onRoot={true} />', valid: '<Ledger onRoot={false} />' },
 }
 
 /** The styles of these pages. */
@@ -180,6 +235,11 @@ export const RENDER_STYLES: string = `
 .lantern { display: block; height: 40svh; background: #fde68a; }
 .lantern-glass { display: block; height: 100%; background: #fbbf24; }
 .lantern-promoted, .lantern-promoted .lantern, .lantern-promoted .lantern-glass { will-change: transform; }
+.ledger-title { position: sticky; top: 0; margin: 0; padding: 8px 0; background: #ffffff; }
+.ledger-body { display: flex; gap: 16px; align-items: flex-start; }
+.ledger-badge { position: sticky; top: 48px; flex: none; width: 48px; height: 48px; background: #0f766e; }
+.ledger-badge-root { background: var(--ledger-tone, #0f766e); }
+.ledger-title[data-scrolled] ~ .ledger-body .ledger-badge { background: #1d4ed8; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(120px); } }
 @keyframes wander { from { left: 20px; } to { left: 140px; } }
 @keyframes pulse { from { filter: blur(2px); } to { filter: blur(10px); } }

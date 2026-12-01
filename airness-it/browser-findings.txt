@@ -35,6 +35,7 @@ size-large has no effect: size-small on the same element sets font-size under th
 [focus-contrast] /focus-contrast @390x844 (chromium, focus): button.thin-ring \"Thin focus\" changes when focused by keyboard, but too little
 [focus-obscured] /focus-obscured @390x844 (chromium, focus): a \"Hidden link\" is focused and entirely hidden
 [focus-obscured] /focus-partly-obscured @390x844 (chromium, focus): a.tall-link \"Half-hidden link\" is focused and partly hidden by header
+[focus-obscured] /focus-obscured-backwards @390x844 (chromium, focus by Shift+Tab): a \"Pinned link\" is focused and entirely hidden by section
 [disclosure-keyboard] /disclosure-keyboard @390x844 (chromium, disclosure button \"Options\"): button \"Options\": Escape does not close it
 [dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Tab moves focus out of the open modal dialog
 [dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Shift+Tab moves focus out of the open modal dialog
@@ -80,5 +81,6 @@ size-large has no effect: size-small on the same element sets font-size under th
 [filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.pane.pane-veiled is drawn through a mask over content that moves
 [filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.glow.glow-pulsing animates its own filter
 [layer-area] /layer-area @390x844 (chromium, rendering): composited layers cover
+[document-restyle] /document-restyle @390x844 (chromium, rendering): a style recalculation while the page scrolled computed again
 [security-headers] /answer-caching (chromium, discovery): GET /answers/plain: cache-control must be declared
 [security-headers] /answer-caching (chromium, discovery): GET /answers/shared: cache-control is \"public, max-age=60\" on an answer to a request that carried authorization
