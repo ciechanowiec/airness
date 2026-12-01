@@ -98,6 +98,13 @@
         "reason": "minimatch 10.2.6 reaches the project only through glob 13.0.7 inside the Storybook development server's docgen plugin, which matches the fixed story and component patterns the project's own Storybook configuration names. No pattern comes from a request or from content, so the amplified pattern the advisory needs is never built.",
         "mitigation": "Storybook is a development dependency and never runs in the application or its image. Remove this entry together with the glob entry, once @storybook/react-vite allows a docgen plugin without glob 13.",
         "addedOn": "2026-11-15"
+      },
+      {
+        "package": "minimatch",
+        "advisory": "GHSA-c859-jr93-m5j4",
+        "reason": "minimatch 10.2.6 reaches the project only through glob 13.0.7 inside the Storybook development server's docgen plugin. The advisory concerns the output of minimatch.escape(), which glob only re-exports and the plugin never calls: the plugin passes the project's own story and component patterns to globSync and escapes nothing.",
+        "mitigation": "Storybook is a development dependency and never runs in the application or its image. Remove this entry together with the glob entry, once @storybook/react-vite allows a docgen plugin without glob 13.",
+        "addedOn": "2026-12-01"
       }
     ],
     "testWrapper": [
