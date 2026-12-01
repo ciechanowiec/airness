@@ -32,4 +32,7 @@ runs:
         # A runner holds a single clone, so it needs none of the isolation that .mvn/maven.config gives each
         # clone on a developer's machine, and setup-java caches only ~/.m2/repository. The build therefore
         # downloads into that repository and chains no tail behind it.
-        echo "MAVEN_ARGS=-Dmaven.repo.local=$HOME/.m2/repository -Dmaven.repo.local.tail=" >> "$GITHUB_ENV"
+        # Maven Central answers the shared addresses of hosted runners with 429 for longer than the resolver's
+        # default three retries wait, so a download is retried eight times, ten seconds longer each time.
+        retries='-Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.interval=10000'
+        echo "MAVEN_ARGS=-Dmaven.repo.local=$HOME/.m2/repository -Dmaven.repo.local.tail= $retries" >> "$GITHUB_ENV"
