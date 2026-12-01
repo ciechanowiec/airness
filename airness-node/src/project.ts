@@ -3,6 +3,7 @@ import { type Dirent, existsSync, mkdirSync, readdirSync, readFileSync, writeFil
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { AuxiliaryServer } from './browser-settings.js'
 import { asStringRecord, type ParsedJson, parseJsonc, readKey } from './json-shapes.js'
 import { layerDefaultsFor } from './layer.js'
 import { readSettings, type Settings } from './settings.js'
@@ -125,8 +126,11 @@ const ownProjects = (root: string, candidates: readonly string[], members: reado
       candidate !== ROOT_MEMBER_PATH && !members.includes(candidate) && isOwnProject(path.join(root, candidate)),
   )
 
+const memberDirectory = (root: string, memberPath: string): string =>
+  memberPath === ROOT_MEMBER_PATH ? root : path.join(root, memberPath)
+
 const createMember = (root: string, memberPath: string, every: readonly string[]): Member => {
-  const directory: string = memberPath === ROOT_MEMBER_PATH ? root : path.join(root, memberPath)
+  const directory: string = memberDirectory(root, memberPath)
   const packageJson: unknown = readJson(path.join(directory, MANIFEST))
   return {
     root: directory,
@@ -139,6 +143,23 @@ const createMember = (root: string, memberPath: string, every: readonly string[]
   }
 }
 
+interface MemberLayout {
+  /** The members, the project first, relative to the node project. */
+  readonly paths: readonly string[]
+  /** The members and every nested node project of its own, where a member stops. */
+  readonly boundaries: readonly string[]
+}
+
+const memberLayoutOf = (root: string): MemberLayout => {
+  const workspaceFile: string = path.join(root, WORKSPACE_FILE)
+  const patterns: readonly string[] = existsSync(workspaceFile)
+    ? readWorkspacePackages(readFileSync(workspaceFile, 'utf8'))
+    : []
+  const candidates: readonly string[] = manifestDirectories(root)
+  const paths: readonly string[] = patterns.length === 0 ? [ROOT_MEMBER_PATH] : selectProjects(patterns, candidates)
+  return { paths, boundaries: [...paths, ...ownProjects(root, candidates, paths)] }
+}
+
 /**
  * The members of the node project rooted at a directory: the project itself, then each member its
  * `pnpm-workspace.yaml` selects. Each member stops at the members nested inside it and at any nested directory
@@ -147,15 +168,43 @@ const createMember = (root: string, memberPath: string, every: readonly string[]
  * @returns the members, the project first.
  */
 export const membersOf = (root: string): readonly Member[] => {
-  const workspaceFile: string = path.join(root, WORKSPACE_FILE)
-  const patterns: readonly string[] = existsSync(workspaceFile)
-    ? readWorkspacePackages(readFileSync(workspaceFile, 'utf8'))
-    : []
-  const candidates: readonly string[] = manifestDirectories(root)
-  const paths: readonly string[] = patterns.length === 0 ? [ROOT_MEMBER_PATH] : selectProjects(patterns, candidates)
-  const boundaries: readonly string[] = [...paths, ...ownProjects(root, candidates, paths)]
-  return paths.map((memberPath: string): Member => createMember(root, memberPath, boundaries))
+  const layout: MemberLayout = memberLayoutOf(root)
+  return layout.paths.map((memberPath: string): Member => createMember(root, memberPath, layout.boundaries))
 }
+
+/**
+ * A member as its own package.json declares it, read without resolving any layer package it names, so it can
+ * be read before its node project is installed.
+ */
+export interface DeclaredMember {
+  /** The member's own directory. */
+  readonly root: string
+  /** Relative to the node project, `.` for the project itself. */
+  readonly path: string
+  /** The member's parsed package.json, or undefined when it has none. */
+  readonly packageJson: unknown
+  /** The auxiliary servers the member declares, which no layer package contributes. */
+  readonly auxiliaryServers: readonly AuxiliaryServer[]
+}
+
+/**
+ * The members of the node project rooted at a directory, as {@link membersOf} selects them, each read from its
+ * own package.json alone. A gate reads another node project of the reactor this way: Maven may build that
+ * project's module after the gate's own, so its layer packages need not be installed yet.
+ * @param root the node project directory.
+ * @returns the members, the project first.
+ */
+export const declaredMembersOf = (root: string): readonly DeclaredMember[] =>
+  memberLayoutOf(root).paths.map((memberPath: string): DeclaredMember => {
+    const directory: string = memberDirectory(root, memberPath)
+    const packageJson: unknown = readJson(path.join(directory, MANIFEST))
+    return {
+      root: directory,
+      path: memberPath,
+      packageJson,
+      auxiliaryServers: readSettings(packageJson).auxiliaryServers,
+    }
+  })
 
 // Locating a tool is harder than it looks. A package may restrict its `exports` so `pkg/package.json` is
 // not addressable, and it may publish an `import` condition only, so CJS resolution of its entry point

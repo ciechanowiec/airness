@@ -5,6 +5,7 @@ import { isScopeFailure, sweepScopeFor, withScopeFile } from '@/change-scope.js'
 import type { SweepScope } from '@/change-scope-policy.js'
 import { type RunResult, run } from '@/exec.js'
 import type { GateResult } from '@/gate-result.js'
+import { LAYER_NAMES } from '@/layer.js'
 import { type Member, membersOf } from '@/project.js'
 import { isScopeCommand, scopeCommand } from '@/scope-command.js'
 import { PROCESS_TIME } from './helpers/process-time.js'
@@ -158,6 +159,37 @@ describe('scope from a real Git history and import graph', PROCESS_TIME, () => {
         throw new Error('The web member is missing')
       }
       expect(sweepScopeFor(web)).toMatchObject({ isComplete: true, changed: ['cms/content.json'] })
+    })
+  })
+
+  // Maven builds a module that does not inherit the aggregator before it, so the gate of a nested node project
+  // can run while the enclosing node project, whose layer packages it declares, is not installed yet.
+  it('reads another node root whose layer packages are not installed yet, and follows it', async () => {
+    await withHistory((root: string): void => {
+      const stack: string = path.join(root, 'stack')
+      mkdirSync(stack)
+      writeFileSync(path.join(stack, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n")
+      writeFileSync(
+        path.join(stack, 'package.json'),
+        JSON.stringify({
+          name: 'stack',
+          devDependencies: Object.fromEntries(LAYER_NAMES.map((layer: string): [string, string] => [layer, '1.0.0'])),
+        }),
+      )
+      writeFileSync(
+        path.join(root, 'package.json'),
+        JSON.stringify({
+          name: 'scope-app',
+          dependencies: { next: '16.4.2' },
+          airness: { auxiliaryServers: [{ cwd: 'stack', command: 'serve', url: 'http://localhost:4000' }] },
+        }),
+      )
+      git(root, ['add', '.'])
+      git(root, ['commit', '--quiet', '-m', 'test(scope): nest a node root that is not installed'])
+      git(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD'])
+      process.env['AIRNESS_NODE_ROOTS'] = [root, stack].join(path.delimiter)
+      writeFileSync(path.join(stack, 'content.json'), '{}')
+      expect(sweepScopeFor(memberOf(root))).toMatchObject({ isComplete: true, changed: ['stack/content.json'] })
     })
   })
 

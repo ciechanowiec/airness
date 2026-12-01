@@ -18,17 +18,21 @@ import { isNextApp } from './facets.js'
 import { importGraph } from './gate-architecture.js'
 import { failed, type GateResult } from './gate-result.js'
 import { asRecord, declaredDependencies } from './json-shapes.js'
-import { type Member, membersOf } from './project.js'
+import { type DeclaredMember, declaredMembersOf, type Member } from './project.js'
 import { appRootOf } from './route-map.js'
 import { untrackedWorkingTreeFiles, workingTreeFiles } from './working-tree.js'
 import { ROOT_MEMBER_PATH } from './workspace.js'
 
 interface Repository {
   readonly root: string
-  readonly members: readonly Member[]
+  readonly members: readonly DeclaredMember[]
 }
 
-/** Read every reactor node root Maven declared, preserving paths relative to the Git baseline. */
+/**
+ * Read every reactor node root Maven declared, preserving paths relative to the Git baseline. Each is read from
+ * its members' own manifests: Maven may build another root's module after this gate's own, so its layer packages
+ * need not be installed yet, and the scope reads nothing a layer contributes.
+ */
 const repositoryOf = (member: Member): Repository => {
   const root: string =
     process.env['AIRNESS_REPOSITORY_ROOT'] ??
@@ -37,10 +41,10 @@ const repositoryOf = (member: Member): Repository => {
   const roots: readonly string[] = (process.env['AIRNESS_NODE_ROOTS'] ?? member.projectRoot)
     .split(path.delimiter)
     .filter((entry: string): boolean => entry.length > 0)
-  const members: readonly Member[] = roots
-    .flatMap((directory: string): readonly Member[] => membersOf(directory))
+  const members: readonly DeclaredMember[] = roots
+    .flatMap((directory: string): readonly DeclaredMember[] => declaredMembersOf(directory))
     .map(
-      (candidate: Member): Member => ({
+      (candidate: DeclaredMember): DeclaredMember => ({
         ...candidate,
         path: path.relative(root, candidate.root).split(path.sep).join('/') || ROOT_MEMBER_PATH,
       }),
@@ -103,19 +107,19 @@ const changedSince = (root: string, baseline: string): readonly ChangedFile[] | 
   ]
 }
 
-const repositoryPath = (member: Member, relative: string): string =>
+const repositoryPath = (member: DeclaredMember, relative: string): string =>
   path.posix.normalize(member.path === ROOT_MEMBER_PATH ? relative : `${member.path}/${relative}`)
 
 // The members whose change reaches this application without an import: each it starts as an auxiliary
 // server from that member's directory, and each it declares as a dependency.
-const directRelated = (repository: Repository, member: Member): readonly Member[] => {
+const directRelated = (repository: Repository, member: DeclaredMember): readonly DeclaredMember[] => {
   const servers: ReadonlySet<string> = new Set<string>(
-    member.settings.auxiliaryServers.flatMap((server): readonly string[] =>
+    member.auxiliaryServers.flatMap((server): readonly string[] =>
       server.cwd === undefined ? [] : [repositoryPath(member, server.cwd)],
     ),
   )
   const dependencies: ReadonlySet<string> = new Set<string>(Object.keys(declaredDependencies(member.packageJson)))
-  return repository.members.filter((other: Member): boolean => {
+  return repository.members.filter((other: DeclaredMember): boolean => {
     const name: unknown = asRecord(other.packageJson)['name']
     return (
       other.path !== member.path && (servers.has(other.path) || (typeof name === 'string' && dependencies.has(name)))
@@ -127,21 +131,29 @@ const directRelated = (repository: Repository, member: Member): readonly Member[
 // library behind that intermediate package cannot disappear from the application's change scope.
 const relatedClosure = (
   repository: Repository,
-  frontier: readonly Member[],
+  frontier: readonly DeclaredMember[],
   seen: ReadonlySet<string>,
 ): ReadonlySet<string> => {
-  const fresh: readonly Member[] = frontier.filter((member: Member): boolean => !seen.has(member.path))
+  const fresh: readonly DeclaredMember[] = frontier.filter((member: DeclaredMember): boolean => !seen.has(member.path))
   if (fresh.length === 0) {
     return seen
   }
-  const visited: ReadonlySet<string> = new Set([...seen, ...fresh.map((member: Member): string => member.path)])
-  const next: readonly Member[] = fresh.flatMap((member: Member): readonly Member[] =>
+  const visited: ReadonlySet<string> = new Set([...seen, ...fresh.map((member: DeclaredMember): string => member.path)])
+  const next: readonly DeclaredMember[] = fresh.flatMap((member: DeclaredMember): readonly DeclaredMember[] =>
     directRelated(repository, member),
   )
   return relatedClosure(repository, next, visited)
 }
 
-const relatedMembers = (repository: Repository, member: Member): readonly string[] =>
+// The gate's own member as the scope reads every other: by what its package.json declares.
+const declaredOf = (member: Member): DeclaredMember => ({
+  root: member.root,
+  path: member.path,
+  packageJson: member.packageJson,
+  auxiliaryServers: member.settings.auxiliaryServers,
+})
+
+const relatedMembers = (repository: Repository, member: DeclaredMember): readonly string[] =>
   [...relatedClosure(repository, directRelated(repository, member), new Set([member.path]))].filter(
     (relative: string): boolean => relative !== member.path,
   )
@@ -195,8 +207,8 @@ export const sweepScopeFor = (original: Member): SweepScope | GateResult => {
     changed,
     member: member.path,
     sourceRoots: member.settings.sourceRoots,
-    members: repository.members.map((other: Member): string => other.path),
-    related: relatedMembers(repository, member),
+    members: repository.members.map((other: DeclaredMember): string => other.path),
+    related: relatedMembers(repository, declaredOf(member)),
     files,
     graph,
   })
