@@ -134,6 +134,13 @@ jobs:
           distribution: 'temurin'
           java-version-file: '.java-version'
           cache: 'maven'
+          # This job packages two modules and finishes long before the verify jobs, so under the key of every
+          # pom it would save the first cache, which lacks what install and the full build need. Its own key,
+          # from the poms it builds, leaves that cache to a verify job.
+          cache-dependency-path: |
+            pom.xml
+            airness-error-prone/pom.xml
+            airness-node/pom.xml
 
       - name: 'Install Maven 3.10.2'
         uses: ./.github/actions/install-maven
@@ -172,6 +179,13 @@ jobs:
           distribution: 'temurin'
           java-version-file: '.java-version'
           cache: 'maven'
+          # This job packages two modules and finishes long before the verify jobs, so under the key of every
+          # pom it would save the first cache, which lacks what install and the full build need. Its own key,
+          # from the poms it builds, leaves that cache to a verify job.
+          cache-dependency-path: |
+            pom.xml
+            airness-error-prone/pom.xml
+            airness-node/pom.xml
 
       - name: 'Install Maven 3.10.2'
         uses: ./.github/actions/install-maven
