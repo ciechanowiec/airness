@@ -232,6 +232,34 @@ class StarterCopyTest {
 
     @Test
     @SneakyThrows
+    void writesTheFilesEveryStarterSharesUnchangedUnderTheirOwnNames() {
+        try (
+            StarterTemplate shared = StarterTemplate.shared(StarterCopyTest.class.getClassLoader());
+            Stream<Path> walk = Files.walk(shared.root())
+        ) {
+            List<Path> stored = walk.filter(Files::isRegularFile).toList();
+            StarterCopy.write(shared.root(), this.directory, REQUEST, VERSION);
+
+            assertEquals(
+                List.of(), stored.stream().filter(file -> !file.toString().endsWith(StarterCopy.FIXTURE)).toList(),
+                "a shared file takes effect only in the application, so each is stored under the fixture suffix"
+            );
+            for (Path file : stored) {
+                String relative = shared.root().relativize(file).toString();
+                String written = relative.substring(0, relative.length() - StarterCopy.FIXTURE.length());
+                assertArrayEquals(
+                    Files.readAllBytes(file), Files.readAllBytes(this.directory.resolve(written)),
+                    written + " names nothing the application renames, so it is written as it is stored"
+                );
+            }
+        }
+
+        assertTrue(Files.isRegularFile(this.directory.resolve(".agents/skills/guideline-review/SKILL.md")));
+        assertTrue(Files.isRegularFile(this.directory.resolve(".claude/skills/guideline-review/SKILL.md")));
+    }
+
+    @Test
+    @SneakyThrows
     void anApplicationNormalizedAfterTheCopyMeetsTheFormattingItIsJudgedBy() {
         try (StarterTemplate starter = StarterTemplate.open(StarterCopyTest.class.getClassLoader(), "spring-boot")) {
             StarterCopy.write(starter.root(), this.directory, REQUEST, VERSION);

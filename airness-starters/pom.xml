@@ -9,9 +9,12 @@
         airness-maven-plugin depends on this jar, and each directory beside this file is packed under
         airness/starters/<name>. A starter is the project-owned part of an Airness project only. The managed
         files are written by airness:assets-init when the application is made, so a starter never carries a
-        copy that could drift from the harness that writes it. It holds resources only and is built like
-        airness-assets, under the aggregator's own checks. The starters domain of airness-it makes an
-        application from each starter and verifies it.
+        copy that could drift from the harness that writes it. The directory shared holds the files every
+        starter carries alike, such as the guideline-review agent skill, once rather than once per starter: it is
+        packed under airness/starters-shared, beside the starters rather than among them, and airness:new writes
+        it into every application after the starter. It holds resources only and is built like airness-assets,
+        under the aggregator's own checks. The starters domain of airness-it makes an application from each
+        starter and verifies it.
     -->
     <parent>
         <groupId>eu.ciechanowiec</groupId>
@@ -38,6 +41,10 @@
             <resource>
                 <directory>payload-cms</directory>
                 <targetPath>airness/starters/payload-cms</targetPath>
+            </resource>
+            <resource>
+                <directory>shared</directory>
+                <targetPath>airness/starters-shared</targetPath>
             </resource>
         </resources>
         <plugins>

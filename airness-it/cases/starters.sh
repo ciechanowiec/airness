@@ -42,6 +42,9 @@ verify_starter() {
     expect_file_match "${starter_application}/.airness/agent-guide.md" \
         "starters: assets-init writes the managed files of the harness into the ${verified_starter} application" \
         'Airness'
+    expect_file_match "${starter_application}/.claude/skills/guideline-review/SKILL.md" \
+        "starters: airness:new writes the files every starter shares into the ${verified_starter} application" \
+        'name: guideline-review'
     starter_commits="$(git -C "${starter_application}" rev-list --count HEAD 2>/dev/null || printf '0')"
     starter_changes="$(git -C "${starter_application}" status --porcelain 2>/dev/null || printf 'unreadable')"
     if [ "${starter_commits}" = 1 ] && [ -z "${starter_changes}" ]; then

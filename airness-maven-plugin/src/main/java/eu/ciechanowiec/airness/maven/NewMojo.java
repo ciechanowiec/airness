@@ -26,7 +26,8 @@ import org.jspecify.annotations.Nullable;
  * Makes a new application from an Airness starter, ready for its first verification.
  *
  * <p>It runs outside any project. It writes the starter into a new directory under the names it is given,
- * starts a Git repository there, runs assets-init, so the managed files come from this same harness, writes the
+ * together with the files every starter shares, such as the guideline-review agent skill, starts a Git
+ * repository there, runs assets-init, so the managed files come from this same harness, writes the
  * first lockfile, and commits the result as the repository's first commit. A released harness's npm packages
  * install from the public registry. A SNAPSHOT harness's packages are never published, so the lockfile is written
  * against the ones the starter declares, installed in the local Maven repository and served by a loopback
@@ -113,6 +114,11 @@ public final class NewMojo extends AbstractMojo {
     private void write(StarterRequest request, Path destination) throws IOException {
         try (StarterTemplate template = StarterTemplate.open(NewMojo.class.getClassLoader(), this.starter())) {
             StarterCopy.write(template.root(), destination, request, this.version());
+        }
+        // The files every starter carries alike are stored once beside the starters, so a starter never holds a
+        // copy of what another holds too.
+        try (StarterTemplate shared = StarterTemplate.shared(NewMojo.class.getClassLoader())) {
+            StarterCopy.write(shared.root(), destination, request, this.version());
         }
         // The starter's imports are ordered for its own package, which the application's package can sort
         // elsewhere, and a longer package can wrap a line otherwise, so the copy is normalized as it is judged.

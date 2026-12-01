@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 class StarterTemplateTest {
 
     private static final String POM = "pom.xml.fixture";
+    private static final String SKILL = ".agents/skills/review/SKILL.md.fixture";
 
     @TempDir
     private Path directory;
@@ -62,6 +63,46 @@ class StarterTemplateTest {
             );
             String message = String.valueOf(refusal.getMessage());
             assertTrue(message.contains("no starter named missing"), message);
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void opensTheSharedFilesPackedInAJar() {
+        Path jar = this.directory.resolve("starters with space.jar");
+        try (JarOutputStream archive = new JarOutputStream(Files.newOutputStream(jar))) {
+            // A jar Maven packs carries an entry for every directory, which is what the shared files are found by.
+            archive.putNextEntry(new JarEntry(StarterTemplate.SHARED));
+            archive.closeEntry();
+            write(archive, StarterTemplate.SHARED + SKILL, "# Skill");
+        }
+        try (
+            URLClassLoader loader = new URLClassLoader(new URL[] {jar.toUri().toURL()}, null);
+            StarterTemplate shared = StarterTemplate.shared(loader)
+        ) {
+            assertEquals("# Skill", Files.readString(shared.root().resolve(SKILL)));
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void opensTheSharedFilesLaidOutInADirectory() {
+        Path sharedDirectory = Files.createDirectories(this.directory.resolve(StarterTemplate.SHARED));
+        try (
+            URLClassLoader loader = new URLClassLoader(new URL[] {this.directory.toUri().toURL()}, null);
+            StarterTemplate shared = StarterTemplate.shared(loader)
+        ) {
+            assertEquals(sharedDirectory.toRealPath(), shared.root().toRealPath());
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void refusesAClasspathWithoutSharedFiles() {
+        try (URLClassLoader loader = new URLClassLoader(new URL[] {this.directory.toUri().toURL()}, null)) {
+            IOException refusal = assertThrows(IOException.class, () -> StarterTemplate.shared(loader));
+            String message = String.valueOf(refusal.getMessage());
+            assertTrue(message.contains("no files every starter shares"), message);
         }
     }
 
