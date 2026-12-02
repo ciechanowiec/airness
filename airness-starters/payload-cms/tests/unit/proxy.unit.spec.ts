@@ -58,3 +58,11 @@ describe('where the proxy runs', () => {
     expect(matcher).toContain('_next/static')
   })
 })
+
+// The run's identity provider is named by OIDC_ISSUER, which the services wrapper sets.
+describe('where a form may lead', () => {
+  it("admits the identity provider's origin, where the log-out control's redirect goes", () => {
+    const issuer: URL = new URL(process.env['OIDC_ISSUER'] ?? '')
+    expect(directiveOf(policyOf(respondToHome()), 'form-action')).toBe(`form-action 'self' ${issuer.origin}`)
+  })
+})

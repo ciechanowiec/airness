@@ -2,7 +2,13 @@ import fc from 'fast-check'
 
 import type { AccessResult, FieldAccess } from 'payload'
 import { describe, expect, it } from 'vitest'
-import { admins, adminsFieldLevel, adminsOrEditors, adminsOrSelf, anyone } from '@/access'
+import {
+  admins,
+  systemOrAdminsFieldLevel as adminsFieldLevel,
+  adminsOrEditors,
+  systemOrAdminsOrSelf as adminsOrSelf,
+  anyone,
+} from '@/access'
 import type { User } from '@/payload-types'
 import { accessArgument, buildUser } from '../helpers/access'
 

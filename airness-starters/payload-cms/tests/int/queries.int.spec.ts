@@ -8,7 +8,8 @@ import { findCategories, findCategory } from '@/queries/categories'
 import { findLeadingPosts, findPostDraft, findPublishedPost, findPublishedPosts, type PostPage } from '@/queries/posts'
 import { findSignedInUser } from '@/queries/session'
 import { findSiteIdentity } from '@/queries/site'
-import { createAccount, sessionTokenOf } from '../helpers/accounts'
+import { createAccount } from '../helpers/accounts'
+import { sessionCookieOf } from '../helpers/api'
 import { createCategory, createCover, createPost, uniqueSlug } from '../helpers/content'
 import { payloadInstance } from '../helpers/payload'
 
@@ -157,9 +158,9 @@ describe('findSiteIdentity', () => {
 })
 
 describe('findSignedInUser', () => {
-  it('names the user a session token belongs to', async () => {
+  it('names the user a session cookie belongs to', async () => {
     const account: User = await createAccount('editor', PURPOSE)
-    const headers: Headers = new Headers({ Authorization: `JWT ${await sessionTokenOf(account)}` })
+    const headers: Headers = new Headers({ cookie: await sessionCookieOf(account) })
     const user: TypedUser | undefined = await findSignedInUser(headers)
     expect(user?.id).toBe(account.id)
   })

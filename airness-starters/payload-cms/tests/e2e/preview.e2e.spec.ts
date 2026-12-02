@@ -5,9 +5,9 @@ import type { Payload } from 'payload'
 
 import type { Category, Media, Post } from '@/payload-types'
 import { createCategory, createPhotoCover, createPost, uniqueSlug } from '../helpers/content'
-import { login } from '../helpers/login'
 import { payloadInstance } from '../helpers/payload'
-import { seedTestAdmin, testAdmin } from '../helpers/test-admin'
+import { demoUser } from '../helpers/realm-users'
+import { signIn } from '../helpers/sign-in'
 
 const NOT_FOUND: number = 404
 
@@ -21,8 +21,7 @@ const draftPost = async (): Promise<Post> => {
 // A context opened by hand does not inherit the config's `baseURL`, so it is threaded through explicitly.
 const signedInPage = async (context: BrowserContext): Promise<Page> => {
   const page: Page = await context.newPage()
-  await seedTestAdmin()
-  await login({ page, user: testAdmin })
+  await signIn(page, demoUser('editor'))
   return page
 }
 

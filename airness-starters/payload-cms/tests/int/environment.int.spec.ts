@@ -18,7 +18,15 @@ const STORAGE: [string, string][] = [
   ['S3_SECRET_ACCESS_KEY', 'storage-key'],
 ]
 
-const environmentFrom = (pairs: [string, string][]): ServerEnvironment => bareEnvironmentFrom([...STORAGE, ...pairs])
+// A complete identity provider, likewise.
+const OIDC: [string, string][] = [
+  ['OIDC_ISSUER', 'https://id.example.com/realms/site'],
+  ['OIDC_CLIENT_ID', 'admin-panel'],
+  ['OIDC_CLIENT_SECRET', 'client-key'],
+]
+
+const environmentFrom = (pairs: [string, string][]): ServerEnvironment =>
+  bareEnvironmentFrom([...STORAGE, ...OIDC, ...pairs])
 
 const SECRET: [string, string] = ['PAYLOAD_SECRET', 's']
 const DATABASE: [string, string] = ['DATABASE_URL', 'd']
@@ -52,7 +60,12 @@ describe('loadServerEnvironment', () => {
         accessKeyId: 'access',
         secretAccessKey: 'storage-key',
       },
-      trustedProxyCount: 1,
+      oidc: {
+        issuer: 'https://id.example.com/realms/site',
+        clientId: 'admin-panel',
+        clientSecret: 'client-key',
+        internalOrigin: undefined,
+      },
     })
   })
 
@@ -92,19 +105,36 @@ describe('the server URL of a production build', () => {
   })
 })
 
-// How many reverse proxies in front of the server the client address is read behind.
-describe('the trusted proxy count', () => {
-  const TwoProxies: number = 2
+// A scheme no deployment's provider answers over, which the production rule refuses.
+const PLAIN_HTTP: string = 'http'
 
-  it('is the whole number TRUSTED_PROXY_COUNT names', () => {
-    const proxies: [string, string] = ['TRUSTED_PROXY_COUNT', String(TwoProxies)]
-    expect(environmentFrom([SECRET, DATABASE, proxies]).trustedProxyCount).toBe(TwoProxies)
+// The identity provider users sign in through.
+describe('the identity provider', () => {
+  it('keeps the origin OIDC_INTERNAL_ORIGIN names, without a path', () => {
+    const internal: [string, string] = ['OIDC_INTERNAL_ORIGIN', `${PLAIN_HTTP}://keycloak:8080/ignored`]
+    expect(environmentFrom([SECRET, DATABASE, internal]).oidc.internalOrigin).toBe(`${PLAIN_HTTP}://keycloak:8080`)
   })
 
-  it.each(['0', '-1', '1.5', 'two'])('rejects TRUSTED_PROXY_COUNT set to %s', (count: string) => {
-    expect(messageFrom(() => environmentFrom([SECRET, DATABASE, ['TRUSTED_PROXY_COUNT', count]]))).toBe(
-      'Invalid environment configuration:\n  - TRUSTED_PROXY_COUNT must be a whole number of at least 1 when set.',
+  it('names every missing provider variable', () => {
+    const message: string = messageFrom(() => bareEnvironmentFrom([...STORAGE, SECRET, DATABASE]))
+    expect(message).toBe(
+      [
+        'Invalid environment configuration:',
+        '  - OIDC_ISSUER is required and must be non-empty.',
+        '  - OIDC_CLIENT_ID is required and must be non-empty.',
+        '  - OIDC_CLIENT_SECRET is required and must be non-empty.',
+      ].join('\n'),
     )
+  })
+
+  it('rejects an internal origin that is not a URL', () => {
+    const internal: [string, string] = ['OIDC_INTERNAL_ORIGIN', 'keycloak']
+    expect(messageFrom(() => environmentFrom([SECRET, DATABASE, internal]))).toContain('OIDC_INTERNAL_ORIGIN')
+  })
+
+  it('admits a plain-HTTP issuer, which the client checks when it asks', () => {
+    const issuer: [string, string] = ['OIDC_ISSUER', `${PLAIN_HTTP}://id.example.com/realms/site`]
+    expect(environmentFrom([SECRET, DATABASE, issuer]).oidc.issuer).toBe(issuer[1])
   })
 })
 
@@ -220,7 +250,7 @@ describe('upload storage environment', () => {
   })
 
   it('names every missing storage variable, and only those, when none is set', () => {
-    const message: string = messageFrom(() => bareEnvironmentFrom([SECRET, DATABASE]))
+    const message: string = messageFrom(() => bareEnvironmentFrom([...OIDC, SECRET, DATABASE]))
     const expected: string = [
       'Invalid environment configuration:',
       '  - S3_ENDPOINT is required and must be non-empty.',

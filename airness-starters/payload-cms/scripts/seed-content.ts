@@ -2,7 +2,7 @@
 //
 // The verification wrapper, `scripts/with-services.ts`, runs it against every disposable database it starts, so the
 // browser sweep crawls a site with posts, categories and covers rather than an empty one, and reaches every page
-// template. Locked to a local database like `pnpm seed`.
+// template. Locked to a local database.
 import 'dotenv/config'
 import { getPayload, type Payload } from 'payload'
 import config from '@/payload.config'

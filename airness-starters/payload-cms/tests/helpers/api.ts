@@ -1,26 +1,27 @@
 // Requests for the integration specs that exercise the REST and GraphQL APIs through Payload's real request pipeline
 // and the run's own database.
-import { randomBytes } from 'node:crypto'
-import { GRAPHQL_POST } from '@payloadcms/next/routes'
 import { handleEndpoints, type Payload } from 'payload'
 
+import { sessionCookieName } from '@/auth/cookies'
 import { loadServerEnvironment } from '@/lib/environment'
 import config from '@/payload.config'
 import type { User } from '@/payload-types'
-import { type Credentials, sessionTokenFor, sessionTokenOf } from './accounts'
+import { sessionIdentifierFor, sessionIdentifierOf } from './accounts'
 import { payloadInstance } from './payload'
 
-/** The origin requests come from; Payload authenticates a session cookie only from an allowed origin. */
-const ORIGIN: string = loadServerEnvironment().serverUrl
+/** The origin requests come from; the session strategy authenticates a cookie only from the application's origin. */
+export const ORIGIN: string = loadServerEnvironment().serverUrl
+
+/** The name of the session cookie, under Payload's default cookie prefix. */
+export const SESSION_COOKIE: string = sessionCookieName('payload')
 
 /** The response statuses the specs expect. */
 export const OK: number = 200
 export const CREATED: number = 201
 export const BAD_REQUEST: number = 400
-export const UNAUTHENTICATED: number = 401
 export const FORBIDDEN: number = 403
-export const TOO_MANY_REQUESTS: number = 429
 export const NOT_FOUND: number = 404
+export const SEE_OTHER: number = 303
 
 /**
  * A complete one-pixel PNG, a real image the media collection accepts. The collection re-encodes every picture it
@@ -35,17 +36,17 @@ export const PIXEL: Uint8Array<ArrayBuffer> = Uint8Array.from(
 
 /**
  * The cookie that carries a session.
- * @param token - the session token Payload issued.
+ * @param identifier - the identifier the session cookie carries.
  * @returns the `Cookie` header value.
  */
-export const cookieOf = (token: string): string => `payload-token=${token}`
+export const cookieOf = (identifier: string): string => `${SESSION_COOKIE}=${identifier}`
 
 /**
- * The cookie that carries an account's session.
+ * The cookie that carries a session of an account.
  * @param account - an account the accounts helper made.
  * @returns the `Cookie` header value.
  */
-export const sessionCookieOf = async (account: User): Promise<string> => cookieOf(await sessionTokenOf(account))
+export const sessionCookieOf = async (account: User): Promise<string> => cookieOf(await sessionIdentifierOf(account))
 
 /**
  * The session cookie of a new account with the given role, or no cookie for an anonymous caller.
@@ -54,17 +55,7 @@ export const sessionCookieOf = async (account: User): Promise<string> => cookieO
  * @returns the `Cookie` header value, empty for an anonymous caller.
  */
 export const sessionCookieFor = async (role: User['roles'][number] | 'anonymous', purpose: string): Promise<string> =>
-  role === 'anonymous' ? '' : cookieOf(await sessionTokenFor(role, purpose))
-
-const CLIENT_GROUP_BYTES: number = 2
-
-/**
- * A client address of its own, in the IPv6 documentation range and in a /64 network no other client shares, so the
- * limit on authentication attempts counts the requests of one call or one spec and no others.
- * @returns the address, as a reverse proxy would write it into `X-Forwarded-For`.
- */
-export const newClientAddress = (): string =>
-  `2001:db8:${randomBytes(CLIENT_GROUP_BYTES).toString('hex')}:${randomBytes(CLIENT_GROUP_BYTES).toString('hex')}::1`
+  role === 'anonymous' ? '' : cookieOf(await sessionIdentifierFor(role, purpose))
 
 /** One request to the REST API. */
 export interface ApiCall {
@@ -74,8 +65,8 @@ export interface ApiCall {
   readonly cookie?: string
   /** A JSON body, or form data for an upload. */
   readonly body?: FormData | object
-  /** The client the request comes from, as the trusted proxy names it; a new client unless the call names one. */
-  readonly client?: string
+  /** The origin the request comes from; the application's own unless the call names another, or null for none. */
+  readonly origin?: string | null
 }
 
 const bodyOf = (body: ApiCall['body']): BodyInit | null => {
@@ -101,30 +92,12 @@ export const callApi = async (call: ApiCall): Promise<Response> =>
       method: call.method,
       headers: {
         ...contentTypeOf(call.body),
-        Origin: ORIGIN,
+        ...(call.origin !== null && { Origin: call.origin ?? ORIGIN }),
         cookie: call.cookie ?? '',
-        'X-Forwarded-For': call.client ?? newClientAddress(),
       },
       body: bodyOf(call.body),
     }),
   })
-
-const LOGIN_MUTATION: string =
-  'mutation ($email: String!, $password: String!) { loginUser(email: $email, password: $password) { exp } }'
-
-/**
- * Attempt a login through Payload's GraphQL route, from the allowed origin and a new client.
- * @param variables - the email and secret the login submits.
- * @returns Payload's response.
- */
-export const callGraphqlLogin = async (variables: Credentials): Promise<Response> =>
-  await GRAPHQL_POST(config)(
-    new Request(`${ORIGIN}/api/graphql`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-Forwarded-For': newClientAddress() },
-      body: JSON.stringify({ query: LOGIN_MUTATION, variables }),
-    }),
-  )
 
 /**
  * Read an account as stored, hidden fields included, whatever any caller may see of it.

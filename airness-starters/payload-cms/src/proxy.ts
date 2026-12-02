@@ -21,6 +21,14 @@ import { contentSecurityPolicy, type Framing, framingOf, staticSecurityHeaders }
 // Edge runtime without importing anything.
 const newNonce = (): string => btoa(crypto.randomUUID())
 
+// The identity provider's origin, which the log-out control's redirect leads to. Read here rather than through the
+// validated environment for the reason `isDevelopment` is; an issuer that is not a URL is left out, and the validated
+// environment refuses it at boot.
+const identityProviderOrigin = (): string | undefined => {
+  const issuer: string | undefined = process.env['OIDC_ISSUER']
+  return issuer !== undefined && URL.canParse(issuer) ? new URL(issuer).origin : undefined
+}
+
 /**
  * Answer a request with the security headers the application has decided on.
  * @param request - the incoming request, whose headers carry the nonce through to the renderer.
@@ -30,7 +38,7 @@ export const proxy = (request: NextRequest): NextResponse => {
   const nonce: string = newNonce()
   const isDevelopmentServer: boolean = isDevelopment()
   const framing: Framing = framingOf(request.nextUrl.pathname)
-  const policy: string = contentSecurityPolicy(nonce, isDevelopmentServer, framing)
+  const policy: string = contentSecurityPolicy(nonce, isDevelopmentServer, framing, identityProviderOrigin())
   const headers: Readonly<Record<string, string>> = staticSecurityHeaders(isDevelopmentServer, framing)
 
   // Set on the REQUEST as well as the response: this is where Next.js looks for the nonce when it

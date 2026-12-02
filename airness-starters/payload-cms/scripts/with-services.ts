@@ -1,14 +1,16 @@
 // Runs one command against services of its own, which the harness wraps around every test, build and
 // browser gate of this project.
 //
-// Each invocation starts a PostgreSQL and a RustFS through the harness's services helper, with credentials
-// and a Payload signing secret of this run's own. Once both answer and the upload bucket exists, the
-// committed migrations are applied, because the adapter never pushes a schema, and the demo content is seeded, so
-// the browser sweep reaches every page template of a site with posts; then the command runs with
-// the database and the bucket handed over in the variables the application reads. The development services
-// compose.yaml starts are never touched.
+// Each invocation starts a PostgreSQL, a RustFS and a Keycloak through the harness's services helper, with
+// credentials and a Payload signing secret of this run's own. Once all three answer and the upload bucket exists,
+// the realm the application signs in through is created, the committed migrations are applied, because the adapter
+// never pushes a schema, and the demo content is seeded, so the browser sweep reaches every page template of a site
+// with posts; then the command runs with the database, the bucket and the identity provider handed over in the
+// variables the application reads, and the provider's admin access and the demo users' password in the variables the
+// tests read. The development services compose.yaml starts are never touched.
 import { execFileSync } from 'node:child_process'
 import { randomSecret, withServices } from '@airness/node/services'
+import { CLIENT_ID, KEYCLOAK_IMAGE, KEYCLOAK_PORT, KEYCLOAK_READY, REALM } from './keycloak'
 
 const DATABASE: string = 'starter'
 // A production build refuses to start without its public origin. The end-to-end gate names the origin it serves
@@ -23,6 +25,12 @@ const databaseCredential: string = randomSecret()
 const payloadSecret: string = randomSecret()
 const storageAccessKey: string = randomSecret()
 const storageSecretKey: string = randomSecret()
+const keycloakAdminName: string = 'bootstrap-admin'
+const keycloakAdminCredential: string = randomSecret()
+const clientCredential: string = randomSecret()
+const demoUserCredential: string = randomSecret()
+
+const keycloakOrigin = (port: number): string => `http://localhost:${String(port)}`
 
 process.exitCode = await withServices({
   project: 'starter-verification',
@@ -51,7 +59,23 @@ process.exitCode = await withServices({
         `RC_CONFIG_DIR=/tmp/rc RC_HOST_local="http://$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY@127.0.0.1:9000" rc bucket create local/${BUCKET} --ignore-existing`,
       ],
     },
+    {
+      key: 'keycloak',
+      image: KEYCLOAK_IMAGE,
+      environment: {
+        KC_BOOTSTRAP_ADMIN_USERNAME: keycloakAdminName,
+        KC_BOOTSTRAP_ADMIN_PASSWORD: keycloakAdminCredential,
+        KC_HEALTH_ENABLED: 'true',
+      },
+      ports: [KEYCLOAK_PORT],
+      // Development mode: an in-memory realm store and an issuer named after the address each request reaches it at,
+      // which is the same `localhost` origin for the browser and for the application on this machine.
+      command: ['start-dev'],
+      ready: [...KEYCLOAK_READY],
+    },
   ],
+  // Keycloak takes longer to start than the database and the storage together.
+  readyTimeoutMs: 240_000,
   environment: (services) => ({
     S3_ENDPOINT: `http://127.0.0.1:${String(services.port('objects', '9000/tcp'))}`,
     S3_BUCKET: BUCKET,
@@ -60,8 +84,16 @@ process.exitCode = await withServices({
     DATABASE_URL: `postgresql://${USER}:${databaseCredential}@127.0.0.1:${String(services.port('db', '5432/tcp'))}/${DATABASE}`,
     PAYLOAD_SECRET: payloadSecret,
     [SERVER_URL_VARIABLE]: serverUrl,
+    OIDC_ISSUER: `${keycloakOrigin(services.port('keycloak', KEYCLOAK_PORT))}/realms/${REALM}`,
+    OIDC_CLIENT_ID: CLIENT_ID,
+    OIDC_CLIENT_SECRET: clientCredential,
+    KEYCLOAK_ORIGIN: keycloakOrigin(services.port('keycloak', KEYCLOAK_PORT)),
+    KEYCLOAK_ADMIN_USERNAME: keycloakAdminName,
+    KEYCLOAK_ADMIN_PASSWORD: keycloakAdminCredential,
+    DEMO_USER_PASSWORD: demoUserCredential,
   }),
   prepare: (_services, environment) => {
+    execFileSync('pnpm', ['run', 'keycloak:import'], { env: { ...process.env, ...environment }, stdio: 'inherit' })
     execFileSync('pnpm', ['run', 'migrate'], { env: { ...process.env, ...environment }, stdio: 'inherit' })
     execFileSync('pnpm', ['run', 'seed:content'], { env: { ...process.env, ...environment }, stdio: 'inherit' })
   },

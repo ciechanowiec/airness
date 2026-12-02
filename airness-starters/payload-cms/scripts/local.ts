@@ -1,14 +1,16 @@
 // Runs the application on this machine against the services compose.yaml describes, each on a loopback port free
 // here, so another checkout of the project, or another project, runs beside it.
 //
-// Without arguments it starts the database, the object storage and the application together through compose, as
-// a deployment would run the image, and streams their logs until it is stopped. With a command, such as `next dev`
-// or the seed, it starts the two services alone, applies the pending migrations and runs the command on the host
-// against them. Either way the ports are chosen here, rather than written into compose.yaml, and the application
+// Without arguments it starts the database, the object storage, the identity provider and the application together
+// through compose, as a deployment would run the image, and streams their logs until it is stopped. With a command,
+// such as `next dev` or the seed, it starts the three services alone, applies the pending migrations and runs the
+// command on the host against them. Keycloak is recreated on every start, so it imports its realm again with the
+// ports this run chose. Either way the ports are chosen here, rather than written into compose.yaml, and the application
 // is told the origin it is served on, which it accepts authenticated requests from alone.
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
+import { CLIENT_ID, REALM } from './keycloak'
 
 const LOOPBACK: string = '127.0.0.1'
 const ENVIRONMENT_FILE: string = '.env'
@@ -60,24 +62,37 @@ const run = (command: string, arguments_: readonly string[], environment: NodeJS
 if (existsSync(ENVIRONMENT_FILE)) {
   process.loadEnvFile(ENVIRONMENT_FILE)
 }
-const [appPort, databasePort, storagePort]: readonly number[] = [await freePort(), await freePort(), await freePort()]
+const [appPort, databasePort, storagePort, keycloakPort]: readonly number[] = [
+  await freePort(),
+  await freePort(),
+  await freePort(),
+  await freePort(),
+]
 const origin: string = `http://localhost:${String(appPort)}`
+const keycloakOrigin: string = `http://localhost:${String(keycloakPort)}`
 const ports: NodeJS.ProcessEnv = {
   ...process.env,
   APP_PORT: String(appPort),
   DB_PORT: String(databasePort),
   S3_PORT: String(storagePort),
+  KEYCLOAK_PORT: String(keycloakPort),
 }
 // The arguments after the interpreter and this script.
 const command: readonly string[] = process.argv.slice(FIRST_ARGUMENT)
 const [compose = 'docker', ...composePrefix]: readonly string[] = composeCommand()
 const [program, ...rest]: readonly string[] = command
 
+const signInNotice: string = `Sign in as admin or editor with DEMO_USER_PASSWORD; Keycloak's own console is at ${keycloakOrigin}/admin\n`
+
 if (program === undefined) {
-  process.stdout.write(`Once it has started, the application answers at ${origin}/admin\n`)
-  process.exitCode = run(compose, [...composePrefix, 'up', '--build'], ports)
+  process.stdout.write(`Once it has started, the application answers at ${origin}/admin\n${signInNotice}`)
+  process.exitCode = run(compose, [...composePrefix, 'up', '--build', '--force-recreate'], ports)
 } else {
-  const services: number = run(compose, [...composePrefix, 'up', '--detach', '--wait', 'db', 'objects'], ports)
+  const services: number = run(
+    compose,
+    [...composePrefix, 'up', '--detach', '--wait', '--force-recreate', 'db', 'objects', 'keycloak'],
+    ports,
+  )
   const user: string = encodeURIComponent(configured('POSTGRES_USER'))
   const password: string = encodeURIComponent(configured('POSTGRES_PASSWORD'))
   const database: string = encodeURIComponent(configured('POSTGRES_DB'))
@@ -86,10 +101,12 @@ if (program === undefined) {
     DATABASE_URL: `postgres://${user}:${password}@localhost:${String(databasePort)}/${database}`,
     S3_ENDPOINT: `http://localhost:${String(storagePort)}`,
     NEXT_PUBLIC_SERVER_URL: origin,
+    OIDC_ISSUER: `${keycloakOrigin}/realms/${REALM}`,
+    OIDC_CLIENT_ID: CLIENT_ID,
     NEXT_TELEMETRY_DISABLED: '1',
     PORT: String(appPort),
   }
-  process.stdout.write(`Once the command serves it, the application answers at ${origin}/admin\n`)
+  process.stdout.write(`Once the command serves it, the application answers at ${origin}/admin\n${signInNotice}`)
   const migrated: number = services === 0 ? run('pnpm', ['run', 'migrate'], environment) : services
   process.exitCode = migrated === 0 ? run(program, rest, environment) : migrated
 }

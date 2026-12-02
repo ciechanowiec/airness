@@ -14,8 +14,8 @@
     "start": "pnpm run migrate && cross-env NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--no-deprecation next start",
     "migrate": "cross-env NODE_OPTIONS=--no-deprecation payload migrate",
     "migrate:create": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/local.ts payload migrate:create",
-    "seed": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/local.ts pnpm run seed:direct",
-    "seed:direct": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/seed.ts",
+    "seed": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/local.ts pnpm run seed:content",
+    "keycloak:import": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/keycloak-import.ts",
     "seed:content": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/seed-content.ts",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/local.ts payload",
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/local.ts payload generate:types",
@@ -34,6 +34,7 @@
     "graphql": "16.15.0",
     "lucide-react": "1.83.0",
     "next": "16.4.6",
+    "openid-client": "6.9.1",
     "payload": "3.94.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -113,6 +114,7 @@
       "with:services",
       "--"
     ],
+    "clock": "real",
     "serverUrlVariables": [
       "NEXT_PUBLIC_SERVER_URL"
     ],
@@ -194,7 +196,10 @@
       "S3_BUCKET": "starter-static-analysis",
       "S3_ACCESS_KEY_ID": "static-analysis-placeholder",
       "S3_SECRET_ACCESS_KEY": "static-analysis-placeholder",
-      "NEXT_PUBLIC_SERVER_URL": "http://localhost:3000"
+      "NEXT_PUBLIC_SERVER_URL": "http://localhost:3000",
+      "OIDC_ISSUER": "http://localhost:8080/realms/static-analysis",
+      "OIDC_CLIENT_ID": "static-analysis-placeholder",
+      "OIDC_CLIENT_SECRET": "static-analysis-placeholder"
     }
   }
 }

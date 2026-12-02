@@ -1,10 +1,12 @@
 import type { CollectionConfig } from 'payload'
 
 import { admins, nobody } from '@/access'
+import { systemOnly } from '@/access/system'
 import { AUDIT_ACTIONS, AUDIT_OUTCOMES } from '@/lib/audit-event'
 
-// Written only by the hooks in src/hooks/audit.ts. Nobody, an admin included, creates, changes or deletes an
-// event, so an event states what happened and nobody can rewrite it afterwards.
+// Written only by the application's own server code: the hooks in src/hooks/audit.ts and the sign-in endpoints.
+// Nobody, an admin included, creates, changes or deletes an event through the API, so an event states what happened
+// and nobody can rewrite it afterwards.
 export const AuditEvents: CollectionConfig = {
   slug: 'audit-events',
   admin: {
@@ -12,7 +14,7 @@ export const AuditEvents: CollectionConfig = {
     defaultColumns: ['createdAt', 'action', 'outcome', 'actor', 'target'],
   },
   access: {
-    create: nobody,
+    create: systemOnly,
     read: admins,
     update: nobody,
     delete: nobody,

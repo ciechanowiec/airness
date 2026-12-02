@@ -2,12 +2,11 @@ import { Forbidden, type Payload } from 'payload'
 import { describe, expect, it } from 'vitest'
 
 import type { User } from '@/payload-types'
-import { createAccount, credentials, LOGIN_PHRASE } from '../helpers/accounts'
+import { createAccount } from '../helpers/accounts'
 import {
   BAD_REQUEST,
   CREATED,
   callApi,
-  cookieOf,
   FORBIDDEN,
   NOT_FOUND,
   OK,
@@ -65,16 +64,37 @@ describe('what a signed-in user may do to accounts', () => {
     await expect(storedAccount(user.id)).resolves.toEqual(expect.objectContaining({ roles: ['user'] }))
   })
 
-  it('can change their own name', async () => {
-    const user: User = await createAccount('user', PURPOSE)
+  // The identity provider keeps the account, and every sign-in brings it up to date, so nothing is edited here.
+  it('cannot change their own account, which the identity provider keeps', async () => {
+    const user: User = await createAccount('editor', PURPOSE)
     const response: Response = await callApi({
       method: 'PATCH',
       path: `/users/${String(user.id)}`,
       cookie: await sessionCookieOf(user),
       body: { name: 'A new name' },
     })
+    expect(response.status).toBe(FORBIDDEN)
+    await expect(storedAccount(user.id)).resolves.toEqual(expect.objectContaining({ name: user.name }))
+  })
+
+  it('as an admin, cannot create an account, which only a sign-in does', async () => {
+    const response: Response = await callApi({
+      method: 'POST',
+      path: '/users',
+      cookie: await sessionCookieFor('admin', PURPOSE),
+      body: { sub: 'made-up', email: 'made-up@example.test', name: 'Made up', roles: ['admin'] },
+    })
+    expect(response.status).toBe(FORBIDDEN)
+  })
+
+  it('reads their own account', async () => {
+    const user: User = await createAccount('editor', PURPOSE)
+    const response: Response = await callApi({
+      method: 'GET',
+      path: `/users/${String(user.id)}`,
+      cookie: await sessionCookieOf(user),
+    })
     expect(response.status).toBe(OK)
-    await expect(storedAccount(user.id)).resolves.toEqual(expect.objectContaining({ name: 'A new name' }))
   })
 
   it('can neither read nor change another account', async () => {
@@ -108,23 +128,6 @@ describe('what a signed-in user may do to accounts', () => {
     await createAccount('user', PURPOSE)
     const payload: Payload = await payloadInstance
     await expect(payload.find({ collection: 'users', depth: 0, overrideAccess: false })).rejects.toThrow(Forbidden)
-  })
-})
-
-describe('sessions', () => {
-  it('end at logout, so the same cookie no longer authenticates', async () => {
-    const account: User = await createAccount('user', PURPOSE)
-    const login: Response = await callApi({
-      method: 'POST',
-      path: '/users/login',
-      body: credentials(account.email, LOGIN_PHRASE),
-    })
-    const { token }: { readonly token: string } = (await login.json()) as { readonly token: string }
-    const cookie: string = cookieOf(token)
-    const logout: Response = await callApi({ method: 'POST', path: '/users/logout', cookie })
-    expect(logout.status).toBe(OK)
-    const me: Response = await callApi({ method: 'GET', path: '/users/me', cookie })
-    expect(await me.json()).toEqual(expect.objectContaining({ user: null }))
   })
 })
 

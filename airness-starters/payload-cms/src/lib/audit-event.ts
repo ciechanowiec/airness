@@ -1,8 +1,8 @@
 // What an audit event records, and how an account is named in one.
 //
 // The audit trail answers, after an incident, who did what to which account, when, and whether it worked. Payload
-// records none of it, so the hooks in `src/hooks/audit.ts` write one `audit-events` document per authentication
-// outcome, account or permission change, and privileged operation. The document's `createdAt` is its timestamp:
+// records none of it, so the hooks in `src/hooks/audit.ts` and the sign-in endpoints write one `audit-events`
+// document per authentication outcome, account or permission change, and privileged operation. The document's `createdAt` is its timestamp:
 // Payload stores it with its time zone and serves it in ISO 8601, so it names one instant unambiguously.
 
 /** Every event the trail records. */
@@ -10,24 +10,20 @@ export const AUDIT_ACTIONS: readonly [
   'login',
   'login-failed',
   'logout',
+  'session-ended',
   'account-created',
   'account-updated',
   'roles-changed',
   'account-deleted',
-  'account-unlocked',
-  'password-reset-requested',
-  'password-reset',
 ] = [
   'login',
   'login-failed',
   'logout',
+  'session-ended',
   'account-created',
   'account-updated',
   'roles-changed',
   'account-deleted',
-  'account-unlocked',
-  'password-reset-requested',
-  'password-reset',
 ] as const
 
 /** Whether the recorded attempt did what it set out to do. */
@@ -47,7 +43,13 @@ export interface AuditEventInput {
 /** The actor of an event no signed-in account caused. */
 export const ANONYMOUS_ACTOR: string = 'anonymous'
 
-/** The target of an event whose request named no account, such as a sign-in without an email. */
+/**
+ * The actor of an event the identity provider caused: an account it created or brought up to date at a sign-in, or a
+ * session it refused to renew.
+ */
+export const IDENTITY_PROVIDER_ACTOR: string = 'identity-provider'
+
+/** The target of an event whose request named no account, such as a sign-in refused before the provider named one. */
 export const UNNAMED_TARGET: string = 'unnamed'
 
 /** The part of an account an event names it by. */
@@ -69,10 +71,10 @@ export interface AccountState {
   readonly email: string
   readonly name: string
   /**
-   * Absent when the caller may not read roles: Payload removes a field its reader has no access to before the
-   * hooks see the account, and such a caller cannot change roles either.
+   * The roles, which every change of an account reads: the identity provider changes accounts as the server, and an
+   * admin deletes them, and both read roles.
    */
-  readonly roles?: readonly string[] | undefined
+  readonly roles: readonly string[]
 }
 
 const rolesText = (roles: readonly string[]): string =>
@@ -81,15 +83,11 @@ const rolesText = (roles: readonly string[]): string =>
 /**
  * The roles an account was created with, as an event's detail.
  * @param account the new account.
- * @returns the detail, or undefined when the caller may not read roles.
+ * @returns the detail.
  */
-export const rolesDetail = (account: AccountState): string | undefined =>
-  account.roles === undefined ? undefined : `roles: ${rolesText(account.roles)}`
+export const rolesDetail = (account: AccountState): string => `roles: ${rolesText(account.roles)}`
 
 const rolesChange = (before: AccountState, after: AccountState): string[] => {
-  if (before.roles === undefined || after.roles === undefined) {
-    return []
-  }
   const [was, now]: readonly [string, string] = [rolesText(before.roles), rolesText(after.roles)]
   return was === now ? [] : [`roles: ${was} -> ${now}`]
 }
@@ -98,12 +96,10 @@ const rolesChange = (before: AccountState, after: AccountState): string[] => {
  * The recorded changes between two states of an account, one phrase per changed property.
  * @param before the account before the update.
  * @param after the account after it.
- * @param hasNewPassword whether the update set a new password, which no stored field shows.
  * @returns the phrases, empty when nothing the trail records changed.
  */
-export const accountChanges = (before: AccountState, after: AccountState, hasNewPassword: boolean): string[] => [
+export const accountChanges = (before: AccountState, after: AccountState): string[] => [
   ...rolesChange(before, after),
   ...(before.email === after.email ? [] : [`email: ${before.email} -> ${after.email}`]),
   ...(before.name === after.name ? [] : ['name changed']),
-  ...(hasNewPassword ? ['password changed'] : []),
 ]

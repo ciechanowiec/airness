@@ -21,12 +21,26 @@ export interface ServerEnvironment {
   readonly serverUrl: string
   /** Where uploaded files are stored. */
   readonly storage: StorageEnvironment
+  /** The identity provider every user signs in through. */
+  readonly oidc: OidcEnvironment
+}
+
+/** The OpenID Connect provider users sign in through, and this application's client registration there. */
+export interface OidcEnvironment {
   /**
-   * How many reverse proxies in front of the server append the address they received a request from to
-   * `X-Forwarded-For`. The client address is the entry this many places from the end, the one the outermost trusted
-   * proxy wrote. Defaults to one.
+   * The issuer, as a browser reaches it and as the tokens name it. A production server asks it only over HTTPS, unless
+   * it runs on the loopback interface (see `src/auth/oidc-client.ts`).
    */
-  readonly trustedProxyCount: number
+  readonly issuer: string
+  /** The client ID registered at the provider. */
+  readonly clientId: string
+  /** The client secret registered at the provider. Required; never has a default. */
+  readonly clientSecret: string
+  /**
+   * The origin this server reaches the issuer at, when it differs from the one a browser uses, as inside a container
+   * network. Unset, the server reaches the issuer where a browser does.
+   */
+  readonly internalOrigin: string | undefined
 }
 
 /** The S3-compatible bucket uploads are stored in. */
@@ -55,7 +69,6 @@ type EnvironmentResult =
 
 const DEFAULT_SERVER_URL: string = 'http://localhost:3000'
 const DEFAULT_S3_REGION: string = 'us-east-1'
-const DEFAULT_TRUSTED_PROXY_COUNT: number = 1
 
 const isNonEmpty = (value: string | undefined): value is string => value !== undefined && value.trim().length > 0
 
@@ -80,19 +93,6 @@ const optionalUrl = (value: string | undefined, name: string, fallback: string):
     return { value: fallback }
   }
   return URL.canParse(value) ? { value } : { issue: `${name} must be a valid URL when set.` }
-}
-
-type CountResult = { readonly count: number } | { readonly issue: string }
-
-// An optional count of at least one: falls back to the default when unset, but a SET value must be a whole number.
-const optionalPositiveCount = (value: string | undefined, name: string, fallback: number): CountResult => {
-  if (!isNonEmpty(value)) {
-    return { count: fallback }
-  }
-  const count: number = Number(value)
-  return Number.isSafeInteger(count) && count >= 1
-    ? { count }
-    : { issue: `${name} must be a whole number of at least 1 when set.` }
 }
 
 type StorageResult =
@@ -124,6 +124,31 @@ const readStorageEnvironment = (source: EnvironmentSource): StorageResult => {
   }
 }
 
+type OidcResult =
+  | { readonly ok: true; readonly oidc: OidcEnvironment }
+  | { readonly ok: false; readonly issues: readonly string[] }
+
+// The identity provider, validated the same way: the issuer, the client ID and the client secret present, the issuer
+// and the optional internal origin URLs.
+const readOidcEnvironment = (source: EnvironmentSource): OidcResult => {
+  const issuer: FieldResult = requiredUrl(source['OIDC_ISSUER'], 'OIDC_ISSUER')
+  const clientId: FieldResult = required(source['OIDC_CLIENT_ID'], 'OIDC_CLIENT_ID')
+  const clientSecret: FieldResult = required(source['OIDC_CLIENT_SECRET'], 'OIDC_CLIENT_SECRET')
+  const internalOrigin: FieldResult = optionalUrl(source['OIDC_INTERNAL_ORIGIN'], 'OIDC_INTERNAL_ORIGIN', '')
+  if (hasIssue(issuer) || hasIssue(clientId) || hasIssue(clientSecret) || hasIssue(internalOrigin)) {
+    return { ok: false, issues: issuesOf([issuer, clientId, clientSecret, internalOrigin]) }
+  }
+  return {
+    ok: true,
+    oidc: {
+      issuer: issuer.value,
+      clientId: clientId.value,
+      clientSecret: clientSecret.value,
+      internalOrigin: internalOrigin.value === '' ? undefined : new URL(internalOrigin.value).origin,
+    },
+  }
+}
+
 // The public origin. A production build has to be told it: falling back to the development address there would
 // make localhost the only CORS and CSRF origin, and Payload then ignores the session cookie of every admin request
 // from the real origin, so each save fails as unauthenticated with nothing saying why.
@@ -139,17 +164,13 @@ const readServerEnvironment = (source: EnvironmentSource): EnvironmentResult => 
   const database: FieldResult = required(source['DATABASE_URL'], 'DATABASE_URL')
   const server: FieldResult = readServerUrl(source)
   const storage: StorageResult = readStorageEnvironment(source)
-  const proxies: CountResult = optionalPositiveCount(
-    source['TRUSTED_PROXY_COUNT'],
-    'TRUSTED_PROXY_COUNT',
-    DEFAULT_TRUSTED_PROXY_COUNT,
-  )
+  const oidc: OidcResult = readOidcEnvironment(source)
 
-  if (hasIssue(secret) || hasIssue(database) || hasIssue(server) || !storage.ok || 'issue' in proxies) {
+  if (hasIssue(secret) || hasIssue(database) || hasIssue(server) || !storage.ok || !oidc.ok) {
     const issues: readonly string[] = [
       ...issuesOf([secret, database, server]),
       ...(storage.ok ? [] : storage.issues),
-      ...('issue' in proxies ? [proxies.issue] : []),
+      ...(oidc.ok ? [] : oidc.issues),
     ]
     return { ok: false, issues }
   }
@@ -161,7 +182,7 @@ const readServerEnvironment = (source: EnvironmentSource): EnvironmentResult => 
       databaseUrl: database.value,
       serverUrl: server.value,
       storage: storage.storage,
-      trustedProxyCount: proxies.count,
+      oidc: oidc.oidc,
     },
   }
 }

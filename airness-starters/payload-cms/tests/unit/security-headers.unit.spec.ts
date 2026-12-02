@@ -82,3 +82,17 @@ describe('framing', () => {
     expect(framingOf(pathname)).toBe('none')
   })
 })
+
+// The log-out control posts here, and the answer sends the browser on to the identity provider, which a browser holds
+// to `form-action` as well.
+describe('where a form may lead', () => {
+  it('is this origin alone without an identity provider', () => {
+    expect(directiveOf(contentSecurityPolicy(NONCE, false), 'form-action')).toBe("form-action 'self'")
+  })
+
+  it("adds the identity provider's origin, where a log-out is sent on to", () => {
+    expect(directiveOf(contentSecurityPolicy(NONCE, false, 'none', 'https://id.example.test'), 'form-action')).toBe(
+      "form-action 'self' https://id.example.test",
+    )
+  })
+})

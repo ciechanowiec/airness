@@ -1,62 +1,91 @@
 import type { CollectionConfig } from 'payload'
 
-import { admins, adminsFieldLevel, adminsOrEditors, adminsOrSelf } from '@/access'
-import { firstUserIsAdmin, keepAnAdmin, keepAnAdminOnDelete } from '@/hooks/admin-continuity'
-import { limitAuthenticationAttempts } from '@/hooks/attempt-limit'
-import {
-  auditAccountChange,
-  auditAccountDeletion,
-  auditAccountRecovery,
-  auditLogin,
-  auditLogout,
-  noteAuthenticationAttempt,
-  notePasswordChange,
-} from '@/hooks/audit'
-import { equalizeLoginCost } from '@/hooks/login-concealment'
+import { admins, adminsOrEditors, nobody, systemOrAdminsFieldLevel, systemOrAdminsOrSelf } from '@/access'
+import { systemOnly, systemOnlyField } from '@/access/system'
+import { oidcSession } from '@/auth/session-strategy'
+import { callbackEndpoint } from '@/endpoints/oidc-callback'
+import { signInEndpoint } from '@/endpoints/oidc-login'
+import { signOutEndpoint } from '@/endpoints/oidc-logout'
+import { auditAccountChange, auditAccountDeletion, auditLogout } from '@/hooks/audit'
+import { endSessionOnLogout, endSessionsOfAccount, keepSessionOnRefresh, sessionExpiryOnMe } from '@/hooks/session'
 import { isDevelopment } from '@/lib/environment'
 import { sessionCookie } from '@/lib/session-cookie'
 
+// The accounts of the people who use the admin panel. Native login is off: everyone signs in through the identity
+// provider, which is where people, their credentials and their roles are managed. An account is created at its first
+// sign-in and brought up to date at every sign-in and every renewal of its session, so nothing about it is edited here;
+// an admin may delete one, which ends its sessions, and the provider decides whether it may sign in again.
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
     useAsTitle: 'email',
     defaultColumns: ['name', 'email', 'roles', 'createdAt'],
   },
-  // The guard that keeps an admin judges one account at a time, and Payload runs the per-account hooks of a bulk
-  // edit or delete concurrently: each would count the other selected admins as remaining, and together they could
-  // remove every admin. Accounts are therefore changed and deleted one at a time.
-  disableBulkEdit: true,
-  disableBulkDelete: true,
   auth: {
-    tokenExpiration: 7200, // 2 hours
-    maxLoginAttempts: 5,
-    lockTime: 600_000, // 10 minutes
+    disableLocalStrategy: true,
+    strategies: [oidcSession],
     cookies: sessionCookie(isDevelopment()),
+    // Payload issues no token of its own here; the refresh hook answers with an empty one.
+    removeTokenFromResponses: true,
   },
   access: {
-    create: admins,
-    read: adminsOrSelf,
-    update: adminsOrSelf,
+    create: systemOnly,
+    read: systemOrAdminsOrSelf,
+    update: systemOnly,
     delete: admins,
-    unlock: admins,
+    unlock: nobody,
     // Only admins and editors may access the admin panel.
     admin: adminsOrEditors,
   },
+  endpoints: [signInEndpoint, callbackEndpoint, signOutEndpoint],
   hooks: {
-    beforeOperation: [limitAuthenticationAttempts, noteAuthenticationAttempt, equalizeLoginCost],
-    beforeChange: [firstUserIsAdmin, keepAnAdmin, notePasswordChange],
-    beforeDelete: [keepAnAdminOnDelete],
+    me: [sessionExpiryOnMe],
+    refresh: [keepSessionOnRefresh],
     afterChange: [auditAccountChange],
+    beforeDelete: [endSessionsOfAccount],
     afterDelete: [auditAccountDeletion],
-    afterLogin: [auditLogin],
-    afterLogout: [auditLogout],
-    afterOperation: [auditAccountRecovery],
+    afterLogout: [endSessionOnLogout, auditLogout],
   },
   fields: [
+    {
+      name: 'sub',
+      label: 'Identity provider subject',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+      access: {
+        create: systemOnlyField,
+        update: systemOnlyField,
+      },
+      admin: {
+        readOnly: true,
+      },
+    },
+    {
+      name: 'email',
+      type: 'email',
+      required: true,
+      index: true,
+      access: {
+        create: systemOnlyField,
+        update: systemOnlyField,
+      },
+      admin: {
+        readOnly: true,
+      },
+    },
     {
       name: 'name',
       type: 'text',
       required: true,
+      access: {
+        create: systemOnlyField,
+        update: systemOnlyField,
+      },
+      admin: {
+        readOnly: true,
+      },
     },
     {
       name: 'roles',
@@ -64,13 +93,15 @@ export const Users: CollectionConfig = {
       hasMany: true,
       required: true,
       defaultValue: ['user'],
-      saveToJWT: true, // role checks without a DB lookup
       options: ['admin', 'editor', 'user'],
       access: {
-        // Only admins may read or change roles - prevents privilege escalation.
-        read: adminsFieldLevel,
-        create: adminsFieldLevel,
-        update: adminsFieldLevel,
+        // Roles come from the identity provider; only an admin reads them, and only a sign-in changes them.
+        read: systemOrAdminsFieldLevel,
+        create: systemOnlyField,
+        update: systemOnlyField,
+      },
+      admin: {
+        readOnly: true,
       },
     },
   ],

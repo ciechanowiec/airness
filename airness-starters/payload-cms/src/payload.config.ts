@@ -9,34 +9,39 @@ import { AuditEvents } from './collections/AuditEvents'
 import { Categories } from './collections/Categories'
 import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
+import { Sessions } from './collections/Sessions'
 import { Users } from './collections/Users'
 import { SiteSettings } from './globals/SiteSettings'
-import { auditAuthenticationFailure } from './hooks/audit'
-import { concealLockedAccount } from './hooks/login-concealment'
 import { loadServerEnvironment, type ServerEnvironment } from './lib/environment'
 import { migrations } from './migrations'
 
 const filename: string = fileURLToPath(import.meta.url)
 const dirname: string = path.dirname(filename)
 
-// Fail fast: never boot with a missing signing secret, database connection, or upload storage.
+// Fail fast: never boot with a missing signing secret, database connection, upload storage or identity provider.
 const environment: ServerEnvironment = loadServerEnvironment()
 
 export default buildConfig({
   admin: {
     user: Users.slug,
+    // Payload's own avatar, rather than the default Gravatar, which would send a hash of every editor's email to a
+    // third party and which the content security policy refuses to load.
+    avatar: 'default',
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    // Native login is off, so the login page shows the way to the identity provider, and logging out signs out there
+    // too (see the two components).
+    components: {
+      afterLogin: ['@/components/sign-in#SignIn'],
+      logout: {
+        Button: '@/components/sign-out-button#SignOutButton',
+      },
+    },
   },
-  collections: [Posts, Categories, Media, Users, AuditEvents],
+  collections: [Posts, Categories, Media, Users, Sessions, AuditEvents],
   globals: [SiteSettings],
   editor: lexicalEditor(),
-  // Root hooks rather than collection ones, because a GraphQL request reaches only these. The trail records the
-  // refusal as it happened; the concealment then changes only what the caller is told.
-  hooks: {
-    afterError: [auditAuthenticationFailure, concealLockedAccount],
-  },
   secret: environment.payloadSecret,
   // Explicit allowlist instead of the permissive default.
   cors: [environment.serverUrl],

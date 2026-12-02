@@ -15,6 +15,9 @@ const PLACEHOLDERS: Readonly<Record<string, string>> = {
   S3_BUCKET: 'placeholder',
   S3_ACCESS_KEY_ID: 'placeholder',
   S3_SECRET_ACCESS_KEY: 'placeholder',
+  OIDC_ISSUER: 'http://localhost:8080/realms/placeholder',
+  OIDC_CLIENT_ID: 'placeholder',
+  OIDC_CLIENT_SECRET: 'placeholder',
 }
 
 execFileSync('next', ['build'], {
