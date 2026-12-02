@@ -1,5 +1,6 @@
-// The accounts that sign in to the admin panel, locked after repeated failed attempts, whose session cookie
-// travels over HTTPS alone in production.
+// The accounts of the admin panel. Native login is off, as the Payload layer requires: an account here authenticates
+// with an API key, which the browser contract signs in by, and whose session cookie, were Payload to set one, travels
+// over HTTPS alone in production.
 import type { CollectionConfig } from 'payload'
 import { nobody } from '@/access'
 import { isProduction } from '@/lib/environment'
@@ -8,9 +9,8 @@ import { isProduction } from '@/lib/environment'
 export const Users: CollectionConfig = {
   slug: 'users',
   auth: {
-    maxLoginAttempts: 5,
-    lockTime: 600_000,
-    tokenExpiration: 7200,
+    disableLocalStrategy: true,
+    useAPIKey: true,
     cookies: { secure: isProduction(), sameSite: 'Lax' },
   },
   access: {

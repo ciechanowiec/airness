@@ -208,6 +208,10 @@ PY
     printf '%s\n' "import type { CollectionAfterChangeHook } from 'payload'" '' \
         'export const countPosts: CollectionAfterChangeHook = async ({ doc, req: { payload } }) => {' \
         "  await payload.count({ collection: 'posts' })" '  return doc' '}' > "${payload_site}/src/hooks/count-posts.ts"
+    printf '%s\n' "import type { CollectionConfig } from 'payload'" '' \
+        "export const Members: CollectionConfig = { slug: 'members', auth: { maxLoginAttempts: 5, lockTime: 600_000 }," \
+        '  access: { create: () => false, read: () => false, update: () => false, delete: () => false,' \
+        "    unlock: () => false }, fields: [] }" > "${payload_site}/src/collections/Members.ts"
     printf '%s\n' "import type { PayloadRequest } from 'payload'" '' \
         "export const signInTarget = (req: PayloadRequest): unknown => req.data?.['email']" \
         > "${payload_site}/src/hooks/sign-in-target.ts"
@@ -321,6 +325,8 @@ run_payload_cases() {
         'tedious is refused by the Payload layer'
     expect_match payload_report 'payload: payload-source-rules reports an unbounded read' \
         'src/lib/reads[.]ts:4 \[no-unbounded-find\]'
+    expect_match payload_report 'payload: payload-source-rules refuses an auth collection that keeps native login' \
+        'src/collections/Members[.]ts:[0-9]+ \[forbid-local-strategy\] native login is banned'
     expect_match payload_report 'payload: payload-source-rules reports a handler served from outside src/endpoints' \
         'src/collections/Posts[.]ts:[0-9]+ \[require-endpoint-module\]'
     expect_match payload_report 'payload: admin-views reports a custom view no specification scans' \

@@ -3,8 +3,8 @@ import { Posts } from '@/collections/Posts'
 import { Users } from '@/collections/Users'
 
 describe('the collections', () => {
-  it('lock an account after repeated failed sign-ins', () => {
-    expect(Users.auth).toMatchObject({ maxLoginAttempts: 5 })
+  it('turn native login off and authenticate accounts by API key', () => {
+    expect(Users.auth).toMatchObject({ disableLocalStrategy: true, useAPIKey: true })
   })
 
   it('mark the session cookie Secure in production alone, which the test run is not', () => {
