@@ -86,7 +86,8 @@
       ],
       "productionEntries": [
         "src/payload.config.ts",
-        "src/migrations/*.ts"
+        "src/migrations/*.ts",
+        "src/app/?payload?/admin/importMap.js"
       ],
       "knipConfigPlugins": [
         "payload"

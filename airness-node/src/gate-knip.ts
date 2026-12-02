@@ -248,12 +248,17 @@ const productionOverrides = (member: Member, entries: readonly string[]): Readon
     ...member.settings.knipConfigPlugins,
     ...entryReadingPlugins(member).map((reading: ConfigReadingPlugin): string => reading.plugin),
   ]
+  // knip takes a file that a plain entry and a production entry both name as a plain one, so an allowed JavaScript file
+  // a layer names a production entry, such as the admin import map its framework loads every component through,
+  // leaves the plain entries of this run, or everything it reaches would count as reached only by tooling.
+  const production: readonly string[] = member.settings.productionEntries
+  const plainEntries: readonly string[] = entries.filter(
+    (file: string): boolean => !production.some((pattern: string): boolean => matchesGlob(pattern, file)),
+  )
   return {
     entry: [
-      ...entries,
-      ...[...shipped, ...nextConfigImports(member), ...member.settings.productionEntries].map(
-        (pattern: string): string => `${pattern}!`,
-      ),
+      ...plainEntries,
+      ...[...shipped, ...nextConfigImports(member), ...production].map((pattern: string): string => `${pattern}!`),
     ],
     ...Object.fromEntries(plugins.map((plugin: string): readonly [string, boolean] => [plugin, false])),
   }

@@ -138,6 +138,23 @@ const FRAMEWORK_LAYER: LayerDefaults = layerDefaultsOf({
   airness: { layer: { productionEntries: ['src/app.config.ts'] } },
 })
 
+// A framework that loads the components its configuration names by path through a generated JavaScript map: the
+// layer allows the map as hand-kept JavaScript and names it a production entry, by a glob that stands in for the
+// parentheses of its route group.
+const IMPORT_MAP_REACH: Readonly<Record<string, string>> = {
+  'src/(admin)/importMap.js': "import { Panel } from '../components/panel.js'\n\nexport const importMap = { Panel }\n",
+  'src/components/panel.ts': "export const Panel = (): string => 'panel'\n",
+}
+
+const IMPORT_MAP_LAYER: LayerDefaults = layerDefaultsOf({
+  airness: {
+    layer: {
+      javascriptAllowlist: [{ pattern: String.raw`(^|/)src/\(admin\)/importMap\.js$`, runtime: 'node' }],
+      productionEntries: ['src/?admin?/importMap.js'],
+    },
+  },
+})
+
 // Shared logic under the sources that only a script reaches, a script the application runs before it serves, by a
 // package script knip's production mode does not follow.
 const SCRIPT_REACH: Readonly<Record<string, string>> = {
@@ -427,6 +444,16 @@ describe('knip production run', PROCESS_TIME, () => {
       const result: GateResult = judged(STORYBOOK_REACH, storybookManifest([]))
       expect(productionFindingsOf(result)).toMatch(/^src\/site\/page\.ts/mu)
       expect(productionFindingsOf(result)).not.toContain('.stories.ts')
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
+  it(
+    'counts what an allowed JavaScript file a layer names a production entry imports as production code',
+    () => {
+      const result: GateResult = judged(IMPORT_MAP_REACH, MANIFEST, LEDGER, [IMPORT_MAP_LAYER])
+      expect(productionFindingsOf(result)).not.toContain('src/components/panel.ts')
+      expect(productionFindingsOf(result)).not.toMatch(/Panel\s/u)
     },
     TOOL_TIMEOUT_MS,
   )
