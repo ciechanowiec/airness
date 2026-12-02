@@ -32,8 +32,8 @@ class SelfFormatLockRefreshTest {
 
     private static final String VARIABLE = "AIRNESS_LOCK_REFRESH_SKIP";
 
-    private static final String HELPER =
-        "airness-assets/src/main/resources/airness/project-files/node/.airness/npm-registry.py.asset";
+    private static final String HELPER
+        = "airness-assets/src/main/resources/airness/project-files/node/.airness/npm-registry.py.asset";
 
     private static final String REFRESHED = "pnpm.args";
 

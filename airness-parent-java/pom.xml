@@ -922,8 +922,8 @@
             <id>format</id>
             <properties>
                 <airness.source.formatting.apply>true</airness.source.formatting.apply>
-                <airness.prettier.goal>write</airness.prettier.goal>
                 <airness.lock.refresh.skip>true</airness.lock.refresh.skip>
+                <airness.prettier.goal>write</airness.prettier.goal>
             </properties>
         </profile>
         <profile>
