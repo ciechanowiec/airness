@@ -13,40 +13,37 @@ const configWith = (auth: unknown, autoLogin: unknown = false): unknown => ({
 })
 // Resolved as Payload resolves a collection that decides its cookie: Secure in production, `Lax` either way.
 const secureCookies: Readonly<Record<string, unknown>> = { secure: true, sameSite: 'Lax' }
+// Resolved as Payload resolves an auth collection that turns native login off and decides its cookie.
 const validAuth: Readonly<Record<string, unknown>> = {
-  maxLoginAttempts: 5,
-  lockTime: 600_000,
-  tokenExpiration: 7200,
+  disableLocalStrategy: true,
   cookies: secureCookies,
 }
 const findingsFor = (auth: unknown): readonly string[] =>
   findPayloadSecurityViolations(payloadSecurityOf(configWith(auth)))
 
-describe('resolved authentication policy', () => {
-  it('accepts resolved positive values', () => {
+describe('resolved native login', () => {
+  it('accepts an auth collection that turns native login off', () => {
     expect(findingsFor(validAuth)).toEqual([])
   })
-  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '5', null])('rejects attempt count %j', (value) => {
-    expect(findingsFor({ ...validAuth, maxLoginAttempts: value })).toEqual([
-      expect.stringContaining('auth.maxLoginAttempts'),
-    ])
+  // Payload resolves every value but the literal true as the local strategy left on, or, for the object form,
+  // as its password and hash fields kept.
+  it.each([undefined, false, 0, 'true', { enableFields: true }, { enableFields: true, optionalPassword: true }])(
+    'rejects disableLocalStrategy %j as native login',
+    (disableLocalStrategy) => {
+      expect(findingsFor({ ...validAuth, disableLocalStrategy })).toEqual([
+        expect.stringContaining('native login is banned'),
+      ])
+    },
+  )
+  it('names the collection that keeps native login', () => {
+    expect(findingsFor({ cookies: secureCookies })).toEqual([expect.stringContaining('collection "users" keeps')])
   })
-  it.each(['lockTime', 'tokenExpiration'])('rejects invalid %s with its unit', (key) => {
-    expect(findingsFor({ ...validAuth, [key]: 0 })).toEqual([expect.stringContaining(key)])
-    expect(findingsFor({ ...validAuth, [key]: Number.POSITIVE_INFINITY })).toHaveLength(1)
-  })
-  it('does not apply native limits to disabled local authentication or non-auth collections', () => {
-    expect(findingsFor({ disableLocalStrategy: true, cookies: secureCookies })).toEqual([])
-    expect(findingsFor({ disableLocalStrategy: { enableFields: true }, cookies: secureCookies })).toEqual([])
+  it('leaves non-auth collections alone and fails malformed resolved collections', () => {
     expect(findingsFor(false)).toEqual([])
     expect(findingsFor(undefined)).toEqual([])
-  })
-  it('fails incomplete native settings and malformed resolved collections', () => {
-    expect(findingsFor({})).toHaveLength(4)
     expect(() => payloadSecurityOf({})).toThrow('collections')
     expect(() => payloadSecurityOf(configWith(true))).toThrow('resolved')
     expect(() => payloadSecurityOf({ collections: [{ auth: {} }] })).toThrow('slug')
-    expect(() => payloadSecurityOf(configWith({ disableLocalStrategy: 0 }))).toThrow('disableLocalStrategy')
   })
 })
 
@@ -63,7 +60,7 @@ describe('production session cookies', () => {
     {},
   ])('rejects the resolved cookie %j, whatever the strategy', (cookies) => {
     expect(findingsFor({ ...validAuth, cookies })).toEqual([expect.stringContaining('auth.cookies.secure')])
-    expect(findingsFor({ disableLocalStrategy: true, cookies })).toEqual([expect.stringContaining('session cookie')])
+    expect(findingsFor({ ...validAuth, cookies })).toEqual([expect.stringContaining('session cookie')])
   })
   it('rejects a collection Payload resolved no cookie settings for', () => {
     const { cookies: _decided, ...undecided } = validAuth
@@ -97,9 +94,10 @@ describe('security probe evidence', () => {
     { authentication: [], autoLogin: true },
     { authentication: [{ slug: 'users', local: true }], autoLogin: 'disabled' },
     {
-      authentication: [{ slug: 'users', local: true, maxLoginAttempts: 5, lockTime: 600_000, tokenExpiration: 7200 }],
+      authentication: [{ slug: 'users', local: 'false', cookieSecure: true, cookieSameSite: 'Lax' }],
       autoLogin: 'disabled',
     },
+    { authentication: [{ slug: 'users', local: false, cookieSecure: true }], autoLogin: 'disabled' },
     { authentication: [null], autoLogin: 'disabled' },
   ])('rejects incomplete evidence %j', (report) => {
     expect(parsePayloadSecurityReport(`${INHERITED_ACCESS_REPORT_MARKER}${JSON.stringify(report)}`)).toBeUndefined()

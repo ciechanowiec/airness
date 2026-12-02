@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   findAnonymousDraftReads,
+  findLocalStrategy,
   findUndecidedSvgHeaders,
   findUndeclaredAccess,
   findUndeclaredVersionReads,
-  findUnhardenedAuth,
   findUnlockableAuth,
   findUnrestrictedUploads,
 } from '@/payload-access.js'
@@ -12,7 +12,7 @@ import {
 const COMPLETE_ACCESS: string = 'access: { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin },'
 
 // An auth collection owes a fifth operation, and a versioned one owes a sixth. The fixtures below
-// declare them so that a case about hardening or about drafts reports the rule it is named for alone.
+// declare them so that a case about native login or about drafts reports the rule it is named for alone.
 const AUTH_ACCESS: string =
   'access: { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin, unlock: isAdmin },'
 
@@ -22,7 +22,7 @@ const VERSIONED_ACCESS: string =
 const rulesOf = (source: string): readonly string[] =>
   [
     ...findUndeclaredAccess(source),
-    ...findUnhardenedAuth(source),
+    ...findLocalStrategy(source),
     ...findUnlockableAuth(source),
     ...findAnonymousDraftReads(source),
     ...findUndeclaredVersionReads(source),
@@ -100,63 +100,75 @@ describe('a key is a key, not a suffix of one', () => {
     expect(rulesOf(source)).toEqual(['require-complete-access'])
   })
 
-  it('still reports auth that is genuinely unhardened', () => {
+  it('still reports auth that keeps native login', () => {
     const source: string = `const A: CollectionConfig = { slug: 'a', ${AUTH_ACCESS} auth: true }`
-    expect(rulesOf(source)).toEqual(['require-auth-hardening'])
+    expect(rulesOf(source)).toEqual(['forbid-local-strategy'])
   })
 
-  it('accepts auth that declares both hardening keys', () => {
-    const hardened: string = 'auth: { maxLoginAttempts: 5, lockTime: 600 }'
-    const source: string = `const A: CollectionConfig = { slug: 'a', ${AUTH_ACCESS} ${hardened} }`
+  it('accepts auth that disables native login', () => {
+    const disabled: string = 'auth: { disableLocalStrategy: true, strategies: [oidcSession] }'
+    const source: string = `const A: CollectionConfig = { slug: 'a', ${AUTH_ACCESS} ${disabled} }`
     expect(rulesOf(source)).toEqual([])
   })
 })
 
-describe('positive authentication hardening values', () => {
-  it('leaves disabled and externally handled authentication to their applicable policies', () => {
-    for (const auth of [
-      'false',
-      '{ disableLocalStrategy: true }',
-      '{ disableLocalStrategy: { enableFields: true } }',
-    ]) {
-      expect(findUnhardenedAuth(`const Users: CollectionConfig = { slug: 'users', auth: ${auth} }`)).toEqual([])
-    }
-  })
+const judged = (auth: string): readonly string[] =>
+  findLocalStrategy(`const Users: CollectionConfig = { slug: 'users', ${AUTH_ACCESS} auth: ${auth} }`).map(
+    (violation) => violation.reason,
+  )
+
+// Native login is banned, so only the literal true switch passes; every other spelling Payload accepts for
+// the auth block leaves the password route, or its fields, in place.
+describe('forbid-local-strategy', () => {
   it.each([
-    'auth: { maxLoginAttempts: 0, lockTime: 600 }',
-    'auth: { maxLoginAttempts: -1, lockTime: 600 }',
-    'auth: { maxLoginAttempts: 5, lockTime: 0 }',
-    'auth: { maxLoginAttempts: 5, lockTime: -600 }',
-  ])('reports a disabled hardening value in %s', (auth: string) => {
-    const source: string = `const A: CollectionConfig = { slug: 'a', ${AUTH_ACCESS} ${auth} }`
-    expect(rulesOf(source)).toEqual(['require-auth-hardening'])
+    'false',
+    '{ disableLocalStrategy: true }',
+    '{ disableLocalStrategy: true, strategies: [oidcSession] }',
+    '{ strategies: [oidcSession], disableLocalStrategy: true }',
+    '{\n    disableLocalStrategy: true,\n  }',
+  ])('accepts %s', (auth: string) => {
+    expect(judged(auth)).toEqual([])
   })
 
-  it('accepts positive numeric literals carrying separators', () => {
-    const auth: string = 'auth: { maxLoginAttempts: 5, lockTime: 600_000 }'
-    const source: string = `const A: CollectionConfig = { slug: 'a', ${AUTH_ACCESS} ${auth} }`
-    expect(rulesOf(source)).toEqual([])
+  it.each([
+    ['true', 'not an inline object'],
+    ['{}', 'is not set'],
+    ['{ maxLoginAttempts: 5, lockTime: 600 }', 'is not set'],
+    ['{ disableLocalStrategy: false }', 'not the literal true'],
+    ['{ disableLocalStrategy: DISABLED }', 'not the literal true'],
+    ['{ disableLocalStrategy: { enableFields: true } }', 'object form'],
+    ['{ disableLocalStrategy: { enableFields: true, optionalPassword: true } }', 'object form'],
+    ['sharedAuth', 'not an inline object'],
+  ])('reports %s', (auth: string, detail: string) => {
+    const reasons: readonly string[] = judged(auth)
+    expect(reasons).toHaveLength(1)
+    expect(reasons[0]).toContain('native login is banned')
+    expect(reasons[0]).toContain(detail)
   })
 
-  it('retains presence-only handling for values the pure reader cannot resolve', () => {
-    const auth: string = 'auth: { maxLoginAttempts: MAX_ATTEMPTS, lockTime: LOCK_TIME }'
-    const source: string = `const A: CollectionConfig = { slug: 'a', ${AUTH_ACCESS} ${auth} }`
-    expect(rulesOf(source)).toEqual([])
+  it('does not take a switch in a later block for the auth block', () => {
+    const source: string =
+      `const Users: CollectionConfig = { slug: 'users', auth: { tokenExpiration: 60 }, ` +
+      'admin: { disableLocalStrategy: true } }'
+    expect(findLocalStrategy(source).map((violation) => violation.rule)).toEqual(['forbid-local-strategy'])
+  })
+
+  it('leaves a global alone', () => {
+    expect(findLocalStrategy(`const G: GlobalConfig = { slug: 'g', auth: true }`)).toEqual([])
   })
 })
 
-// Payload fills `unlock` in with the same default as the rest of the access block, so a collection can
-// cap login attempts, lock the account, decide all four ordinary operations, and still let any signed-in
-// user clear the lockout it just set. The cap is then enforced against nobody.
+// Payload fills `unlock` in with the same default as the rest of the access block and reports it through
+// `/api/access`, whatever the strategy, so an auth collection decides it like the four ordinary operations.
 describe('require-unlock-access', () => {
   it('reports an auth collection whose access block omits unlock', () => {
-    const auth: string = 'auth: { maxLoginAttempts: 5, lockTime: 600 }'
+    const auth: string = 'auth: { disableLocalStrategy: true }'
     const source: string = `const A: CollectionConfig = { slug: 'a', ${COMPLETE_ACCESS} ${auth} }`
     expect(rulesOf(source)).toEqual(['require-unlock-access'])
   })
 
   it('accepts an auth collection that decides who may unlock', () => {
-    const auth: string = 'auth: { maxLoginAttempts: 5, lockTime: 600 }'
+    const auth: string = 'auth: { disableLocalStrategy: true }'
     const source: string = `const A: CollectionConfig = { slug: 'a', ${AUTH_ACCESS} ${auth} }`
     expect(rulesOf(source)).toEqual([])
   })

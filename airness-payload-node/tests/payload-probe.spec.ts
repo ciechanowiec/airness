@@ -82,9 +82,9 @@ describe('inheritedAccessProbe', () => {
 
   it('reports the resolved authentication settings beside the access', async () => {
     const output: string = await probeOf(
-      "export default { collections: [{ slug: 'users', auth: { maxLoginAttempts: 5, lockTime: 600, tokenExpiration: 7200 } }], globals: [] }",
+      "export default { collections: [{ slug: 'users', auth: { disableLocalStrategy: true } }], globals: [] }",
     )
-    expect(parsePayloadSecurityReport(output)?.authentication[0]?.slug).toBe('users')
+    expect(parsePayloadSecurityReport(output)?.authentication[0]).toMatchObject({ slug: 'users', local: false })
   })
 
   it('reports where each upload collection of the built configuration stores its files', async () => {

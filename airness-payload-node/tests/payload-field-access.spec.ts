@@ -4,7 +4,7 @@ import type { PayloadViolation } from '@/payload-source.js'
 
 const COLLECTION_ACCESS: string = 'access: { create: admins, read: admins, update: admins, delete: admins },'
 
-const collectionWith = (field: string, auth: string = 'auth: { maxLoginAttempts: 5, lockTime: 600 },'): string =>
+const collectionWith = (field: string, auth: string = 'auth: { disableLocalStrategy: true },'): string =>
   `const Users: CollectionConfig = { slug: 'users', ${auth} ${COLLECTION_ACCESS} fields: [${field}] }`
 
 const rulesOf = (source: string): readonly string[] =>

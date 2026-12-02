@@ -203,8 +203,8 @@ const memberProbing = (config: string): PayloadMember =>
 const usersWith = (secure: string): string =>
   'const decided = { create: () => false, read: () => false, update: () => false, delete: () => false, ' +
   'unlock: () => false }\n' +
-  "export default { collections: [{ slug: 'users', access: decided, auth: { maxLoginAttempts: 5, " +
-  `lockTime: 600000, tokenExpiration: 7200, cookies: { secure: ${secure}, sameSite: 'Lax' } } }], ` +
+  "export default { collections: [{ slug: 'users', access: decided, auth: { disableLocalStrategy: true, " +
+  `cookies: { secure: ${secure}, sameSite: 'Lax' } } }], ` +
   'globals: [] }\n'
 
 // A configuration whose one collection keeps drafts and decides every access, with the given text appended inside it.
@@ -323,6 +323,13 @@ describe('payload-defaults against a started probe', PROCESS_TIME, () => {
     expect(insecure.findings).toStrictEqual([
       expect.stringContaining('collection "users" resolves auth.cookies.secure'),
     ])
+  })
+
+  it('refuses a resolved auth collection that keeps native login', () => {
+    const native: string = usersWith('true').replace('disableLocalStrategy: true, ', '')
+    const result: GateResult = payloadDefaults(memberProbing(native))
+    expect(result.summary).toBe('the resolved Payload security configuration has defects')
+    expect(result.findings).toStrictEqual([expect.stringContaining('native login is banned')])
   })
 
   it('names a security defect of the resolved configuration before its access findings', () => {

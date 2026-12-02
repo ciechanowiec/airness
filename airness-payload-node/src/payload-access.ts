@@ -78,65 +78,76 @@ export const findUndeclaredAccess = (source: string): readonly PayloadViolation[
         ]
   })
 
-// Payload locks nothing by default: without a login-attempt cap and a lock time, an auth collection
-// accepts guesses at whatever rate a client can make them. `auth: true` is the bare enable, so it is
-// the case this rule most needs to catch.
-const AUTH_HARDENING_KEYS: readonly string[] = ['maxLoginAttempts', 'lockTime']
+// Where a block's own braces close, so a search inside it cannot run past them into the next key.
+const blockEnd = (access: string, open: number): number => {
+  const body: string | undefined = configBody(access.slice(open), 0, false)
+  return body === undefined ? access.length : open + body.length
+}
+
+// Native login is banned: an application signs its users in through an identity provider and keeps the session
+// it then issues with a strategy of its own. `disableLocalStrategy` is the switch, and only the literal `true`
+// turns the password route off whole. The object form keeps the password and hash fields on the collection, and
+// an identifier or an absent key cannot be read as off, so each of them is reported. `auth: false` is no auth
+// collection at all.
+const LOCAL_STRATEGY_SWITCH: string = 'disableLocalStrategy'
 
 const COLLECTION: string = 'CollectionConfig'
 
-const leadingNumber = (value: string = ''): number | undefined => {
-  const match: RegExpExecArray | null = /^\s*(-?\d[\d_]*(?:\.\d[\d_]*)?)\s*(?=[,}])/.exec(value)
-  return match === null ? undefined : Number((match[1] ?? '').replaceAll('_', ''))
+const DISABLED: RegExp = /^\s*true\s*(?=[,}]|$)/u
+
+const OBJECT_FORM: RegExp = /^\s*\{/u
+
+// The auth block alone, cut where its own braces close, so a key of a later block never answers for it; a value
+// that is not an inline object, `auth: true` or an imported constant, has no switch this file can read.
+const authBlockOf = (value: string): string | undefined => {
+  const open: number = value.indexOf('{')
+  return OBJECT_FORM.test(value) ? value.slice(open, blockEnd(value, open)) : undefined
 }
 
-const localAuthValue = (found: FoundPayloadConfig): string | undefined => {
-  const value: string | undefined = depthOneValue(found.body, 'auth')
-  if (value === undefined || /^\s*false\b/.test(value)) {
-    return undefined
+const localStrategyDetail = (block: string | undefined, switchValue: string | undefined): string => {
+  if (block === undefined) {
+    return 'the auth value is not an inline object, so no disabled local strategy can be read from this file'
   }
-  const disabledLocal: string = depthOneValue(value, 'disableLocalStrategy') ?? ''
-  return /^\s*(?:true\b|\{)/.test(disabledLocal) ? undefined : value
+  if (switchValue === undefined) {
+    return `${LOCAL_STRATEGY_SWITCH} is not set, so Payload signs users in with an email and a password`
+  }
+  return OBJECT_FORM.test(switchValue)
+    ? `the object form of ${LOCAL_STRATEGY_SWITCH} keeps the password and hash fields`
+    : `${LOCAL_STRATEGY_SWITCH} is not the literal true`
 }
 
-const unhardenedAuthIn = (found: FoundPayloadConfig): readonly PayloadViolation[] => {
-  const value: string | undefined = localAuthValue(found)
-  if (value === undefined) {
+const localStrategyIn = (found: FoundPayloadConfig): readonly PayloadViolation[] => {
+  const value: string | undefined = depthOneValue(found.body, 'auth')
+  if (value === undefined || /^\s*false\b/u.test(value)) {
     return []
   }
-  const declared: readonly string[] = value.trimStart().startsWith('{') ? topLevelKeys(value, 0) : []
-  const missing: readonly string[] = AUTH_HARDENING_KEYS.filter((key: string): boolean => !declared.includes(key))
-  const disabled: readonly string[] = AUTH_HARDENING_KEYS.filter((key: string): boolean => {
-    const numeric: number | undefined = leadingNumber(depthOneValue(value, key))
-    return numeric !== undefined && numeric <= 0
-  })
-  return missing.length === 0 && disabled.length === 0
-    ? []
-    : [
-        {
-          line: found.line,
-          rule: 'require-auth-hardening',
-          reason:
-            `an auth collection must declare ${AUTH_HARDENING_KEYS.join(' and ')}; ` +
-            (missing.length === 0 ? '' : `${missing.join(' and ')} is missing; `) +
-            (disabled.length === 0 ? '' : `${disabled.join(' and ')} is not positive; `) +
-            'without a positive attempt cap and lock time, login guesses are not bounded',
-        },
-      ]
+  const block: string | undefined = authBlockOf(value)
+  const switchValue: string | undefined = block === undefined ? undefined : depthOneValue(block, LOCAL_STRATEGY_SWITCH)
+  if (switchValue !== undefined && DISABLED.test(switchValue)) {
+    return []
+  }
+  return [
+    {
+      line: found.line,
+      rule: 'forbid-local-strategy',
+      reason:
+        `native login is banned: an auth collection must set ${LOCAL_STRATEGY_SWITCH}: true and sign users ` +
+        `in through an identity provider with a strategy in auth.strategies; ${localStrategyDetail(block, switchValue)}`,
+    },
+  ]
 }
 
-/** Report an auth collection that leaves the login-attempt cap and lock time to Payload's defaults. */
-export const findUnhardenedAuth = (source: string): readonly PayloadViolation[] =>
+/** Report an auth collection that keeps Payload's native email and password login. */
+export const findLocalStrategy = (source: string): readonly PayloadViolation[] =>
   eachConfig(source, (kind: PayloadConfigKind, found: FoundPayloadConfig): readonly PayloadViolation[] =>
-    kind.label === COLLECTION ? unhardenedAuthIn(found) : [],
+    kind.label === COLLECTION ? localStrategyIn(found) : [],
   )
 
-// The cap above, undone from inside. `unlock` is one of the operations Payload fills the access block
-// with during sanitisation, so a collection that decides create, read, update and delete has still said
-// nothing about who may clear a locked account - and the default admits every signed-in user. One
-// ordinary account can therefore lift the lockout on another as fast as the attempts accrue, which
-// leaves the attempt cap and lock time enforced by the rule above protecting nothing. Advisory
-// GHSA-jg8r-5jh2-v2xj is this default, reported against Payload itself.
+// `unlock` is one of the operations Payload fills the access block with during sanitisation, and its default
+// admits every signed-in user. With native login banned no lockout exists to clear, and the operation refuses
+// itself, but Payload still reports it through `/api/access` for every auth collection; deciding it keeps that
+// answer the project's own instead of a default. Advisory GHSA-jg8r-5jh2-v2xj is this default, reported against
+// Payload itself.
 const unlockableAuthIn = (found: FoundPayloadConfig): readonly PayloadViolation[] => {
   if (depthOneValue(found.body, 'auth') === undefined) {
     return []
@@ -150,13 +161,12 @@ const unlockableAuthIn = (found: FoundPayloadConfig): readonly PayloadViolation[
           rule: 'require-unlock-access',
           reason:
             `an auth collection must declare access for ${UNLOCK_OPERATION}; Payload fills it with ` +
-            'a default that admits every signed-in user, so one account can clear the lockout on ' +
-            'another and undo the attempt cap',
+            'a default that admits every signed-in user, and reports it through /api/access',
         },
       ]
 }
 
-/** Report an auth collection that leaves who may clear a lockout to Payload's default. */
+/** Report an auth collection that leaves the unlock operation to Payload's default. */
 export const findUnlockableAuth = (source: string): readonly PayloadViolation[] =>
   eachConfig(source, (kind: PayloadConfigKind, found: FoundPayloadConfig): readonly PayloadViolation[] =>
     kind.label === COLLECTION ? unlockableAuthIn(found) : [],
@@ -173,12 +183,6 @@ export const findUnlockableAuth = (source: string): readonly PayloadViolation[] 
 // those - so this rule reported nothing on the only spelling the harness permits. `[^=]*` cannot run
 // past the arrow it precedes, which keeps the optional part from swallowing the match.
 const ALWAYS_TRUE_READ: RegExp = /read\s*:\s*\(\s*\)\s*(?::[^=]*)?=>\s*true/
-
-// Where the access block's own braces close, so the search below cannot run past them into the fields.
-const blockEnd = (access: string, open: number): number => {
-  const body: string | undefined = configBody(access.slice(open), 0, false)
-  return body === undefined ? access.length : open + body.length
-}
 
 // The read is looked for inside the access block alone. `depthOneValue` returns everything from the
 // key's colon to the end of the enclosing literal, so testing it whole meant a FIELD-level

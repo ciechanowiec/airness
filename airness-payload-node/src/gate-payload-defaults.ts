@@ -141,8 +141,8 @@ const judgeProbe = (
     ? failed(summary, findings)
     : passed(
         'every collection and global decides its access, framework-built ones included, no drafts read serves ' +
-          'an unapproved document to a stranger, the production authentication settings are valid and mark ' +
-          'every session cookie Secure, no upload collection stores its files on the local disk, none keeps ' +
+          'an unapproved document to a stranger, no auth collection keeps native login, every session cookie ' +
+          'is Secure in production, no upload collection stores its files on the local disk, none keeps ' +
           'what a camera wrote into a picture, unless the project declares it, and every collection and global ' +
           'that keeps drafts shows its page beside the editing form through Live Preview',
       )

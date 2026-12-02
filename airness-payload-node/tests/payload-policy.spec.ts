@@ -301,30 +301,32 @@ describe('require-complete-access precision', () => {
 })
 
 // An auth collection owes `unlock` as well, so these fixtures declare it and each case below reports
-// the hardening rule it is named for rather than two rules at once.
+// the rule it is named for rather than two rules at once.
 const AUTH_ACCESS: string = 'access: { create: admins, read: anyone, update: admins, delete: admins, unlock: admins }'
 
 const withAuth = (auth: string): string =>
   `export const Users: CollectionConfig = { slug: 'users', ${AUTH_ACCESS}, auth: ${auth} }`
 
-// Payload locks nothing by default, so an auth collection that says only `auth: true` accepts password
-// guesses at whatever rate a client can manage.
-describe('require-auth-hardening', () => {
+// Native login is banned: an auth collection turns the local strategy off and signs users in through an
+// identity provider.
+describe('forbid-local-strategy', () => {
   it('flags the bare enable', () => {
-    expect(rulesOf(withAuth('true'))).toEqual(['require-auth-hardening'])
+    expect(rulesOf(withAuth('true'))).toEqual(['forbid-local-strategy'])
   })
 
-  it('accepts a collection that caps attempts and locks the account', () => {
-    expect(rulesOf(withAuth('{ maxLoginAttempts: 5, lockTime: 600 }'))).toEqual([])
+  it('accepts a collection that disables native login', () => {
+    expect(rulesOf(withAuth('{ disableLocalStrategy: true, strategies: [oidcSession] }'))).toEqual([])
   })
 
   it('reports the unlock rule through the aggregate, where a collection omits it', () => {
-    const source: string = `export const Users: CollectionConfig = { slug: 'users', ${COMPLETE_ACCESS}, auth: true }`
-    expect(rulesOf(source)).toContain('require-unlock-access')
+    const source: string =
+      `export const Users: CollectionConfig = { slug: 'users', ${COMPLETE_ACCESS}, ` +
+      'auth: { disableLocalStrategy: true } }'
+    expect(rulesOf(source)).toEqual(['require-unlock-access'])
   })
 
-  it('flags an auth block that caps attempts but never locks', () => {
-    expect(findPayloadViolations(withAuth('{ maxLoginAttempts: 5 }'))[0]?.reason).toContain('lockTime')
+  it('flags an auth block that only caps attempts', () => {
+    expect(findPayloadViolations(withAuth('{ maxLoginAttempts: 5 }'))[0]?.reason).toContain('native login is banned')
   })
 
   it('leaves a collection without auth alone', () => {

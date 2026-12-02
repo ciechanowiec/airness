@@ -5,10 +5,8 @@ import { parsePayloadReport } from './payload-defaults.js'
 /** Authentication values observed after Payload has applied its defaults and plugins. */
 export interface ResolvedAuth {
   readonly slug: string
+  /** Whether Payload's native email and password login stays on, which is anything but a literal true switch. */
   readonly local: boolean
-  readonly maxLoginAttempts: unknown
-  readonly lockTime: unknown
-  readonly tokenExpiration: unknown
   /** `auth.cookies.secure`, which Payload resolves to false unless the project decides it. */
   readonly cookieSecure: unknown
   /** `auth.cookies.sameSite`, which forces the cookie Secure when it is `None`. */
@@ -31,16 +29,9 @@ const autoLoginState = (value: unknown): PayloadSecurityReport['autoLogin'] => {
 // Null rather than undefined for an absent value, so the report keeps the key and a missing setting is judged.
 const observed = (owner: unknown, key: string): unknown => readKey(owner, key) ?? null
 
-const hasLocalStrategy = (auth: unknown): boolean => {
-  const disabled: unknown = readKey(auth, 'disableLocalStrategy')
-  if (disabled === undefined || disabled === false) {
-    return true
-  }
-  if (disabled === true || isRecord(disabled)) {
-    return false
-  }
-  throw new TypeError('resolved auth.disableLocalStrategy is not a supported strategy setting')
-}
+// Only the literal `true` turns native login off whole: the object form keeps the password and hash fields, and
+// Payload reads every other value as the local strategy left on.
+const hasLocalStrategy = (auth: unknown): boolean => readKey(auth, 'disableLocalStrategy') !== true
 
 /** Read security-relevant values without invoking access functions or retaining credentials. */
 export const payloadSecurityOf = (config: unknown): PayloadSecurityReport => {
@@ -64,9 +55,6 @@ export const payloadSecurityOf = (config: unknown): PayloadSecurityReport => {
         {
           slug,
           local: hasLocalStrategy(auth),
-          maxLoginAttempts: observed(auth, 'maxLoginAttempts'),
-          lockTime: observed(auth, 'lockTime'),
-          tokenExpiration: observed(auth, 'tokenExpiration'),
           cookieSecure: observed(cookies, 'secure'),
           cookieSameSite: observed(cookies, 'sameSite'),
         },
@@ -79,9 +67,7 @@ const isResolvedAuth = (value: unknown): value is ResolvedAuth =>
   isRecord(value) &&
   typeof value['slug'] === 'string' &&
   typeof value['local'] === 'boolean' &&
-  ['maxLoginAttempts', 'lockTime', 'tokenExpiration', 'cookieSecure', 'cookieSameSite'].every((key: string): boolean =>
-    Object.hasOwn(value, key),
-  )
+  ['cookieSecure', 'cookieSameSite'].every((key: string): boolean => Object.hasOwn(value, key))
 
 /** Missing security evidence is a probe failure, even if the access portion was readable. */
 export const parsePayloadSecurityReport = (text: string): PayloadSecurityReport | undefined => {
@@ -94,27 +80,20 @@ export const parsePayloadSecurityReport = (text: string): PayloadSecurityReport 
   return isAutoLoginState(autoLogin) ? { authentication, autoLogin } : undefined
 }
 
-const isPositive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
-
 const isAutoLoginState = (value: unknown): value is PayloadSecurityReport['autoLogin'] =>
   typeof value === 'string' && ['disabled', 'enabled', 'invalid'].includes(value)
 
-const UNITS: Readonly<Record<string, string>> = { lockTime: ' (milliseconds)', tokenExpiration: ' (seconds)' }
-
-const authFindings = (auth: ResolvedAuth): readonly string[] => {
-  if (!auth.local) {
-    return []
-  }
-  return ['maxLoginAttempts', 'lockTime', 'tokenExpiration'].flatMap((key: string): readonly string[] => {
-    const value: unknown = readKey(auth, key)
-    const isValid: boolean = isPositive(value) && (key !== 'maxLoginAttempts' || Number.isSafeInteger(value))
-    const requirement: string = key === 'maxLoginAttempts' ? 'a positive integer' : 'a finite positive number'
-    const unit: string = UNITS[key] ?? ''
-    return isValid
-      ? []
-      : [`collection "${auth.slug}" resolves auth.${key}${unit} to ${JSON.stringify(value)}; set ${requirement}`]
-  })
-}
+// Native login is banned: an application signs its users in through an identity provider, with a strategy of its
+// own in `auth.strategies`. The built configuration is what Payload runs, so a plugin that adds an auth collection,
+// or a shared auth block the source rule cannot read, is judged here.
+const localStrategyFindings = (auth: ResolvedAuth): readonly string[] =>
+  auth.local
+    ? [
+        `collection "${auth.slug}" keeps Payload's native email and password login; native login is banned, so ` +
+          'set auth.disableLocalStrategy to true and sign users in through an identity provider with a strategy ' +
+          'in auth.strategies',
+      ]
+    : []
 
 // The session cookie of an auth collection, which Payload sets on login and on every refresh, whatever strategy
 // signed the user in. Payload resolves `auth.cookies.secure` to false unless the project decides it, so a
@@ -133,12 +112,11 @@ const cookieFindings = (auth: ResolvedAuth): readonly string[] =>
       ]
 
 /**
- * Enforce native authentication limits and Secure session cookies, and disable the development login feature,
- * in production.
+ * Refuse native login, and enforce Secure session cookies and a disabled development login feature in production.
  */
 export const findPayloadSecurityViolations = (report: PayloadSecurityReport): readonly string[] => [
   ...report.authentication.flatMap((auth: ResolvedAuth): readonly string[] => [
-    ...authFindings(auth),
+    ...localStrategyFindings(auth),
     ...cookieFindings(auth),
   ]),
   ...(report.autoLogin === 'disabled'

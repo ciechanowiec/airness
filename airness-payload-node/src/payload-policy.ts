@@ -6,10 +6,10 @@ import { balancedArguments, lineOf, occurrences, stripComments, topLevelSlice } 
 import { escapeForRegex } from '@airness/node/text-escapes'
 import {
   findAnonymousDraftReads,
+  findLocalStrategy,
   findUndecidedSvgHeaders,
   findUndeclaredAccess,
   findUndeclaredVersionReads,
-  findUnhardenedAuth,
   findUnlockableAuth,
   findUnrestrictedUploads,
 } from './payload-access.js'
@@ -366,7 +366,7 @@ export const findPayloadViolations = (source: string): readonly PayloadViolation
     ...findIgnoredUsers(code, receiver),
     ...findOverrideAccess(code),
     ...findUndeclaredAccess(code),
-    ...findUnhardenedAuth(code),
+    ...findLocalStrategy(code),
     ...findUnlockableAuth(code),
     ...findAnonymousDraftReads(code),
     ...findUndeclaredVersionReads(code),
