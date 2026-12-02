@@ -1,7 +1,9 @@
 // The visual fixture's pages that only what a page draws, and how it draws it again, shows to be wrong: text
 // wrapped line by line, controls carrying no text that blend into their ground, controls that answer a mouse
 // and ignore a finger, effects computed again on every frame, layers that hold more memory than the page
-// shows, and a scroll that has every element's style computed again. Each page renders the same markup in both modes; the defect is only in how it is drawn or answers.
+// shows, and a scroll that has every element's style computed again, beside a page under `:has()` rules that
+// must not be taken for one. Each page renders the same markup in both modes; the defect is only in how it is
+// drawn or answers.
 
 /** A fixture page's body with its defect, and the same markup repaired. */
 interface RenderVariant {
@@ -156,11 +158,59 @@ const LEDGER: string = [
   '',
 ].join('\n')
 
+/**
+ * A long shelf of volumes, drawn at the end of the document's body once the page has mounted, as a drawer or a
+ * tray a page portals there is, so it is the body's last element. The stylesheet reads state through `:has()` on
+ * the root and on the shelf, as a component library's theme, fold and switch rules do, although the page renders
+ * none of the controls they ask about. Nothing changes as the page scrolls, so it passes in both modes. An element
+ * added after the shelf has Chromium compute the style of the whole shelf again, so a layer probe added while the
+ * pass traces the scroll would be counted as a whole-document restyle the page never made.
+ */
+const SHELF: string = [
+  "'use client'",
+  "import { useEffect, useState } from 'react'",
+  "import { createPortal } from 'react-dom'",
+  '',
+  'const VOLUMES: readonly string[] = Array.from(',
+  '  { length: 400 },',
+  '  (_unused: unknown, index: number): string => String(index + 1),',
+  ')',
+  '',
+  'export function Shelf(): React.JSX.Element {',
+  '  const [isShelved, setShelved] = useState(false)',
+  '  useEffect((): (() => void) => {',
+  '    // A turn later, so the shelf follows what the framework appends to the body as the page mounts.',
+  '    const timer = setTimeout((): void => {',
+  '      setShelved(true)',
+  '    }, 0)',
+  '    return (): void => clearTimeout(timer)',
+  '  }, [])',
+  '  return (',
+  '    <>',
+  '      <p>The shelf lists every volume.</p>',
+  '      {isShelved &&',
+  '        createPortal(',
+  '          <section className="shelf" aria-label="Shelf">',
+  '            <ol className="shelf-volumes">',
+  '              {VOLUMES.map((volume: string): React.JSX.Element => (',
+  '                <li key={volume}>Volume {volume}</li>',
+  '              ))}',
+  '            </ol>',
+  '          </section>,',
+  '          document.body,',
+  '        )}',
+  '    </>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
 /** The client components these pages render, by the name a page imports each under. */
 export const RENDER_COMPONENTS: Readonly<Record<string, string>> = {
   Gallery: GALLERY,
   Swatches: SWATCHES,
   Ledger: LEDGER,
+  Shelf: SHELF,
 }
 
 /** Each page's body in both modes, by its route. */
@@ -199,6 +249,8 @@ export const RENDER_PAGES: Readonly<Record<string, RenderVariant>> = {
   // A ledger whose title bar marks the scrolled page. The defect sets the mark as a custom property on the root;
   // repaired, the title bar carries it and only the badge that reads it changes.
   'document-restyle': { defect: '<Ledger onRoot={true} />', valid: '<Ledger onRoot={false} />' },
+  // A shelf at the end of the body under `:has()` rules, which no scroll changes, so no restyle is the page's.
+  'root-has': { defect: '<Shelf />', valid: '<Shelf />' },
 }
 
 /** The styles of these pages. */
@@ -240,6 +292,10 @@ export const RENDER_STYLES: string = `
 .ledger-badge { position: sticky; top: 48px; flex: none; width: 48px; height: 48px; background: #0f766e; }
 .ledger-badge-root { background: var(--ledger-tone, #0f766e); }
 .ledger-title[data-scrolled] ~ .ledger-body .ledger-badge { background: #1d4ed8; }
+:root:has(.shelf-dark:checked) { --shelf-ground: #f1f5f9; }
+.shelf { padding: 0 2rem 2rem; background: var(--shelf-ground, #ffffff); }
+.shelf:has(.shelf-fold:checked) .shelf-volumes { display: none; }
+.shelf-switch:has(:checked) > :nth-child(2) { translate: 100% 0; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(120px); } }
 @keyframes wander { from { left: 20px; } to { left: 140px; } }
 @keyframes pulse { from { filter: blur(2px); } to { filter: blur(10px); } }

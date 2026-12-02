@@ -10,6 +10,7 @@ import type { CDPSession, Page } from '@playwright/test'
 import { test } from '@playwright/test'
 import { type BrowserFinding, type FindingPlace, findingAt, type Viewport } from './browser-findings.js'
 import { STRESS_VIEWPORTS } from './browser-viewports.js'
+import { addProbeInPage, PROBE_ID, PROBE_LABEL, removeProbeInPage, showProbeInPage } from './layer-probe.js'
 import { type TargetFacts, targetFacts } from './layout.js'
 import { projectSettings } from './project-settings.js'
 import {
@@ -345,41 +346,8 @@ const reasonsOf = async (session: CDPSession, layerId: string): Promise<readonly
   }
 }
 
-// The id of the probe a read adds, and the label a layer of it carries.
-const PROBE_ID: string = 'airness-layer-probe'
-const PROBE_LABEL: string = `div#${PROBE_ID}`
-
-/**
- * Adds a promoted pixel to the page that draws almost nothing, or takes it away again. Chromium reports its
- * layer tree only after a frame that changed the layers, and a still page draws no such frame, so a read adds
- * the probe to have the tree reported and takes it away once it is.
- * @param id the probe's id.
- */
-const toggleProbeInPage = (id: string): void => {
-  const present: HTMLElement | null = document.querySelector<HTMLElement>(`#${id}`)
-  if (present !== null) {
-    present.remove()
-    return
-  }
-  const probe: HTMLDivElement = document.createElement('div')
-  probe.setAttribute('id', id)
-  for (const [name, value] of [
-    ['position', 'fixed'],
-    ['left', '0'],
-    ['top', '0'],
-    ['width', '1px'],
-    ['height', '1px'],
-    ['pointer-events', 'none'],
-    ['will-change', 'transform'],
-    ['background', 'rgb(0 0 0 / 1%)'],
-  ] as const) {
-    probe.style.setProperty(name, value)
-  }
-  document.body.append(probe)
-}
-
-// The layers the browser composites now: the domain is enabled afresh and a probe changes the layers, so the
-// tree is reported whether or not the page itself draws another frame. The probe's own layer is left out.
+// The layers the browser composites now: the domain is enabled afresh and showing the probe changes the layers, so
+// the tree is reported whether or not the page itself draws another frame. The probe's own layer is left out.
 const readLayers = async (
   page: Page,
   session: CDPSession,
@@ -388,9 +356,9 @@ const readLayers = async (
   await session.send('LayerTree.disable')
   const reported: Promise<readonly ProtocolLayer[]> = nextLayers(session)
   await session.send('LayerTree.enable')
-  await page.evaluate(toggleProbeInPage, PROBE_ID)
+  await page.evaluate(showProbeInPage, [PROBE_ID, true] as const)
   const layers: readonly ProtocolLayer[] = await reported
-  await page.evaluate(toggleProbeInPage, PROBE_ID)
+  await page.evaluate(showProbeInPage, [PROBE_ID, false] as const)
   const described: readonly CompositedLayer[] = await Promise.all(
     layers.map(async (layer: ProtocolLayer): Promise<CompositedLayer> => {
       return {
@@ -472,7 +440,8 @@ interface RenderingSample {
 
 // Watches the page still, then across two scroll steps, reading the layers at rest and after each step. The
 // style recalculations are traced across the two steps alone, so what the page does once as it loads is not
-// counted.
+// counted. The layer probe is in the page before the trace starts and leaves it after the trace ends, so adding
+// and removing it, which `layer-probe` explains, is not counted either.
 const sampleRendering = async (page: Page, session: CDPSession, viewport: Viewport): Promise<RenderingSample> => {
   const { root } = await session.send('DOM.getDocument', { depth: 0 })
   const { frameTree } = await session.send('Page.getFrameTree')
@@ -481,6 +450,7 @@ const sampleRendering = async (page: Page, session: CDPSession, viewport: Viewpo
     await page.evaluate(readPlacementsInPage, [MOVING_ATTRIBUTE, PLACEMENT_ATTRIBUTE] as const)
     return await readLayers(page, session, root.backendNodeId)
   }
+  await page.evaluate(addProbeInPage, PROBE_ID)
   await page.evaluate(readPlacementsInPage, [MOVING_ATTRIBUTE, PLACEMENT_ATTRIBUTE] as const)
   const rested: readonly CompositedLayer[] = await watch()
   await page.evaluate(rootChangesInPage, [ROOT_CHANGES_KEY, true] as const)
@@ -490,6 +460,7 @@ const sampleRendering = async (page: Page, session: CDPSession, viewport: Viewpo
   await page.evaluate(scrollInPage, SCROLL_SHARE)
   const twice: readonly CompositedLayer[] = await watch()
   const events: readonly TraceEvent[] = await recording.end()
+  await page.evaluate(removeProbeInPage, PROBE_ID)
   const { changes, elements } = await page.evaluate(rootChangesInPage, [ROOT_CHANGES_KEY, false] as const)
   return {
     layers: [rested, once, twice]
