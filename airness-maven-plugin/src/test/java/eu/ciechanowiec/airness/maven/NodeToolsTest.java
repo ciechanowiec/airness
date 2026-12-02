@@ -120,9 +120,23 @@ class NodeToolsTest {
         assertEquals(
             Map.of(
                 "npm_config_manage_package_manager_versions", "false", "pnpm_config_manage_package_manager_versions",
-                "false", "pnpm_config_store_dir", "/store", "HOME", "/home"
+                "false", "pnpm_config_verify_deps_before_run", "false", "pnpm_config_store_dir", "/store",
+                "HOME", "/home"
             ),
             environment
         );
+    }
+
+    @Test
+    @SneakyThrows
+    void keepsPnpmFromInstallingBeforeItRunsAScript() {
+        Path pnpm = this.executable(
+            "#!/bin/sh\nenv | grep -i '^pnpm_config_verify_deps_before_run=' | sort\n"
+        );
+        Path log = this.directory.resolve("logs/run.log");
+        Map<String, String> inherited = Map.of("PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN", "install");
+        int exit = new NodeTools(pnpm, pnpm, GENEROUS).pnpm(List.of("run", "build"), this.directory, log, inherited);
+        assertEquals(0, exit);
+        assertEquals("pnpm_config_verify_deps_before_run=false\n", Files.readString(log));
     }
 }

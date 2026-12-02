@@ -36,6 +36,12 @@ record NodeTools(Path node, Path pnpm, Duration timeout) {
     private static final List<String> PACKAGE_MANAGER_VERSIONS = List.of(
         "npm_config_manage_package_manager_versions", "pnpm_config_manage_package_manager_versions"
     );
+    // Keeps pnpm from installing before it runs a script or a binary. pnpm 12 checks the dependencies before
+    // `pnpm run` and `pnpm exec` and, finding them out of date, runs an install that is not frozen. That install
+    // resolves a harness package again from the loopback registry, or from the package document it cached for an
+    // earlier registry address, and writes whatever integrity it gets into the tracked pnpm-lock.yaml, mid-build
+    // and in a format run alike. The frozen install of node-dependencies is the one install a build runs.
+    private static final String VERIFY_DEPS_BEFORE_RUN = "pnpm_config_verify_deps_before_run";
     private static final List<String> PREFIXES = List.of("npm_config_", "pnpm_config_");
     // Every setting with which pnpm picks a pnpm or a Node of its own, removed from the inherited environment in
     // any case, since pnpm reads a variable whatever its case and which of two spellings wins is unspecified.
@@ -117,13 +123,15 @@ record NodeTools(Path node, Path pnpm, Duration timeout) {
 
     /**
      * Removes every inherited setting with which pnpm would pick a pnpm or a Node of its own, then keeps pnpm to
-     * its own version.
+     * its own version and from installing before it runs a script or a binary.
      *
      * @param environment the environment a command runs with, changed in place
      */
     static void guard(Map<String, String> environment) {
         environment.keySet().removeIf(NodeTools::selects);
+        environment.keySet().removeIf(VERIFY_DEPS_BEFORE_RUN::equalsIgnoreCase);
         PACKAGE_MANAGER_VERSIONS.forEach(name -> environment.put(name, "false"));
+        environment.put(VERIFY_DEPS_BEFORE_RUN, "false");
     }
 
     private static boolean selects(String name) {
