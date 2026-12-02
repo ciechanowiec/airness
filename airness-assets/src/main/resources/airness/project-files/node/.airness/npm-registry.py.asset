@@ -45,7 +45,10 @@ differ from the specifiers the lockfile records for it, as after a dependency is
 version, which a frozen install refuses just the same. Having refreshed one, it exits with an error, so a build that binds it before its
 frozen install stops rather than going on with a tracked file it rewrote; the next build runs on the refreshed
 lock. Under a CI variable that is set and is not false or 0, it refreshes nothing and fails as the check above
-does, so a branch whose committed lock is stale fails there.
+does, so a branch whose committed lock is stale fails there. Under an AIRNESS_LOCK_REFRESH_SKIP variable that is set
+and is not false or 0, as the format profile of the Java parent sets it for every exec execution, it names a stale
+lock, refreshes nothing and lets the build go on: a run that only formats rewrites no tracked lock, and the next
+ordinary build refreshes it.
 
 With --port it binds that port and fails when the port is taken. With --port-file it binds a free port and
 writes it into the file once it serves. It stops when the process that started it is gone, so an interrupted
@@ -288,9 +291,19 @@ def refuse_stale_lock(arguments):
     sys.exit('\n'.join(lines))
 
 
+# Whether an environment variable is set to anything but false or 0.
+def switched_on(name):
+    return os.environ.get(name, '').strip().lower() not in ('', 'false', '0')
+
+
 # Whether a CI variable says the build runs in CI, as GitHub Actions and most CI services set it.
 def in_ci():
-    return os.environ.get('CI', '').strip().lower() not in ('', 'false', '0')
+    return switched_on('CI')
+
+
+# Whether the build only formats, which the format profile of the Java parent says through this variable.
+def formatting_only():
+    return switched_on('AIRNESS_LOCK_REFRESH_SKIP')
 
 
 # The environment the build runs pnpm with: the pnpm's own directory first on the search path, and no inherited
@@ -331,6 +344,11 @@ def refresh_stale_lock(arguments):
     problems = lock_problems(arguments)
     if not problems:
         print(f'The lockfile {arguments.lockfile} records the version and integrity of each served tarball')
+        return
+    if formatting_only():
+        print('\n'.join(problems + [
+            'This run only formats, so it leaves the lock as it is. The next build that verifies refreshes it.',
+        ]))
         return
     if in_ci():
         sys.exit('\n'.join(problems + [

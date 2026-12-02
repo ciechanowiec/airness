@@ -54,6 +54,15 @@
         -->
         <airness.source.formatting.apply>false</airness.source.formatting.apply>
         <!--
+            Whether the lock refresh a project binds with a SNAPSHOT harness leaves a stale lock alone. That
+            refresh rewrites the tracked pnpm-lock.yaml whenever the installed harness package no longer matches
+            the integrity it records, which happens each time a harness is installed from another tree under the
+            same version, and then stops the build. That belongs to a build that verifies and installs, not to one
+            that only formats, so the format profile below sets it and the pluginManagement below hands it to the
+            refresh. The next ordinary build still refreshes the lock.
+        -->
+        <airness.lock.refresh.skip>false</airness.lock.refresh.skip>
+        <!--
             Where the harness unpacks what it supplies. Under the build directory rather than in the
             tree, because a copy in the tree is a copy that gets edited and then ignored, and because
             the build directory is already ignored by git and so is invisible to the tree-mutation net.
@@ -167,6 +176,21 @@
                                 eu.ciechanowiec:airness-annotations
                             </ignoredUnusedDeclaredDependency>
                         </ignoredUnusedDeclaredDependencies>
+                    </configuration>
+                </plugin>
+                <!--
+                    The switch the managed .airness/npm-registry.py reads before it refreshes a stale lock, handed
+                    to every exec execution as an environment variable. It is configuration of the plugin rather
+                    than an execution of it, because a managed execution would be merged ahead of the project's own
+                    and so run the refresh before the registry it asks.
+                -->
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <configuration>
+                        <environmentVariables>
+                            <AIRNESS_LOCK_REFRESH_SKIP>${airness.lock.refresh.skip}</AIRNESS_LOCK_REFRESH_SKIP>
+                        </environmentVariables>
                     </configuration>
                 </plugin>
             </plugins>
@@ -890,11 +914,16 @@
                 It is opt-in because the alternative is a build that edits the sources it is judging.
                 Once that happens, a green result says the tree was acceptable after the build changed
                 it, and no one afterwards can tell that from a tree that was acceptable as committed.
+
+                It shapes sources alone, so it skips the lock refresh, which would rewrite pnpm-lock.yaml
+                for a harness package installed since and stop the run. The next ordinary build refreshes
+                the lock.
             -->
             <id>format</id>
             <properties>
                 <airness.source.formatting.apply>true</airness.source.formatting.apply>
                 <airness.prettier.goal>write</airness.prettier.goal>
+                <airness.lock.refresh.skip>true</airness.lock.refresh.skip>
             </properties>
         </profile>
         <profile>
