@@ -52,6 +52,8 @@ endif::[]
 :l-storybook: https://storybook.js.org/[Storybook^]
 :l-postgresql: https://www.postgresql.org/[PostgreSQL^]
 :l-rustfs: https://rustfs.com/[RustFS^]
+:l-keycloak: https://www.keycloak.org/[Keycloak^]
+:l-openid-connect: https://openid.net/connect/[OpenID Connect^]
 :l-docker: https://www.docker.com/[Docker^]
 :l-maven: https://maven.apache.org/[Maven^]
 :l-nodejs: https://nodejs.org/[Node.js^]
@@ -293,7 +295,7 @@ A xref:#component[component] styles an element with class names instead of separ
 ----
 . *Fonts*
 +
-The two typefaces come from the {l-fontsource} packages of Newsreader and Schibsted Grotesk, which `styles.css` imports. `next build` copies the font files into the build, so the site serves its own fonts and the pages load no font from another server.
+The two typefaces come from the {l-fontsource} packages of the typefaces `Newsreader` and `Schibsted Grotesk`, which `styles.css` imports. `next build` copies the font files into the build, so the site serves its own fonts and the pages load no font from another server.
 . *Icons*
 +
 The icons come from {l-lucide}, a set of more than a thousand icons. A xref:#component[component] imports each icon it shows, such as `ArrowRight` above, and the production build keeps only the imported icons, which the HTML carries as inline SVG.
@@ -304,7 +306,8 @@ The resized images come from the xref:#image-optimizer[image optimizer], as the 
 [[accounts-and-roles]]
 === Accounts and Roles
 
-A user signs in to the Admin Panel with an email address and a password. The first account, which the Admin Panel creates when the database holds no account, always gets the role `admin`. An xref:#administrator[administrator] adds every other account with the role `admin`, `editor`, or `user`. Only users with the role `admin` or `editor` may open the Admin Panel. The last administrator can neither give up the role `admin` nor delete their own account, so the application always keeps an administrator.
+. Users sign in to the Admin Panel through an [[identity-provider]]_identity provider_, a service that manages the people, their passwords, and their roles `admin`, `editor`, and `user`, and signs them in to applications with {l-openid-connect}. In development and in the tests, the identity provider is {l-keycloak}, configured in `keycloak/realm.json`. Each sign-in creates or updates the account from the identity provider's data. Only an xref:#editor[editor] may sign in.
+. A session ends after 8 hours, after 30 minutes without a request, or at logout, which also signs the user out of the xref:#identity-provider[identity provider]. Every 5 minutes, the session renews its tokens with the identity provider, so a disabled user or a withdrawn role loses access within 5 minutes. The identity provider limits failed sign-ins.
 
 [[repository-architecture]]
 == Repository Architecture
@@ -385,12 +388,12 @@ starter/
 [[demo-content]]
 === Demo Content
 
-The [[demo-content-definition]]_demo content_ is the set of categories, posts, and cover images in `scripts/seed/`, which a seed script writes into a database that doesn't hold them yet. Every database that the tests start receives the demo content, so the xref:#browser-sweep[browser sweep] meets pages with posts and cover images. A developer can seed a database on their machine with the demo content and an xref:#administrator[administrator] account for development. A deployment receives no demo content.
+The [[demo-content-definition]]_demo content_ is the set of categories, posts, and cover images in `scripts/seed/`, which a seed script writes into a database that doesn't hold them yet. Every database that the tests start receives the demo content, so the xref:#browser-sweep[browser sweep] meets pages with posts and cover images. A developer can seed a database on their machine with the demo content. The realm of the local {l-keycloak} holds two demo users, `admin` and `editor`, who sign in with the password `DEMO_USER_PASSWORD` of `.env`. A deployment receives no demo content.
 
 [[maven-build]]
 === Maven Build and Container Image
 
-. The same {l-maven} build runs both xref:#verification-levels[verification levels]. On the first run, {l-airness} downloads the official {l-nodejs} and {l-pnpm} programs of the versions that {l-airness} pins, checks their checksums, and keeps the programs in the local {l-maven} repository. Every later build runs the xref:#node-project[Node project] with those copies, never with a {l-nodejs} installed on the machine, so every machine builds with the same versions.
+. One {l-maven} build runs both xref:#verification-levels[verification levels]. On the first run, {l-airness} downloads the official {l-nodejs} and {l-pnpm} programs of the versions that {l-airness} pins, checks their checksums, and keeps the programs in the local {l-maven} repository. Every later build runs the xref:#node-project[Node project] with those copies, never with a {l-nodejs} installed on the machine, so every machine builds with the same versions.
 . The following figure shows the steps of the build and what each verification level adds:
 +
 [[build-and-image-figure]]
