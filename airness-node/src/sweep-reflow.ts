@@ -1,5 +1,6 @@
 // The sweep's reflow passes: the WCAG 1.4.12 spacing and 1.4.4 resize stresses, and the width sweep
-// that reports each reflow defect with the exact widths it holds at.
+// that reports each reflow defect with the exact widths it holds at. Both judge a page as an earlier step
+// left it, so the dialog reflow pass runs them again with a dialog held open.
 import { type Page, test } from '@playwright/test'
 import {
   applyExemptions,
@@ -10,10 +11,10 @@ import {
 import { type BrowserFinding, type FindingPlace, findingAt, type Viewport } from './browser-findings.js'
 import { bisectionWidth, failingRanges, STRESS_VIEWPORTS, SWEEP_HEIGHT, sweepWidths } from './browser-viewports.js'
 import { measurePage } from './layout.js'
-import { REFLOW_RULES, reflowCandidates } from './layout-defects.js'
+import { isAboutOpenedDialog, REFLOW_RULES, reflowCandidates } from './layout-defects.js'
 import type { LayoutSnapshot } from './layout-snapshot.js'
 import { adoptStyle } from './page-style.js'
-import { type PlaceScan, settleFindings } from './scanner.js'
+import { settleFindings } from './scanner.js'
 import { settleForScan } from './settle.js'
 import {
   armBudget,
@@ -60,6 +61,8 @@ interface ResizeOutcome {
   readonly label: string
   readonly from: number
   readonly to: number
+  /** Whether the element lies inside the dialog a pass holds open (`data-airness-dialog`). */
+  readonly isInOpenedDialog: boolean
 }
 
 // Every element's text at twice its original computed size, and a line height that keeps its proportion
@@ -96,13 +99,15 @@ const doubleTextInPage = (): readonly ResizeOutcome[] => {
             label: [element.tagName.toLowerCase(), ...(element.id.length > 0 ? [element.id] : [])].join('#'),
             from: size,
             to: after,
+            isInOpenedDialog: element.closest('[data-airness-dialog]') !== null,
           },
         ]
       : []
   })
 }
 
-type StressMode = 'text-spacing' | 'text-resize'
+/** A text stress: the WCAG 1.4.12 spacing overrides, or the 1.4.4 doubling of every text size. */
+export type StressMode = 'text-spacing' | 'text-resize'
 
 const applyStress = async (page: Page, mode: StressMode): Promise<readonly ResizeOutcome[]> => {
   if (mode === 'text-resize') {
@@ -115,18 +120,52 @@ const applyStress = async (page: Page, mode: StressMode): Promise<readonly Resiz
 const messageKey = (candidate: CandidateFinding): string =>
   `${candidate.rule}|${candidate.subjects.map((subject): string => subject.label).join('|')}`
 
-const stressVisit = async (page: Page, item: PlaceItem, mode: StressMode): Promise<Visit> => {
-  const place: FindingPlace = placeAt(page, item.location, item.viewport, mode)
-  const loaded: readonly BrowserFinding[] = await loadLocation(page, item.location, item.viewport, place)
-  await settleForScan(page)
+/**
+ * What a sweep or a stress judges on a page an earlier step left in some state: the page at rest, or the page
+ * holding a dialog open, whose own defects alone are judged then, since the page beneath was judged at rest.
+ */
+export interface ReflowScope {
+  /** The dialog the page holds open, as findings name it, or undefined for the page at rest. */
+  readonly dialog?: string
+  /** Whether the page still holds the state judged, asked after each resize: a dialog may close at a breakpoint. */
+  readonly isHeld: () => Promise<boolean>
+}
+
+const PAGE_SCOPE: ReflowScope = { isHeld: (): Promise<boolean> => Promise.resolve(true) }
+
+const stateOf = (scope: ReflowScope, mode: string): string =>
+  scope.dialog === undefined ? mode : `dialog ${scope.dialog}, ${mode}`
+
+const ownCandidates = (scope: ReflowScope, candidates: readonly CandidateFinding[]): readonly CandidateFinding[] =>
+  scope.dialog === undefined ? candidates : candidates.filter(isAboutOpenedDialog)
+
+/**
+ * Stress the text of a page an earlier step loaded, settled and left in the scope's state, and judge what the
+ * stress broke: the reflow defects the page did not show before it, and the text that did not grow.
+ * @param page the test's page.
+ * @param item the location and viewport the page was loaded at.
+ * @param mode the stress.
+ * @param scope what is judged.
+ * @returns the visit, without the page's health, which its caller reads once the page is done with.
+ */
+export const stressOpenPage = async (
+  page: Page,
+  item: PlaceItem,
+  mode: StressMode,
+  scope: ReflowScope,
+): Promise<Visit> => {
+  const place: FindingPlace = placeAt(page, item.location, item.viewport, stateOf(scope, mode))
   const resting: LayoutSnapshot = await measurePage(page, item.location.location)
   const existing: ReadonlySet<string> = new Set<string>(
     reflowCandidates(resting).map((candidate: CandidateFinding): string => messageKey(candidate)),
   )
-  const unchanged: readonly ResizeOutcome[] = await applyStress(page, mode)
+  const outcomes: readonly ResizeOutcome[] = await applyStress(page, mode)
+  const unchanged: readonly ResizeOutcome[] = outcomes.filter(
+    (outcome: ResizeOutcome): boolean => scope.dialog === undefined || outcome.isInOpenedDialog,
+  )
   const unsettled: readonly BrowserFinding[] = await settleFindings(page, place)
   const stressed: LayoutSnapshot = await measurePage(page, item.location.location)
-  const candidates: readonly CandidateFinding[] = reflowCandidates(stressed)
+  const candidates: readonly CandidateFinding[] = ownCandidates(scope, reflowCandidates(stressed))
     .filter((candidate: CandidateFinding): boolean => !existing.has(messageKey(candidate)))
     .map(
       (candidate: CandidateFinding): CandidateFinding => ({
@@ -135,9 +174,8 @@ const stressVisit = async (page: Page, item: PlaceItem, mode: StressMode): Promi
       }),
     )
   const judged: ExemptedFindings = applyExemptions(stressed, place, candidates)
-  const scan: PlaceScan = {
+  return {
     findings: [
-      ...loaded,
       ...unsettled,
       ...judged.findings,
       ...unchanged.map(
@@ -152,9 +190,16 @@ const stressVisit = async (page: Page, item: PlaceItem, mode: StressMode): Promi
     ],
     used: judged.used,
     declared: [],
-    snapshot: stressed,
+    notes: [],
   }
-  return merged([{ ...scan, notes: [] }, await healthOf(page, place)])
+}
+
+const stressVisit = async (page: Page, item: PlaceItem, mode: StressMode): Promise<Visit> => {
+  const place: FindingPlace = placeAt(page, item.location, item.viewport, mode)
+  const loaded: readonly BrowserFinding[] = await loadLocation(page, item.location, item.viewport, place)
+  await settleForScan(page)
+  const stressed: Visit = await stressOpenPage(page, item, mode, PAGE_SCOPE)
+  return merged([{ ...stressed, findings: [...loaded, ...stressed.findings] }, await healthOf(page, place)])
 }
 
 /**
@@ -197,16 +242,29 @@ export const expectTextStress = async (page: Page, shard: Shard): Promise<void> 
 
 interface WidthReading {
   readonly width: number
+  /** Whether the page still held the scope's state at this width; a width it did not is not judged. */
+  readonly isHeld: boolean
   readonly found: ReadonlyMap<string, BrowserFinding>
   readonly used: readonly UsedExemption[]
 }
 
-const readWidth = async (page: Page, location: SweepLocation, width: number): Promise<WidthReading> => {
+/** One page being swept: where it is, and what of it is judged. */
+interface SweepContext {
+  readonly page: Page
+  readonly location: SweepLocation
+  readonly scope: ReflowScope
+}
+
+const readWidth = async (context: SweepContext, width: number): Promise<WidthReading> => {
+  const { page, location, scope }: SweepContext = context
   await page.setViewportSize({ width, height: SWEEP_HEIGHT })
   await settleForScan(page)
+  if (!(await scope.isHeld())) {
+    return { width, isHeld: false, found: new Map<string, BrowserFinding>(), used: [] }
+  }
   const snapshot: LayoutSnapshot = await measurePage(page, location.location, true)
-  const place: FindingPlace = placeAt(page, location, undefined, 'width-sweep')
-  const candidates: readonly CandidateFinding[] = reflowCandidates(snapshot)
+  const place: FindingPlace = placeAt(page, location, undefined, stateOf(scope, 'width-sweep'))
+  const candidates: readonly CandidateFinding[] = ownCandidates(scope, reflowCandidates(snapshot))
   const judged: ExemptedFindings = applyExemptions(snapshot, place, candidates)
   const kept: readonly CandidateFinding[] = candidates.filter((candidate: CandidateFinding): boolean =>
     judged.findings.some(
@@ -215,6 +273,7 @@ const readWidth = async (page: Page, location: SweepLocation, width: number): Pr
   )
   return {
     width,
+    isHeld: true,
     found: new Map<string, BrowserFinding>(
       kept.map((candidate: CandidateFinding): readonly [string, BrowserFinding] => [
         messageKey(candidate),
@@ -226,22 +285,20 @@ const readWidth = async (page: Page, location: SweepLocation, width: number): Pr
 }
 
 const readingAt = async (
-  page: Page,
-  location: SweepLocation,
+  context: SweepContext,
   readings: readonly WidthReading[],
   width: number,
 ): Promise<readonly WidthReading[]> =>
   readings.some((reading: WidthReading): boolean => reading.width === width)
     ? readings
-    : [...readings, await readWidth(page, location, width)]
+    : [...readings, await readWidth(context, width)]
 
 const isPresentAt = (readings: readonly WidthReading[], width: number, key: string): boolean =>
   readings.find((reading: WidthReading): boolean => reading.width === width)?.found.has(key) === true
 
-/** One defect of one location whose widths are being narrowed down. */
+/** One defect of one swept page whose widths are being narrowed down. */
 interface DefectSearch {
-  readonly page: Page
-  readonly location: SweepLocation
+  readonly context: SweepContext
   readonly key: string
 }
 
@@ -256,7 +313,7 @@ const bisect = async (
   if (middle === undefined) {
     return readings
   }
-  const read: readonly WidthReading[] = await readingAt(search.page, search.location, readings, middle)
+  const read: readonly WidthReading[] = await readingAt(search.context, readings, middle)
   return isPresentAt(read, middle, search.key)
     ? await bisect(search, read, holds, middle)
     : await bisect(search, read, middle, fails)
@@ -278,18 +335,21 @@ const boundariesOf = async (
     return isAfter ? await bisect(search, read, previous, width) : await bisect(search, read, width, previous)
   }, Promise.resolve(readings))
 
-const sweepLocation = async (page: Page, location: SweepLocation): Promise<Visit> => {
+/**
+ * Sweep a page an earlier step loaded and left in the scope's state across the whole width range, resizing it in
+ * place, and report each reflow defect with the exact widths it holds at. Widths at which the page no longer holds
+ * the state, such as a dialog a breakpoint closed, are not judged.
+ * @param page the test's page.
+ * @param location the page's location.
+ * @param scope what is judged.
+ * @returns the findings and the exemptions they used.
+ */
+export const sweepOpenPage = async (page: Page, location: SweepLocation, scope: ReflowScope): Promise<Visit> => {
+  const context: SweepContext = { page, location, scope }
   const steps: readonly number[] = sweepWidths()
-  const place: FindingPlace = placeAt(page, location, { width: steps[0] ?? 0, height: SWEEP_HEIGHT }, 'width-sweep')
-  const loaded: readonly BrowserFinding[] = await loadLocation(
-    page,
-    location,
-    { width: steps[0] ?? 0, height: SWEEP_HEIGHT },
-    place,
-  )
   const sampled: readonly WidthReading[] = await steps.reduce(
     async (earlier: Promise<readonly WidthReading[]>, width: number): Promise<readonly WidthReading[]> =>
-      await readingAt(page, location, await earlier, width),
+      await readingAt(context, await earlier, width),
     Promise.resolve<readonly WidthReading[]>([]),
   )
   const keys: readonly string[] = [
@@ -297,10 +357,12 @@ const sweepLocation = async (page: Page, location: SweepLocation): Promise<Visit
   ]
   const readings: readonly WidthReading[] = await keys.reduce(
     async (earlier: Promise<readonly WidthReading[]>, key: string): Promise<readonly WidthReading[]> =>
-      await boundariesOf({ page, location, key }, steps, await earlier),
+      await boundariesOf({ context, key }, steps, await earlier),
     Promise.resolve(sampled),
   )
-  const measured: readonly number[] = readings.map((reading: WidthReading): number => reading.width)
+  const measured: readonly number[] = readings
+    .filter((reading: WidthReading): boolean => reading.isHeld)
+    .map((reading: WidthReading): number => reading.width)
   const findings: readonly BrowserFinding[] = keys.flatMap((key: string): readonly BrowserFinding[] => {
     const failing: readonly WidthReading[] = readings.filter((reading: WidthReading): boolean => reading.found.has(key))
     const example: BrowserFinding | undefined = failing[0]?.found.get(key)
@@ -316,15 +378,20 @@ const sweepLocation = async (page: Page, location: SweepLocation): Promise<Visit
           }),
         )
   })
-  return merged([
-    {
-      findings: [...loaded, ...findings],
-      used: readings.flatMap((reading: WidthReading): readonly UsedExemption[] => reading.used),
-      declared: [],
-      notes: [],
-    },
-    await healthOf(page, place),
-  ])
+  return {
+    findings,
+    used: readings.flatMap((reading: WidthReading): readonly UsedExemption[] => reading.used),
+    declared: [],
+    notes: [],
+  }
+}
+
+const sweepLocation = async (page: Page, location: SweepLocation): Promise<Visit> => {
+  const start: Viewport = { width: sweepWidths()[0] ?? 0, height: SWEEP_HEIGHT }
+  const place: FindingPlace = placeAt(page, location, start, 'width-sweep')
+  const loaded: readonly BrowserFinding[] = await loadLocation(page, location, start, place)
+  const swept: Visit = await sweepOpenPage(page, location, PAGE_SCOPE)
+  return merged([{ ...swept, findings: [...loaded, ...swept.findings] }, await healthOf(page, place)])
 }
 
 /**

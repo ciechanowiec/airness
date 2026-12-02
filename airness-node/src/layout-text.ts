@@ -1,4 +1,5 @@
-// Text that overlaps other text, text cut off by its own box, and a page wider than its viewport.
+// Text that overlaps other text, text cut off by its own box or by the viewport's edge, and a page wider than its
+// viewport.
 import {
   clipOf,
   intersectionOf,
@@ -279,3 +280,91 @@ export const findOverflowingElements = (snapshot: LayoutSnapshot): readonly Layo
       (parent === undefined || !isWiderThan(parent, snapshot.viewportWidth))
     )
   })
+
+/** Text in a fixed box that runs past an edge of the viewport, where no scroll brings it into view. */
+export interface OffscreenFinding {
+  readonly node: LayoutNode
+  /** The fixed box the text is set in, which stays where it is however the page scrolls. */
+  readonly box: LayoutNode
+  /** The first edge of the viewport the text runs past. */
+  readonly edge: 'bottom' | 'left' | 'right' | 'top'
+}
+
+// How far, in CSS pixels, text may reach past the viewport's edge before it is cut off there: a rounding
+// artefact of the text's own rects.
+const OFFSCREEN_TOLERANCE: number = 1
+
+const FIXED_POSITION: string = 'fixed'
+
+const NO_TRANSFORM: string = 'none'
+
+// The box that holds an element still against the viewport: the element itself or its nearest ancestor that is
+// fixed, as long as no ancestor of that box is transformed, which makes the transformed ancestor the containing
+// block the box is fixed in, so that it scrolls with the page.
+const fixedBoxOf = (snapshot: LayoutSnapshot, node: LayoutNode): LayoutNode | undefined => {
+  const lineage: readonly LayoutNode[] = [node, ...ancestorsOf(snapshot, node)]
+  const fixedIndex: number = lineage.findIndex((each: LayoutNode): boolean => each.position === FIXED_POSITION)
+  if (fixedIndex === -1) {
+    return undefined
+  }
+  const isHeldByTransform: boolean = lineage
+    .slice(fixedIndex + 1)
+    .some((ancestor: LayoutNode): boolean => ancestor.transform !== NO_TRANSFORM && ancestor.transform !== '')
+  return isHeldByTransform ? undefined : lineage[fixedIndex]
+}
+
+const viewportOf = (snapshot: LayoutSnapshot): LayoutRect => ({
+  left: snapshot.scrollX,
+  top: snapshot.scrollY,
+  right: snapshot.scrollX + snapshot.viewportWidth,
+  bottom: snapshot.scrollY + snapshot.viewportHeight,
+})
+
+const edgePast = (viewport: LayoutRect, rect: LayoutRect): OffscreenFinding['edge'] | undefined => {
+  if (rect.right > viewport.right + OFFSCREEN_TOLERANCE) {
+    return 'right'
+  }
+  if (rect.left < viewport.left - OFFSCREEN_TOLERANCE) {
+    return 'left'
+  }
+  if (rect.bottom > viewport.bottom + OFFSCREEN_TOLERANCE) {
+    return 'bottom'
+  }
+  return rect.top < viewport.top - OFFSCREEN_TOLERANCE ? 'top' : undefined
+}
+
+const offscreenEdgeOf = (snapshot: LayoutSnapshot, node: LayoutNode, box: LayoutNode): OffscreenFinding[] => {
+  const viewport: LayoutRect = viewportOf(snapshot)
+  const outer: LayoutRect | undefined = outerBoxOf(box)
+  if (outer === undefined || !hasArea(intersectionOf(outer, viewport))) {
+    return []
+  }
+  const edge: OffscreenFinding['edge'] | undefined = visibleLineBoxesOf(snapshot, node)
+    .map((rect: LayoutRect): OffscreenFinding['edge'] | undefined => edgePast(viewport, rect))
+    .find((each: OffscreenFinding['edge'] | undefined): boolean => each !== undefined)
+  return edge === undefined ? [] : [{ node, box, edge }]
+}
+
+/**
+ * Every element whose text runs past an edge of the viewport inside a fixed box, such as a dialog wider or taller
+ * than the screen. A fixed box stays where it is however the page scrolls, so what of it lies past the viewport no
+ * reader reaches, and it never widens the page for the overflow rule to see. Text a scrollable ancestor inside the
+ * box can bring into view is trimmed to what that ancestor shows, and a box wholly outside the viewport, such as a
+ * drawer parked off the screen until it opens, is not judged. Sticky boxes are not judged: they stay in the flow,
+ * where scrolling reaches them.
+ * @param snapshot the measured page.
+ * @returns one finding per element, naming the first edge its text runs past.
+ */
+export const findOffscreenText = (snapshot: LayoutSnapshot): readonly OffscreenFinding[] =>
+  snapshot.nodes
+    .filter(
+      (node: LayoutNode): boolean =>
+        isReadableText(snapshot, node) &&
+        !isVisuallyHiddenBox(node) &&
+        !isInactiveText(snapshot, node) &&
+        !isInTurn(snapshot, node),
+    )
+    .flatMap((node: LayoutNode): readonly OffscreenFinding[] => {
+      const box: LayoutNode | undefined = fixedBoxOf(snapshot, node)
+      return box === undefined ? [] : offscreenEdgeOf(snapshot, node, box)
+    })

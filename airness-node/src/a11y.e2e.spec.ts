@@ -24,6 +24,7 @@ import { expect, test } from '@playwright/test'
 import { projectDirectory } from './project-settings.js'
 import {
   expectDarkScheme,
+  expectDialogReflow,
   expectDisclosureStates,
   expectDiscoveredSite,
   expectEngineRules,
@@ -67,6 +68,7 @@ const INTERACTION_TITLE: string = 'every control passes in hover and keyboard fo
 const DISCLOSURE_TITLE: string = 'every disclosure passes open and answers the keyboard'
 const TEXT_STRESS_TITLE: string = 'text survives WCAG spacing and doubled size'
 const WIDTH_TITLE: string = 'layout holds across the whole width range'
+const DIALOG_REFLOW_TITLE: string = 'every dialog holds its layout across the width range and under text stress'
 const DARK_TITLE: string = 'every page passes in its dark scheme'
 const RENDERING_TITLE: string = 'every sampled page keeps its filters still and its layers within budget'
 const SCROLLING_TITLE: string = 'every sampled page rests where it is scrolled and reveals what it brings into view'
@@ -83,6 +85,14 @@ const renderingTests = (visitor: Visitor): void => {
   for (const shard of SHARDS) {
     test(partTitle(RENDERING_TITLE, shard), { tag: tagsOf(CHROMIUM, visitor) }, async ({ page }) => {
       await expectRendering(page, shard)
+    })
+  }
+}
+
+const dialogReflowTests = (visitor: Visitor): void => {
+  for (const shard of SHARDS) {
+    test(partTitle(DIALOG_REFLOW_TITLE, shard), { tag: tagsOf(CHROMIUM, visitor) }, async ({ page }) => {
+      await expectDialogReflow(page, shard)
     })
   }
 }
@@ -130,6 +140,7 @@ const desktopTests = (visitor: Visitor): void => {
     })
   }
 
+  dialogReflowTests(visitor)
   renderingTests(visitor)
 
   for (const shard of SHARDS) {

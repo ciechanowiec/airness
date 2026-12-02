@@ -72,6 +72,8 @@ export interface LayoutNode {
   readonly isAriaHidden: boolean
   /** An inert subtree is an inactive state, such as a carousel's other slides. */
   readonly isInert?: boolean
+  /** Whether the element is, or lies inside, the dialog a pass opened and marked (`data-airness-dialog`). */
+  readonly isInOpenedDialog?: boolean
   /** Whether a `clip` or `clip-path` is set, which is how a visually hidden element is drawn. */
   readonly isClipped: boolean
   readonly overflowX: string
@@ -160,6 +162,13 @@ export interface MediaFacts {
   /** The box the same element takes with no source loaded: the space it reserves before loading. */
   readonly reservedWidth: number
   readonly reservedHeight: number
+  /**
+   * For an image whose shown source was chosen from `w` descriptors, the `sizes` that source declares, empty when
+   * it declares none, and the slot width it gives the image now, in CSS pixels. Absent for any other element, and
+   * for a leading `auto`, which sizes the image to its own box.
+   */
+  readonly sizes?: string
+  readonly slotWidth?: number
 }
 
 /** One `@font-face` the document declares, and how far it got. */
@@ -177,6 +186,9 @@ export interface LayoutSnapshot {
   readonly viewportHeight: number
   /** The document's scroll width. */
   readonly scrollWidth: number
+  /** How far the document was scrolled when it was measured, which turns a rect back into viewport coordinates. */
+  readonly scrollX: number
+  readonly scrollY: number
   /** The computed background of `<html>`, which is what `<body>` sits on. */
   readonly rootBackground: string
   readonly nodes: readonly LayoutNode[]

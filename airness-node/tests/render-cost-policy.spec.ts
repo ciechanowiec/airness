@@ -30,6 +30,7 @@ const filtered = (fields: Partial<FilterFacts>): FilterFacts => ({
   isMoving: false,
   hasMovingInside: false,
   hasOnlyCompositedMotion: false,
+  hasRepaintingMedia: false,
   animatedProperties: [],
   ...fields,
 })
@@ -115,6 +116,18 @@ describe('a filter or a mask in motion', () => {
       `div.pane blurs over 3 viewports and moves, so the blur is computed again on every frame; ${REPAIR}`,
       undefined,
       undefined,
+      undefined,
+    ])
+  })
+
+  it('fails a filter over a canvas or a playing video, still or not, and leaves alone one smaller than a fingertip', () => {
+    expect([
+      filterInMotionMessage('div.chart-frame', filtered({ hasRepaintingMedia: true }), PHONE),
+      filterInMotionMessage('div.tint', filtered({ hasBlur: false, hasRepaintingMedia: true }), PHONE),
+      filterInMotionMessage('div.dot', filtered({ width: 24, height: 24, hasRepaintingMedia: true }), PHONE),
+    ]).toEqual([
+      `div.chart-frame is drawn through a filter over a canvas or a playing video, whose every new frame computes the filter again; ${REPAIR}`,
+      `div.tint is drawn through a filter over a canvas or a playing video, whose every new frame computes the filter again; ${REPAIR}`,
       undefined,
     ])
   })

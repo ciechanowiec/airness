@@ -138,6 +138,16 @@ export const IMAGE_PAGES: Readonly<Record<string, { readonly defect: string; rea
       '<img src="/poster.png" srcSet="/photo.png 160w, /poster.png 1600w" sizes="160px" alt="Fitted photo" ' +
       'width={160} height={120} />',
   },
+  // A photograph drawn 160px wide whose sizes claims the whole viewport on a phone and 800px on a desktop, so the
+  // browser picks its source for a width it is never drawn at; the repair states the width it is drawn at.
+  'image-sizes': {
+    defect:
+      '<img src="/photo.png" srcSet="/photo.png 160w, /poster.png 1600w" sizes="(min-width: 600px) 800px, 100vw" ' +
+      'alt="Misstated photo" width={160} height={120} />',
+    valid:
+      '<img src="/photo.png" srcSet="/photo.png 160w, /poster.png 1600w" sizes="160px" alt="Fitted photo" ' +
+      'width={160} height={120} />',
+  },
   // A file at the size of its box whose pixels no compression shrinks weighs about 24 bits a pixel; the same
   // size in a file that compresses well weighs a fraction of one.
   'image-heavy': {

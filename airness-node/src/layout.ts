@@ -23,6 +23,7 @@ import type {
   LayoutWord,
   MediaFacts,
 } from './layout-snapshot.js'
+import { SIZES_STEPS, type SizesTools, type SourceSizes } from './layout-sources.js'
 import { bordersOf, flowOf, lineHeightOf, type PageStyle, paintOrderOf } from './layout-style.js'
 import { adoptStyle } from './page-style.js'
 import { projectSettings } from './project-settings.js'
@@ -70,6 +71,7 @@ interface PageElement {
   readonly clientHeight: number
   readonly getAttribute: (name: string) => string | null
   readonly contains: (other: PageElement) => boolean
+  readonly closest: (selectors: string) => PageElement | null
   readonly getClientRects: () => ArrayLike<PageRect>
   readonly querySelector: (selectors: string) => PageElement | null
   readonly querySelectorAll: (selectors: string) => ArrayLike<PageElement>
@@ -96,21 +98,12 @@ declare const document: {
   readonly querySelectorAll: (selectors: string) => ArrayLike<PageElement>
 }
 declare const getComputedStyle: (element: PageElement) => PageStyle
-declare const Image: new () => {
-  readonly setAttribute: (name: string, value: string) => void
-  readonly naturalWidth: number
-  readonly naturalHeight: number
-  readonly decode: () => Promise<void>
-}
 declare const performance: {
   readonly getEntriesByName: (name: string) => ArrayLike<{ readonly encodedBodySize?: number }>
 }
 declare const CSS: { readonly supports: (condition: string) => boolean }
 declare const scrollX: number
 declare const scrollY: number
-
-/** The pixel size of each source file an image shows through a `srcset`, by its URL. */
-type SourceSizes = ReadonlyMap<string, PageBox>
 
 /** Where an element sits among the measured elements, and the source sizes its media are judged by. */
 interface NodeContext {
@@ -123,7 +116,7 @@ interface NodeContext {
 type OwnText = Pick<LayoutNode, 'textAlign' | 'textAlignLast' | 'textRects' | 'textWrapStyle' | 'whiteSpace' | 'words'>
 
 /** The steps of the page code, each handed the others. */
-interface LayoutTools {
+interface LayoutTools extends SizesTools {
   readonly isClosedDetails: (element: PageElement) => boolean
   readonly isHiddenByDisclosure: (element: PageElement, tools: LayoutTools) => boolean
   readonly isOutsideView: (element: PageElement) => boolean
@@ -150,7 +143,6 @@ interface LayoutTools {
     sources: SourceSizes,
     tools: LayoutTools,
   ) => MediaFacts | undefined
-  readonly sourceSizesOf: () => Promise<SourceSizes>
   readonly measuredElements: (tools: LayoutTools) => readonly PageElement[]
   readonly fontFacesOf: () => readonly FontFaceFacts[]
   readonly keyOfElement: (element: PageElement, tools: LayoutTools) => string
@@ -303,6 +295,7 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
     borders: tools.bordersOf(style),
     isAriaHidden: element.getAttribute('aria-hidden') === 'true',
     isInert: element.getAttribute('inert') !== null,
+    isInOpenedDialog: element.closest('[data-airness-dialog]') !== null,
     isClipped: read('clip-path') !== 'none' || !['auto', ''].includes(read('clip')),
     overflowX: read('overflow-x'),
     overflowY: read('overflow-y'),
@@ -385,42 +378,8 @@ const mediaOf = (
     objectFit: style.getPropertyValue('object-fit'),
     reservedWidth: Math.round(reserved.width),
     reservedHeight: Math.round(reserved.height),
+    ...(tag === 'img' && tools.slotOf(element, tools)),
   }
-}
-
-// An image chosen from a `srcset` reports its natural size divided by the density the browser assigned
-// the candidate, which is the candidate's declared width over the slot `sizes` gives it. A server that
-// will not enlarge a small original sends fewer pixels than the declared width, so that size understates
-// the file. The same URL decoded by an image of its own, with no `srcset`, reports the file's pixels.
-const sourceSizesOf = async (): Promise<SourceSizes> => {
-  const sources: readonly string[] = [
-    ...new Set(
-      Array.from(document.body.querySelectorAll('img'))
-        .filter(
-          (image: PageElement): boolean =>
-            image.getAttribute('srcset') !== null || image.parentElement?.tagName.toLowerCase() === 'picture',
-        )
-        .map((image: PageElement): string => image.currentSrc ?? '')
-        .filter((source: string): boolean => source.length > 0),
-    ),
-  ]
-  const sized: readonly (readonly [string, PageBox] | undefined)[] = await Promise.all(
-    sources.map(async (source: string): Promise<readonly [string, PageBox] | undefined> => {
-      const probe: InstanceType<typeof Image> = new Image()
-      probe.setAttribute('src', source)
-      try {
-        await probe.decode()
-        return [source, { width: probe.naturalWidth, height: probe.naturalHeight }]
-      } catch {
-        return undefined
-      }
-    }),
-  )
-  return new Map(
-    sized.filter(
-      (entry: readonly [string, PageBox] | undefined): entry is readonly [string, PageBox] => entry !== undefined,
-    ),
-  )
 }
 
 // The width sweep measures only geometry, so it skips the media placeholders and the font set.
@@ -469,6 +428,8 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
     viewportWidth: root.clientWidth,
     viewportHeight: root.clientHeight,
     scrollWidth: root.scrollWidth,
+    scrollX,
+    scrollY,
     rootBackground: getComputedStyle(root).getPropertyValue('background-color'),
     nodes: elements.map((element: PageElement, index: number): LayoutNode => {
       const parent: PageElement | null = element.parentElement
@@ -552,10 +513,10 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   describe,
   reservedBoxOf,
   contentSizeOf,
+  ...SIZES_STEPS,
   weightOf,
   loadedSourceOf,
   mediaOf,
-  sourceSizesOf,
   measuredElements,
   fontFacesOf,
   keyOfElement,

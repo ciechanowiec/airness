@@ -9,6 +9,8 @@
 [image-upscaled] /image-upscaled @390x844 (chromium, resting): image source 160x120px displayed at 150%
 [image-oversized] /image-oversized @390x844 (chromium, resting): image source 1600x1200px fills a 160x120px box at 10.0 source pixels per CSS pixel
 [image-heavy] /image-heavy @390x844 (chromium, resting): image source 240x180px weighs
+[image-sizes] /image-sizes @390x844 (chromium, resting): image sizes gives a 390px slot to an image drawn 160px wide
+[image-sizes] /image-sizes @1280x800 (chromium, resting): image sizes gives a 800px slot to an image drawn 160px wide
 [media-space] /media-space @390x844 (chromium, resting): img reserves 160x0px before loading
 [image-upscaled] /srcset-image @390x844 (chromium, resting): image source 160x120px displayed at 150%
 [media-space] /flex-media @390x844 (chromium, resting): img reserves
@@ -40,6 +42,8 @@ size-large has no effect: size-small on the same element sets font-size under th
 [dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Tab moves focus out of the open modal dialog
 [dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Shift+Tab moves focus out of the open modal dialog
 [dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Escape does not close it
+[offscreen-text] /dialog-reflow (chromium, dialog button \"Open terms\", width-sweep): from 320 to
+[offscreen-text] /dialog-reflow (chromium, dialog button \"Open notes\", width-sweep): from 320 to
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): 3 of its items are in the Tab sequence
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): ArrowRight, ArrowLeft do not move focus among its items
 [aria-state] /aria-state @390x844 (chromium, resting): button \"Details\": aria-expanded is \"true\", but #details-panel, which its aria-controls names, is not rendered
@@ -80,6 +84,8 @@ size-large has no effect: size-small on the same element sets font-size under th
 [filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.pane.pane-frosted is drawn through a backdrop filter over content that moves
 [filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.pane.pane-veiled is drawn through a mask over content that moves
 [filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.glow.glow-pulsing animates its own filter
+[filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.reveal-frame.shadowed is drawn through a filter over content that moves
+[filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.chart-frame.shadowed is drawn through a filter over a canvas or a playing video
 [layer-area] /layer-area @390x844 (chromium, rendering): composited layers cover
 [document-restyle] /document-restyle @390x844 (chromium, rendering): a style recalculation while the page scrolled computed again
 [security-headers] /answer-caching (chromium, discovery): GET /answers/plain: cache-control must be declared

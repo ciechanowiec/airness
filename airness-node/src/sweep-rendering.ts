@@ -129,13 +129,16 @@ const watchAnimationsInPage = async ([attribute, ms, pollMs]: readonly [string, 
   await watch(ms)
 }
 
-// Reads every rendered element's placement - its transforms, and apart from them its insets - and marks as moving
-// each whose placement differs from the reading before, which the element keeps in an attribute of its own: a
-// changed transform as `placed`, a changed inset, which lays the element out again, as `reflowed`. The first
-// reading of an element only records it.
+// Reads every rendered element's placement - its transforms, apart from them its insets, and its clip path - and
+// marks as moving each whose placement differs from the reading before, which the element keeps in an attribute of
+// its own: a changed transform as `placed`, a changed inset, which lays the element out again, as `reflowed`, and a
+// changed clip path, which a script that reveals an element as the page scrolls writes on every frame and which
+// paints the element again, as `clipped`. An animation of a clip path is read from the running animations already.
+// The first reading of an element only records it.
 const readPlacementsInPage = ([moving, placed]: readonly [string, string]): void => {
-  // A placement is its transforms and its inset, kept apart by a bar.
-  const fields: number = 2
+  // A placement is its transforms, its inset and its clip path, kept apart by a line break, which no computed
+  // value holds.
+  const separator: string = '\n'
   const mark = (element: Element, changes: readonly string[]): void => {
     const marks: readonly string[] = (element.getAttribute(moving) ?? '').split(' ').filter(Boolean)
     element.setAttribute(moving, [...new Set<string>([...marks, ...changes])].join(' '))
@@ -146,14 +149,14 @@ const readPlacementsInPage = ([moving, placed]: readonly [string, string]): void
   for (const element of elements) {
     const style: CSSStyleDeclaration = getComputedStyle(element)
     const transforms: string = [style.transform, style.translate, style.rotate, style.scale].join(' ')
-    const placement: string = `${transforms}|${style.inset}`
-    const [earlierTransforms, earlierInset]: readonly string[] = (element.getAttribute(placed) ?? placement).split(
-      '|',
-      fields,
-    )
+    const placement: string = [transforms, style.inset, style.clipPath].join(separator)
+    const [earlierTransforms, earlierInset, earlierClip]: readonly string[] = (
+      element.getAttribute(placed) ?? placement
+    ).split(separator)
     const changes: readonly string[] = [
       ['placed', earlierTransforms, transforms],
       ['reflowed', earlierInset, style.inset],
+      ['clipped', earlierClip, style.clipPath],
     ]
       .filter(([, before, now]: readonly (string | undefined)[]): boolean => before !== now)
       .map(([change]: readonly (string | undefined)[]): string => change ?? '')
@@ -210,10 +213,29 @@ const rootChangesInPage = ([key, isStart]: readonly [string, boolean]): {
   return { changes, elements: document.querySelectorAll('*').length }
 }
 
+/** What the page reports about a filtered element beside the content inside it that paints frames of its own. */
+type PaintedFilterFacts = Omit<FilterFacts, 'hasRepaintingMedia'>
+
+// The indices of the filtered elements, as `filterFactsInPage` marked them, whose own filter is set over content
+// that paints frames of its own: a canvas, which a script may draw again at any moment, such as a map whose camera
+// flies, or a video that is playing. A backdrop filter or a mask alone is not drawn again for it.
+const repaintingFiltersInPage = (filtered: string): readonly number[] =>
+  Array.from(document.querySelectorAll(`[${CSS.escape(filtered)}]`))
+    .filter(
+      (element: Element): boolean =>
+        getComputedStyle(element).filter !== 'none' &&
+        [element, ...Array.from(element.querySelectorAll('canvas, video'))].some(
+          (each: Element): boolean =>
+            each.checkVisibility() &&
+            (each instanceof HTMLCanvasElement || (each instanceof HTMLVideoElement && !each.paused && !each.ended)),
+        ),
+    )
+    .map((element: Element): number => Number(element.getAttribute(filtered)))
+
 // Every rendered element drawn through a filter, a backdrop filter or a mask, marked with its index, with
 // whether it or anything inside it was marked as moving, and whether all of that moved by a transform or its
 // opacity alone.
-const filterFactsInPage = ([filtered, moving]: readonly [string, string]): readonly FilterFacts[] => {
+const filterFactsInPage = ([filtered, moving]: readonly [string, string]): readonly PaintedFilterFacts[] => {
   const composited: ReadonlySet<string> = new Set<string>([
     'animated',
     'placed',
@@ -241,7 +263,7 @@ const filterFactsInPage = ([filtered, moving]: readonly [string, string]): reado
         (style.getPropertyValue('-webkit-mask-image') || 'none') !== 'none'),
   )
   const selector: string = `[${CSS.escape(moving)}]`
-  return shaded.map(([element, style]: readonly [Element, CSSStyleDeclaration], index: number): FilterFacts => {
+  return shaded.map(([element, style]: readonly [Element, CSSStyleDeclaration], index: number): PaintedFilterFacts => {
     element.setAttribute(filtered, String(index))
     const box: DOMRect = element.getBoundingClientRect()
     const marks: readonly string[] = marksOf(element)
@@ -257,7 +279,9 @@ const filterFactsInPage = ([filtered, moving]: readonly [string, string]): reado
       hasOnlyCompositedMotion: [element, ...inside]
         .flatMap((each: Element): readonly string[] => marksOf(each))
         .every((mark: string): boolean => composited.has(mark)),
-      animatedProperties: marks.filter((mark: string): boolean => !['animated', 'placed', 'reflowed'].includes(mark)),
+      animatedProperties: marks.filter(
+        (mark: string): boolean => !['animated', 'placed', 'reflowed', 'clipped'].includes(mark),
+      ),
     }
   })
 }
@@ -375,10 +399,16 @@ const readLayers = async (
 }
 
 const filterVisits = async (page: Page, place: FindingPlace, viewport: Viewport): Promise<Visit> => {
-  const facts: readonly FilterFacts[] = await page.evaluate(filterFactsInPage, [
+  const painted: readonly PaintedFilterFacts[] = await page.evaluate(filterFactsInPage, [
     FILTERED_ATTRIBUTE,
     MOVING_ATTRIBUTE,
   ] as const)
+  const repainting: ReadonlySet<number> = new Set<number>(
+    await page.evaluate(repaintingFiltersInPage, FILTERED_ATTRIBUTE),
+  )
+  const facts: readonly FilterFacts[] = painted.map(
+    (fact: PaintedFilterFacts, index: number): FilterFacts => ({ ...fact, hasRepaintingMedia: repainting.has(index) }),
+  )
   const visits: readonly Visit[] = await Promise.all(
     facts.map(async (fact: FilterFacts, index: number): Promise<Visit> => {
       if (filterInMotionMessage('', fact, viewport) === undefined) {

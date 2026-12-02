@@ -38,6 +38,7 @@ const CHROMIUM_PASSES: readonly SweepPass[] = [
   'text-stress',
   'width-sweep',
   'dark-scheme',
+  'dialog-reflow',
   'rendering',
   'scrolling',
   'touch',

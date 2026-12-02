@@ -26,6 +26,8 @@ const defectsOf = (nodes: readonly LayoutNode[], scrollWidth: number = 390): rea
         viewportWidth: 390,
         viewportHeight: 844,
         scrollWidth,
+        scrollX: 0,
+        scrollY: 0,
         rootBackground: 'rgb(255, 255, 255)',
         nodes,
         fontFaces: [],

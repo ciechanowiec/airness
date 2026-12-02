@@ -13,15 +13,17 @@ import { ATTACHED_EXEMPTION, keyOf, type LayoutNode, type LayoutSnapshot } from 
 import {
   type ClipFinding,
   findClippedText,
+  findOffscreenText,
   findOverflowingElements,
   findOverlappingText,
+  type OffscreenFinding,
   type TextFinding,
 } from './layout-text.js'
 
-/** The geometry rules the width sweep and the text-stress passes apply: L1 to L3. */
-export const REFLOW_RULES: readonly string[] = ['overflow', 'text-overlap', 'clipped-text']
+/** The geometry rules the width sweep and the text-stress passes apply. */
+export const REFLOW_RULES: readonly string[] = ['overflow', 'text-overlap', 'clipped-text', 'offscreen-text']
 
-/** Every geometry rule of the layout scan: L1 to L4. */
+/** Every geometry rule of the layout scan. */
 export const LAYOUT_RULES: readonly string[] = [...REFLOW_RULES, ATTACHED_EXEMPTION]
 
 const PAIR_SEPARATOR: string = '  <->  '
@@ -65,7 +67,7 @@ const overflowCandidates = (snapshot: LayoutSnapshot): readonly CandidateFinding
 }
 
 /**
- * The reflow rules' candidates on one measured page, before exemptions: L1 to L3.
+ * The reflow rules' candidates on one measured page, before exemptions.
  * @param snapshot the measured page.
  * @returns one candidate per defect.
  */
@@ -84,8 +86,26 @@ export const reflowCandidates = (snapshot: LayoutSnapshot): readonly CandidateFi
       message: clipMessage(finding),
     }),
   ),
+  ...findOffscreenText(snapshot).map(
+    (finding: OffscreenFinding): CandidateFinding => ({
+      rule: 'offscreen-text',
+      subjects: [finding.node],
+      message:
+        `text runs past the ${finding.edge} edge of the viewport in a fixed box that cannot scroll to it ` +
+        `(${finding.box.label}): ${finding.node.label}`,
+    }),
+  ),
   ...overflowCandidates(snapshot),
 ]
+
+/**
+ * Whether a candidate is about the dialog a pass holds open: whether any element it names lies inside it, as text
+ * overlapping the page beneath the dialog does too.
+ * @param candidate the candidate.
+ * @returns true when one of its subjects is inside the opened dialog.
+ */
+export const isAboutOpenedDialog = (candidate: CandidateFinding): boolean =>
+  candidate.subjects.some((subject: LayoutNode): boolean => subject.isInOpenedDialog === true)
 
 /** What judging one measured page yields. */
 export interface JudgedPage {

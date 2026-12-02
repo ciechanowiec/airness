@@ -303,6 +303,39 @@ const openedAfterActivation = async (page: Page, selector: string): Promise<Disc
   return await factsOf(page, selector)
 }
 
+/** A dialog a disclosure opened by a click, marked for judging (`openedDialog`). */
+export interface ClickedDialog {
+  /** The control that opened it, as findings name it. */
+  readonly opener: string
+}
+
+/**
+ * Click the disclosure marked with `index`, as the reduced-motion half of this pass opens it, and answer the dialog
+ * it opened, marked for judging. Shared with the dialog reflow pass, which judges each dialog's layout again across
+ * the widths and under the text stresses.
+ * @param page the page, settled, its disclosures marked by `markDisclosuresInPage`.
+ * @param index the disclosure's index.
+ * @returns the opened dialog, or undefined when the control is not shown, opened no dialog or left the page.
+ */
+export const clickOpenDialog = async (page: Page, index: number): Promise<ClickedDialog | undefined> => {
+  const selector: string = `[${DISCLOSURE_ATTRIBUTE}="${String(index)}"]`
+  const control: Locator = page.locator(selector)
+  if (!(await control.isVisible())) {
+    return undefined
+  }
+  await markPresentDialogs(page)
+  const before: DisclosureFacts = await factsOf(page, selector)
+  const facts: TargetFacts | undefined = await targetFacts(page, selector)
+  await control.click({ timeout: OPENING_TIMEOUT_MS })
+  await settleForScan(page)
+  const opened: DisclosureFacts = await openedAfterActivation(page, selector)
+  const hasLeft: boolean = opened.url !== before.url || opened.history !== before.history
+  if (hasLeft || !opened.isDialogOpen || (await openedDialog(page)) === undefined) {
+    return undefined
+  }
+  return { opener: labelOfDisclosure(facts) }
+}
+
 const driveDisclosure = async (page: Page, item: InteractionPlace, index: number): Promise<DrivenDisclosure> => {
   const selector: string = `[${DISCLOSURE_ATTRIBUTE}="${String(index)}"]`
   const control: Locator = page.locator(selector)

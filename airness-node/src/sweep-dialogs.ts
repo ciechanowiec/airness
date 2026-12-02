@@ -85,6 +85,17 @@ const openedDialogInPage = ([candidates, opened]: readonly [string, string]): Op
 export const openedDialog = async (page: Page): Promise<OpenedDialog | undefined> =>
   await page.evaluate(openedDialogInPage, [NEW_DIALOG_SELECTOR, OPENED_ATTRIBUTE] as const)
 
+const isShownInPage = (selector: string): boolean => document.querySelector(selector)?.checkVisibility() === true
+
+/**
+ * Whether the dialog `openedDialog` marked is still rendered, as it may not be once the page is resized past a
+ * breakpoint that closes or replaces it. The layout measurement reads the same mark (`isInOpenedDialog`).
+ * @param page the page holding the dialog.
+ * @returns true while the marked dialog is rendered.
+ */
+export const isOpenedDialogShown = async (page: Page): Promise<boolean> =>
+  await page.evaluate(isShownInPage, OPENED_SELECTOR)
+
 /** Where focus is relative to the opened dialog: in it, on page content outside it, or not in the page. */
 type FocusPlace = 'inside' | 'outside' | 'away'
 

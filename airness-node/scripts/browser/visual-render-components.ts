@@ -205,12 +205,65 @@ const SHELF: string = [
   '',
 ].join('\n')
 
+/**
+ * Two framed panels, each casting a shadow: a band a script reveals by its clip path on every frame, as a page that
+ * opens a window on its content as it scrolls does, and a chart drawn on a canvas. With `isShadowFiltered`, each
+ * frame casts its shadow through a `drop-shadow()` filter over what it holds; repaired, the shadow is a box shadow on
+ * a shape of its own beneath the panel. The band holds still for a visitor who asks for reduced motion.
+ */
+const SHADOWED_PANELS: string = [
+  "'use client'",
+  "import { useEffect, useRef } from 'react'",
+  '',
+  'const SWING_MS: number = 400',
+  '',
+  'export function ShadowedPanels({ isShadowFiltered }: { isShadowFiltered: boolean }): React.JSX.Element {',
+  '  const band = useRef<HTMLDivElement>(null)',
+  '  const chart = useRef<HTMLCanvasElement>(null)',
+  '  useEffect((): (() => void) => {',
+  "    const context = chart.current?.getContext('2d')",
+  '    if (context !== null && context !== undefined) {',
+  "      context.fillStyle = '#0f766e'",
+  '      context.fillRect(16, 40, 40, 64)',
+  '      context.fillRect(72, 16, 40, 88)',
+  '      context.fillRect(128, 64, 40, 40)',
+  '    }',
+  "    if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) {",
+  '      return (): void => undefined',
+  '    }',
+  '    const state = { frame: 0 }',
+  '    const step = (time: number): void => {',
+  '      const inset: number = 10 + 10 * Math.sin(time / SWING_MS)',
+  "      band.current?.style.setProperty('clip-path', 'inset(' + inset.toFixed(1) + '% 0%)')",
+  '      state.frame = requestAnimationFrame(step)',
+  '    }',
+  '    state.frame = requestAnimationFrame(step)',
+  '    return (): void => cancelAnimationFrame(state.frame)',
+  '  }, [])',
+  "  const shadow: string = isShadowFiltered ? ' shadowed' : ' backed'",
+  '  return (',
+  '    <div className="panels">',
+  "      <div className={'reveal-frame' + shadow}>",
+  '        {isShadowFiltered ? null : <div className="panel-shadow" />}',
+  '        <div ref={band} className="reveal-band" />',
+  '      </div>',
+  "      <div className={'chart-frame' + shadow}>",
+  '        {isShadowFiltered ? null : <div className="panel-shadow" />}',
+  '        <canvas ref={chart} width={200} height={120} aria-label="Visitors by day" role="img" />',
+  '      </div>',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
 /** The client components these pages render, by the name a page imports each under. */
 export const RENDER_COMPONENTS: Readonly<Record<string, string>> = {
   Gallery: GALLERY,
   Swatches: SWATCHES,
   Ledger: LEDGER,
   Shelf: SHELF,
+  ShadowedPanels: SHADOWED_PANELS,
 }
 
 /** Each page's body in both modes, by its route. */
@@ -224,20 +277,23 @@ export const RENDER_PAGES: Readonly<Record<string, RenderVariant>> = {
   'graphic-contrast': { defect: '<Gallery pale={true} />', valid: '<Gallery pale={false} />' },
   'tap-ignored': { defect: '<Swatches touch={false} />', valid: '<Swatches touch={true} />' },
   // An aurora banner and its companions. The defect blurs or frosts a box with something sliding inside it,
-  // masks one with something inside it that is laid out again as it moves, and animates a glow's own filter;
-  // repaired, the same boxes draw their effect as a still gradient or a plain tint, and the glow keeps its blur
-  // still.
+  // masks one with something inside it that is laid out again as it moves, animates a glow's own filter, and casts
+  // a shadow through a filter over a band a script clips on every frame and over a canvas; repaired, the same boxes
+  // draw their effect as a still gradient or a plain tint, the glow keeps its blur still, and each shadow is a box
+  // shadow on a shape of its own.
   'filter-in-motion': {
     defect:
       '<div className="aurora aurora-blurred"><span className="drifter" /></div>' +
       '<div className="pane pane-frosted"><span className="drifter" /></div>' +
       '<div className="pane pane-veiled"><span className="drifter drifter-wandering" /></div>' +
-      '<div className="glow glow-pulsing" />',
+      '<div className="glow glow-pulsing" />' +
+      '<ShadowedPanels isShadowFiltered={true} />',
     valid:
       '<div className="aurora aurora-painted"><span className="drifter" /></div>' +
       '<div className="pane pane-tinted"><span className="drifter" /></div>' +
       '<div className="pane pane-tinted"><span className="drifter" /></div>' +
-      '<div className="glow glow-still" />',
+      '<div className="glow glow-still" />' +
+      '<ShadowedPanels isShadowFiltered={false} />',
   },
   // A lantern field four viewports tall on a dark ground. The defect promotes the field, every lantern and
   // every lantern's glass to a layer of its own, three layers deep over what is shown; repaired, nothing in it
@@ -283,6 +339,12 @@ export const RENDER_STYLES: string = `
 .pane-veiled { mask-image: linear-gradient(to bottom, black 40%, transparent); }
 .drifter { position: absolute; top: 20px; left: 20px; width: 24px; height: 24px; background: #134e4a; }
 .glow { width: 120px; height: 120px; background: #f59e0b; filter: blur(4px); }
+.panels { display: flex; flex-direction: column; gap: 24px; }
+.reveal-frame, .chart-frame { position: relative; width: 200px; height: 120px; }
+.shadowed { filter: drop-shadow(0 8px 12px rgb(3 15 45 / 20%)); }
+.panel-shadow { position: absolute; inset: 0; box-shadow: 0 8px 24px rgb(3 15 45 / 20%); }
+.reveal-band { position: relative; height: 100%; background: #134e4a; }
+.chart-frame canvas { position: relative; display: block; background: #ffffff; }
 .lantern-field { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 400svh; background: #1e293b; }
 .lantern { display: block; height: 40svh; background: #fde68a; }
 .lantern-glass { display: block; height: 100%; background: #fbbf24; }

@@ -103,7 +103,8 @@ run_node_browser_cases() {
         airness:node-gate@node-gate-build airness:node-gate@node-gate-e2e
     expect_exit browser_layout_defects 'browser layout: real layout defects fail the gate' 1
     for finding in '[attached] /verify' '[text-overlap] /text-overlap' '[overflow] /overflow' \
-        '[clipped-text] /clipped' '[clipped-text] /truncated' '[exemption] /unexplained' '[exemption] /stale'; do
+        '[clipped-text] /clipped' '[clipped-text] /truncated' '[offscreen-text] /offscreen' \
+        '[exemption] /unexplained' '[exemption] /stale'; do
         expect_browser_line browser_layout_defects "${finding}"
     done
     for viewport in 390x844 1280x800; do

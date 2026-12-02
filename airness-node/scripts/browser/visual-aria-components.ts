@@ -1,5 +1,6 @@
 // The client components of the visual fixture that the keyboard rules of the WAI-ARIA patterns judge: a
-// dialog and a tab list, each in a defective and a repaired form.
+// dialog and a tab list, each in a defective and a repaired form; and two dialogs whose layout the dialog
+// reflow pass judges, too wide for a phone or fitted to it.
 
 /**
  * A modal dialog by role that moves focus in when it opens. Unrepaired, it neither traps Tab nor answers
@@ -75,6 +76,63 @@ export const DIALOGS: string = [
   '',
 ].join('\n')
 
+/**
+ * Two modal dialogs that answer the keyboard as the dialog pattern asks, one by role and one native, each a fixed
+ * panel centred on the screen. Unfitted, each is 34rem wide whatever the screen, so on a phone its text runs past
+ * both edges of the viewport; fitted, each narrows to the screen.
+ */
+export const NOTE_DIALOGS: string = [
+  "'use client'",
+  "import { type KeyboardEvent, useEffect, useRef, useState } from 'react'",
+  '',
+  'export function NoteDialogs({ isFitted }: { isFitted: boolean }): React.JSX.Element {',
+  '  const [isOpen, setOpen] = useState(false)',
+  '  const opener = useRef<HTMLButtonElement>(null)',
+  '  const closer = useRef<HTMLButtonElement>(null)',
+  '  const native = useRef<HTMLDialogElement>(null)',
+  "  const panel = isFitted ? 'note-panel fitted' : 'note-panel'",
+  '  useEffect((): void => {',
+  '    if (isOpen) {',
+  '      closer.current?.focus()',
+  '    }',
+  '  }, [isOpen])',
+  '  const close = (): void => {',
+  '    setOpen(false)',
+  '    opener.current?.focus()',
+  '  }',
+  '  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {',
+  "    if (event.key === 'Escape') {",
+  '      close()',
+  "    } else if (event.key === 'Tab') {",
+  '      event.preventDefault()',
+  '      closer.current?.focus()',
+  '    }',
+  '  }',
+  '  return (',
+  '    <div className="note-openers">',
+  '      <button ref={opener} type="button" aria-haspopup="dialog" aria-expanded={isOpen}',
+  '        onClick={(): void => setOpen(!isOpen)}>',
+  '        Open terms',
+  '      </button>',
+  '      {isOpen ? (',
+  '        <div role="dialog" aria-modal="true" aria-label="Terms" className={panel} onKeyDown={onKeyDown}>',
+  '          <p>Tickets bought online can be exchanged until the day before the event.</p>',
+  '          <button ref={closer} type="button" onClick={close}>Close terms</button>',
+  '        </div>',
+  '      ) : null}',
+  '      <button type="button" aria-haspopup="dialog" onClick={(): void => native.current?.showModal()}>',
+  '        Open notes',
+  '      </button>',
+  '      <dialog ref={native} aria-label="Notes" className={panel}>',
+  '        <p>Doors open an hour before the first performance of the evening.</p>',
+  '        <button type="button" onClick={(): void => native.current?.close()}>Close notes</button>',
+  '      </dialog>',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
 /** A tab list of buttons: unrepaired, each is a Tab stop and no arrow key moves among them. */
 export const TABS: string = [
   "'use client'",
@@ -117,7 +175,11 @@ export const TABS: string = [
 ].join('\n')
 
 /** The client components above, by the name a page renders them under. */
-export const ARIA_COMPONENTS: Readonly<Record<string, string>> = { Dialogs: DIALOGS, Tabs: TABS }
+export const ARIA_COMPONENTS: Readonly<Record<string, string>> = {
+  Dialogs: DIALOGS,
+  NoteDialogs: NOTE_DIALOGS,
+  Tabs: TABS,
+}
 
 /** A page's body in each mode. */
 interface AriaVariant {
@@ -130,6 +192,9 @@ export const ARIA_PAGES: Readonly<Record<string, AriaVariant>> = {
   // A modal dialog by role that lets Tab out and ignores Escape. The repair traps Tab and closes on Escape,
   // beside a native modal dialog and one an invoker command opens, which the browser keeps right itself.
   'dialog-keyboard': { defect: '<Dialogs isRepaired={false} />', valid: '<Dialogs isRepaired={true} />' },
+  // Two dialogs, by role and native, wider than a phone, whose text the dialog reflow pass finds past the edges of
+  // the viewport across the narrow widths; the repair narrows each to the screen.
+  'dialog-reflow': { defect: '<NoteDialogs isFitted={false} />', valid: '<NoteDialogs isFitted={true} />' },
   // A tab list whose every tab is a Tab stop and whose arrow keys do nothing; the repair roves tabindex.
   'composite-keyboard': { defect: '<Tabs isRoving={false} />', valid: '<Tabs isRoving={true} />' },
   'aria-state': {
@@ -151,6 +216,14 @@ export const ARIA_PAGES: Readonly<Record<string, AriaVariant>> = {
 
 /** The layout the tab list and the navigation of these pages share with the settings disclosure. */
 export const ARIA_STYLES: string = `
+.note-openers { display: flex; flex-wrap: wrap; gap: 16px; }
+.note-panel {
+  position: fixed; inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 34rem; max-width: none; margin: 0; padding: 16px; box-sizing: border-box;
+  background: #ffffff; color: #111827; border: 2px solid #111827;
+}
+.note-panel p { margin: 0 0 16px; }
+.note-panel.fitted { width: min(34rem, 100% - 2rem); }
 .tabs, .sections { display: flex; flex-wrap: wrap; gap: 16px; }
 .tabs button, .settings button { margin: 0; }
 .tabs { margin-bottom: 16px; }

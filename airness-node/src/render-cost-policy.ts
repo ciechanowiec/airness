@@ -68,6 +68,12 @@ export interface FilterFacts {
    * compositor applies without painting again.
    */
   readonly hasOnlyCompositedMotion: boolean
+  /**
+   * Whether its own `filter` is set and it is, or holds, content that paints frames of its own: a canvas, or a
+   * video that is playing. A backdrop filter reads what lies behind the element, and the compositor applies a mask
+   * to what it is handed, so neither is drawn again for such content.
+   */
+  readonly hasRepaintingMedia: boolean
   /** The CSS properties its own running animations change. */
   readonly animatedProperties: readonly string[]
 }
@@ -102,8 +108,9 @@ const movingBlurViewports = (facts: FilterFacts, viewport: Viewport): number => 
 
 /**
  * What is wrong with an element drawn through a filter or a mask (rule `filter-in-motion`): its own animation
- * changes the filter or the mask; something inside it moves, so the filter is computed again on every frame;
- * or it blurs over more than the viewport and itself moves. An element smaller than a fingertip target is not
+ * changes the filter or the mask; its filter is drawn over a canvas or a playing video, whose every new frame
+ * computes it again; something inside it moves, so the filter is computed again on every frame; or it blurs over
+ * more than the viewport and itself moves. Moving includes a clip path a script changes, which paints again. An element smaller than a fingertip target is not
  * judged, nor one that stays still with everything inside it, nor a mask over what only slides or fades.
  * @param label the element, as a finding names it.
  * @param facts what the browser reports about it.
@@ -117,6 +124,12 @@ export const filterInMotionMessage = (label: string, facts: FilterFacts, viewpor
   const animated: readonly string[] = animatedFilters(facts)
   if (animated.length > 0) {
     return `${label} animates its own ${animated.join(', ')}, which is computed again on every frame; ${REPAIR}`
+  }
+  if (facts.hasRepaintingMedia) {
+    return (
+      `${label} is drawn through a filter over a canvas or a playing video, whose every new frame computes the ` +
+      `filter again; ${REPAIR}`
+    )
   }
   if (facts.hasMovingInside && !isMaskOverSliding(facts)) {
     return (

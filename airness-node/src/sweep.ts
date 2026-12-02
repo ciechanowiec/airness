@@ -46,6 +46,7 @@ import { endedSessionProblems, hasSignedInVisitor, sessionFile, type Visitor } f
 import { SWEEP_WORKERS as SWEEP_SHARDS } from './sweep-workers.js'
 import { TOUCH_RULES } from './tap-policy.js'
 
+export { expectDialogReflow } from './sweep-dialog-reflow.js'
 export { expectDisclosureStates } from './sweep-disclosures.js'
 export { expectDiscoveredSite } from './sweep-discovery.js'
 export { expectInteractionStates } from './sweep-interaction.js'
@@ -70,6 +71,7 @@ const CHROMIUM_PASSES: readonly SweepPass[] = [
   'text-stress',
   'width-sweep',
   'dark-scheme',
+  'dialog-reflow',
   'rendering',
   'scrolling',
   'touch',

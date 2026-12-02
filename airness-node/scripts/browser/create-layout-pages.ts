@@ -59,6 +59,7 @@ const DEFECT_PAGES: Readonly<Record<string, string>> = {
   overflow: '<div className="wide">Wide fixture table</div>',
   clipped: '<p><span className="clipped">Borussia Mönchengladbach</span></p>',
   truncated: '<p><span className="truncated">Borussia Mönchengladbach</span></p>',
+  offscreen: '<p className="banner">Opening hours change on public holidays and on the evenings before them</p>',
   stale: tabs('tabs apart', ATTACHED),
   unexplained: tabs('tabs', 'data-airness-layout="attached"'),
   attached: tabs('tabs', ATTACHED),
@@ -89,6 +90,7 @@ const CLEAN_OPEN_DISCLOSURE: string = `
 const REPAIRED_PAGES: Readonly<Record<string, string>> = {
   verify: verifyPage('page page-narrow spaced'),
   truncated: '<p><span className="truncated" title="Borussia Mönchengladbach">Borussia Mönchengladbach</span></p>',
+  offscreen: '<p className="banner fitted">Opening hours change on public holidays and on the evenings before them</p>',
   attached: tabs('tabs', ATTACHED),
   clean: CLEAN,
   'closed-disclosure': CLEAN_CLOSED_DISCLOSURE,
@@ -107,6 +109,8 @@ h1, h2, p { margin: 0; }
 .overlap-body { margin-top: -1em; }
 .clipped, .truncated { display: block; width: 80px; overflow: hidden; white-space: nowrap; }
 .truncated { text-overflow: ellipsis; }
+.banner { position: fixed; bottom: 0; left: 0; width: 480px; padding: 8px 12px; background: #1f2937; color: #ffffff; }
+.banner.fitted { width: min(480px, 100%); box-sizing: border-box; }
 .tabs { display: flex; flex-direction: column; }
 .tabs.apart { gap: 16px; }
 .tablist { background: #dbeafe; padding: 8px; }

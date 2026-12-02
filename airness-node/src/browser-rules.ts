@@ -60,6 +60,19 @@ const BITS_PER_BYTE: number = 8
 
 const BYTES_PER_KIBIBYTE: number = 1024
 
+// A `sizes` slot is what the browser picks a `srcset` candidate for, at every device pixel ratio alike: a slot wider
+// than the image is drawn fetches a file larger than any screen shows, and a narrower one a file the screen
+// enlarges. The slot is compared with the width the image is drawn at: its box, or for `object-fit: cover` the
+// wider width its crop is drawn at, and anything between the two. A slot within a fifth of that, or within the
+// width of a scrollbar, which `vw` counts and the box does not, is close enough: candidates are rarely spaced
+// closer than that.
+
+/** How far a `sizes` slot may differ from the width its image is drawn at, as a share of that width. */
+const SIZES_ALLOWANCE: number = 0.2
+
+/** How far a `sizes` slot may differ from the width its image is drawn at whatever that width, in CSS pixels. */
+const SIZES_FLOOR_PX: number = 16
+
 /** The device pixel ratio every viewport is rendered at. */
 export const DEVICE_SCALE_FACTOR: number = 1
 
@@ -76,6 +89,7 @@ export const RESTING_ELEMENT_RULES: readonly string[] = [
   'image-distorted',
   'image-upscaled',
   'image-oversized',
+  'image-sizes',
   'image-heavy',
   'media-space',
   'text-justified',
@@ -250,6 +264,56 @@ const findOversizedImages = (snapshot: LayoutSnapshot): readonly CandidateFindin
               `${String(MAXIMUM_DEVICE_PIXEL_RATIO)} any screen draws, so ` +
               `${(surplus / PIXELS_PER_MEGAPIXEL).toFixed(1)} megapixels are decoded and never shown; serve a ` +
               `smaller source, or a srcset whose sizes match the box: ${node.label}`,
+          },
+        ]
+      : []
+  })
+
+// The widths an image may be given by `sizes`: from the narrower to the wider of its box and the width its
+// source is drawn at inside it, each widened by the allowance.
+const slotRangeOf = (media: MediaFacts): readonly [number, number] => {
+  const drawn: number = Math.round(media.naturalWidth * displayedScale(media))
+  const narrowest: number = Math.min(media.contentWidth, drawn)
+  const widest: number = Math.max(media.contentWidth, drawn)
+  return [
+    narrowest - Math.max(SIZES_FLOOR_PX, narrowest * SIZES_ALLOWANCE),
+    widest + Math.max(SIZES_FLOOR_PX, widest * SIZES_ALLOWANCE),
+  ]
+}
+
+// Whether a slot lies outside the widths the image may be given.
+const isMisSized = (media: MediaFacts, slot: number): boolean => {
+  const [lowest, highest]: readonly [number, number] = slotRangeOf(media)
+  return slot < lowest || slot > highest
+}
+
+// The `sizes` a finding quotes, or that the source declares none.
+const declaredSizesOf = (media: MediaFacts): string =>
+  media.sizes === undefined || media.sizes === '' ? 'no sizes' : `sizes="${media.sizes}"`
+
+/**
+ * Images whose `sizes` gives them a slot other than the width they are drawn at (rule `image-sizes`).
+ * @param snapshot the measured page.
+ * @returns one candidate per image chosen from `w` descriptors whose slot lies outside the width it is drawn at,
+ * widened by a fifth or 16 CSS pixels.
+ */
+const findMisSizedImages = (snapshot: LayoutSnapshot): readonly CandidateFinding[] =>
+  renderedMedia(snapshot).flatMap(({ node, media }: MediaNode): readonly CandidateFinding[] => {
+    const slot: number | undefined = media.slotWidth
+    if (slot === undefined || !(isImage(node) && hasRaster(media))) {
+      return []
+    }
+    const drawn: number = Math.round(media.naturalWidth * displayedScale(media))
+    return isMisSized(media, slot)
+      ? [
+          {
+            rule: 'image-sizes',
+            subjects: [node],
+            message:
+              `image sizes gives a ${String(slot)}px slot to an image drawn ` +
+              `${String(drawn)}px wide in a ${String(media.contentWidth)}px box ` +
+              `(${declaredSizesOf(media)}), so the browser picks its source for the wrong width; make sizes match the width ` +
+              `the image is drawn at, or give a lazy image sizes="auto": ${node.label}`,
           },
         ]
       : []
@@ -661,6 +725,7 @@ export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateF
   ...findDistortedImages(snapshot),
   ...findUpscaledImages(snapshot),
   ...findOversizedImages(snapshot),
+  ...findMisSizedImages(snapshot),
   ...findHeavyImages(snapshot),
   ...findUnreservedMedia(snapshot),
   ...findJustifiedText(snapshot),

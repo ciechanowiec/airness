@@ -69,6 +69,7 @@ export type SweepPass =
   | 'text-stress'
   | 'width-sweep'
   | 'dark-scheme'
+  | 'dialog-reflow'
   | 'rendering'
   | 'scrolling'
   | 'touch'
@@ -83,7 +84,9 @@ export type SweepPass =
 // over a minute, so a fixed cost per page left the heavy ones short of both their item's limit and the
 // part's budget. The rendering pass loads a page, samples it still and across two scroll steps and reads its
 // layers at each; the touch pass taps up to twenty elements on a page, each waiting up to two seconds for an
-// answer and loading the page again after one.
+// answer and loading the page again after one. The dialog reflow pass loads a page afresh for each of its
+// disclosures, a control at one viewport like the disclosure pass's, and for each one that opens a dialog sweeps the
+// widths with it open and loads the page twice more to stress its text, so a control there costs several page loads.
 const ALLOWANCES_MS: Readonly<Record<SweepPass, number>> = {
   discovery: 30_000,
   resting: 12_000,
@@ -92,6 +95,7 @@ const ALLOWANCES_MS: Readonly<Record<SweepPass, number>> = {
   'text-stress': 15_000,
   'width-sweep': 2000,
   'dark-scheme': 10_000,
+  'dialog-reflow': 8000,
   rendering: 15_000,
   scrolling: 40_000,
   touch: 45_000,
