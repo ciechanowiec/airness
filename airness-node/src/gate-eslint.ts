@@ -14,6 +14,17 @@ import { eslintArguments } from './workspace.js'
  */
 const shippedConfig = (): string => path.join(harnessDirectory(), 'dist', 'eslint-layered.js')
 
+// Rules whose autofix changes what the code means rather than how it reads. `unicorn/prefer-https` rewrites an
+// `http://` address to `https://`, which in a test that holds a plain-HTTP address on purpose inverts what the test
+// asserts, and in code points it at another server. The formatter turns them off, so it never applies such a fix, and
+// leaves the decision to a person.
+const MEANING_CHANGING_FIXES: readonly string[] = ['unicorn/prefer-https']
+
+const WRITE_ARGUMENTS: readonly string[] = [
+  '--fix',
+  ...MEANING_CHANGING_FIXES.flatMap((rule: string): readonly string[] => ['--rule', `${rule}: off`]),
+]
+
 /**
  * ESLint with the given configuration, over what a commit would carry: every path Git ignores, such as a static
  * site an auxiliary server built, is passed over. `--max-warnings=0` is the backstop behind the severity escalation in
@@ -22,7 +33,7 @@ const shippedConfig = (): string => path.join(harnessDirectory(), 'dist', 'eslin
 const eslintRun = (member: Member, mode: 'check' | 'write', config: string): GateResult => {
   const target: readonly string[] = eslintArguments(config, member.siblingPaths, ignoredWorkingTreePaths(member.root))
   return fromRun(
-    runNode(resolveTool('eslint'), [...target, ...(mode === 'write' ? ['--fix'] : [])], { cwd: member.root }),
+    runNode(resolveTool('eslint'), [...target, ...(mode === 'write' ? WRITE_ARGUMENTS : [])], { cwd: member.root }),
     'ESLint reports no defect',
     'ESLint reports at least one defect',
   )
