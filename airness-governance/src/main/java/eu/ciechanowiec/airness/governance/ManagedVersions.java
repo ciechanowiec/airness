@@ -160,6 +160,7 @@ public final class ManagedVersions {
         "checkov.image",
         "hadolint.image",
         "actionlint.image",
+        "opentofu.image",
         "trivy.image"
     );
     private static final Set<String> PROTECTED_PROPERTIES = Stream.concat(

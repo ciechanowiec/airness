@@ -53,7 +53,7 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
             Files.copy(resource, profile, StandardCopyOption.REPLACE_EXISTING);
         }
         Path roots = output.resolve("trusted-roots.pem");
-        this.trustedRoots(roots);
+        HostRoots.write(roots);
         QodanaPaths.Environment environment = new QodanaPaths.Environment(roots, this.localRepository());
         return dockerCommand(
             new QodanaPaths(root, output, profile, environment, QodanaSnapshot.volumes(root)), this.image(),
@@ -164,44 +164,9 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
         return new LocalRepository(declared.head().toRealPath(), tails);
     }
 
-    private void trustedRoots(Path destination) throws IOException {
-        Files.writeString(destination, "");
-        if (!this.securityAvailable()) {
-            return;
-        }
-        this.export(destination, "/System/Library/Keychains/SystemRootCertificates.keychain");
-        this.export(destination, "/Library/Keychains/System.keychain");
-    }
-
     private static InputStream profile() throws IOException {
         return Optional.ofNullable(QodanaMojo.class.getClassLoader().getResourceAsStream(PROFILE))
             .orElseThrow(() -> new IOException("Qodana profile is missing from Airness assets: " + PROFILE));
-    }
-
-    private boolean securityAvailable() throws IOException {
-        try {
-            return new ProcessBuilder("sh", "-c", "command -v security")
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
-                .waitFor() == 0;
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while locating security", exception);
-        }
-    }
-
-    private void export(Path destination, String keychain) throws IOException {
-        try {
-            new ProcessBuilder("security", "find-certificate", "-a", "-p", keychain)
-                .redirectOutput(ProcessBuilder.Redirect.appendTo(destination.toFile()))
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
-                .waitFor();
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while exporting trusted roots", exception);
-        }
     }
 
     @Override

@@ -70,7 +70,8 @@ record ScannerProcess(String image, ScannerTree tree) {
         String tool = "python".equals(executable) ? "checkov" : executable;
         boolean probe = "/bin/sh".equals(executable);
         List<String> allowed = probe
-            ? Stream.of("shellcheck", "checkov", "actionlint").map(ScannerTools::image).toList()
+            ? Stream.of("shellcheck", "checkov", "actionlint", OpentofuCommands.EXECUTABLE)
+                .map(ScannerTools::image).toList()
             : List.of(ScannerTools.image(tool));
         if (!allowed.contains(this.image)) {
             throw new IllegalArgumentException("The " + tool + " image is owned by the installed Airness policy");

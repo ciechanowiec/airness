@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.governance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,6 +37,55 @@ class DockerReferenceTest {
             new DeclaredContainerImage("scanner.image", "docker.io/example/scanner:1.2@" + DIGEST)
         );
         assertEquals("example/scanner", reference.namespace() + '/' + reference.repository());
+    }
+
+    @Test
+    void separatesTheHostOfAnotherRegistry() {
+        DockerReference reference = DockerReference.from(
+            new DeclaredContainerImage("opentofu.image", "ghcr.io/opentofu/opentofu:1.13.11@" + DIGEST)
+        );
+
+        assertEquals(Optional.of("ghcr.io"), reference.host());
+        assertEquals("opentofu", reference.namespace());
+        assertEquals("opentofu", reference.repository());
+        assertEquals("ghcr.io/opentofu/opentofu:1.13.11", reference.tagged());
+    }
+
+    @Test
+    void keepsTheDeepRepositoryPathOfAHostedImage() {
+        DockerReference reference = DockerReference.from(
+            new DeclaredContainerImage("tool.image", "registry.example.com/team/group/tool:2.0@" + DIGEST)
+        );
+
+        assertEquals(Optional.of("registry.example.com"), reference.host());
+        assertEquals("team/group/tool", reference.namespace() + '/' + reference.repository());
+    }
+
+    @Test
+    void keepsDockerHubImagesWithoutAHost() {
+        assertEquals(
+            Optional.empty(),
+            DockerReference.from(new DeclaredContainerImage("tool.image", "example/tool:1.0@" + DIGEST)).host()
+        );
+        assertEquals(
+            Optional.empty(),
+            DockerReference.from(new DeclaredContainerImage("tool.image", "docker.io/example/tool:1.0@" + DIGEST))
+                .host()
+        );
+        assertEquals(
+            Optional.empty(),
+            DockerReference.from(
+                new DeclaredContainerImage("tool.image", "registry-1.docker.io/example/tool:1.0@" + DIGEST)
+            ).host()
+        );
+    }
+
+    @Test
+    void rejectsAHostedImageWithoutANamespace() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> DockerReference.from(new DeclaredContainerImage("tool.image", "ghcr.io/tool:1.0@" + DIGEST))
+        );
     }
 
     @Test

@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.governance;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Reports newer stable tags and changed tag digests for Airness-owned container images.
@@ -17,7 +18,7 @@ public final class ContainerFreshnessCheck {
     private final List<String> drifts;
 
     /**
-     * Reads every declared image from Docker Hub.
+     * Reads every declared image from its registry: Docker Hub, or the host its name starts with.
      *
      * @param declarations digest-pinned image declarations
      */
@@ -26,9 +27,16 @@ public final class ContainerFreshnessCheck {
     }
 
     ContainerFreshnessCheck(Collection<DeclaredContainerImage> declarations, String registry) {
+        this(declarations, registry, host -> new RegistryTags("https://" + host, "https://" + host));
+    }
+
+    ContainerFreshnessCheck(
+        Collection<DeclaredContainerImage> declarations, String registry, Function<String, ImageRegistry> hosted
+    ) {
         DockerHub hub = new DockerHub(registry);
         List<Inspection> inspected = declarations.stream()
-            .map(declared -> inspect(declared, hub))
+            .map(DockerReference::from)
+            .map(image -> inspect(image, image.host().map(hosted).orElse(hub)))
             .toList();
         this.scanned = inspected.size();
         this.updates = inspected.stream().map(Inspection::update).flatMap(Optional::stream).toList();
@@ -62,8 +70,7 @@ public final class ContainerFreshnessCheck {
         return List.copyOf(this.drifts);
     }
 
-    private static Inspection inspect(DeclaredContainerImage declared, DockerHub hub) {
-        DockerReference image = DockerReference.from(declared);
+    private static Inspection inspect(DockerReference image, ImageRegistry hub) {
         DockerTag current = DockerTag.from(image.tag()).orElseThrow(
             () -> new IllegalStateException("Container image tag is not a stable numeric version: " + image.tag())
         );
@@ -74,7 +81,7 @@ public final class ContainerFreshnessCheck {
             .toList();
         DockerTag latest = candidates.stream()
             .max(DockerTag::compareVersion)
-            .orElseThrow(() -> new IllegalStateException("Docker Hub returned no stable tags for " + image.name()));
+            .orElseThrow(() -> new IllegalStateException("The registry returned no stable tags for " + image.name()));
         String currentDigest = hub.digest(image, image.tag());
         return new Inspection(
             update(image, current, latest, hub),
@@ -83,7 +90,7 @@ public final class ContainerFreshnessCheck {
     }
 
     private static Optional<String> update(
-        DockerReference image, DockerTag current, DockerTag latest, DockerHub hub
+        DockerReference image, DockerTag current, DockerTag latest, ImageRegistry hub
     ) {
         if (current.compareVersion(latest) >= 0) {
             return Optional.empty();

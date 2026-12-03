@@ -99,6 +99,8 @@
             already, so an artifact only such a project resolves gains nothing from a lower target.
         -->
         <maven.compiler.release>25</maven.compiler.release>
+        <!-- Published on the GitHub Container Registry only; the update report reads it there. -->
+        <opentofu.image>ghcr.io/opentofu/opentofu:1.13.11@sha256:5223c0208298aa2af371ed072cb2401b60823c5508e56060d0b89d60c19a691f</opentofu.image>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--
             Held at 2026.2. Qodana 2026.3 reports UnnecessaryToStringCall on a toString() handed to a String

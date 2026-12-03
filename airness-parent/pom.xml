@@ -829,6 +829,7 @@
                                     <goal>plugin-inputs</goal>
                                     <goal>shellcheck</goal>
                                     <goal>checkov</goal>
+                                    <goal>opentofu</goal>
                                     <goal>docker</goal>
                                     <goal>actions</goal>
                                 </goals>

@@ -20,8 +20,8 @@ import java.util.stream.Stream;
  */
 record MountProbe(List<String> command, Path mount, String unreadable) {
 
+    static final String INPUT = "/input";
     private static final String REPOSITORY = "/repo";
-    private static final String INPUT = "/input";
     /**
      * The listing proves the directory can be walked, the Git pointer proves a file can be opened whether
      * .git is a directory or the file a worktree leaves behind, and the top-level files prove it was not

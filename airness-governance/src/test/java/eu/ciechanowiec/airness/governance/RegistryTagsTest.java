@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.governance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -21,8 +22,10 @@ class RegistryTagsTest {
     private static final String CURSOR = "last=";
     private static final int OK = 200;
     private static final int UNAVAILABLE = 503;
+    private static final int NOT_FOUND = 404;
     private static final String TAGS = "/v2/example/image/tags/list";
     private static final int DIGEST_LENGTH = 64;
+    private static final String MANIFEST_DIGEST = "sha256:" + "b".repeat(DIGEST_LENGTH);
     private final List<HttpServer> servers;
 
     RegistryTagsTest() {
@@ -68,6 +71,24 @@ class RegistryTagsTest {
     }
 
     @Test
+    void readsTheDigestATagNamesFromItsManifestHeaders() {
+        String base = this.server(RegistryTagsTest::checkedManifest);
+        assertEquals(MANIFEST_DIGEST, new RegistryTags(base, base).digest(image(), "1.0"));
+    }
+
+    @Test
+    void refusesAManifestWithoutAValidDigest() {
+        String missing = this.server(exchange -> manifest(exchange, OK, ""));
+        assertThrows(IllegalStateException.class, () -> new RegistryTags(missing, missing).digest(image(), "1.0"));
+        String malformed = this.server(exchange -> manifest(exchange, OK, "sha256:short"));
+        assertThrows(
+            IllegalStateException.class, () -> new RegistryTags(malformed, malformed).digest(image(), "1.0")
+        );
+        String absent = this.server(exchange -> manifest(exchange, NOT_FOUND, ""));
+        assertThrows(IllegalStateException.class, () -> new RegistryTags(absent, absent).digest(image(), "1.0"));
+    }
+
+    @Test
     void rejectsMalformedNamesAndPreservesAnEmptyCatalogue() {
         assertEquals(List.of(), RegistryTags.names("{\"tags\":[]}"));
         assertEquals(List.of("1.0", "latest"), RegistryTags.names("{\"tags\":[\"1.0\", \"latest\"]}"));
@@ -80,6 +101,30 @@ class RegistryTagsTest {
         return DockerReference.from(
             new DeclaredContainerImage("image", "example/image:1.0@sha256:" + "a".repeat(DIGEST_LENGTH))
         );
+    }
+
+    // The manifest request a digest lookup sends: a HEAD for the tag, authorized, accepting an image index.
+    private static Response checkedManifest(HttpExchange exchange) {
+        boolean token = exchange.getRequestURI().getPath().endsWith(TOKEN_PATH);
+        if (!token) {
+            assertEquals("HEAD", exchange.getRequestMethod());
+            assertEquals("/v2/example/image/manifests/1.0", exchange.getRequestURI().getPath());
+            assertEquals("Bearer public", exchange.getRequestHeaders().getFirst("Authorization"));
+            String accepted = exchange.getRequestHeaders().getFirst("Accept");
+            assertTrue(accepted.contains("application/vnd.oci.image.index.v1+json"), accepted);
+        }
+        return manifest(exchange, OK, MANIFEST_DIGEST);
+    }
+
+    // A registry that answers a token request, then the manifest request with the given status and digest header.
+    private static Response manifest(HttpExchange exchange, int status, String digest) {
+        if (exchange.getRequestURI().getPath().endsWith(TOKEN_PATH)) {
+            return new Response(OK, "{\"token\":\"public\"}");
+        }
+        if (!digest.isEmpty()) {
+            exchange.getResponseHeaders().set("Docker-Content-Digest", digest);
+        }
+        return new Response(status, "");
     }
 
     private static Response page(HttpExchange exchange) {

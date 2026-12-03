@@ -23,6 +23,7 @@ class VersionImagesTest {
         project.getProperties().setProperty("checkov.image", "example/checkov:4.5@sha256:digest");
         project.getProperties().setProperty("hadolint.image", "example/hadolint:5.6@sha256:digest");
         project.getProperties().setProperty("actionlint.image", "example/actionlint:6.7@sha256:digest");
+        project.getProperties().setProperty("opentofu.image", "ghcr.io/example/opentofu:8.9@sha256:digest");
         project.getProperties().setProperty("trivy.image", "example/trivy:7.8@sha256:digest");
 
         assertEquals(
@@ -33,6 +34,7 @@ class VersionImagesTest {
                 new DeclaredContainerImage("checkov.image", "example/checkov:4.5@sha256:digest"),
                 new DeclaredContainerImage("hadolint.image", "example/hadolint:5.6@sha256:digest"),
                 new DeclaredContainerImage("actionlint.image", "example/actionlint:6.7@sha256:digest"),
+                new DeclaredContainerImage("opentofu.image", "ghcr.io/example/opentofu:8.9@sha256:digest"),
                 new DeclaredContainerImage("trivy.image", "example/trivy:7.8@sha256:digest")
             ),
             VersionImages.from(project)

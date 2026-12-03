@@ -16,12 +16,13 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Reads complete public OCI tag catalogues using anonymous pull authorization and cursor pagination.
+ * Reads complete public OCI tag catalogues using anonymous pull authorization and cursor pagination, and the
+ * digest a tag names, from the manifest the registry serves for it.
  *
  * @param registry      registry API origin
  * @param authorization anonymous token service origin
  */
-record RegistryTags(String registry, String authorization) {
+record RegistryTags(String registry, String authorization) implements ImageRegistry {
 
     static final String HUB = "https://hub.docker.com";
     private static final Pattern AUTHORIZATION_VALUE = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"");
@@ -30,6 +31,12 @@ record RegistryTags(String registry, String authorization) {
     private static final Pattern NEXT = Pattern.compile("<([^>]+)>;\\s*rel=\"next\"");
     private static final int OK = 200;
     private static final int PAGE_SIZE = 1000;
+    private static final Pattern DIGEST = Pattern.compile("sha256:[0-9a-f]{64}");
+    // A multi-platform image is served as an index, a single-platform one as a manifest, in either media family.
+    private static final String MANIFESTS = String.join(
+        ", ", "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
+        "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"
+    );
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     static RegistryTags forHub(String hub) {
@@ -37,14 +44,10 @@ record RegistryTags(String registry, String authorization) {
             : new RegistryTags(hub, hub);
     }
 
-    List<String> tags(DockerReference image) {
-        String repository = image.namespace() + '/' + image.repository();
-        URI tokenUri = URI.create(
-            this.authorization + "/token?service=registry.docker.io&scope=repository:" + repository + ":pull"
-        );
-        String token = AUTHORIZATION_VALUE.matcher(this.fetch(tokenUri, "").body()).results().map(
-            match -> match.group(1)
-        ).findFirst().orElseThrow(() -> new IllegalStateException("Registry supplied no anonymous pull token"));
+    @Override
+    public List<String> tags(DockerReference image) {
+        String repository = repository(image);
+        String token = this.token(repository);
         URI first = URI.create(this.registry + "/v2/" + repository + "/tags/list?n=" + PAGE_SIZE);
         List<String> names = new ArrayList<>();
         Set<URI> visited = new HashSet<>();
@@ -59,6 +62,33 @@ record RegistryTags(String registry, String authorization) {
         return names.stream().distinct().toList();
     }
 
+    @Override
+    public String digest(DockerReference image, String tag) {
+        String repository = repository(image);
+        URI manifest = URI.create(this.registry + "/v2/" + repository + "/manifests/" + tag);
+        HttpRequest request = HttpRequest.newBuilder(manifest).timeout(TIMEOUT)
+            .method("HEAD", HttpRequest.BodyPublishers.noBody())
+            .header("Accept", MANIFESTS).header("Authorization", "Bearer " + this.token(repository)).build();
+        return this.send(manifest, request).headers().firstValue("Docker-Content-Digest")
+            .filter(digest -> DIGEST.matcher(digest).matches())
+            .orElseThrow(
+                () -> new IllegalStateException("Registry returned no digest for " + image.name() + ':' + tag)
+            );
+    }
+
+    private static String repository(DockerReference image) {
+        return image.namespace() + '/' + image.repository();
+    }
+
+    private String token(String repository) {
+        URI tokenUri = URI.create(
+            this.authorization + "/token?service=registry.docker.io&scope=repository:" + repository + ":pull"
+        );
+        return AUTHORIZATION_VALUE.matcher(this.fetch(tokenUri, "").body()).results().map(
+            match -> match.group(1)
+        ).findFirst().orElseThrow(() -> new IllegalStateException("Registry supplied no anonymous pull token"));
+    }
+
     private void validate(URI page, URI first, Set<URI> visited) {
         boolean origin = page.getAuthority().equals(first.getAuthority()) && page.getScheme().equals(first.getScheme());
         if (!origin || !page.getPath().equals(first.getPath()) || !visited.add(page)) {
@@ -71,8 +101,12 @@ record RegistryTags(String registry, String authorization) {
         if (!token.isEmpty()) {
             request.header("Authorization", "Bearer " + token);
         }
+        return this.send(uri, request.build());
+    }
+
+    private HttpResponse<String> send(URI uri, HttpRequest request) {
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT).build()) {
-            HttpResponse<String> response = TransientRetry.REGISTRIES.send(client, request.build());
+            HttpResponse<String> response = TransientRetry.REGISTRIES.send(client, request);
             requireSuccess(uri, response);
             return response;
         } catch (IOException exception) {
@@ -81,7 +115,7 @@ record RegistryTags(String registry, String authorization) {
             );
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while reading registry tags", exception);
+            throw new IllegalStateException("Interrupted while reading the registry", exception);
         }
     }
 

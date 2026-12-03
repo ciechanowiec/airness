@@ -28,6 +28,8 @@ class ContainerFreshnessCheckTest {
     private static final String PLATFORM = "sha256:" + "3".repeat(64);
     private static final String CURRENT_TAG = "v8.30.0";
     private static final String TAGS_PATH = "/tags";
+    private static final String TOKEN_PATH = "/token";
+    private static final String TAG_LIST_PATH = "/tags/list";
     private static final int HTTP_OK = 200;
     private static final int HTTP_FAILURE = 503;
 
@@ -132,6 +134,49 @@ class ContainerFreshnessCheckTest {
             IllegalStateException.class, () -> this.check(CURRENT_TAG, registry)
         );
         assertTrue(failure.toString().contains("reported 2 tag(s) but returned only 1"));
+    }
+
+    @Test
+    void readsAnImageOfAnotherRegistryFromThatRegistry() {
+        String hub = this.registry(HTTP_FAILURE, "Docker Hub is not asked about a hosted image");
+        String hosted = this.registry(ContainerFreshnessCheckTest::hostedRegistry);
+        List<String> hosts = new ArrayList<>();
+        DeclaredContainerImage image = new DeclaredContainerImage(
+            "opentofu.image", "ghcr.io/opentofu/opentofu:1.13.11@" + CURRENT
+        );
+
+        ContainerFreshnessCheck check = new ContainerFreshnessCheck(
+            List.of(image), hub, host -> {
+                hosts.add(host);
+                return new RegistryTags(hosted, hosted);
+            }
+        );
+
+        assertEquals(List.of("ghcr.io"), hosts);
+        assertEquals(
+            List.of(
+                "opentofu.image ghcr.io/opentofu/opentofu:1.13.11@" + CURRENT
+                    + " -> ghcr.io/opentofu/opentofu:1.14.0@" + LATEST
+            ),
+            check.updates()
+        );
+        assertTrue(check.drifts().isEmpty());
+    }
+
+    // An OCI registry holding the image at 1.13.11 and a newer 1.14.0, with the digest of each in its headers.
+    private static Response hostedRegistry(HttpExchange exchange) {
+        String path = exchange.getRequestURI().getPath();
+        if (path.endsWith(TOKEN_PATH)) {
+            return new Response(HTTP_OK, "{\"token\":\"public\"}");
+        }
+        return path.endsWith(TAG_LIST_PATH)
+            ? new Response(HTTP_OK, "{\"tags\":[\"1.13.11\",\"1.14.0\",\"1.14.0-minimal\"]}")
+            : hostedManifest(exchange, path);
+    }
+
+    private static Response hostedManifest(HttpExchange exchange, String path) {
+        exchange.getResponseHeaders().set("Docker-Content-Digest", path.endsWith("/1.14.0") ? LATEST : CURRENT);
+        return new Response(HTTP_OK, "");
     }
 
     private ContainerFreshnessCheck check(String tag, String registry) {

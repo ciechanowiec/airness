@@ -260,7 +260,7 @@ A later step may strengthen an earlier one but never weaken it.
 . xref:#extended-verification[Extended verification] runs every xref:#check[check] of xref:#default-verification[Default verification] and adds, among others:
 .. the known-vulnerability scan of the dependencies and container images,
 .. the xref:#check[checks] of the whole commit history, of secrets, and of https://www.jetbrains.com/qodana/[Qodana^], a code-quality analyzer,
-.. the scanners of shell scripts, https://docs.docker.com/reference/dockerfile/[Dockerfiles^], and workflows,
+.. the scanners of shell scripts, https://docs.docker.com/reference/dockerfile/[Dockerfiles^], workflows, and https://opentofu.org[OpenTofu^] configurations,
 .. the build and boot of container images.
 . A third level, [[delta-verification]]_Delta verification_, is xref:#extended-verification[Extended verification] with the xref:#browser-sweep[browser sweep] narrowed to the pages that a change reaches, in https://www.chromium.org[Chromium^] only. Its verdict doesn't cover the whole application.
 . The https://maven.apache.org[Maven^] option `-P` activates a [[maven-profile]]_Maven profile_, a named set of build settings. Each level of verification is one Maven command:

@@ -14,6 +14,7 @@ class ScannerToolsTest {
         assertTrue(ScannerTools.image("hadolint").contains("@sha256:"));
         assertTrue(ScannerTools.image("actionlint").contains("@sha256:"));
         assertTrue(ScannerTools.image("trivy").contains("@sha256:"));
+        assertTrue(ScannerTools.image("tofu").startsWith("ghcr.io/opentofu/opentofu:"));
         assertThrows(IllegalArgumentException.class, () -> ScannerTools.image("unknown"));
         Properties pins = new Properties();
         pins.setProperty("checkov", "${checkov.image}");

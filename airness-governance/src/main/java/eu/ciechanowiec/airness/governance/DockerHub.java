@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 /**
  * Reads public tag metadata from Docker Hub's versioned HTTP API.
  */
-final class DockerHub {
+final class DockerHub implements ImageRegistry {
 
     private static final Pattern COUNT = Pattern.compile("\"count\"\\s*:\\s*(?<count>[0-9]+)");
     private static final Pattern NAME = Pattern.compile(
@@ -35,7 +35,8 @@ final class DockerHub {
         this.base = base.replaceAll("/$", "");
     }
 
-    List<String> tags(DockerReference image) {
+    @Override
+    public List<String> tags(DockerReference image) {
         String first = this.fetch(this.tagsUri(image, 1));
         int count = count(first);
         if (count > ANONYMOUS_TAG_LIMIT) {
@@ -65,7 +66,8 @@ final class DockerHub {
         return List.copyOf(found);
     }
 
-    String digest(DockerReference image, String tag) {
+    @Override
+    public String digest(DockerReference image, String tag) {
         String body = this.fetch(this.tagUri(image, tag));
         List<String> digests = DIGEST.matcher(body).results().map(result -> result.group("digest")).toList();
         if (digests.isEmpty()) {
