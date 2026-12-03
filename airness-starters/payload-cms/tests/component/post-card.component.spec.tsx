@@ -43,9 +43,9 @@ describe('PostCard', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(POST.title)
   })
 
-  it('lays a featured card out side by side from a tablet up', () => {
+  it('lays a featured card out side by side from a laptop up', () => {
     render(<PostCard featured={true} post={POST} />)
-    expect(screen.getByRole('link').className).toContain('md:flex-row')
+    expect(screen.getByRole('link').className).toContain('lg:flex-row')
   })
 })
 

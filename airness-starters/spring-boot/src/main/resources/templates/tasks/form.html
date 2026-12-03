@@ -96,7 +96,7 @@
                         >
                             <th:block th:if="${attachment.rendering().drawable()}">
                                 <picture
-                                    th:replace="~{components/media :: thumbnail(${attachment}, '(min-width: 40rem) 13rem, 45vw', '', 'size-full object-cover')}"
+                                    th:replace="~{components/media :: thumbnail(${attachment}, '(min-width: 40rem) 12.5rem, calc(50vw - 3.25rem)', '', 'size-full object-cover')}"
                                 ></picture>
                             </th:block>
                             <th:block th:unless="${attachment.rendering().drawable()}">
@@ -117,7 +117,7 @@
                                 </h3>
                                 <th:block th:if="${attachment.rendering().drawable()}">
                                     <picture
-                                        th:replace="~{components/media :: drawn(${attachment}, 'min(90vw, 64rem)', ${attachment.name()}, 'mx-auto h-auto max-w-full rounded-field')}"
+                                        th:replace="~{components/media :: drawn(${attachment}, 'auto, min(90vw, 64rem)', ${attachment.name()}, 'mx-auto h-auto max-w-full rounded-field')}"
                                     ></picture>
                                 </th:block>
                                 <p

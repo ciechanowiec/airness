@@ -4,11 +4,14 @@
     name beside it, so both are hidden from assistive technology.
 
     A portrait is drawn from its renditions, which are made at the widths an avatar is ever drawn at, so the
-    browser is told the widest avatar and takes the rendition that fills it at the screen's density.
+    browser is told the width of the avatar, the large one of an account page or the small one
+    of a list, and takes the rendition that fills it at the screen's density.
 */-->
 <th:block th:fragment="avatar(name, portrait, size)" xmlns:th="http://www.thymeleaf.org">
     <th:block th:if="${portrait.rendering().drawable()}">
-        <picture th:replace="~{components/media :: drawn(${portrait}, '5rem', '', |avatar-photo ${size}|)}"></picture>
+        <picture
+            th:replace="~{components/media :: drawn(${portrait}, (${#strings.startsWith(size, 'size-20')} ? '5rem' : '2.25rem'), '', |avatar-photo ${size}|)}"
+        ></picture>
     </th:block>
     <span
         th:unless="${portrait.rendering().drawable()}"

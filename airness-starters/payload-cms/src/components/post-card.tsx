@@ -8,7 +8,7 @@ import { PostMeta } from './post-meta'
 /** What a post card shows, and how prominently. */
 export interface PostCardProperties {
   readonly post: PostSummary
-  /** A featured card spans the width of the page, its image beside its text from a tablet up. */
+  /** A featured card spans the width of the page, its image beside its text from a laptop up. */
   readonly featured?: boolean
   /** The heading level that fits the card under the page's own headings. */
   readonly headingLevel?: 'h2' | 'h3'
@@ -33,9 +33,9 @@ const STANDARD: CardLayout = {
 }
 
 const FEATURED: CardLayout = {
-  card: 'md:flex-row',
-  cover: 'rounded-t-box md:w-3/5 md:shrink-0 md:rounded-tr-none md:rounded-l-box',
-  body: 'md:justify-center md:p-8',
+  card: 'lg:flex-row',
+  cover: 'rounded-t-box lg:w-3/5 lg:shrink-0 lg:rounded-tr-none lg:rounded-l-box',
+  body: 'lg:justify-center lg:p-8',
   title: 'text-3xl md:text-4xl',
   sizes: '(min-width: 1024px) 40rem, 100vw',
 }
