@@ -57,6 +57,18 @@ class ScanSecretsMojoTest {
 
     @Test
     @SneakyThrows
+    void givesFindingsAnExitCodeNoGitleaksFailureUses(@TempDir Path directory) {
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE);
+
+        assertEquals(
+            "99", command.get(command.indexOf("--exit-code") + 1),
+            "gitleaks exits with 1 for findings by default and for every failure alike"
+        );
+        assertEquals(99, new ScanSecretsMojo().findingsCode(), "the code the command sets is the one read back");
+    }
+
+    @Test
+    @SneakyThrows
     void mountsTheRepositoryReadOnly(
         @TempDir Path directory
     ) {

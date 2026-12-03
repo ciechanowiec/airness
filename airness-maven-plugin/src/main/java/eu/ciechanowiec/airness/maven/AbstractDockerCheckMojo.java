@@ -52,7 +52,13 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
      */
     abstract String image();
 
-    abstract boolean findingsExit(int exit);
+    /**
+     * The exit code with which the scanner reports findings, and nothing else. A scanner that reports a failure
+     * with the same code would pass a broken scan as findings, which report-only mode merely warns about.
+     *
+     * @return the scanner's findings exit code, distinct from every failure code it and Docker use
+     */
+    abstract int findingsCode();
 
     /**
      * The container runs this check needs to succeed before it starts, after the repository mount was read.
@@ -112,7 +118,7 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
     }
 
     private void fail(int exit) throws MojoExecutionException, MojoFailureException {
-        if (this.findingsExit(exit)) {
+        if (exit == this.findingsCode()) {
             this.reportFindings(exit);
             return;
         }

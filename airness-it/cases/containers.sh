@@ -79,6 +79,7 @@ run_container_cases() {
     fi
     run_extended_consumer
     run_secret_scanner_control
+    run_broken_secret_scan
     run_qodana_profile
     run_linked_worktree_checks
     run_image_cases
@@ -403,6 +404,30 @@ run_extended_consumer() {
     expect_match extended_profile 'extended: report-only keeps the history finding visible' \
         'Commit messages that break the policy'
     expect_analysis_before_qodana extended_profile
+}
+
+# Gitleaks exits with 1 for findings by default and for every failure, so a configuration it refuses read as
+# findings, and report-only mode let a scan that never ran pass with a warning. Findings now have a code of their own.
+run_broken_secret_scan() {
+    new_consumer secret-configuration
+    broken_secrets="${consumer_directory}"
+    cat >> "${broken_secrets}/.gitleaks.toml" <<'TOML'
+
+[[allowlists]]
+description = "An exception scoped to a rule the scanner does not have"
+targetRules = ["no-such-rule"]
+regexTarget = "secret"
+regexes = [
+    '''^never-matched$''',
+]
+TOML
+    git -C "${broken_secrets}" add --all
+    git -C "${broken_secrets}" commit --quiet --message 'test(secrets): scope an exception to an unknown rule'
+    run_maven broken_secrets containers "${broken_secrets}" \
+        airness:scan-secrets -Dairness.enforce=false
+    expect_exit broken_secrets 'secrets: report-only mode still fails a scan the scanner could not run' 1
+    expect_match broken_secrets 'secrets: the broken scan is reported as a failure, not as findings' \
+        'failed operationally'
 }
 
 run_secret_scanner_control() {

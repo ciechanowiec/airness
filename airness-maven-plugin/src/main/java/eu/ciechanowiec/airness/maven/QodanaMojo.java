@@ -178,8 +178,8 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
     }
 
     @Override
-    boolean findingsExit(int exit) {
-        return exit == FINDINGS;
+    int findingsCode() {
+        return FINDINGS;
     }
 
     @Override

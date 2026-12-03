@@ -64,6 +64,8 @@ A clone at `/work/airness` installs into `~/.m2/clones/work/airness` and reads t
 
 Prefer focused classes and explanatory Javadoc for public APIs.
 
+Every scanner the harness runs reports findings with an exit code that none of its failures and no failure of Docker uses, set by a flag where the scanner's default code is shared, because report-only mode only warns about findings and must still fail a broken scan. The check's test asserts the flag, and `DockerCheckExitCodesTest` holds every Docker check to the rule.
+
 `README.adoc` explains the mechanisms and concepts of Airness to people, juniors included, and leaves exact rules to the agent guides, which hold every detail an agent needs. It follows `README-guideline-writing.adoc`, passes `adocent lint README.adoc`, links each technology it names to that technology's official site at its first mention in every paragraph, list item and table cell, and changes in the same change as a mechanism it describes. Its diagrams are draw.io PNG files under `.adocent/resources/visuals` that carry their editable source: edit them in draw.io and export them with the diagram embedded again.
 
 ## Testing Guidelines
