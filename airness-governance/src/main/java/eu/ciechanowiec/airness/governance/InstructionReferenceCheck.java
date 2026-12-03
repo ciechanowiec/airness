@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.nio.file.Files;
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -15,7 +15,10 @@ import java.util.stream.Stream;
  * <p>Every {@code AGENTS.md} in the committable tree is read, at the root and in each directory that
  * carries one, because an agent reads the nearest. A path is tried beside the document first and then at
  * the repository root: a nested document names files of its own directory, and also files the root holds.
- * What the union still catches is the one thing this is for, a name that resolves nowhere.
+ * What the union still catches is the one thing this is for, a name that resolves nowhere. A path resolves to a
+ * committable file or a directory holding one, named in the case git records, as a Markdown link does: a file
+ * git ignores, such as a local settings file, and a name in another case exist on the author's disk alone and
+ * resolve nowhere in a fresh clone.
  *
  * <p>The npm scripts and dependencies are the node layer's input, read from the {@code package.json} beside
  * the document and at the root. A token that starts with a declared dependency is a module specifier, such as
@@ -35,6 +38,7 @@ public final class InstructionReferenceCheck {
 
     private final Path root;
     private final List<Path> documents;
+    private final Set<String> committable;
     private final Function<Path, Optional<PackageManifest>> manifests;
 
     /**
@@ -47,10 +51,14 @@ public final class InstructionReferenceCheck {
     public InstructionReferenceCheck(Path root, Function<Path, Optional<PackageManifest>> manifests) {
         this.root = root;
         this.manifests = manifests;
-        this.documents = Repository.trackedFiles(root).stream()
+        List<Path> files = Repository.trackedFiles(root);
+        this.documents = files.stream()
             .filter(file -> EntryFileRules.INSTRUCTIONS.equals(String.valueOf(file.getFileName())))
             .sorted()
             .toList();
+        this.committable = files.stream().map(file -> slashed(root.relativize(file)))
+            .flatMap(file -> Stream.concat(Stream.of(file), MarkdownLinks.ancestors(file)))
+            .collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -81,8 +89,19 @@ public final class InstructionReferenceCheck {
             .collect(Collectors.toSet());
         return InstructionReferences.paths(Repository.readText(document).orElse("")).stream()
             .filter(path -> !packages.contains(InstructionReferences.specifierPackage(path)))
-            .filter(path -> !Files.exists(directory.resolve(path)) && !Files.exists(this.root.resolve(path)))
+            .filter(path -> !this.committed(directory, path) && !this.committed(this.root, path))
             .map(path -> this.root.relativize(document) + ": " + path);
+    }
+
+    // A file a fresh clone holds: committed or committable, and named in the case git records, as MarkdownLinks
+    // reads a link. A file on disk that git ignores, or one named in another case, is missing from that clone.
+    private boolean committed(Path base, String path) {
+        Path resolved = base.resolve(path).normalize();
+        return resolved.startsWith(this.root) && this.committable.contains(slashed(this.root.relativize(resolved)));
+    }
+
+    private static String slashed(Path relative) {
+        return relative.toString().replace(File.separatorChar, '/');
     }
 
     private Stream<String> undeclared(Path document) {

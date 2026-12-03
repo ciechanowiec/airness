@@ -34,6 +34,22 @@ class InstructionReferenceCheckTest {
     }
 
     @Test
+    void refusesAFileOnlyTheAuthorsDiskHoldsAndANameInAnotherCase() {
+        Path root = new GitFixture("docs-local")
+            .write(AGENTS, "Read `.claude/settings.local.json`, `docs/Guide.md`, `docs/guide.md` and `docs/`.\n")
+            .write(".gitignore", ".claude/settings.local.json\n")
+            .write(".claude/settings.local.json", "{}\n")
+            .write("docs/guide.md", "Guide.\n")
+            .root();
+        InstructionReferenceCheck check = check(root, Map.of());
+        assertEquals(
+            List.of(AGENTS + ": .claude/settings.local.json", AGENTS + ": docs/Guide.md"),
+            Verdicts.offences(check.findings(), "name a file which does not exist"),
+            "a fresh clone holds neither the ignored file nor a file of that case"
+        );
+    }
+
+    @Test
     void resolvesANestedDocumentBesideItselfAndAtTheRoot() {
         Path root = new GitFixture("docs-nested")
             .write(AGENTS, "Root rules.\n")

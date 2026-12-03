@@ -208,7 +208,13 @@ final class MarkdownLinks {
             : Optional.of(target.toString().replace(File.separatorChar, SLASH));
     }
 
-    private static Stream<String> ancestors(String file) {
+    /**
+     * The directories a path lies in, from the nearest outward, each with forward slashes below the root.
+     *
+     * @param file a path below the root with forward slashes
+     * @return its ancestor directories, without the root itself
+     */
+    static Stream<String> ancestors(String file) {
         return Stream.iterate(file.lastIndexOf(SLASH), index -> index > 0, index -> file.lastIndexOf(SLASH, index - 1))
             .map(index -> file.substring(0, index));
     }
