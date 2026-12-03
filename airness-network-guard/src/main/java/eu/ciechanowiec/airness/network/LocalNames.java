@@ -65,7 +65,17 @@ record LocalNames(Set<String> names) {
      */
     boolean allows(String host) {
         String name = folded(host);
-        return LOOPBACK.equals(name) || name.endsWith(BELOW_LOOPBACK) || this.names.contains(name);
+        return LOOPBACK.equals(name) || belowLoopback(name) || this.names.contains(name);
+    }
+
+    /**
+     * Whether a host name lies below {@code localhost}, which RFC 6761 reserves for the loopback interface.
+     *
+     * @param host the name a test asked to resolve
+     * @return whether the name ends in {@code .localhost}
+     */
+    static boolean belowLoopback(String host) {
+        return folded(host).endsWith(BELOW_LOOPBACK);
     }
 
     // A daemon reached over a socket file is on this machine, and its containers publish on localhost.
