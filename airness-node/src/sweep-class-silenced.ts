@@ -1,6 +1,6 @@
 // The browser half of rule `class-silenced`: it reads the page's stylesheets through the CSSOM into an index of
 // the rules that name a class of a classed element, and takes each candidate class off its element for as long
-// as one computed-style read takes. The verdict is `class-silenced.ts`'s.
+// as one computed-style read takes. The verdict is `class-silenced-policy.ts`'s.
 //
 // WHY THE TOGGLE LEAVES NO TRACE. Each class is removed and its `class` attribute written back verbatim inside
 // one task, so no frame is drawn between the two and nothing the page schedules runs in between. Transitions
@@ -23,7 +23,7 @@ import {
   silencedMessage,
   silencingCandidates,
   unreadableNotes,
-} from './class-silenced.js'
+} from './class-silenced-policy.js'
 import { type TargetFacts, targetFacts } from './layout.js'
 import { carried } from './sweep-interaction.js'
 import { EMPTY_VISIT, merged, type Visit } from './sweep-shared.js'

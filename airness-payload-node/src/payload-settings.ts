@@ -2,6 +2,7 @@
 // settings live under `airness`; these exist only because Payload does, so they belong to this layer. Every
 // default is strict: a member that declares nothing grants no anonymous permission, keeps no upload on the local
 // disk, and the analysis placeholders are the two variables Payload itself requires.
+import { readFileSync } from 'node:fs'
 import { asRecord, asStringRecord, asText, isArray, readKey } from '@airness/node/json-shapes'
 
 /** The key of package.json a Payload member declares its Payload settings under. */
@@ -67,13 +68,14 @@ export interface PayloadSettings {
   readonly analysisEnv: Readonly<Record<string, string>>
 }
 
-// The two variables Payload itself requires of every project. Inert placeholders: no host is contacted and no
-// token is signed with them. The package manifest names the same values under airness.layer.analysisEnvironment,
-// for the node gates that import the configuration, such as knip; a test holds the two equal.
-const DEFAULT_ANALYSIS_ENV: Readonly<Record<string, string>> = {
-  PAYLOAD_SECRET: 'airness-payload-static-analysis-placeholder',
-  DATABASE_URL: 'postgres://127.0.0.1:5432/airness-payload-static-analysis',
-}
+// The two variables Payload itself requires of every project, as this package's manifest names them under
+// airness.layer.analysisEnvironment for the node gates that import the configuration, such as knip. Inert
+// placeholders: no host is contacted and no token is signed with them.
+const manifest: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const layer: unknown = readKey(readKey(manifest, 'airness'), 'layer')
+const DEFAULT_ANALYSIS_ENV: Readonly<Record<string, string>> = asStringRecord(
+  readKey(readKey(layer, 'analysisEnvironment'), 'defaults'),
+)
 
 const asTexts = (raw: unknown): readonly string[] =>
   isArray(raw) ? raw.filter((entry: unknown): entry is string => typeof entry === 'string') : []

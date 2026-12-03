@@ -2,7 +2,7 @@
 // e2e gate's Playwright run collects the end-to-end specs of a browser application; a spec anywhere else is
 // collected by neither, so it reads as coverage while asserting nothing.
 import path from 'node:path'
-import { JAVASCRIPT_EXTENSIONS, matchesGlob, TYPESCRIPT_SOURCE_EXTENSIONS } from './file-roles.js'
+import { matchesGlob, SCRIPT_EXTENSIONS } from './file-roles.js'
 
 /** The unit specs the shipped Vitest configuration collects. */
 export const UNIT_SPEC_GLOB: string = 'tests/**/*.spec.{ts,tsx}'
@@ -14,7 +14,7 @@ const END_TO_END_SPEC: string = 'tests/e2e/**/*.e2e.spec.ts'
 
 // A spec or test file by the names runners collect: `.spec.` or `.test.` before a code extension.
 const isSpecFile = (file: string): boolean =>
-  [...TYPESCRIPT_SOURCE_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS].some((extension: string): boolean => {
+  SCRIPT_EXTENSIONS.some((extension: string): boolean => {
     const name: string = path.posix.basename(file)
     return name.endsWith(`.spec${extension}`) || name.endsWith(`.test${extension}`)
   })

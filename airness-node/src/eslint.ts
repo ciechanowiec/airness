@@ -25,7 +25,7 @@ import {
 } from './eslint-core.js'
 import { componentTestBlocks, END_TO_END_FILES, endToEndBlocks, nextBlocks } from './eslint-next.js'
 import { cloudFrontBlock } from './eslint-runtime.js'
-import { JAVASCRIPT_EXTENSIONS, TYPESCRIPT_SOURCE_EXTENSIONS } from './file-roles.js'
+import { SCRIPT_EXTENSIONS, TYPESCRIPT_SOURCE_EXTENSIONS } from './file-roles.js'
 import { CLOUDFRONT_RUNTIME, rolesFor } from './javascript-runtimes.js'
 import { isBrowserProject, isNextProject, projectDirectory, projectSettings as settings } from './project-settings.js'
 import { REEXPORT_CONFIG_FILES } from './settings.js'
@@ -60,9 +60,7 @@ const reexportConfigBlock: FlatConfigBlock = {
 const config: ReturnType<typeof compose> = compose(
   { ignores: [...IGNORED, ...settings.generatedArtefacts] },
   {
-    files: [...TYPESCRIPT_SOURCE_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS].map(
-      (extension: string): string => `**/*${extension}`,
-    ),
+    files: SCRIPT_EXTENSIONS.map((extension: string): string => `**/*${extension}`),
   },
   ...baseLayers,
   typeAwareParsing({ projectService: true }),

@@ -9,7 +9,7 @@ import {
   silencedMessage,
   silencingCandidates,
   unreadableNotes,
-} from '@/class-silenced'
+} from '@/class-silenced-policy'
 
 const UTILITIES: readonly string[] = ['@layer utilities']
 

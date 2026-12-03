@@ -44,8 +44,7 @@
   },
   "dependencies": {
     "@airness/node": "1.0.15-SNAPSHOT",
-    "tsx": "4.23.15",
-    "yaml": "2.9.1"
+    "tsx": "4.23.15"
   },
   "peerDependencies": {
     "@playwright/test": "1.65.1"

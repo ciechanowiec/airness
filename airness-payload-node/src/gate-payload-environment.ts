@@ -1,9 +1,9 @@
 // The validated environment module's reads reach the places they have to: documented in the member's or the
 // repository's example file, and declared as build arguments in every Dockerfile that builds the member.
-import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { memberDockerfiles } from '@airness/node/dockerfiles'
+import { repositoryRootOf } from '@airness/node/exec'
 import { failed, type GateResult, notApplicable, passed } from '@airness/node/gate-result'
 import {
   type DockerfileSource,
@@ -14,15 +14,6 @@ import {
 import type { PayloadMember } from './payload-member.js'
 
 const readIfPresent = (file: string): string | undefined => (existsSync(file) ? readFileSync(file, 'utf8') : undefined)
-
-// The repository the member sits in, where the example file is kept. Without git, the member is the repository.
-const repositoryRootOf = (root: string): string => {
-  const shown: ReturnType<typeof spawnSync> = spawnSync('git', ['rev-parse', '--show-toplevel'], {
-    cwd: root,
-    encoding: 'utf8',
-  })
-  return shown.status === 0 ? String(shown.stdout).trim() : root
-}
 
 const exampleOf = (directory: string): string | undefined =>
   ENVIRONMENT_EXAMPLE_FILES.map((file: string): string | undefined => readIfPresent(path.join(directory, file))).find(

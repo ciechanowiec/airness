@@ -6,8 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { type RunResult, runNode } from '@airness/node/exec'
 import { failed, type GateResult, notApplicable, passed, withOutput } from '@airness/node/gate-result'
-import { readKey } from '@airness/node/json-shapes'
-import { readJson } from '@airness/node/project'
+import { memberBin } from '@airness/node/member-tools'
 import { findGeneratedDrift, type RegeneratedArtefact } from './generated-drift.js'
 import { analysisEnvironment, PAYLOAD_PACKAGE, type PayloadMember } from './payload-member.js'
 import { asFindings } from './tool-findings.js'
@@ -62,22 +61,6 @@ const isTracked = (root: string, target: string): boolean => {
   return listed.status !== 0 || String(listed.stdout).trim().length > 0
 }
 
-/**
- * The Payload CLI the member installed.
- * @param root the member's directory.
- * @returns the absolute path of its entry point, or undefined when Payload is not installed there.
- */
-const payloadCliOf = (root: string): string | undefined => {
-  const directory: string = path.join(root, 'node_modules', PAYLOAD_PACKAGE)
-  try {
-    const bin: unknown = readKey(readJson(path.join(directory, 'package.json')), 'bin')
-    const entry: unknown = typeof bin === 'string' ? bin : readKey(bin, PAYLOAD_PACKAGE)
-    return typeof entry === 'string' ? path.join(directory, entry) : undefined
-  } catch {
-    return undefined
-  }
-}
-
 const regenerate = (
   target: PayloadMember,
   cli: string,
@@ -108,7 +91,7 @@ export const payloadGenerated = (target: PayloadMember): GateResult => {
   if (!target.isPayload) {
     return notApplicable('this member is no Payload application')
   }
-  const cli: string | undefined = payloadCliOf(target.member.root)
+  const cli: string | undefined = memberBin(target.member, PAYLOAD_PACKAGE)
   if (cli === undefined) {
     return failed('the Payload CLI could not be resolved from the member', [
       `${target.member.path}: "payload" is declared but not installed; run pnpm install`,

@@ -82,6 +82,10 @@
       "types": "./dist/file-roles.d.ts",
       "default": "./dist/file-roles.js"
     },
+    "./member-tools": {
+      "types": "./dist/member-tools.d.ts",
+      "default": "./dist/member-tools.js"
+    },
     "./lockfile": {
       "types": "./dist/lockfile.d.ts",
       "default": "./dist/lockfile.js"
@@ -246,7 +250,7 @@
       },
       {
         "pattern": "src/sweep-{hit-target,pointer-only,paste,unrequested,reduced-motion,graphic-contrast,tap,tap-answer,rendering,rendering-protocol,class-silenced}.ts",
-        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, touch, rendering and stylesheet-order probes run inside Playwright workers against real pages; their verdicts are measured in pointer-only.ts, paste-policy.ts, unrequested-change.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, tap-policy.ts, render-cost-policy.ts and class-silenced.ts"
+        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, touch, rendering and stylesheet-order probes run inside Playwright workers against real pages; their verdicts are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, tap-policy.ts, render-cost-policy.ts and class-silenced-policy.ts"
       },
       {
         "pattern": "src/pinned-browsers.ts",
@@ -307,7 +311,7 @@
     "#browser/pinned-server": "./scripts/browser/pinned-server.ts",
     "#browser/render-components": "./scripts/browser/visual-render-components.ts",
     "#browser/scroll-components": "./scripts/browser/visual-scroll-components.ts",
-    "#browser/visual-components": "./scripts/browser/visual-busy-components.ts",
+    "#browser/busy-components": "./scripts/browser/visual-busy-components.ts",
     "#browser/visual-images": "./scripts/browser/visual-images.ts",
     "#package/compare-packs": "./scripts/package/compare-packs.ts",
     "#harness/*": "./dist/*.js"

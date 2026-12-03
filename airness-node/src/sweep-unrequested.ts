@@ -10,7 +10,7 @@ import { type BrowserFinding, type FindingPlace, findingAt } from './browser-fin
 import { withinLimit } from './deadline.js'
 import { engineOf } from './scanner.js'
 import { settleForScan } from './settle.js'
-import { type PageChanges, unrequestedChangeMessages } from './unrequested-change.js'
+import { type PageChanges, unrequestedChangeMessages } from './unrequested-change-policy.js'
 
 /** The rule's name. */
 const UNREQUESTED_CHANGE_RULE: string = 'unrequested-change'

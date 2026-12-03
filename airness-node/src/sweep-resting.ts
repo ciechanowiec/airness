@@ -4,7 +4,7 @@ import { type Page, test } from '@playwright/test'
 import type { BrowserFinding, FindingPlace, Viewport } from './browser-findings.js'
 import { enginePassParts } from './browser-run.js'
 import { BASELINE_VIEWPORTS, pageViewports, STRESS_VIEWPORTS } from './browser-viewports.js'
-import { CLASS_SILENCED_RULE } from './class-silenced.js'
+import { CLASS_SILENCED_RULE } from './class-silenced-policy.js'
 import { withinLimit } from './deadline.js'
 import { projectSettings } from './project-settings.js'
 import {

@@ -36,8 +36,12 @@ const runtimes = (raw: unknown): readonly RuntimeRole[] =>
       })
     : []
 
-// The `airness.layer` block of a layer package's manifest, empty when it has none.
-const layerBlock = (manifest: unknown): Record<string, unknown> => {
+/**
+ * The `airness.layer` block of a layer package's manifest.
+ * @param manifest the layer package's parsed package.json.
+ * @returns the block, empty when the manifest has none.
+ */
+export const layerBlock = (manifest: unknown): Record<string, unknown> => {
   const airness: Record<string, unknown> = asRecord(asRecord(manifest)['airness'])
   return asRecord(airness['layer'])
 }

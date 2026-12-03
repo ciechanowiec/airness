@@ -7,7 +7,7 @@ import type { RunResult } from '@airness/node/exec'
 import { failed, type GateResult, notApplicable, passed, withOutput } from '@airness/node/gate-result'
 import { payloadConfigFileOf, runConfigProbe } from './config-probe.js'
 import { findUnrecordedSchemaChanges, type MigrationDriftReport, parseMigrationDriftReport } from './migration-drift.js'
-import { PAYLOAD_PACKAGE, type PayloadMember } from './payload-member.js'
+import { installedPayloadDirectory, type PayloadMember } from './payload-member.js'
 import { asFindings } from './tool-findings.js'
 
 // The entry of the `payload` package, whose default export is the instance `payload migrate:create` starts. Named
@@ -56,7 +56,7 @@ export const payloadMigrations = (target: PayloadMember): GateResult => {
   if (typeof configFile !== 'string') {
     return configFile
   }
-  const payloadFile: string = path.join(target.member.root, 'node_modules', PAYLOAD_PACKAGE, ...PAYLOAD_ENTRY)
+  const payloadFile: string = path.join(installedPayloadDirectory(target), ...PAYLOAD_ENTRY)
   if (!existsSync(payloadFile)) {
     return failed('the Payload runtime could not be located', [
       `${payloadFile} is missing; the layer knows the layout of the Payload version it pins, and this ` +

@@ -19,7 +19,7 @@ import {
   pointerOnlyMessage,
   pointerOnlySignal,
   type StandInFacts,
-} from './pointer-only.js'
+} from './pointer-only-policy.js'
 import { hitTargetInPage } from './sweep-hit-target.js'
 import {
   type ComputedStyleOf,

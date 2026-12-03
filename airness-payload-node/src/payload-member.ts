@@ -1,5 +1,6 @@
 // One member of the node project a Payload gate runs in, as the node layer reads it, with the facts only the
 // Payload layer asks about: whether the member is a Payload application, and the Payload settings it declared.
+import path from 'node:path'
 import { analysisEnvironment as placeholdersUnderLocalEnvironment } from '@airness/node/environment-files'
 import { declaredDependencies } from '@airness/node/json-shapes'
 import type { Member } from '@airness/node/project'
@@ -28,6 +29,14 @@ export const payloadMemberOf = (member: Member): PayloadMember => ({
   isPayload: Object.hasOwn(declaredDependencies(member.packageJson), PAYLOAD_PACKAGE),
   payload: readPayloadSettings(member.packageJson),
 })
+
+/**
+ * The directory of the Payload the member installed, where pnpm links every direct dependency.
+ * @param target the member.
+ * @returns the absolute path of the installed package.
+ */
+export const installedPayloadDirectory = (target: PayloadMember): string =>
+  path.join(target.member.root, 'node_modules', PAYLOAD_PACKAGE)
 
 /**
  * The environment of a gate that imports the configuration without running the application: the process's

@@ -16,7 +16,7 @@ import {
 } from './graphic-contrast-policy.js'
 import { type TargetFacts, targetFacts } from './layout.js'
 import { adoptStyle } from './page-style.js'
-import { OPERABLE_SELECTOR } from './pointer-only.js'
+import { OPERABLE_SELECTOR } from './pointer-only-policy.js'
 import { type RegionPixels, regionPixels } from './region-pixels.js'
 import { sweepScreenshot } from './scanner.js'
 import { hitTargetInPage } from './sweep-hit-target.js'

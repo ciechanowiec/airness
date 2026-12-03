@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { run } from '@airness/node/exec'
 import type { GateResult } from '@airness/node/gate-result'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { adminViews } from '@/gate-admin-views.js'
 import { payloadBlocklist } from '@/gate-payload-blocklist.js'
 import { payloadEnvironment } from '@/gate-payload-environment.js'
@@ -128,14 +128,16 @@ describe('admin-views', PROCESS_TIME, () => {
 describe('payload-blocklist', () => {
   it('passes a lockfile that resolves no refused package', () => {
     const root: string = projectForTest({
-      'pnpm-lock.yaml': "lockfileVersion: '9.0'\npackages:\n  payload@3.91.0:\n    resolution: {}\n",
+      'pnpm-lock.yaml':
+        "lockfileVersion: '9.0'\nimporters:\n  .: {}\npackages:\n  payload@3.91.0:\n    resolution: {}\n",
     })
     expect(payloadBlocklist(payloadMemberAt(root, PAYLOAD_MANIFEST)).ok).toBe(true)
   })
 
   it('names a refused package the lockfile resolves', () => {
     const root: string = projectForTest({
-      'pnpm-lock.yaml': "lockfileVersion: '9.0'\npackages:\n  oracledb@6.0.0:\n    resolution: {}\n",
+      'pnpm-lock.yaml':
+        "lockfileVersion: '9.0'\nimporters:\n  .: {}\npackages:\n  'oracledb@6.0.0(peer@1.0.0)':\n    resolution: {}\n",
     })
     const result: GateResult = payloadBlocklist(payloadMemberAt(root, PAYLOAD_MANIFEST))
     expect(result.ok).toBe(false)
@@ -146,6 +148,13 @@ describe('payload-blocklist', () => {
     const root: string = projectForTest({ 'package.json': '{}' })
     expect(payloadBlocklist(payloadMemberAt(root, PAYLOAD_MANIFEST)).findings).toStrictEqual([
       'pnpm-lock.yaml is missing; commit the lockfile pnpm install writes',
+    ])
+  })
+
+  it('fails a lockfile pnpm did not write', () => {
+    const root: string = projectForTest({ 'pnpm-lock.yaml': "lockfileVersion: '9.0'\n" })
+    expect(payloadBlocklist(payloadMemberAt(root, PAYLOAD_MANIFEST)).findings).toStrictEqual([
+      'pnpm-lock.yaml is unreadable: it is no lockfile pnpm wrote; run pnpm install to write it again',
     ])
   })
 
@@ -185,6 +194,16 @@ describe('payload-environment', PROCESS_TIME, () => {
       '.env.example': '# The database the application connects to.\nDATABASE_URL=\n',
     })
     expect(run('git', ['init', '--quiet'], { cwd: repository }).code).toBe(0)
+    // Maven names the repository it builds, which a run under it would otherwise read instead of this one.
+    const named: string | undefined = process.env['AIRNESS_REPOSITORY_ROOT']
+    process.env['AIRNESS_REPOSITORY_ROOT'] = repository
+    onTestFinished((): void => {
+      if (named === undefined) {
+        delete process.env['AIRNESS_REPOSITORY_ROOT']
+      } else {
+        process.env['AIRNESS_REPOSITORY_ROOT'] = named
+      }
+    })
     const result: GateResult = payloadEnvironment(
       payloadMemberAt(path.join(repository, 'site'), PAYLOAD_MANIFEST, 'site'),
     )

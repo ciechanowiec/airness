@@ -21,13 +21,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { analysisEnvironment } from './environment-files.js'
 import { fromRun, type RunResult, runNode } from './exec.js'
-import {
-  JAVASCRIPT_EXTENSIONS,
-  matchesGlob,
-  NON_PRODUCTION_ROOTS,
-  productionSourceRoots,
-  TYPESCRIPT_SOURCE_EXTENSIONS,
-} from './file-roles.js'
+import { matchesGlob, NON_PRODUCTION_ROOTS, productionSourceRoots, SCRIPT_EXTENSIONS } from './file-roles.js'
 import { failed, type GateResult, withOutput } from './gate-result.js'
 import { HARNESS_PACKAGE, isHarnessPackage, SHIPPED_SPEC_SOURCES } from './harness-packages.js'
 import { CLOUDFRONT_RUNTIME, rolesFor } from './javascript-runtimes.js'
@@ -136,9 +130,7 @@ const runtimeModules = (member: Member, files: readonly string[]): readonly stri
 // tests reach. Dependencies stay with the first run, which already judges every declared one.
 const PRODUCTION_ISSUE_TYPES: string = 'files,exports,types,enumMembers,namespaceMembers'
 
-const SOURCE_EXTENSIONS: string = [...TYPESCRIPT_SOURCE_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS]
-  .map((extension: string): string => extension.slice(1))
-  .join(',')
+const SOURCE_EXTENSIONS: string = SCRIPT_EXTENSIONS.map((extension: string): string => extension.slice(1)).join(',')
 
 /** A knip plugin that reads files of the project's own as a tool's configuration, such as Storybook its stories. */
 interface ConfigReadingPlugin {

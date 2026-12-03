@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type PageChanges, unrequestedChangeMessages } from '@/unrequested-change'
+import { type PageChanges, unrequestedChangeMessages } from '@/unrequested-change-policy'
 
 const ORIGIN: string = 'http://127.0.0.1:3000'
 

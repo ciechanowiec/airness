@@ -7,7 +7,7 @@ import {
   type PointerCandidate,
   pointerOnlyMessage,
   pointerOnlySignal,
-} from '@/pointer-only'
+} from '@/pointer-only-policy'
 
 // A `div` the keyboard never reached, presenting nothing yet: each case adds what it is about.
 const candidate = (fields: Partial<PointerCandidate>): PointerCandidate => ({

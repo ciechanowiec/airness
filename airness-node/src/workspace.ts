@@ -1,5 +1,5 @@
 // The members a node project holds, decided from its manifests rather than from labels it chooses.
-import { JAVASCRIPT_EXTENSIONS, TYPESCRIPT_SOURCE_EXTENSIONS } from './file-roles.js'
+import { SCRIPT_EXTENSIONS } from './file-roles.js'
 import { declaredDependencies } from './json-shapes.js'
 import { compileWorkspacePatterns, type WorkspacePattern } from './workspace-globs.js'
 import { topLevelListItems } from './yaml-blocks.js'
@@ -121,7 +121,7 @@ export const eslintArguments = (
   config,
   '--max-warnings=0',
   '--ext',
-  [...TYPESCRIPT_SOURCE_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS].join(','),
+  SCRIPT_EXTENSIONS.join(','),
   ...[...analysisBoundaries(siblingPaths), ...ignoredPatterns(ignoredPaths)].flatMap(
     (pattern: string): readonly string[] => ['--ignore-pattern', pattern],
   ),

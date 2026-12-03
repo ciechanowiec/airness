@@ -3,8 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { failed, type GateResult, passed } from '@airness/node/gate-result'
-import { LOCKFILE } from '@airness/node/lockfile'
-import { findBlockedPackages, resolvedPackagesIn } from './payload-blocklist.js'
+import { LOCKFILE, type Lockfile, lockfileDefect, type ResolvedPackage, readLockfile } from '@airness/node/lockfile'
+import { findBlockedPackages } from './payload-blocklist.js'
 import type { PayloadMember } from './payload-member.js'
 
 /**
@@ -22,7 +22,14 @@ export const payloadBlocklist = (target: PayloadMember): GateResult => {
       `${LOCKFILE} is missing; commit the lockfile pnpm install writes`,
     ])
   }
-  const resolved: readonly string[] = resolvedPackagesIn(readFileSync(lockfile, 'utf8'))
+  const text: string = readFileSync(lockfile, 'utf8')
+  const read: Lockfile | undefined = readLockfile(text)
+  if (read === undefined) {
+    return failed('the node project lockfile cannot be read', [lockfileDefect(text)])
+  }
+  const resolved: readonly string[] = [
+    ...new Set<string>(read.packages.map((resolvedPackage: ResolvedPackage): string => resolvedPackage.name)),
+  ]
   const findings: readonly string[] = findBlockedPackages(resolved)
   return findings.length > 0
     ? failed(`${String(findings.length)} package(s) the Payload layer refuses are resolved`, findings)

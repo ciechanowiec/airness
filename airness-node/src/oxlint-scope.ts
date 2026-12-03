@@ -1,10 +1,7 @@
-import { hasExtension, matchesGlob } from './file-roles.js'
+import { hasExtension, matchesGlob, SCRIPT_EXTENSIONS } from './file-roles.js'
 import { jsxAccessibilityFiles } from './jsx-accessibility-scope.js'
 import { type OxlintRule, oxlintRules } from './oxlint-policy.js'
 import { analysisBoundaries } from './workspace.js'
-
-/** Authored JavaScript and TypeScript, including configuration and hidden tooling. */
-const OXLINT_EXTENSIONS: readonly string[] = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
 
 const OUTPUTS: readonly string[] = ['**/node_modules/**', '.next/**', 'dist/**', 'build/**', 'out/**', 'coverage/**']
 
@@ -17,7 +14,7 @@ export const oxlintSourceFiles = (
   const ignored: readonly string[] = [...OUTPUTS, ...generated, ...analysisBoundaries(siblings)]
   return [...new Set(files)].filter(
     (file: string): boolean =>
-      hasExtension(file, OXLINT_EXTENSIONS) &&
+      hasExtension(file, SCRIPT_EXTENSIONS) &&
       !/\.d\.(?:ts|mts|cts)$/u.test(file) &&
       !ignored.some((pattern: string): boolean => matchesGlob(pattern, file)),
   )

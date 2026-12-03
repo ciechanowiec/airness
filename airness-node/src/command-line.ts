@@ -3,8 +3,8 @@
 // `airness:node-gate`, which reads the result file this writes.
 import path from 'node:path'
 import { formatCommand } from './format-command.js'
-import { type GateInvocation, listGates, parseGateInvocation, printOutputs, reportGate } from './gate-invocation.js'
-import { crashedResult, type GateContext, type MemberOutcome, type ResultFile, resultOf } from './gate-result.js'
+import { type GateInvocation, listGates, parseGateInvocation, runInvokedGate } from './gate-invocation.js'
+import type { GateContext, MemberOutcome } from './gate-result.js'
 import { GATES, type Gate, gateById } from './gates.js'
 import { type Member, membersOf } from './project.js'
 import { isScopeCommand, scopeCommand } from './scope-command.js'
@@ -18,40 +18,22 @@ const USAGE: string = `airness-node, the JS/TS gates of the Airness node layer
 
 One gate is a diagnosis, not a verdict. Run mvn verify for the verdict.`
 
-const runGate = async (gate: Gate, members: readonly Member[], invocation: GateInvocation): Promise<ResultFile> => {
+const outcomesOf = async (
+  gate: Gate,
+  directory: string,
+  invocation: GateInvocation,
+): Promise<readonly MemberOutcome[]> => {
   const context: GateContext = {
     evidenceDirectory: invocation.result === undefined ? undefined : path.dirname(path.resolve(invocation.result)),
   }
-  const outcomes: readonly MemberOutcome[] = await Promise.all(
-    members.map(
+  return await Promise.all(
+    membersOf(directory).map(
       async (member: Member): Promise<MemberOutcome> => ({
         member: member.path,
         result: await gate.run(member, context),
       }),
     ),
   )
-  if (invocation.isVerbose) {
-    printOutputs(gate.id, outcomes)
-  }
-  return resultOf(gate.id, gate.title, outcomes)
-}
-
-const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
-const gateCommand = async (invocation: GateInvocation, directory: string): Promise<number> => {
-  const gate: Gate | undefined = gateById(invocation.id)
-  if (gate === undefined) {
-    console.error(`unknown gate "${invocation.id}". Run \`airness-node gates\` to list them.`)
-    return 1
-  }
-  const result: ResultFile = await (async (): Promise<ResultFile> => {
-    try {
-      return await runGate(gate, membersOf(directory), invocation)
-    } catch (error: unknown) {
-      return crashedResult(gate.id, gate.title, describeError(error))
-    }
-  })()
-  return reportGate(invocation, result)
 }
 
 const utilityCommand = (
@@ -95,5 +77,10 @@ export const runCommandLine = async (commandLine: readonly string[], directory: 
     console.error(USAGE)
     return command === undefined || command === '--help' ? 0 : 1
   }
-  return gateCommand(invocation, directory)
+  return runInvokedGate(
+    invocation,
+    gateById(invocation.id),
+    'airness-node',
+    (gate: Gate): Promise<readonly MemberOutcome[]> => outcomesOf(gate, directory, invocation),
+  )
 }

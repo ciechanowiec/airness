@@ -1,6 +1,6 @@
 // The facets: parts of the node layer that switch on by what a member is, never by an opt-in flag. A facet
 // gate run on a member without its facet reports itself not applicable rather than passing.
-import { hasExtension, JAVASCRIPT_EXTENSIONS, TYPESCRIPT_SOURCE_EXTENSIONS } from './file-roles.js'
+import { hasExtension, SCRIPT_EXTENSIONS } from './file-roles.js'
 import { declaredDependencies } from './json-shapes.js'
 import type { Member } from './project.js'
 import { type Settings, VITEST_CONFIG_FILE } from './settings.js'
@@ -11,8 +11,6 @@ import { hasOwnRuntime } from './workspace.js'
 // The harness's pinned configurations, which every node project carries whatever else it holds. They are the
 // harness's own text, so they are no sign that the member keeps scripts of its own.
 const MANAGED_SCRIPT_FILES: ReadonlySet<string> = new Set<string>(['eslint.config.mjs', VITEST_CONFIG_FILE])
-
-const SCRIPT_EXTENSIONS: readonly string[] = [...TYPESCRIPT_SOURCE_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS]
 
 // The dependency that makes a member a Tailwind project.
 const TAILWIND_PACKAGE: string = 'tailwindcss'

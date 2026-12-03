@@ -284,3 +284,20 @@ const asFindings = (output: string): readonly string[] =>
  */
 export const fromRun = (result: RunResult, passSummary: string, failSummary: string): GateResult =>
   withOutput(result.code === 0 ? passed(passSummary) : failed(failSummary, asFindings(result.output)), result.output)
+
+/**
+ * The root of the repository a directory belongs to: the one Maven names for the build, else the one Git places
+ * the directory in, else the fallback, as for a directory in no repository or with no Git installed.
+ * @param directory a directory of the repository.
+ * @param fallback the root to answer when neither Maven nor Git names one.
+ * @returns the repository root.
+ */
+export const repositoryRootOf = (directory: string, fallback: string = directory): string => {
+  const named: string | undefined = process.env['AIRNESS_REPOSITORY_ROOT']
+  if (named !== undefined) {
+    return named
+  }
+  const shown: RunResult = run('git', ['rev-parse', '--show-toplevel'], { cwd: directory })
+  const answer: string = shown.stdout.trim()
+  return shown.code === 0 && answer.length > 0 ? answer : fallback
+}

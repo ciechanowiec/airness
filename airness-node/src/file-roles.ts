@@ -24,15 +24,14 @@ export const TYPESCRIPT_SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.tsx', '
 /** Extensions the Code Rules apply to, used where a rule is about code rather than about any text. */
 export const JAVASCRIPT_EXTENSIONS: readonly string[] = ['.js', '.jsx', '.mjs', '.cjs']
 
+/** Every script extension: TypeScript and JavaScript alike, configuration and tooling included. */
+export const SCRIPT_EXTENSIONS: readonly string[] = [...TYPESCRIPT_SOURCE_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS]
+
 /** The stylesheet dialects the css gate judges. */
 export const STYLESHEET_EXTENSIONS: readonly string[] = ['.css', '.scss']
 
 /** Extensions the Code Rules govern. */
-export const CODE_EXTENSIONS: readonly string[] = [
-  ...TYPESCRIPT_SOURCE_EXTENSIONS,
-  ...JAVASCRIPT_EXTENSIONS,
-  ...STYLESHEET_EXTENSIONS,
-]
+export const CODE_EXTENSIONS: readonly string[] = [...SCRIPT_EXTENSIONS, ...STYLESHEET_EXTENSIONS]
 
 /** Extensions whose role is prose, where a code-shaped rule such as a line cap does not apply. */
 export const PROSE_EXTENSIONS: readonly string[] = ['.md', '.adoc', '.txt']

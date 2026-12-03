@@ -20,7 +20,7 @@ import {
   parseInheritedAccessReport,
 } from './payload-defaults.js'
 import { findMissingLivePreview, type LivePreviewReport, parseLivePreviewReport } from './payload-live-preview.js'
-import { PAYLOAD_PACKAGE, type PayloadMember } from './payload-member.js'
+import { installedPayloadDirectory, type PayloadMember } from './payload-member.js'
 import { findKeptPictureMetadata, type PictureHandlingReport, parsePictureHandlingReport } from './payload-pictures.js'
 import {
   findPayloadSecurityViolations,
@@ -163,12 +163,7 @@ export const payloadDefaults = (target: PayloadMember): GateResult => {
   if (typeof configFile !== 'string') {
     return configFile
   }
-  const defaultAccessFile: string = path.join(
-    target.member.root,
-    'node_modules',
-    PAYLOAD_PACKAGE,
-    ...DEFAULT_ACCESS_MODULE,
-  )
+  const defaultAccessFile: string = path.join(installedPayloadDirectory(target), ...DEFAULT_ACCESS_MODULE)
   if (!existsSync(defaultAccessFile)) {
     return failed("Payload's default access could not be located", [
       `${defaultAccessFile} is missing; the layer knows the layout of the Payload version it pins, and this ` +

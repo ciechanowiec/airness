@@ -1,14 +1,8 @@
 // The `airness-payload` command line. It runs one Payload gate in the node project it is started in and gives no
 // verdict on the project as a whole: `mvn verify` is the only full run, and it runs every gate through
 // `airness:node-gate`, which reads the result file this writes in the node layer's contract.
-import {
-  type GateInvocation,
-  listGates,
-  parseGateInvocation,
-  printOutputs,
-  reportGate,
-} from '@airness/node/gate-invocation'
-import { crashedResult, type MemberOutcome, type ResultFile, resultOf } from '@airness/node/gate-result'
+import { type GateInvocation, listGates, parseGateInvocation, runInvokedGate } from '@airness/node/gate-invocation'
+import type { MemberOutcome } from '@airness/node/gate-result'
 import { type Member, membersOf } from '@airness/node/project'
 import { PROBE_COMMAND } from './gate-payload-defaults.js'
 import { MIGRATIONS_PROBE_COMMAND } from './gate-payload-migrations.js'
@@ -24,35 +18,13 @@ const USAGE: string = `airness-payload, the Payload gates of the Airness Payload
 
 One gate is a diagnosis, not a verdict. Run mvn verify for the verdict.`
 
-const runGate = (gate: Gate, directory: string, isVerbose: boolean): ResultFile => {
+const outcomesOf = (gate: Gate, directory: string): readonly MemberOutcome[] => {
   const members: readonly PayloadMember[] = membersOf(directory).map(
     (member: Member): PayloadMember => payloadMemberOf(member),
   )
-  const outcomes: readonly MemberOutcome[] = members.map(
+  return members.map(
     (target: PayloadMember): MemberOutcome => ({ member: target.member.path, result: gate.run(target, members) }),
   )
-  if (isVerbose) {
-    printOutputs(gate.id, outcomes)
-  }
-  return resultOf(gate.id, gate.title, outcomes)
-}
-
-const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
-const gateCommand = (invocation: GateInvocation, directory: string): number => {
-  const gate: Gate | undefined = gateById(invocation.id)
-  if (gate === undefined) {
-    console.error(`unknown gate "${invocation.id}". Run \`airness-payload gates\` to list them.`)
-    return 1
-  }
-  const result: ResultFile = ((): ResultFile => {
-    try {
-      return runGate(gate, directory, invocation.isVerbose)
-    } catch (error: unknown) {
-      return crashedResult(gate.id, gate.title, describeError(error))
-    }
-  })()
-  return reportGate(invocation, result)
 }
 
 /** One probe a gate starts through tsx in the member's directory: its words, its two paths, and what it prints. */
@@ -102,5 +74,10 @@ export const runCommandLine = async (commandLine: readonly string[], directory: 
     console.error(USAGE)
     return command === undefined || command === '--help' ? 0 : 1
   }
-  return gateCommand(invocation, directory)
+  return await runInvokedGate(
+    invocation,
+    gateById(invocation.id),
+    'airness-payload',
+    (gate: Gate): readonly MemberOutcome[] => outcomesOf(gate, directory),
+  )
 }

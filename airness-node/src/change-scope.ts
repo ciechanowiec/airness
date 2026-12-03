@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { type Baseline, baselineRemote, changeBaseline, trackingBranch } from './change-baseline.js'
 import { type ChangedFile, type SweepScope, sweepScopeOf } from './change-scope-policy.js'
-import { type RunResult, run } from './exec.js'
+import { type RunResult, repositoryRootOf, run } from './exec.js'
 import { isNextApp } from './facets.js'
 import { importGraph } from './gate-architecture.js'
 import { failed, type GateResult } from './gate-result.js'
@@ -27,10 +27,7 @@ interface Repository {
  * need not be installed yet, and the scope reads nothing a layer contributes.
  */
 const repositoryOf = (member: Member): Repository => {
-  const root: string =
-    process.env['AIRNESS_REPOSITORY_ROOT'] ??
-    gitAnswer(member.root, ['rev-parse', '--show-toplevel']) ??
-    member.projectRoot
+  const root: string = repositoryRootOf(member.root, member.projectRoot)
   const roots: readonly string[] = (process.env['AIRNESS_NODE_ROOTS'] ?? member.projectRoot)
     .split(path.delimiter)
     .filter((entry: string): boolean => entry.length > 0)

@@ -1,7 +1,7 @@
 // Only the registered layer packages contribute approvals. A project cannot approve its own rewrite.
 import { HARNESS_PACKAGES } from './harness-packages.js'
 import { asRecord, asText, isArray } from './json-shapes.js'
-import type { LayerPackage } from './layer.js'
+import { type LayerPackage, layerBlock } from './layer.js'
 import { splitPackageKey } from './lockfile.js'
 import { SECURITY_OVERRIDES, type SecurityOverride, securitySelector } from './security-overrides.js'
 
@@ -40,7 +40,7 @@ const readApproval = (raw: unknown, layer: string): SecurityOverride => {
 }
 
 const layerApprovals = (layer: LayerPackage): readonly SecurityOverride[] => {
-  const block: Record<string, unknown> = asRecord(asRecord(asRecord(layer.manifest)['airness'])['layer'])
+  const block: Record<string, unknown> = layerBlock(layer.manifest)
   const raw: unknown = block['securityOverrides']
   if (raw === undefined) {
     return []
