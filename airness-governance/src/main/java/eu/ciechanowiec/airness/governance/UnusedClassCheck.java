@@ -87,7 +87,7 @@ public final class UnusedClassCheck {
 
     // A module whose sources produced no class at all, which a misplaced output directory would leave unjudged.
     private List<String> uncompiled() {
-        return files(this.sources.stream(), JAVA_SUFFIX).findAny()
+        return javaSources().findAny()
             .map(_ -> List.of("production Java sources produced no class files under " + this.classes))
             .orElseGet(List::of);
     }
@@ -132,7 +132,7 @@ public final class UnusedClassCheck {
 
     // Every word written in a production source file, other than the name of the file's own class.
     private Set<String> writtenNames() {
-        return files(this.sources.stream(), JAVA_SUFFIX).flatMap(UnusedClassCheck::words)
+        return javaSources().flatMap(UnusedClassCheck::words)
             .collect(Collectors.toUnmodifiableSet());
     }
 
@@ -186,7 +186,7 @@ public final class UnusedClassCheck {
         }
     }
 
-    private static Stream<Path> files(Stream<Path> roots, String suffix) {
-        return roots.flatMap(root -> ModuleOutput.files(root, suffix).stream());
+    private Stream<Path> javaSources() {
+        return this.sources.stream().flatMap(root -> ModuleOutput.files(root, JAVA_SUFFIX).stream());
     }
 }

@@ -84,6 +84,19 @@ class CommitLogTest {
 
     @Test
     void readsTheAuthorAndCommitterAsStoredWhateverAMailmapSays() {
+        Commit commit = CommitLog.commits(agentCommitBehindAMailmap().root()).getFirst();
+        assertEquals(
+            new CommitIdentity("Claude", "noreply@anthropic.com"), commit.author(),
+            "the author is the one git stored, since a tracked mailmap must not rename an agent away"
+        );
+        assertEquals(
+            new CommitIdentity("claude[bot]", "209825114+claude[bot]@users.noreply.github.com"), commit.committer(),
+            "and the committer is read apart from the author"
+        );
+    }
+
+    // One commit an agent authored and committed, in a repository whose mailmap renames the author.
+    private static GitFixture agentCommitBehindAMailmap() {
         GitFixture fixture = new GitFixture("commit-log-identities")
             .write(FILE, "Only.\n")
             .write(".mailmap", "Fixture <fixture@example.invalid> Claude <noreply@anthropic.com>\n")
@@ -93,15 +106,7 @@ class CommitLogTest {
             "commit", "--quiet", "--no-verify", "--author=Claude <noreply@anthropic.com>",
             "--message", "feat(core): add the only fixture file"
         );
-        Commit commit = CommitLog.commits(fixture.root()).getFirst();
-        assertEquals(
-            new CommitIdentity("Claude", "noreply@anthropic.com"), commit.author(),
-            "the author is the one git stored, since a tracked mailmap must not rename an agent away"
-        );
-        assertEquals(
-            new CommitIdentity("claude[bot]", "209825114+claude[bot]@users.noreply.github.com"), commit.committer(),
-            "and the committer is read apart from the author"
-        );
+        return fixture;
     }
 
     private static Commit expectedCommit(Path root, String line) {

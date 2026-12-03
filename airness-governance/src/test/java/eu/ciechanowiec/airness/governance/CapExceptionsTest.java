@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -162,7 +163,7 @@ class CapExceptionsTest {
     // left out.
     @SneakyThrows
     private static Map<String, String> inventory() {
-        Path file = Path.of(CapExceptionsTest.class.getResource("/" + INVENTORY).toURI());
+        Path file = Path.of(Objects.requireNonNull(CapExceptionsTest.class.getResource("/" + INVENTORY)).toURI());
         return Files.readAllLines(file).stream().filter(line -> !line.startsWith("#") && !line.startsWith("tool\t"))
             .map(line -> line.split(SEPARATOR, COLUMNS)).collect(
                 Collectors.toMap(

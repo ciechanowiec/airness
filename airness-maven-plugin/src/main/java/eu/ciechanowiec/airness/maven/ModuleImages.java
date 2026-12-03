@@ -144,7 +144,7 @@ record ModuleImages(DockerImages docker) {
     private static void write(Path file, JsonNode document) {
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(document));
+            Files.writeString(file, document.toPrettyString());
         } catch (IOException exception) {
             throw new UncheckedIOException("The list of an image's packages cannot be written: " + file, exception);
         }

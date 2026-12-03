@@ -329,21 +329,22 @@ class CheckstyleConfigurationTest {
     @Test
     @SneakyThrows
     void capsTheParametersOfEveryConstructorAnInjectorOrATestContainerFills(@TempDir Path directory) {
+        for (Fixture fixture : filledConstructors()) {
+            List<Finding> findings = inspect(directory, fixture, false);
+            assertTrue(findings.stream().anyMatch(finding -> finding.matches(fixture)), fixture::file);
+        }
+    }
+
+    private static List<Fixture> filledConstructors() {
         String injected = """
             package example;
-            final class Injected { @Inject Injected(String one, String two, String three, String four, String five) {} }
-            """;
+            final class Injected { @Inject Injected(String a, String b, String c, String d, String e) {} }""";
         String autowired = injected.replace("@Inject", "@Autowired").replace("Injected", "Autowired");
         String test = injected.replace("@Inject ", "").replace("Injected", "WiredTest");
-        List<Fixture> fixtures = List.of(
+        return List.of(
             new Fixture("src/main/java/example/Injected.java", injected, "ParameterNumber", 2),
             new Fixture("src/main/java/example/Autowired.java", autowired, "ParameterNumber", 2),
             new Fixture("src/test/java/example/WiredTest.java", test, "ParameterNumber", 2)
-        );
-        fixtures.forEach(
-            fixture -> assertTrue(
-                inspect(directory, fixture, false).stream().anyMatch(finding -> finding.matches(fixture)), fixture::file
-            )
         );
     }
 
