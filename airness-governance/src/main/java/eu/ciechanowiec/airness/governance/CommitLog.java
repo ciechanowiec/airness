@@ -19,11 +19,17 @@ import lombok.experimental.UtilityClass;
  * other text without being misread as the start of the next commit. The author and committer names and
  * addresses each take a line before the message, since git refuses a line break inside an identity. A
  * merge is measured against its first parent, as {@code git show --numstat} measures it.
+ *
+ * <p>The statistics cost a diff of every commit, which is most of the time the read takes on a long history. A check
+ * that reads only the messages, the identities and the parents asks for {@link #messages(Path)}, which leaves the
+ * diffs out and carries no statistics.
  */
 @UtilityClass
 final class CommitLog {
 
     private static final String SEPARATOR = Character.toString(0);
+    // Each commit framed by NUL bytes: its hash and parents, the two identities, then the message.
+    private static final String FORMAT = "--format=%x00%H %P%n%an%n%ae%n%cn%n%ce%n%B%x00";
     /*
      * Every option that changes the statistics is written out, because each one has a setting that would
      * otherwise decide it on the machine running the check: diff.algorithm moves lines between the added and
@@ -33,7 +39,10 @@ final class CommitLog {
     private static final List<String> COMMAND = List.of(
         "log", "--no-color", "--no-show-signature", "--diff-merges=first-parent", "--numstat",
         "--diff-algorithm=myers", "--find-renames", "--root", "--no-textconv",
-        "--format=%x00%H %P%n%an%n%ae%n%cn%n%ce%n%B%x00", "HEAD"
+        FORMAT, "HEAD"
+    );
+    private static final List<String> MESSAGES = List.of(
+        "log", "--no-color", "--no-show-signature", FORMAT, "HEAD"
     );
     private static final int FIELDS_PER_COMMIT = 2;
     private static final int HEADER_LINES = 5;
@@ -44,6 +53,16 @@ final class CommitLog {
 
     static List<Commit> commits(Path root) {
         return parse(GitPlumbing.run(root, COMMAND));
+    }
+
+    /**
+     * The history without the statistics, for a check that reads only the messages and the parents.
+     *
+     * @param root the working tree root
+     * @return one commit per record, each with empty statistics, in the order git listed them
+     */
+    static List<Commit> messages(Path root) {
+        return parse(GitPlumbing.run(root, MESSAGES));
     }
 
     /**

@@ -31,6 +31,23 @@ class CommitLogTest {
     }
 
     @Test
+    void readsTheSameCommitsWithoutTheStatisticsWhereNoCheckNeedsThem() {
+        Path root = new GitFixture("commit-log-messages")
+            .write(FILE, "First.\n").commit("feat(core): add the first fixture file")
+            .write(FILE, "Second.\n").commit("docs(core): describe the fixture file\n\nThe file says why it exists.")
+            .mergeASideBranch()
+            .root();
+        List<Commit> withoutStatistics = CommitLog.commits(root).stream()
+            .map(CommitLogTest::withoutStatistics)
+            .toList();
+        assertEquals(
+            withoutStatistics,
+            CommitLog.messages(root),
+            "the same hashes, identities, messages and merges, in the same order, with no statistics"
+        );
+    }
+
+    @Test
     void keepsAMessageThatQuotesNumstatRowsApartFromTheStatistics() {
         String body = "The rows below are quoted, not changed:\n\n12\t3\tsrc/Main.java\n40\t0\tsrc/Other.java";
         Path root = new GitFixture("commit-log-quoted-rows")
@@ -107,6 +124,12 @@ class CommitLogTest {
             "--message", "feat(core): add the only fixture file"
         );
         return fixture;
+    }
+
+    private static Commit withoutStatistics(Commit commit) {
+        return new Commit(
+            commit.sha(), commit.author(), commit.committer(), commit.message(), DiffStats.parse(""), commit.merge()
+        );
     }
 
     private static Commit expectedCommit(Path root, String line) {

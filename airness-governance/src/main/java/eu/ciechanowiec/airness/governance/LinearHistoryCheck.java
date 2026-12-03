@@ -28,7 +28,7 @@ public final class LinearHistoryCheck {
      * @param root the working tree root
      */
     public LinearHistoryCheck(Path root) {
-        this.commits = CommitLog.commits(root);
+        this.commits = CommitLog.messages(root);
     }
 
     /**

@@ -27,7 +27,7 @@ public final class CommitTypographyCheck {
      * @param root the working tree root
      */
     public CommitTypographyCheck(Path root) {
-        this.commits = CommitLog.commits(root);
+        this.commits = CommitLog.messages(root);
     }
 
     /**
