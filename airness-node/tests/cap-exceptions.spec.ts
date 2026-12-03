@@ -40,17 +40,14 @@ const END_TO_END: string = '["tests/e2e/**/*.ts","tests/e2e/**/*.tsx"]'
 
 const COMPLEXITY: string = '|Cyclomatic complexity per callable |8'
 const DEPTH: string = '|Control-structure nesting depth |3 levels'
-const FILE_LENGTH: string = 'A blank line and a comment line each count as a line.'
+const FILE_LENGTH: string = 'A line is a physical line of a file, blank and comment lines included.'
 const CALLABLE_LENGTH: string = '|Callable length |50 lines'
 const PARAMETERS: string = '|Parameters per callable |4'
 const STRICTER: string = 'may set caps stricter than the table'
 const LINE_LENGTH: string = '|Line length |120 characters'
-const NAMED_IN_PLACE: string =
-  'A declaration that names its number in place counts as such a declaration: a field, an enum member, an ' +
-  'annotation attribute, a default parameter value, an object property, and a numeric literal type.'
-const NAMED_CONSTANT: string = 'a number appears only in the declaration of a named constant'
-const TEST_NUMBERS: string = 'The second is a bare number in test code that states an input or an expected value'
-const TEST_GROUPS: string = "The callable length cap doesn't bind on the callback of a test-grouping construct"
+const NAMED_NUMBER: string = 'a number appears only where a declaration names it'
+const TEST_NUMBERS: string = 'the inputs and expected values that a test states'
+const CAP_EXCEPTION: string = "a construct whose measured value doesn't reflect the logic that the cap limits"
 
 const LENGTHS: string = '{"max":500,"skipBlankLines":false,"skipComments":false}'
 const FUNCTION_LENGTHS: string = '{"max":50,"skipBlankLines":false,"skipComments":false}'
@@ -70,7 +67,7 @@ const CLAUSE: 3 = 3
 const INVENTORY: readonly Row[] = [
   [EVERY_FILE, '@stylistic/max-len', '0', LINE_LENGTH],
   [EVERY_FILE, 'max-len', '0', LINE_LENGTH],
-  [EVERY_FILE, '@typescript-eslint/no-magic-numbers', TYPED_NUMBERS, NAMED_IN_PLACE],
+  [EVERY_FILE, '@typescript-eslint/no-magic-numbers', TYPED_NUMBERS, NAMED_NUMBER],
   [EVERY_FILE, 'complexity', '["error",8]', COMPLEXITY],
   [EVERY_FILE, 'max-depth', '["error",3]', DEPTH],
   [EVERY_FILE, 'max-lines', `["error",${LENGTHS}]`, FILE_LENGTH],
@@ -78,8 +75,8 @@ const INVENTORY: readonly Row[] = [
   [EVERY_FILE, 'max-params', '["error",4]', PARAMETERS],
   [EVERY_FILE, 'sonarjs/cognitive-complexity', '"error"', STRICTER],
   [EVERY_FILE, 'sonarjs/cognitive-complexity', '["error",8]', STRICTER],
-  [JAVASCRIPT, '@typescript-eslint/no-magic-numbers', '"off"', NAMED_CONSTANT],
-  [JAVASCRIPT, 'no-magic-numbers', PLAIN_NUMBERS, NAMED_IN_PLACE],
+  [JAVASCRIPT, '@typescript-eslint/no-magic-numbers', '"off"', NAMED_NUMBER],
+  [JAVASCRIPT, 'no-magic-numbers', PLAIN_NUMBERS, NAMED_NUMBER],
   [JAVASCRIPT, 'complexity', '["error",8]', COMPLEXITY],
   [JAVASCRIPT, 'max-depth', '["error",3]', DEPTH],
   [JAVASCRIPT, 'max-lines', `["error",${LENGTHS}]`, FILE_LENGTH],
@@ -87,11 +84,11 @@ const INVENTORY: readonly Row[] = [
   [JAVASCRIPT, 'max-params', '["error",4]', PARAMETERS],
   [JAVASCRIPT, 'sonarjs/cognitive-complexity', '["error",8]', STRICTER],
   [TESTS, '@typescript-eslint/no-magic-numbers', '"off"', TEST_NUMBERS],
-  [TESTS, 'airness-specs/function-length', '"error"', TEST_GROUPS],
-  [TESTS, 'max-lines-per-function', '"off"', TEST_GROUPS],
+  [TESTS, 'airness-specs/function-length', '"error"', CAP_EXCEPTION],
+  [TESTS, 'max-lines-per-function', '"off"', CAP_EXCEPTION],
   [END_TO_END, '@typescript-eslint/no-magic-numbers', '"off"', TEST_NUMBERS],
-  [END_TO_END, 'airness-specs/function-length', '"error"', TEST_GROUPS],
-  [END_TO_END, 'max-lines-per-function', '"off"', TEST_GROUPS],
+  [END_TO_END, 'airness-specs/function-length', '"error"', CAP_EXCEPTION],
+  [END_TO_END, 'max-lines-per-function', '"off"', CAP_EXCEPTION],
 ]
 
 interface Block {

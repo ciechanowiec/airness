@@ -189,12 +189,8 @@ This section describes the state of the source code: its size, its types, its na
 |Control-structure nesting depth |3 levels
 |Line length |120 characters
 |===
-. A line is a physical line of a file. A blank line and a comment line each count as a line.
-. The parameter cap doesn't bind on a xref:#callable[callable] that overrides another, because it doesn't choose its own parameter list.
-. The components of a record are capped at 7 rather than at the parameter cap, because they declare the named data of the record rather than a choice of arguments.
-. The cyclomatic complexity cap doesn't bind on a xref:#callable[callable] whose whole body is one `switch` expression with one arrow per case, because such a body is a lookup table whose cases are read one at a time.
-. The callable length cap doesn't bind on the callback of a test-grouping construct, such as `describe`, because that callback lists independent tests rather than one unit of logic. Each test and hook inside that callback binds.
-. No other exception to a cap exists, and each excepted xref:#callable[callable] stays bound by every cap its exception doesn't name.
+. A line is a physical line of a file, blank and comment lines included.
+. [[cap-exceptions]]A cap binds on every construct it measures. The only exception is a construct whose measured value doesn't reflect the logic that the cap limits, such as a xref:#callable[callable] that overrides another and therefore doesn't choose its own parameter list. The xref:#harness[harness] declares each such exception, and the excepted construct stays bound by every other cap.
 . Where no tool for the programming language or platform measures a cap, a script of the xref:#governed-repository[governed repository] measures that cap, and the script is a xref:#check[check].
 . Code that grows past a cap is refactored until every measured value meets the cap. A cap is never raised. A xref:#governed-repository[governed repository] may set caps stricter than the table and never sets looser ones.
 
@@ -240,7 +236,7 @@ This section describes the state of the source code: its size, its types, its na
 [[banned-constructs]]
 === Banned Constructs
 
-. A bare number in code is banned: a number appears only in the declaration of a named constant. A declaration that names its number in place counts as such a declaration: a field, an enum member, an annotation attribute, a default parameter value, an object property, and a numeric literal type. Two exceptions exist. The first is a short structural-value allowlist, such as 0 and 1, that the xref:#governed-repository[governed repository] declares. The second is a bare number in test code that states an input or an expected value, because the test is the specification of that value.
+. [[bare-numbers]]A bare number in code is banned: a number appears only where a declaration names it. The exceptions are the structural values, such as 0 and 1, that the xref:#governed-repository[governed repository] declares in a short allowlist, and the inputs and expected values that a test states.
 . Dead code is banned: a xref:#check[check] fails on an unused file, an unused xref:#callable[callable], an unused parameter, an unused dependency, and an unused export outside the declared public interface of the xref:#governed-repository[governed repository].
 . `TODO` and `FIXME` comments are banned.
 . A call to an API that its own supplier marks deprecated in the released artifact is banned.
@@ -344,7 +340,7 @@ This section describes the state of the test suite and what it proves.
 . A service that exists only outside the machine is exercised through a local component that implements its protocol. The local component supplies the protocol's behavior on the machine that runs the test.
 . A xref:#check[check] fails on the construction of a xref:#substitute[substitute] in test code. The check names the libraries and framework declarations of the programming language or platform that install a substitute in place of a xref:#real-component[real component]. The check binds xref:#substitute-criterion[the substitute criterion] and not a name, so a local component stays available however its library is named.
 . A test-only imitation of a framework's web layer is a xref:#substitute[substitute] under xref:#substitute-criterion[the substitute criterion]. It skips the server, the serialization, the filter ordering, and the error handling a real request passes through, so a test written against it proves the handler ran rather than that the endpoint works. The framework's own request pipeline isn't an imitation. It's the code a live request runs, so an endpoint driven through it in the process under test is driven against a xref:#real-component[real component]. Driving that pipeline in process reaches neither the socket nor whatever the server wraps around it. At least one test therefore starts the real application on a local port, because a suite that never starts it can pass an application that doesn't start.
-. Test code passes the same xref:#check[static-analysis checks] as production code. The only exceptions are the bare numbers in test code that the section xref:#banned-constructs[] allows and the test-grouping callbacks that the section xref:#size-and-complexity-caps[] excepts.
+. Test code passes the same xref:#check[static-analysis checks] as production code, within the exceptions that the rules on xref:#cap-exceptions[caps] and xref:#bare-numbers[bare numbers] declare.
 
 [[security-tests]]
 === Security Tests

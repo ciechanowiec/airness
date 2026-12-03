@@ -6,23 +6,23 @@ tool	rule	setting	clause
 checkstyle	FileLength	max=500	|File length |500 lines
 checkstyle	LineLength	fileExtensions=java	|Line length |120 characters
 checkstyle	LineLength	max=120	|Line length |120 characters
-checkstyle	MagicNumber	ignoreAnnotation=true	an annotation attribute
-checkstyle	MagicNumber	ignoreFieldDeclaration=true	A declaration that names its number in place counts as such a declaration: a field
-checkstyle	MagicNumber	ignoreNumbers=-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	a short structural-value allowlist, such as 0 and 1, that the xref:#governed-repository[governed repository] declares
-checkstyle	MagicNumber	suppressed where files=[/\\]src[/\\]test[/\\]	The second is a bare number in test code that states an input or an expected value
+checkstyle	MagicNumber	ignoreAnnotation=true	a number appears only where a declaration names it
+checkstyle	MagicNumber	ignoreFieldDeclaration=true	a number appears only where a declaration names it
+checkstyle	MagicNumber	ignoreNumbers=-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	the structural values, such as 0 and 1, that the xref:#governed-repository[governed repository] declares in a short allowlist
+checkstyle	MagicNumber	suppressed where files=[/\\]src[/\\]test[/\\]	the inputs and expected values that a test states
 checkstyle	NestedForDepth	max=0	may set caps stricter than the table
 checkstyle	NestedIfDepth	max=0	may set caps stricter than the table
 checkstyle	NestedTryDepth	max=0	may set caps stricter than the table
 checkstyle	CyclomaticComplexity	max=8	|Cyclomatic complexity per callable |8
-checkstyle	CyclomaticComplexity	suppressed where query=//METHOD_DEF[./SLIST/LITERAL_RETURN/EXPR/LITERAL_SWITCH/SWITCH_RULE and count(./SLIST/*[not(self::RCURLY)]) = 1]	whose whole body is one `switch` expression with one arrow per case
+checkstyle	CyclomaticComplexity	suppressed where query=//METHOD_DEF[./SLIST/LITERAL_RETURN/EXPR/LITERAL_SWITCH/SWITCH_RULE and count(./SLIST/*[not(self::RCURLY)]) = 1]	a construct whose measured value doesn't reflect the logic that the cap limits
 checkstyle	MethodLength	max=50	|Callable length |50 lines
-checkstyle	RecordComponentNumber	max=7	The components of a record are capped at 7
+checkstyle	RecordComponentNumber	max=7	a construct whose measured value doesn't reflect the logic that the cap limits
 checkstyle	ParameterNumber	max=4	|Parameters per callable |4
-checkstyle	ParameterNumber	ignoreOverriddenMethods=true	The parameter cap doesn't bind on a xref:#callable[callable] that overrides another
+checkstyle	ParameterNumber	ignoreOverriddenMethods=true	such as a xref:#callable[callable] that overrides another
 pmd	CyclomaticComplexity	classReportLevel=80	may set caps stricter than the table
 pmd	CyclomaticComplexity	methodReportLevel=8	|Cyclomatic complexity per callable |8
-pmd	CyclomaticComplexity	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[Block[count(*) = 1]/ReturnStatement/SwitchExpression[not(SwitchFallthroughBranch)]]	whose whole body is one `switch` expression with one arrow per case
+pmd	CyclomaticComplexity	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[Block[count(*) = 1]/ReturnStatement/SwitchExpression[not(SwitchFallthroughBranch)]]	a construct whose measured value doesn't reflect the logic that the cap limits
 pmd	ExcessiveParameterList	minimum=5	|Parameters per callable |4
-pmd	ExcessiveParameterList	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[ModifierList/Annotation[@SimpleName='Override']]	The parameter cap doesn't bind on a xref:#callable[callable] that overrides another
-pmd	AvoidLiteralsInIfCondition	ignoreMagicNumbers=-0,-1,-2,-3,-4,-5,-6,-7,-8,-9,-10,0,1,2,3,4,5,6,7,8,9,10	a short structural-value allowlist, such as 0 and 1, that the xref:#governed-repository[governed repository] declares
-pmd	AvoidLiteralsInIfCondition	ignoreExpressions=false	a number appears only in the declaration of a named constant
+pmd	ExcessiveParameterList	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[ModifierList/Annotation[@SimpleName='Override']]	such as a xref:#callable[callable] that overrides another
+pmd	AvoidLiteralsInIfCondition	ignoreMagicNumbers=-0,-1,-2,-3,-4,-5,-6,-7,-8,-9,-10,0,1,2,3,4,5,6,7,8,9,10	the structural values, such as 0 and 1, that the xref:#governed-repository[governed repository] declares in a short allowlist
+pmd	AvoidLiteralsInIfCondition	ignoreExpressions=false	a number appears only where a declaration names it
