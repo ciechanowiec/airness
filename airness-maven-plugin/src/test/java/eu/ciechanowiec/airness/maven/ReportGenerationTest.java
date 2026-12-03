@@ -229,8 +229,8 @@ class ReportGenerationTest {
     @SneakyThrows
     private static void git(Path root, List<String> arguments) {
         List<String> command = Stream.concat(Stream.of("git", "-C", root.toString()), arguments.stream()).toList();
-        Process process = new ProcessBuilder(command).redirectErrorStream(true)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        Process process = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         if (!process.waitFor(Duration.ofSeconds(GIT_TIMEOUT)) || process.exitValue() != 0) {
             process.destroyForcibly();
             throw new IllegalStateException("Fixture Git command failed: " + arguments);

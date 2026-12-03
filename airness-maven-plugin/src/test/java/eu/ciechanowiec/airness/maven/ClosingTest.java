@@ -139,8 +139,8 @@ class ClosingTest {
     @SneakyThrows
     private static void initializeGit(Path root) {
         List<String> command = List.of("git", "-C", root.toString(), "init", "--quiet");
-        Process process = new ProcessBuilder(command).redirectErrorStream(true)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        Process process = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         if (!process.waitFor(GIT_TIMEOUT) || process.exitValue() != 0) {
             process.destroyForcibly();
             throw new IllegalStateException("Fixture Git command failed: " + command);

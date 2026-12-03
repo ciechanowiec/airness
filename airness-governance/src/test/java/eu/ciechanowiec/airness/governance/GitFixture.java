@@ -129,13 +129,13 @@ record GitFixture(Path root) {
     }
 
     private static void run(List<String> command) {
-        ProcessBuilder builder = new ProcessBuilder(command)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD);
-        try {
+        ProcessBuilder builder = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        try (ProcessErrorTail error = ProcessErrorTail.of(builder)) {
             int code = builder.start().waitFor();
             if (code != 0) {
-                throw new IllegalStateException("Fixture git command exited with code " + code);
+                throw new IllegalStateException(
+                    "Fixture git command " + command + " exited with code " + code + ": " + error.text()
+                );
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();

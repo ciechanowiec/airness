@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -31,7 +30,6 @@ class ModuleImagesTest {
     private static final String BROKEN = "broken.Dockerfile";
     private static final String FROM = "FROM eclipse-temurin:25-jre-alpine\n";
     private static final String RESULTS = "target/" + ImageSource.MODULE_RESULTS;
-    private static final Duration GIT_TIMEOUT = Duration.ofSeconds(30);
 
     @TempDir
     private Path directory;
@@ -158,18 +156,8 @@ class ModuleImagesTest {
     }
 
     private MavenProject module() {
-        git(this.directory);
+        FixtureGit.run(this.directory, "init", "--quiet");
         return NpmFixture.module(this.directory, false);
-    }
-
-    @SneakyThrows
-    private static void git(Path root) {
-        Process process = new ProcessBuilder("git", "-C", root.toString(), "init", "--quiet").redirectErrorStream(true)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-        if (!process.waitFor(GIT_TIMEOUT) || process.exitValue() != 0) {
-            process.destroyForcibly();
-            throw new IllegalStateException("The fixture repository could not be made at " + root);
-        }
     }
 
     /**

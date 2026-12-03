@@ -1,8 +1,10 @@
 package eu.ciechanowiec.airness.maven;
 
+import eu.ciechanowiec.airness.governance.ProcessErrorTail;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -23,18 +25,37 @@ final class HostRoots {
      * Writes the host's trusted roots as PEM, or an empty file where the host has no keychain to read.
      *
      * @param destination the file to write
-     * @throws IOException when the file cannot be written or the export cannot start
+     * @throws IOException when the file cannot be written, or the export cannot start or fails, with the reason
+     *                     the export gave
      */
     static void write(Path destination) throws IOException {
-        Files.writeString(destination, "");
-        ProcessBuilder export = new ProcessBuilder(
-            "sh", "-c", EXPORT, "sh", "/System/Library/Keychains/SystemRootCertificates.keychain",
-            "/Library/Keychains/System.keychain"
+        export(
+            destination, List.of(
+                "sh", "-c", EXPORT, "sh", "/System/Library/Keychains/SystemRootCertificates.keychain",
+                "/Library/Keychains/System.keychain"
+            )
         );
-        export.redirectOutput(ProcessBuilder.Redirect.appendTo(destination.toFile()))
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
-            .start()
-            .onExit()
-            .join();
+    }
+
+    /**
+     * Writes what the given export command prints, and fails with the reason it gave when it fails.
+     *
+     * @param destination the file to write
+     * @param command     the command that prints the roots
+     * @throws IOException when the file cannot be written, or the command cannot start or fails
+     */
+    static void export(Path destination, List<String> command) throws IOException {
+        Files.writeString(destination, "");
+        ProcessBuilder export = new ProcessBuilder(command)
+            .redirectOutput(ProcessBuilder.Redirect.appendTo(destination.toFile()));
+        try (ProcessErrorTail error = ProcessErrorTail.of(export)) {
+            int exit = export.start().onExit().join().exitValue();
+            if (exit != 0) {
+                throw new IOException(
+                    "Could not read the host's trusted certificate authorities (exit code " + exit + "): "
+                        + error.text()
+                );
+            }
+        }
     }
 }

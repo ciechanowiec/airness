@@ -2266,4 +2266,48 @@ import org.jboss.logging.Logger; class C { void m(Logger l, Object a, Object b) 
 ]]></source>
         </case>
     </rule>
+    <rule tool="ErrorProne" id="AirnessProcessErrorIsKept" kind="new">
+        <case name="pek1" flagged="true" scope="main">
+            <source><![CDATA[package example.pek1;
+
+class C { void m() throws Exception { new ProcessBuilder("git").redirectError(ProcessBuilder.Redirect.DISCARD).start(); } }
+]]></source>
+        </case>
+        <case name="pek2" flagged="true" scope="main">
+            <source><![CDATA[package example.pek2;
+
+class C { void m() throws Exception { new ProcessBuilder("git").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); } }
+]]></source>
+        </case>
+        <case name="pek3" flagged="true" scope="main">
+            <source><![CDATA[package example.pek3;
+
+import static java.lang.ProcessBuilder.Redirect.DISCARD; class C { void m() throws Exception { new ProcessBuilder("git").redirectOutput(DISCARD).redirectErrorStream(true).start(); } }
+]]></source>
+        </case>
+        <case name="pek4" flagged="true" scope="main">
+            <source><![CDATA[package example.pek4;
+
+import java.lang.ProcessBuilder.Redirect; class C { void m(ProcessBuilder b) { b.redirectError((Redirect.DISCARD)); } }
+]]></source>
+        </case>
+        <case name="pek5" flagged="false" scope="main">
+            <source><![CDATA[package example.pek5;
+
+class C { void m() throws Exception { new ProcessBuilder("git").redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.INHERIT).start(); } }
+]]></source>
+        </case>
+        <case name="pek6" flagged="false" scope="main">
+            <source><![CDATA[package example.pek6;
+
+import java.io.File; class C { void m(File log) throws Exception { new ProcessBuilder("git").redirectErrorStream(true).redirectOutput(log).start(); } }
+]]></source>
+        </case>
+        <case name="pek7" flagged="false" scope="main">
+            <source><![CDATA[package example.pek7;
+
+class C { void m() throws Exception { new ProcessBuilder("git").redirectErrorStream(false).redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); } }
+]]></source>
+        </case>
+    </rule>
 </modernization>

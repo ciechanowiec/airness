@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
+import eu.ciechanowiec.airness.governance.ProcessErrorTail;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -68,24 +69,32 @@ final class ScannerCommand {
     }
 
     /**
-     * Runs a host command whose output nobody reads, and gives up on it after the given limit.
+     * Runs a host command whose standard output nobody reads, and gives up on it after the given limit.
      *
      * <p>A Docker daemon can accept the client's connection and never answer, as a Docker Desktop or Colima
      * virtual machine does while it is stuck starting. Without a limit such a command would hold the build
-     * until the CI job's own limit ended it with no cause named.
+     * until the CI job's own limit ended it with no cause named. The command's error output is kept, because
+     * when it fails that output says why.
      *
-     * @param command the command, whose standard output and error are discarded
+     * @param command the command, whose standard output is discarded
      * @param limit   how long the command may run
-     * @return the exit code
+     * @return how the command ended
      * @throws IOException      when the command cannot start or is interrupted
      * @throws TimeoutException when the command did not finish within the limit, after it was stopped
      */
-    static int quiet(List<String> command, Duration limit) throws IOException, TimeoutException {
-        Process process = new ProcessBuilder(command)
+    static Ended quiet(List<String> command, Duration limit) throws IOException, TimeoutException {
+        ProcessBuilder builder = new ProcessBuilder(command)
             .redirectInput(ProcessBuilder.Redirect.INHERIT)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
-            .start();
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        try (ProcessErrorTail error = ProcessErrorTail.of(builder)) {
+            Process process = builder.start();
+            return new Ended(awaitQuiet(process, command, limit), error);
+        }
+    }
+
+    private static int awaitQuiet(
+        Process process, List<String> command, Duration limit
+    ) throws IOException, TimeoutException {
         try {
             if (!process.waitFor(limit)) {
                 process.destroyForcibly();
@@ -112,6 +121,29 @@ final class ScannerCommand {
             process.destroyForcibly();
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted Docker operation; see " + output, exception);
+        }
+    }
+
+    /**
+     * How a quiet command ended.
+     *
+     * @param exit  the exit code
+     * @param error the end of the command's error output after a non-zero exit, otherwise empty
+     */
+    record Ended(int exit, String error) {
+
+        private Ended(int exit, ProcessErrorTail error) {
+            this(exit, exit == 0 ? "" : error.text());
+        }
+
+        /**
+         * A failure message followed by what the command reported, when it reported anything.
+         *
+         * @param message the failure as the build describes it
+         * @return the message, and on a line of its own the command's error output
+         */
+        String explained(String message) {
+            return this.error.isEmpty() ? message : message + System.lineSeparator() + "It reported: " + this.error;
         }
     }
 }

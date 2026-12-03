@@ -296,8 +296,10 @@ class ImageReportInputsTest {
 
     @SneakyThrows
     private static void git(Path root) {
-        Process process = new ProcessBuilder("git", "-C", root.toString(), "init", "--quiet").redirectErrorStream(true)
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        Process process = new ProcessBuilder("git", "-C", root.toString(), "init", "--quiet").redirectOutput(
+            ProcessBuilder.Redirect.DISCARD
+        )
+            .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         if (!process.waitFor(GIT_TIMEOUT) || process.exitValue() != 0) {
             process.destroyForcibly();
             throw new IllegalStateException("The fixture repository could not be made at " + root);

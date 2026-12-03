@@ -129,7 +129,7 @@ class MountProbeTest {
     @SneakyThrows
     void acceptsAnUnbornHeadAndRejectsAHistoryThatShouldBeThere(@TempDir Path directory) {
         Path root = Files.createDirectory(directory.resolve("unborn"));
-        git(root, "init", "--quiet");
+        FixtureGit.run(root, "init", "--quiet");
 
         assertEquals(0, historyExit(root, "unborn"), "no commit yet is nothing to scan, not a failure");
         assertNotEquals(0, historyExit(root, "commits"), "a HEAD the host saw a commit behind must resolve");
@@ -140,7 +140,7 @@ class MountProbeTest {
     void rejectsAWorktreeWhoseCloneCannotBeReached(@TempDir Path directory) {
         Path clone = committed(directory.resolve("clone"));
         Path worktree = directory.resolve("worktree");
-        git(clone, "worktree", "add", "--quiet", "--detach", worktree.toString());
+        FixtureGit.run(clone, "worktree", "add", "--quiet", "--detach", worktree.toString());
         Files.move(clone, directory.resolve("unmounted"));
 
         assertNotEquals(0, historyExit(worktree, "commits"), "a pointer to nowhere is no history");
@@ -166,7 +166,7 @@ class MountProbeTest {
         local.addAll(List.of(workingTree.toString(), head));
         return new ProcessBuilder(local)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
             .start()
             .waitFor();
     }
@@ -174,25 +174,14 @@ class MountProbeTest {
     @SneakyThrows
     private static Path committed(Path root) {
         Files.createDirectories(root);
-        git(root, "init", "--quiet");
+        FixtureGit.run(root, "init", "--quiet");
         Files.writeString(root.resolve("file.txt"), "content\n");
-        git(root, "add", ".");
-        git(
+        FixtureGit.run(root, "add", ".");
+        FixtureGit.run(
             root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
             "commit", "--quiet", "--no-verify", "--message", "test: record a fixture"
         );
         return root;
-    }
-
-    @SneakyThrows
-    private static void git(Path root, String... arguments) {
-        List<String> command = new ArrayList<>(List.of("git", "-C", root.toString()));
-        command.addAll(List.of(arguments));
-        assertEquals(
-            0, new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start().waitFor(),
-            () -> String.join(" ", command)
-        );
     }
 
     /**
@@ -206,7 +195,7 @@ class MountProbeTest {
         local.add(mount.toString());
         return new ProcessBuilder(local)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.INHERIT)
             .start()
             .waitFor();
     }

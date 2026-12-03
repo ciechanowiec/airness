@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -84,15 +83,15 @@ class ScanSecretsMojoTest {
     @SneakyThrows
     void scansALinkedWorktreeWhereItsPointersLeadAndReadsOnlyIt(@TempDir Path directory) {
         Path clone = Files.createDirectories(directory.resolve("clone")).toRealPath();
-        git(clone, "init", "--quiet");
+        FixtureGit.run(clone, "init", "--quiet");
         Files.writeString(clone.resolve("file.txt"), "content\n");
-        git(clone, "add", ".");
-        git(
+        FixtureGit.run(clone, "add", ".");
+        FixtureGit.run(
             clone, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
             "commit", "--quiet", "--no-verify", "--message", "test: record a fixture"
         );
         Path worktree = clone.resolveSibling("second");
-        git(clone, "worktree", "add", "--quiet", "--detach", worktree.toString());
+        FixtureGit.run(clone, "worktree", "add", "--quiet", "--detach", worktree.toString());
 
         List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(worktree), IMAGE);
 
@@ -120,17 +119,6 @@ class ScanSecretsMojoTest {
             "Remove " + directory.resolve(".gitleaksignore") + "; gitleaks drops every finding it lists, so an "
                 + "exception belongs in .gitleaks.toml instead",
             refusal.getMessage()
-        );
-    }
-
-    @SneakyThrows
-    private static void git(Path root, String... arguments) {
-        List<String> command = new ArrayList<>(List.of("git", "-C", root.toString()));
-        command.addAll(List.of(arguments));
-        assertEquals(
-            0, new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start().waitFor(),
-            () -> String.join(" ", command)
         );
     }
 }

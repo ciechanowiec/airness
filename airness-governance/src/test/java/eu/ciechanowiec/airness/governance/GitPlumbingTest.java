@@ -28,7 +28,9 @@ class GitPlumbingTest {
     void carriesGitsOwnReasonForAFailure() {
         Path root = new GitFixture("git-plumbing-reason").root();
         List<String> arguments = List.of("cat-file", "-p", "missing-ref");
-        IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> GitPlumbing.run(root, arguments));
+        IllegalStateException thrown = assertThrows(
+            IllegalStateException.class, () -> GitPlumbing.run(root, arguments)
+        );
         assertTrue(
             thrown.toString().endsWith(": " + GitErrors.of(root, arguments)),
             "the reason git gave is what the reader can act on"
@@ -37,7 +39,9 @@ class GitPlumbingTest {
 
     @Test
     void addsNothingWhenGitGaveNoReason() {
-        assertEquals("", new GitPlumbing.Outcome(1, "", "").explanation(), "a failure without a reason ends where it is");
+        assertEquals(
+            "", new GitPlumbing.Outcome(1, "", "").explanation(), "a failure without a reason ends where it is"
+        );
         assertEquals(": refused", new GitPlumbing.Outcome(1, "", "refused").explanation());
     }
 

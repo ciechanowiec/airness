@@ -25,6 +25,7 @@ eu.ciechanowiec.airness.errorprone.AirnessMapContainsKey
 eu.ciechanowiec.airness.errorprone.AirnessMapIteratesEntries
 eu.ciechanowiec.airness.errorprone.AirnessMethodNameIsCamelCase
 eu.ciechanowiec.airness.errorprone.AirnessPrimitiveIsNeverNull
+eu.ciechanowiec.airness.errorprone.AirnessProcessErrorIsKept
 eu.ciechanowiec.airness.errorprone.AirnessPropertyOverEnvironment
 eu.ciechanowiec.airness.errorprone.AirnessResultIsNotAsync
 eu.ciechanowiec.airness.errorprone.AirnessSequencedAccess

@@ -1,10 +1,13 @@
 package eu.ciechanowiec.airness.maven;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,5 +31,18 @@ class HostRootsTest {
         boolean empty = written.isEmpty();
         boolean pem = written.startsWith(BEGIN) && written.endsWith(END);
         assertTrue(empty || pem, "nothing but PEM roots");
+    }
+
+    @Test
+    void namesTheReasonAFailedExportGave(@TempDir Path directory) {
+        Path roots = directory.resolve("host.pem");
+
+        IOException failure = assertThrows(
+            IOException.class, () -> HostRoots.export(roots, List.of("sh", "-c", "echo locked >&2; exit 2"))
+        );
+
+        assertEquals(
+            "Could not read the host's trusted certificate authorities (exit code 2): locked", failure.getMessage()
+        );
     }
 }

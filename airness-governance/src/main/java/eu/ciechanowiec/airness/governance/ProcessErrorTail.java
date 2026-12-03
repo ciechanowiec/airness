@@ -49,7 +49,7 @@ public final class ProcessErrorTail implements AutoCloseable {
      * sequence that is not UTF-8 is replaced rather than refused, since the text only explains a failure.
      *
      * @return the last two kibibytes of the error output as text, led by {@code ...} when earlier output
-     *     was cut, or an empty string when the program wrote none
+     *         was cut, or an empty string when the program wrote none
      * @throws UncheckedIOException when the file cannot be read
      */
     public String text() {

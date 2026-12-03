@@ -128,4 +128,8 @@
     <edge check="AirnessValueOfStringIsTheString" findings="1"><![CDATA[class C { String m(String a) { return String.valueOf("x" + a); } }]]></edge>
     <edge check="AirnessValueOfStringIsTheString" findings="1"><![CDATA[class C { String m() { return String.valueOf("x"); } }]]></edge>
     <edge check="AirnessValueOfStringIsTheString" findings="0"><![CDATA[class C { String m(Object a) { return String.valueOf(a.toString()).strip(); } }]]></edge>
+    <edge check="AirnessProcessErrorIsKept" findings="0"><![CDATA[class C { void m(ProcessBuilder b) { b.redirectOutput(ProcessBuilder.Redirect.DISCARD); b.redirectError(ProcessBuilder.Redirect.PIPE); } }]]></edge>
+    <edge check="AirnessProcessErrorIsKept" findings="0"><![CDATA[class C { void m(ProcessBuilder b, boolean merge) { b.redirectErrorStream(merge).redirectOutput(ProcessBuilder.Redirect.DISCARD); } }]]></edge>
+    <edge check="AirnessProcessErrorIsKept" findings="1"><![CDATA[class C { void m(ProcessBuilder b) { b.redirectErrorStream(true).directory(null).redirectOutput(ProcessBuilder.Redirect.DISCARD); } }]]></edge>
+    <edge check="AirnessProcessErrorIsKept" findings="1"><![CDATA[class C { static final ProcessBuilder.Redirect NOWHERE = ProcessBuilder.Redirect.DISCARD; void m(ProcessBuilder b) { b.redirectError(ProcessBuilder.Redirect.DISCARD).redirectErrorStream(true); } }]]></edge>
 </edges>

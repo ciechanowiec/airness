@@ -27,7 +27,9 @@ class ProcessErrorTailTest {
     @Test
     @SneakyThrows
     void keepsOnlyTheEndOfALongErrorOutput() {
-        ProcessBuilder builder = new ProcessBuilder("sh", "-c", "head -c 5000 /dev/zero | tr '\\0' a >&2; printf b >&2");
+        ProcessBuilder builder = new ProcessBuilder(
+            "sh", "-c", "head -c 5000 /dev/zero | tr '\\0' a >&2; printf b >&2"
+        );
         try (ProcessErrorTail error = ProcessErrorTail.of(builder)) {
             builder.start().waitFor();
             String text = error.text();
