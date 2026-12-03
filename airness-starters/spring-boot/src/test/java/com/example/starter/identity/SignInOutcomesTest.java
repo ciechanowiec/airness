@@ -17,6 +17,8 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 
 // What follows a sign-out and a refusal at a provider unlike the suite's own: one whose configuration names no
@@ -87,6 +89,39 @@ class SignInOutcomesTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         this.outcomes(LOGOUT).onLogoutSuccess(new MockHttpServletRequest("POST", "/logout"), response, null);
         assertEquals("/", response.getRedirectedUrl());
+    }
+
+    private long recorded(String target) {
+        return Objects.requireNonNull(
+            this.database.queryForObject("SELECT COUNT(*) FROM audit_event WHERE target = ?", Long.class, target)
+        );
+    }
+
+    @SneakyThrows
+    private void refuse(String code) {
+        this.outcomes("").onAuthenticationFailure(
+            new MockHttpServletRequest("GET", "/login/oauth2/code/app"), new MockHttpServletResponse(),
+            new OAuth2AuthenticationException(new OAuth2Error(code))
+        );
+    }
+
+    @Test
+    void recordsTheErrorCodeOfARefusal() {
+        long before = this.recorded("temporarily_unavailable");
+        this.refuse("temporarily_unavailable");
+        assertEquals(before + 1, this.recorded("temporarily_unavailable"));
+    }
+
+    @Test
+    void recordsAnErrorCodeOfACallersChoosingAsUnrecognized() {
+        String written = "access_denied <script>\nforged entry";
+        long before = this.recorded("unrecognized_error");
+        this.refuse(written);
+        this.refuse("x".repeat(65));
+        assertAll(
+            () -> assertEquals(before + 2, this.recorded("unrecognized_error")),
+            () -> assertEquals(0L, this.recorded(written))
+        );
     }
 
     @Test

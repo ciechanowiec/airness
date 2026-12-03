@@ -15,11 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
  * holds a role, so it guards nothing: what it writes is decided by what the provider answered, never by a
  * caller.
  *
- * <p>An account is found by the subject the provider names the person with. An account no sign-in has bound
- * yet, such as one the demonstration wrote, is bound by its address, and only where the provider verified
- * that the address belongs to the person signing in, because an unverified address is one anybody may type
- * into a provider that lets people register. Every sign-in brings the name, the address and the role up to
- * what the provider says, and the audit trail records what changed.
+ * <p>A reader is known in the application by their address, so a sign-in is let in only where the provider
+ * verified that the address belongs to the person signing in: an unverified address is one anybody may type
+ * into a provider that lets people register. An account is found by the subject the provider names the
+ * person with. An account no sign-in has bound yet, such as one the demonstration wrote, is bound by its
+ * address. Every sign-in brings the name, the address and the role up to what the provider says, and the
+ * audit trail records what changed.
  *
  * <p>The class is not final because the container wraps it in a proxy, which is a subclass, and the
  * transaction is applied by that proxy.
@@ -55,11 +56,16 @@ public class SignIns {
      *
      * @param claimed what the provider said about the person it signed in
      * @return the account, as it now stands
-     * @throws IllegalStateException when another account already has the address the provider gives, which
-     *                               a sign-in may not take over
+     * @throws IllegalStateException when the provider did not verify the address it gives, or another account
+     *                               already has it, which a sign-in may not take over
      */
     @Transactional(readOnly = false, timeout = TransactionTimeout.SECONDS)
     public User admitted(Claimed claimed) {
+        if (!claimed.verified()) {
+            throw new IllegalStateException(
+                "The provider did not verify the address %s".formatted(claimed.profile().email())
+            );
+        }
         return this.repository.findBySubject(claimed.subject())
             .or(() -> this.unbound(claimed))
             .map(account -> this.restated(account, claimed))
@@ -144,7 +150,7 @@ public class SignIns {
     // An account no sign-in has bound, at the address the provider verified.
     private Optional<User> unbound(Claimed claimed) {
         return this.repository.findByProfileEmail(claimed.profile().email())
-            .filter(account -> claimed.verified() && User.UNBOUND.equals(account.getSubject()));
+            .filter(account -> User.UNBOUND.equals(account.getSubject()));
     }
 
     private User restated(User account, Claimed claimed) {

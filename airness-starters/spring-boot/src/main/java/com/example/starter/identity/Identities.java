@@ -53,7 +53,8 @@ public final class Identities implements OAuth2UserService<OidcUserRequest, Oidc
      * @param request the tokens the provider issued, with this application's client
      * @return the reader, named by their address
      * @throws OAuth2AuthenticationException when the provider grants no role of this application, names
-     *                                       no address, or gives an address another account has
+     *                                       no address, or gives an address it did not verify or another
+     *                                       account has
      */
     @Override
     public OidcUser loadUser(OidcUserRequest request) {

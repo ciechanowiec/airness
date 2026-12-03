@@ -78,6 +78,30 @@ class SignInsTest {
     }
 
     @Test
+    void writesNoAccountAtAnAddressTheProviderDidNotVerify() {
+        String email = Accounts.fresh("unconfirmed");
+        assertAll(
+            () -> assertThrows(
+                IllegalStateException.class, () -> this.signIns.admitted(claimed(subject(), email, false))
+            ),
+            () -> assertFalse(this.signIns.known(email))
+        );
+    }
+
+    @Test
+    void movesNoAccountToAnAddressTheProviderDidNotVerify() {
+        String subject = subject();
+        this.signIns.admitted(claimed(subject, Accounts.fresh("settled"), true));
+        String moved = Accounts.fresh("unconfirmed-move");
+        assertAll(
+            () -> assertThrows(
+                IllegalStateException.class, () -> this.signIns.admitted(claimed(subject, moved, false))
+            ),
+            () -> assertFalse(this.signIns.known(moved))
+        );
+    }
+
+    @Test
     void movesNoAccountToAnAddressAnotherAccountHas() {
         String subject = subject();
         String taken = Accounts.fresh("taken");

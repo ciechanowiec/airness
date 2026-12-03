@@ -89,7 +89,11 @@ class IdentitiesTest {
     void namesTheAccountByTheGivenAndFamilyNamesWhereTheProviderSendsNoFullName() {
         String email = Accounts.fresh("parts");
         this.users.loadUser(
-            request(Map.of("email", email, ROLES, USER, "given_name", "Ada", "family_name", "Byron"))
+            request(
+                Map.of(
+                    "email", email, "email_verified", true, ROLES, USER, "given_name", "Ada", "family_name", "Byron"
+                )
+            )
         );
         assertEquals("Ada Byron", this.repository.findByProfileEmail(email).orElseThrow().getProfile().fullName());
     }
@@ -97,14 +101,18 @@ class IdentitiesTest {
     @Test
     void leavesOutANamePartTheProviderSendsBlank() {
         String email = Accounts.fresh("blank");
-        this.users.loadUser(request(Map.of("email", email, ROLES, USER, "given_name", "Ada", "family_name", " ")));
+        this.users.loadUser(
+            request(
+                Map.of("email", email, "email_verified", true, ROLES, USER, "given_name", "Ada", "family_name", " ")
+            )
+        );
         assertEquals("Ada", this.repository.findByProfileEmail(email).orElseThrow().getProfile().fullName());
     }
 
     @Test
     void namesTheAccountByItsAddressWhereTheProviderSendsNoName() {
         String email = Accounts.fresh("nameless");
-        this.users.loadUser(request(Map.of("email", email, ROLES, USER)));
+        this.users.loadUser(request(Map.of("email", email, "email_verified", true, ROLES, USER)));
         assertEquals(email, this.repository.findByProfileEmail(email).orElseThrow().getProfile().fullName());
     }
 

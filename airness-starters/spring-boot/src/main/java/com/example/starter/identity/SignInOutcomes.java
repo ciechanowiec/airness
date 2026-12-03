@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -44,6 +45,13 @@ public final class SignInOutcomes
                                   LogoutSuccessHandler {
 
     private static final String END_SESSION = "end_session_endpoint";
+
+    // The shape of an error code of OAuth 2.0 and OpenID Connect. The code of a refusal may come from the
+    // query of the answer, which whoever started the sign-in wrote, so any other value is recorded as one
+    // that was not recognized, and the trail never holds text of a caller's choosing.
+    private static final Pattern ERROR_CODE = Pattern.compile("[a-z_]{1,64}");
+
+    private static final String UNRECOGNIZED = "unrecognized_error";
 
     private final SignIns signIns;
 
@@ -113,7 +121,9 @@ public final class SignInOutcomes
         HttpServletRequest request, HttpServletResponse response, AuthenticationException exception
     ) throws IOException, ServletException {
         String reason = exception instanceof OAuth2AuthenticationException refused
-            ? refused.getError().getErrorCode()
+            ? Optional.of(refused.getError().getErrorCode())
+                .filter(code -> ERROR_CODE.matcher(code).matches())
+                .orElse(UNRECOGNIZED)
             : exception.getClass().getSimpleName();
         this.signIns.refused(reason);
         this.back.onAuthenticationFailure(request, response, exception);
