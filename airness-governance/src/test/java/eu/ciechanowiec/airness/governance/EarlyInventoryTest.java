@@ -22,7 +22,8 @@ class EarlyInventoryTest {
     private static final String INVENTORY = "airness-governance/src/test/resources/analysis-coverage.tsv";
     private static final String PMD_RULES
         = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/pmd.xml";
-    private static final String PROFILE = "airness-assets/src/main/resources/qodana/profile.xml";
+    private static final String PROFILE
+        = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/qodana-profile.xml";
     private static final String CHECKSTYLE
         = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/checkstyle.xml";
 

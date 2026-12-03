@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 @Mojo(name = "qodana", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class QodanaMojo extends AbstractDockerCheckMojo {
 
-    private static final String PROFILE = "qodana/profile.xml";
+    private static final String PROFILE = "eu/ciechanowiec/airness/static_code_analysis/qodana-profile.xml";
     private static final String OUTPUT = "target/qodana";
     private static final String REPORT = "qodana.sarif.json";
     private static final int FINDINGS = 255;
@@ -166,7 +166,9 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
 
     private static InputStream profile() throws IOException {
         return Optional.ofNullable(QodanaMojo.class.getClassLoader().getResourceAsStream(PROFILE))
-            .orElseThrow(() -> new IOException("Qodana profile is missing from Airness assets: " + PROFILE));
+            .orElseThrow(
+                () -> new IOException("Qodana profile is missing from the Airness analyzer configuration: " + PROFILE)
+            );
     }
 
     @Override
