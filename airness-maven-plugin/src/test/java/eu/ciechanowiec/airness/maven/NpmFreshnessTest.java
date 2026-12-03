@@ -167,6 +167,7 @@ class NpmFreshnessTest {
         assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://u:p/a@ss@npm corp/#t=1"));
         assertEquals("npm corp/\"", NpmRegistries.withoutCredentials("\"u:p/a@npm corp/\""), "no scheme, quoted");
         assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://npm corp/"));
+        assertEquals("y", NpmRegistries.withoutCredentials("u:p@h://x@y"), "no user information passes for a scheme");
         assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://u:p?a#ss@npm corp/?t=1"));
         NpmRegistries malformed = new NpmRegistries(
             Map.of("registry", "https://npm corp/"), HttpClient.newHttpClient()

@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -66,7 +67,8 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
     private static final int UNAUTHORIZED = 401;
     private static final int FORBIDDEN = 403;
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String SCHEME_END = "://";
+    // A scheme as RFC 3986 spells one, which holds no user information, so it is the one part before it kept.
+    private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*://");
     // Redirects are followed by fetch itself, never by the client: Java's client sends every header it was given
     // to wherever a redirect points, so a registry, or anyone who can make it redirect, would receive the token
     // on another host.
@@ -249,18 +251,17 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
 
     /**
      * An address that is no URL, as a message may print it. Its user information may hold any character, a slash, a
-     * question mark or a hash included, so everything up to its last at sign goes first, after the scheme where
-     * there is one, and then its query and fragment, which may carry a token.
+     * question mark or a hash included, so everything up to its last at sign goes first, after a well-formed scheme
+     * where the address opens with one, and then its query and fragment, which may carry a token.
      *
      * @param address the address
      * @return what is left
      */
     static String withoutCredentials(String address) {
+        String scheme = SCHEME.matcher(address).results().map(MatchResult::group).findFirst().orElse("");
         int at = address.lastIndexOf('@');
-        int scheme = address.indexOf(SCHEME_END);
-        String host = at < 0 ? address : address.substring(at + 1);
-        String kept = scheme >= 0 && scheme < at ? address.substring(0, scheme + SCHEME_END.length()) + host : host;
-        return kept.replaceFirst("[?#].*$", "");
+        String rest = at < 0 ? address.substring(scheme.length()) : address.substring(at + 1);
+        return (scheme + rest).replaceFirst("[?#].*$", "");
     }
 
     private static boolean covers(String scope, String host, List<String> segments) {
