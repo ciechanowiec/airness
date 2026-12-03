@@ -46,7 +46,7 @@ record DockerReference(
      */
     Optional<String> host() {
         return Optional.of(this.name.substring(0, Math.max(0, this.name.indexOf('/'))))
-            .filter(DockerReference::hosted)
+            .filter(ImageReference::isHost)
             .filter(host -> Stream.of(DOCKER, REGISTRY).noneMatch(alias -> alias.equals(host + '/')));
     }
 
@@ -66,11 +66,7 @@ record DockerReference(
             .orElse("");
         String path = name.substring(prefix.length());
         int slash = path.indexOf('/');
-        boolean hosted = prefix.isEmpty() && slash > 0 && hosted(path.substring(0, slash));
+        boolean hosted = prefix.isEmpty() && slash > 0 && ImageReference.isHost(path.substring(0, slash));
         return hosted ? path.substring(slash + 1) : path;
-    }
-
-    private static boolean hosted(String segment) {
-        return segment.contains(".") || segment.contains(":") || "localhost".equals(segment);
     }
 }

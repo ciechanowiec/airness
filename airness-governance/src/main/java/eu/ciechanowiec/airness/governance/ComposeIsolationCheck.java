@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Function;
@@ -74,20 +71,14 @@ public final class ComposeIsolationCheck {
     }
 
     private List<String> offences(Function<CharSequence, List<Located<String>>> rule) {
-        return this.files.stream()
-            .flatMap(file -> offences(this.root.relativize(file).toString(), rule.apply(read(file))).stream())
-            .toList();
+        return this.files.stream().flatMap(file -> this.offences(file, rule).stream()).toList();
+    }
+
+    private List<String> offences(Path file, Function<CharSequence, List<Located<String>>> rule) {
+        return offences(this.root.relativize(file).toString(), rule.apply(Repository.read(file)));
     }
 
     private static List<String> offences(String name, List<Located<String>> located) {
         return located.stream().map(offence -> name + ":" + offence.line() + ": " + offence.value()).toList();
-    }
-
-    private static String read(Path file) {
-        try {
-            return Files.readString(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
-        }
     }
 }

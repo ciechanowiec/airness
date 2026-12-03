@@ -85,7 +85,13 @@ record ImageReference(String raw, String repository, Optional<String> tag, Optio
         return withoutOfficialNamespace(lowered);
     }
 
-    private static boolean isHost(String segment) {
+    /**
+     * Whether the first segment of a repository names a registry host rather than a namespace.
+     *
+     * @param segment the repository up to its first slash
+     * @return whether the segment holds a dot or a port, or is {@code localhost}
+     */
+    static boolean isHost(String segment) {
         return segment.contains(DOT) || segment.contains(PORT) || LOCAL_HOST.equals(segment);
     }
 

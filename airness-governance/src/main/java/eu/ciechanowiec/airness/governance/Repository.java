@@ -24,6 +24,10 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public final class Repository {
 
+    private static final List<String> COMMITTABLE = List.of(
+        "ls-files", "-z", "--cached", "--others", "--exclude-standard"
+    );
+
     /**
      * The working tree root, asked of git rather than assumed from the current directory.
      *
@@ -106,15 +110,17 @@ public final class Repository {
      * @return the committable files present in the working tree
      */
     static List<Path> trackedFiles(Path root) {
-        String listing = GitPlumbing.run(
-            root, List.of("ls-files", "-z", "--cached", "--others", "--exclude-standard")
-        );
-        return Arrays.stream(listing.split("\0", -1))
-            .filter(name -> !name.isEmpty())
-            .map(root::resolve)
-            .filter(Repository::committableEntry)
-            .distinct()
-            .toList();
+        return listed(root).stream().filter(Repository::committableEntry).toList();
+    }
+
+    /**
+     * Every path git lists as committable below a directory, each once, whatever kind of entry it is.
+     *
+     * @param directory the directory to list
+     * @return the listed paths, resolved against the directory
+     */
+    static List<Path> listed(Path directory) {
+        return named(directory, GitPlumbing.run(directory, COMMITTABLE));
     }
 
     /**
@@ -128,20 +134,17 @@ public final class Repository {
      */
     public static Optional<List<Path>> committableFiles(Path directory) {
         try {
-            Optional<String> listing = GitPlumbing.attempt(
-                directory, List.of("ls-files", "-z", "--cached", "--others", "--exclude-standard")
-            );
-            return listing.map(names -> listed(directory, names));
+            return GitPlumbing.attempt(directory, COMMITTABLE)
+                .map(names -> named(directory, names).stream().filter(Repository::committableEntry).toList());
         } catch (UncheckedIOException _) {
             return Optional.empty();
         }
     }
 
-    private static List<Path> listed(Path directory, String names) {
+    private static List<Path> named(Path directory, String names) {
         return Arrays.stream(names.split("\0", -1))
             .filter(name -> !name.isEmpty())
             .map(directory::resolve)
-            .filter(Repository::committableEntry)
             .distinct()
             .toList();
     }
@@ -166,6 +169,24 @@ public final class Repository {
             .flatMap(Repository::readDecodable);
     }
 
+    /**
+     * The text of a file the caller requires, read as UTF-8.
+     *
+     * <p>For a file whose absence or unreadability is itself a failure, unlike {@link #readText}, which
+     * reports an absent file as no text.
+     *
+     * @param file the path to read
+     * @return the file's text
+     * @throws UncheckedIOException when the file cannot be read
+     */
+    static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read " + file, exception);
+        }
+    }
+
     private static boolean committableEntry(Path path) {
         return Files.isSymbolicLink(path)
             || Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
@@ -184,7 +205,14 @@ public final class Repository {
         return isBinary(bytes) ? Optional.empty() : decode(bytes);
     }
 
-    private static byte[] readBytes(Path file) {
+    /**
+     * The bytes of a file the caller requires.
+     *
+     * @param file the path to read
+     * @return the file's bytes
+     * @throws UncheckedIOException when the file cannot be read
+     */
+    static byte[] readBytes(Path file) {
         try {
             return Files.readAllBytes(file);
         } catch (IOException exception) {

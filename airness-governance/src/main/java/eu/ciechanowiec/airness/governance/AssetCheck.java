@@ -1,7 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -211,14 +209,6 @@ public final class AssetCheck {
     private Optional<byte[]> held(String file) {
         return Optional.of(this.path(file))
             .filter(candidate -> Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS))
-            .map(AssetCheck::bytes);
-    }
-
-    private static byte[] bytes(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
-        }
+            .map(Repository::readBytes);
     }
 }

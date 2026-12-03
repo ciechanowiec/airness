@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -102,7 +99,7 @@ public final class BuildPracticesCheck {
      * @return one group of findings per practice
      */
     public List<Findings> findings() {
-        Document document = Xml.parse(read(this.pom));
+        Document document = Xml.parse(Repository.read(this.pom));
         Element project = document.getDocumentElement();
         return List.of(
             new Findings(
@@ -146,7 +143,7 @@ public final class BuildPracticesCheck {
     }
 
     private static Stream<String> oldJavaVersions(Path workflow) {
-        return read(workflow).lines()
+        return Repository.read(workflow).lines()
             .map(JAVA_VERSION::matcher)
             .filter(Matcher::find)
             .filter(version -> Integer.parseInt(version.group(1)) < WORKFLOW_JAVA_FLOOR)
@@ -189,7 +186,7 @@ public final class BuildPracticesCheck {
     }
 
     private List<String> prefixless() {
-        String content = read(this.pom);
+        String content = Repository.read(this.pom);
         return PREFIXLESS.entrySet().stream()
             .filter(expression -> content.contains(expression.getKey()))
             .map(expression -> expression.getKey() + " -> " + expression.getValue())
@@ -235,14 +232,6 @@ public final class BuildPracticesCheck {
             .filter(Element.class::isInstance)
             .map(Element.class::cast)
             .toList();
-    }
-
-    private static String read(Path file) {
-        try {
-            return Files.readString(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
-        }
     }
 
     private record Superseded(String group, String artifact, String successor) {

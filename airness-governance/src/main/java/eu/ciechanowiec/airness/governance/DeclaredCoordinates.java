@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +57,7 @@ public final class DeclaredCoordinates {
     public static List<DeclaredCoordinate> from(
         Path pom, Map<String, String> effectiveProperties
     ) {
-        Element root = Xml.parse(read(pom)).getDocumentElement();
+        Element root = Xml.parse(Repository.read(pom)).getDocumentElement();
         Stream<DeclaredCoordinate> dependencies = Stream.concat(
             dependencies(root), paths(root)
         ).map(node -> coordinate(node, properties(root, node, effectiveProperties), ""))
@@ -84,7 +81,7 @@ public final class DeclaredCoordinates {
      * @return the declared parent with its locally owned property resolved
      */
     public static Optional<DeclaredCoordinate> parent(Path pom) {
-        Element root = Xml.parse(read(pom)).getDocumentElement();
+        Element root = Xml.parse(Repository.read(pom)).getDocumentElement();
         return Xml.firstChild(root, "parent")
             .flatMap(node -> coordinate(node, properties(root, node, Map.of()), ""));
     }
@@ -208,14 +205,6 @@ public final class DeclaredCoordinates {
             .map(Node::getNodeName)
             .filter(name::equals)
             .isPresent();
-    }
-
-    private static String read(Path pom) {
-        try {
-            return Files.readString(pom);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + pom, exception);
-        }
     }
 
     @UtilityClass

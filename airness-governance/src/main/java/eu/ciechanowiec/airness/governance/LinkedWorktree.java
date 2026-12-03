@@ -1,7 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -41,7 +39,7 @@ public record LinkedWorktree(Path own, Path common) {
         if (!Files.isRegularFile(metadata, LinkOption.NOFOLLOW_LINKS)) {
             return Optional.empty();
         }
-        String pointer = read(metadata).strip();
+        String pointer = Repository.read(metadata).strip();
         if (!pointer.startsWith(POINTER)) {
             throw new IllegalStateException(
                 metadata + " names no Git directory; a linked worktree's .git file reads gitdir: <path>"
@@ -50,7 +48,7 @@ public record LinkedWorktree(Path own, Path common) {
         Path own = root.resolve(pointer.substring(POINTER.length()).strip()).normalize();
         Path commonPointer = own.resolve("commondir");
         Path common = Files.isRegularFile(commonPointer, LinkOption.NOFOLLOW_LINKS)
-            ? own.resolve(read(commonPointer).strip()).normalize()
+            ? own.resolve(Repository.read(commonPointer).strip()).normalize()
             : own;
         return Optional.of(new LinkedWorktree(own, common));
     }
@@ -65,13 +63,5 @@ public record LinkedWorktree(Path own, Path common) {
         return Stream.concat(
             Stream.of(this.common), Stream.of(this.own).filter(directory -> !directory.startsWith(this.common))
         ).toList();
-    }
-
-    private static String read(Path file) {
-        try {
-            return Files.readString(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
-        }
     }
 }

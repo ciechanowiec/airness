@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -194,7 +191,7 @@ public final class ManagedVersions {
      * @return problems ordered by their message
      */
     public static List<String> problems(Path pom, Collection<String> inherited) {
-        Element root = Xml.parse(read(pom)).getDocumentElement();
+        Element root = Xml.parse(Repository.read(pom)).getDocumentElement();
         Set<String> ids = Set.copyOf(inherited);
         return Stream.of(coordinateProblems(root, ids), propertyProblems(root), relocatedPlugins(root))
             .flatMap(problems -> problems).sorted().toList();
@@ -291,14 +288,6 @@ public final class ManagedVersions {
 
     private static Coordinate suppliedDependency(String group, String artifact, String property) {
         return new Coordinate(Kind.DEPENDENCY, group, artifact, new Ownership(property, true));
-    }
-
-    private static String read(Path pom) {
-        try {
-            return Files.readString(pom);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + pom, exception);
-        }
     }
 
     /**

@@ -10,14 +10,14 @@ import org.junit.jupiter.api.Test;
  * The Dockerfile reader finds the images FROM lines pull and the packages RUN lines install, and keeps
  * the line each instruction started on.
  */
-class DockerfileReaderTest {
+class DockerfileTextTest {
 
     private static List<String> images(String text) {
-        return DockerfileReader.images(text).stream().map(Located::value).toList();
+        return DockerfileText.images(text).stream().map(Located::value).toList();
     }
 
     private static List<String> packages(String text) {
-        return DockerfileReader.installedPackages(text).stream().map(Located::value).toList();
+        return DockerfileText.installedPackages(text).stream().map(Located::value).toList();
     }
 
     @Test
@@ -28,7 +28,7 @@ class DockerfileReaderTest {
             COPY --from=alpine /etc/os-release /release
             """;
         assertEquals(List.of("mongo:8.0", "alpine"), images(text));
-        assertEquals(List.of(2, 3), DockerfileReader.images(text).stream().map(Located::line).toList());
+        assertEquals(List.of(2, 3), DockerfileText.images(text).stream().map(Located::line).toList());
     }
 
     @Test
@@ -107,9 +107,9 @@ class DockerfileReaderTest {
                 apt-get install -y --no-install-recommends ghostscript=10.0.0-1 curl && \\
                 rm -rf /var/lib/apt/lists/*
             """;
-        assertEquals(2, DockerfileReader.images(text).getFirst().line(), "the comment line counts");
+        assertEquals(2, DockerfileText.images(text).getFirst().line(), "the comment line counts");
         assertEquals(List.of("ghostscript", "curl"), packages(text), "the continued RUN reads as one command");
-        assertEquals(4, DockerfileReader.installedPackages(text).getFirst().line(), "and is placed where it began");
+        assertEquals(4, DockerfileText.installedPackages(text).getFirst().line(), "and is placed where it began");
     }
 
     @Test
@@ -165,7 +165,7 @@ class DockerfileReaderTest {
             FROM redis:8
             """;
         assertEquals(List.of("ghostscript", "mupdf"), packages(text), "Docker drops those lines, not the rest");
-        assertEquals(List.of(1, 10), DockerfileReader.images(text).stream().map(Located::line).toList());
+        assertEquals(List.of(1, 10), DockerfileText.images(text).stream().map(Located::line).toList());
     }
 
     @Test
@@ -201,7 +201,7 @@ class DockerfileReaderTest {
                 );
                 assertEquals(
                     List.of(Math.toIntExact(text.lines().count())),
-                    DockerfileReader.images(text).stream().map(Located::line).toList(),
+                    DockerfileText.images(text).stream().map(Located::line).toList(),
                     "the instruction after the body keeps its own line: " + marker
                 );
             }

@@ -22,7 +22,6 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 final class SpringModuleRules {
 
-    private static final Pattern ENTITY = Pattern.compile("@Entity\\b");
     private static final Pattern CONTROLLER = Pattern.compile("@(?:RestController|Controller)\\b");
     /*
      * The argument list is consumed rather than left behind, so the span that follows the annotation
@@ -50,7 +49,7 @@ final class SpringModuleRules {
      * @return one offence per signature, by source and line
      */
     static List<String> exposedEntities(SpringTypes types) {
-        Set<String> entities = types.named(ENTITY);
+        Set<String> entities = types.named(JavaCode.ENTITY);
         return entities.isEmpty()
             ? List.of()
             : types.carrying(CONTROLLER).stream()

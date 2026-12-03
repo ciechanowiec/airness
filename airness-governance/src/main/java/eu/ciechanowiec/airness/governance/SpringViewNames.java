@@ -10,29 +10,15 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.Tree;
-import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreeScanner;
-import com.sun.source.util.Trees;
-import java.io.IOException;
-import java.io.StringWriter;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import javax.tools.Diagnostic;
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaCompiler;
-import javax.tools.JavaFileObject;
-import javax.tools.SimpleJavaFileObject;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.ToolProvider;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
@@ -81,31 +67,13 @@ final class SpringViewNames {
     }
 
     private static ViewReferences parsed(SpringTypes.Declared source) {
-        JavaCompiler compiler = Optional.ofNullable(ToolProvider.getSystemJavaCompiler()).orElseThrow();
-        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-        try (
-            StandardJavaFileManager files = compiler.getStandardFileManager(
-                diagnostics, Locale.ROOT, StandardCharsets.UTF_8
-            )
-        ) {
-            JavaFileObject file = SimpleJavaFileObject.forSource(source.source().toUri(), source.text().toString());
-            JavacTask task = (JavacTask) compiler.getTask(
-                new StringWriter(), files, diagnostics, List.of("-proc:none"), List.of(), List.of(file)
-            );
-            CompilationUnitTree unit = task.parse().iterator().next();
-            ViewReferences reading = new ViewReferences(unit, Trees.instance(task).getSourcePositions());
-            reading.scan(unit, OUTSIDE);
-            List<String> errors = diagnostics.getDiagnostics().stream()
-                .filter(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR)
-                .map(diagnostic -> "line " + diagnostic.getLineNumber() + ": " + diagnostic.getMessage(Locale.ROOT))
-                .toList();
-            if (!errors.isEmpty()) {
-                throw new IllegalArgumentException(source.source() + ": cannot read view references: " + errors);
+        return JavaParsing.parsed(
+            source.source(), source.text(), "view references", (unit, positions) -> {
+                ViewReferences reading = new ViewReferences(unit, positions);
+                reading.scan(unit, OUTSIDE);
+                return reading;
             }
-            return reading;
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Cannot read view references in " + source.source(), exception);
-        }
+        );
     }
 
     /**

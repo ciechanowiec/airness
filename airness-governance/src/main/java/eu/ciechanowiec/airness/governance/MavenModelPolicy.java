@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -83,7 +80,7 @@ public final class MavenModelPolicy {
      * @return problems ordered by their message
      */
     public static List<String> problems(Path pom) {
-        Element root = Xml.parse(read(pom)).getDocumentElement();
+        Element root = Xml.parse(Repository.read(pom)).getDocumentElement();
         return Stream.of(
             ProjectProperties.problems(root),
             VersionProperties.problems(root),
@@ -249,13 +246,5 @@ public final class MavenModelPolicy {
     private static String coordinate(Node dependency) {
         return Xml.text(dependency, "groupId").orElse("") + ':'
             + Xml.text(dependency, "artifactId").orElse("");
-    }
-
-    private static String read(Path path) {
-        try {
-            return Files.readString(path);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + path, exception);
-        }
     }
 }

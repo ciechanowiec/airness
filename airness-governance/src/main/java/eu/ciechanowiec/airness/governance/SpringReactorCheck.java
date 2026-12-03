@@ -3,7 +3,6 @@ package eu.ciechanowiec.airness.governance;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * Reads every Java source of the whole build for the questions a single module cannot answer.
@@ -32,7 +31,6 @@ public final class SpringReactorCheck {
         = "Method-security annotations whose family remains disabled";
     private static final String UNDECLARED_ROLES
         = "Security annotations naming a role no enum declares";
-    private static final Pattern APPLICATION = Pattern.compile("@SpringBootApplication\\b");
 
     private final SpringTypes types;
     private final int sources;
@@ -64,7 +62,7 @@ public final class SpringReactorCheck {
      * @return the verdict
      */
     public List<Findings> findings() {
-        List<SpringTypes.Declared> declared = this.types.carrying(APPLICATION);
+        List<SpringTypes.Declared> declared = this.types.carrying(JavaCode.APPLICATION);
         return List.of(
             new Findings(ONE_APPLICATION, declared.size() > 1 ? named(declared) : List.of()),
             new Findings(UNENABLED_SCHEDULING, SpringFeatureRules.unenabledScheduling(this.types)),

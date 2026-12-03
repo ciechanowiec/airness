@@ -45,7 +45,7 @@ public final class TypographyScanCheck {
      * @param generated        repository-relative globs of the files a generator owns
      */
     public TypographyScanCheck(Path root, Collection<String> excludedPrefixes, Collection<String> generated) {
-        this.scan = TypographyScanner.scan(root, excludedPrefixes, generated);
+        this.scan = TypographyScan.of(root, excludedPrefixes, generated);
     }
 
     /**

@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 
 /**
- * The logical lines of a Dockerfile, which are what {@link DockerfileReader} reads its instructions from.
+ * The logical lines of a Dockerfile, which are what {@link DockerfileText} reads its instructions from.
  *
  * <p>Continued lines are joined first, so a {@code RUN} split across lines reads as the one command it is,
  * and every logical line keeps the line its instruction started on. Docker drops a comment line and a blank

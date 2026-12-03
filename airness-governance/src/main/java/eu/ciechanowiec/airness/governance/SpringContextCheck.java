@@ -7,8 +7,6 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -29,10 +27,6 @@ import java.util.stream.Stream;
  */
 public final class SpringContextCheck {
 
-    private static final Pattern APPLICATION = Pattern.compile("@SpringBootApplication\\b");
-    private static final Pattern PACKAGE = Pattern.compile(
-        "\\bpackage\\s+([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)\\s*;"
-    );
     private static final String MISSING = "Spring application context not started by this build";
     private static final String OPEN = "Endpoints the security chain admits to an unauthenticated caller";
     private static final String OPENED = "open ";
@@ -65,9 +59,9 @@ public final class SpringContextCheck {
         this.started = started;
         this.sources = found.size();
         this.types = SpringTypes.over(root, found);
-        this.applications = this.types.carrying(APPLICATION).stream()
+        this.applications = this.types.carrying(JavaCode.APPLICATION).stream()
             .filter(SpringTypes.Declared::production)
-            .map(SpringContextCheck::qualified)
+            .map(SpringTypes.Declared::qualifiedName)
             .toList();
     }
 
@@ -181,11 +175,6 @@ public final class SpringContextCheck {
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read Spring context evidence " + this.evidence, exception);
         }
-    }
-
-    private static String qualified(SpringTypes.Declared type) {
-        Matcher declaration = PACKAGE.matcher(type.code());
-        return declaration.find() ? declaration.group(1) + '.' + type.name() : type.name();
     }
 
     private static long modified(Path file) {

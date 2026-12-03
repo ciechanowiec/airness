@@ -120,6 +120,7 @@ final class SpringTypes {
     public record Declared(Path source, String name, String code, CharSequence text) {
 
         private static final String TESTS = "test";
+        private static final String PACKAGE_SEPARATOR = ".";
 
         /**
          * The source with its comments gone and its one-line literals kept.
@@ -148,6 +149,55 @@ final class SpringTypes {
         boolean production() {
             return IntStream.range(0, this.source.getNameCount())
                 .noneMatch(element -> TESTS.equals(this.source.getName(element).toString()));
+        }
+
+        /**
+         * The package this source declares.
+         *
+         * @return the package, or an empty string for a source in the unnamed package
+         */
+        String packageName() {
+            return JavaCode.packageOf(this.code).orElse("");
+        }
+
+        /**
+         * The fully qualified name of the type this source declares.
+         *
+         * @return the package and the type name, or the type name alone in the unnamed package
+         */
+        String qualifiedName() {
+            return this.qualify(this.name);
+        }
+
+        /**
+         * The fully qualified name a type written in this source stands for.
+         *
+         * <p>A name already qualified stands for itself. A simple name stands for the single-type import
+         * that ends in it, or else for the type of that name in this source's own package. Type arguments
+         * are kept as written, after the resolved name.
+         *
+         * @param written the type as the source writes it, whitespace and type arguments included
+         * @return the qualified name, followed by any type arguments
+         */
+        String resolve(String written) {
+            String compact = written.replaceAll("\\s+", "");
+            int generic = compact.indexOf('<');
+            String base = generic < 0 ? compact : compact.substring(0, generic);
+            String arguments = generic < 0 ? "" : compact.substring(generic);
+            if (base.contains(PACKAGE_SEPARATOR)) {
+                return base + arguments;
+            }
+            String qualified = JavaCode.IMPORT.matcher(this.code).results()
+                .map(found -> found.group(1))
+                .filter(imported -> imported.endsWith('.' + base))
+                .findFirst()
+                .orElseGet(() -> this.qualify(base));
+            return qualified + arguments;
+        }
+
+        private String qualify(String simple) {
+            String declared = this.packageName();
+            return declared.isEmpty() ? simple : declared + PACKAGE_SEPARATOR + simple;
         }
 
         /**

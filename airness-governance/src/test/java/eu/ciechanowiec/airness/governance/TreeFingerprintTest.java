@@ -61,4 +61,15 @@ class TreeFingerprintTest {
         Files.writeString(entry, "payload");
         assertNotEquals(linked, TreeFingerprint.from(root), "a file and a link are different repository entries");
     }
+
+    @Test
+    @SneakyThrows
+    void changesWhenATrackedFileIsDeletedFromTheWorkingTree() {
+        GitFixture fixture = new GitFixture("fingerprint-deleted")
+            .write("tracked.txt", "content\n").commit("test(core): add the file the fixture then deletes");
+        Path root = fixture.root();
+        String initial = TreeFingerprint.from(root);
+        Files.delete(root.resolve("tracked.txt"));
+        assertNotEquals(initial, TreeFingerprint.from(root), "a tracked path the working tree lost is a tree change");
+    }
 }

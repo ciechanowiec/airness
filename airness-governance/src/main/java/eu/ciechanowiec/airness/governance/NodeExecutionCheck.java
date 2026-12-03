@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -56,7 +53,7 @@ public final class NodeExecutionCheck {
      */
     public NodeExecutionCheck(Path root, Path pom, Map<String, String> properties) {
         String location = root.relativize(pom).toString();
-        Element project = Xml.parse(read(pom)).getDocumentElement();
+        Element project = Xml.parse(Repository.read(pom)).getDocumentElement();
         Stream<String> plugins = DeclaredCoordinates.plugins(project)
             .map(Element.class::cast)
             .flatMap(plugin -> steps(plugin, properties));
@@ -143,13 +140,5 @@ public final class NodeExecutionCheck {
         return PROPERTY.matcher(written).replaceAll(
             found -> Matcher.quoteReplacement(properties.getOrDefault(found.group(1), found.group()))
         );
-    }
-
-    private static String read(Path pom) {
-        try {
-            return Files.readString(pom);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + pom, exception);
-        }
     }
 }

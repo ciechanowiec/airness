@@ -1,8 +1,6 @@
 package eu.ciechanowiec.airness.governance;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -58,7 +56,7 @@ public final class PomPortabilityCheck {
      * @return one group of findings per rule
      */
     public List<Findings> findings() {
-        Element project = Xml.parse(read(this.pom)).getDocumentElement();
+        Element project = Xml.parse(Repository.read(this.pom)).getDocumentElement();
         List<Element> profiles = Xml.firstChild(project, PROFILES).stream()
             .flatMap(block -> Xml.children(block, PomPropertyOrder.PROFILE).stream())
             .toList();
@@ -170,14 +168,6 @@ public final class PomPortabilityCheck {
             return path.toRealPath();
         } catch (IOException _) {
             return path.normalize();
-        }
-    }
-
-    private static String read(Path file) {
-        try {
-            return Files.readString(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
         }
     }
 }

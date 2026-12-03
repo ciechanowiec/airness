@@ -34,7 +34,6 @@ final class SpringQueryRules {
 
     private static final Pattern CONSTRUCTED = Pattern.compile("\\bnew\\s+([\\w.]+\\.[A-Z]\\w*)\\s*\\(");
     private static final Pattern HEADER = Pattern.compile("\\brecord\\s+(\\w+)\\s*\\(");
-    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
     /*
      * What a comma at the top level of an argument list is not. A nested call, a type argument and a
      * quoted string each hold commas of their own, and each is blanked from the inside out until the
@@ -74,14 +73,7 @@ final class SpringQueryRules {
         return HEADER.matcher(declared.code()).results()
             .filter(header -> declared.name().equals(header.group(1)))
             .findFirst()
-            .map(header -> Map.entry(qualified(declared), arguments(declared.code(), header.end() - 1)));
-    }
-
-    private static String qualified(SpringTypes.Declared declared) {
-        return PACKAGE.matcher(declared.code()).results()
-            .findFirst()
-            .map(found -> found.group(1) + '.' + declared.name())
-            .orElseGet(declared::name);
+            .map(header -> Map.entry(declared.qualifiedName(), arguments(declared.code(), header.end() - 1)));
     }
 
     // Only what a string literal or a text block holds. A comment is not read, because an expression

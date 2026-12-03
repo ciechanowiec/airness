@@ -35,9 +35,6 @@ final class SpringDataRules {
     );
     private static final Pattern EXTENDS = Pattern.compile("\\bextends\\s+([^{;]+)");
     private static final Pattern NAME = Pattern.compile("\\b([A-Za-z_$][\\w$]*)\\b");
-    private static final Pattern PACKAGE = Pattern.compile(
-        "\\bpackage\\s+([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)\\s*;"
-    );
 
     /**
      * Spring Data repository interfaces carrying an unnamed stereotype annotation.
@@ -96,24 +93,12 @@ final class SpringDataRules {
     private static boolean visible(
         SpringTypes.Declared source, SpringTypes.Declared candidate, String hierarchy
     ) {
-        String qualified = qualified(candidate);
-        String candidatePackage = packageName(candidate);
-        boolean local = packageName(source).equals(candidatePackage);
+        String qualified = candidate.qualifiedName();
+        String candidatePackage = candidate.packageName();
+        boolean local = source.packageName().equals(candidatePackage);
         boolean imported = source.code().contains("import " + qualified + ';')
             || source.code().contains("import " + candidatePackage + ".*;");
         return local || imported || hierarchy.contains(qualified);
-    }
-
-    private static String qualified(SpringTypes.Declared type) {
-        String packageName = packageName(type);
-        return packageName.isEmpty() ? type.name() : packageName + '.' + type.name();
-    }
-
-    private static String packageName(SpringTypes.Declared type) {
-        return PACKAGE.matcher(type.code()).results()
-            .findFirst()
-            .map(found -> found.group(1))
-            .orElse("");
     }
 
     private static Stream<String> stereotype(SpringTypes.Declared type) {

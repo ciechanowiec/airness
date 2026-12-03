@@ -19,6 +19,6 @@ public final class DockerfileBase {
      *         {@code FROM}
      */
     public static Optional<String> of(String dockerfile) {
-        return DockerfileReader.shippedBase(dockerfile);
+        return DockerfileText.shippedBase(dockerfile);
     }
 }

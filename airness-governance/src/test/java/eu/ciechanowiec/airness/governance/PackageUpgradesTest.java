@@ -77,7 +77,7 @@ class PackageUpgradesTest {
             """;
         assertEquals(
             List.of(new Located<>(3, "apk upgrade --no-cache"), new Located<>(4, "apt-get -y dist-upgrade")),
-            DockerfileReader.packageUpgrades(dockerfile)
+            DockerfileText.packageUpgrades(dockerfile)
         );
     }
 }

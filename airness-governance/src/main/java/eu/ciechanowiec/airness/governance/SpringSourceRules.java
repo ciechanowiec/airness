@@ -33,8 +33,6 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 final class SpringSourceRules {
 
-    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
-    private static final Pattern ENTRY_POINT = Pattern.compile("@SpringBootApplication\\b");
     private static final Pattern BEAN = Pattern.compile("@Bean\\b");
     private static final Pattern CONTROLLER = Pattern.compile(
         "@(?:org\\.springframework\\.stereotype\\.)?Controller\\s*\\(\\s*"
@@ -58,7 +56,7 @@ final class SpringSourceRules {
      */
     static List<String> misplacedEntryPoint(CharSequence source, String packageRoot) {
         String code = JavaCode.blanked(source);
-        Matcher annotation = ENTRY_POINT.matcher(code);
+        Matcher annotation = JavaCode.APPLICATION.matcher(code);
         return annotation.find()
             ? misplacement(source, code, annotation.start(), packageRoot)
             : List.of();
@@ -67,7 +65,7 @@ final class SpringSourceRules {
     private static List<String> misplacement(
         CharSequence source, String code, int at, String packageRoot
     ) {
-        String declared = declaredPackage(code);
+        String declared = packageIn(code);
         return declared.equals(packageRoot)
             ? List.of()
             : List.of(
@@ -157,9 +155,8 @@ final class SpringSourceRules {
         return !QUALIFIED.matcher(before).find() || OWN.matcher(before).find();
     }
 
-    private static String declaredPackage(CharSequence code) {
-        Matcher declaration = PACKAGE.matcher(code);
-        return declaration.find() ? declaration.group(1) : "";
+    private static String packageIn(CharSequence code) {
+        return JavaCode.packageOf(code).orElse("");
     }
 
     private static String offence(CharSequence source, SpringMembers.Member bean, MatchResult call) {

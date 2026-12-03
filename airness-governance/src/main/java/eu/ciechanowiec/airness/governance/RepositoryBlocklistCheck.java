@@ -77,9 +77,9 @@ public final class RepositoryBlocklistCheck {
     private static Stream<String> dockerfile(Path root, Path file) {
         String text = text(file);
         String relative = relative(root, file);
-        Stream<String> images = DockerfileReader.images(text).stream()
+        Stream<String> images = DockerfileText.images(text).stream()
             .flatMap(image -> at(Blocklist.judgeImage(image.value()), relative, image.line()));
-        Stream<String> packages = DockerfileReader.installedPackages(text).stream()
+        Stream<String> packages = DockerfileText.installedPackages(text).stream()
             .flatMap(name -> at(Blocklist.systemPackage(name.value()), relative, name.line()));
         return Stream.concat(images, packages);
     }

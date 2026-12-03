@@ -1,7 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -51,17 +49,9 @@ public final class ImageAssetCheck {
     public List<Findings> findings() {
         List<String> broken = this.images.stream()
             .flatMap(
-                image -> ImageBytes.problem(image, read(image)).stream()
+                image -> ImageBytes.problem(image, Repository.readBytes(image)).stream()
                     .map(reason -> this.root.relativize(image) + ": " + reason)
             ).toList();
         return List.of(new Findings(BROKEN, broken));
-    }
-
-    private static byte[] read(Path image) {
-        try {
-            return Files.readAllBytes(image);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + image, exception);
-        }
     }
 }

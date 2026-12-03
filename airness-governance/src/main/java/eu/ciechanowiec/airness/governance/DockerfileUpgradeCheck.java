@@ -61,7 +61,7 @@ public final class DockerfileUpgradeCheck {
      * @return one finding per upgrading command
      */
     static List<String> offences(String name, String dockerfile) {
-        return DockerfileReader.packageUpgrades(dockerfile).stream()
+        return DockerfileText.packageUpgrades(dockerfile).stream()
             .map(command -> name + ':' + command.line() + " runs `" + command.value() + '`').toList();
     }
 }

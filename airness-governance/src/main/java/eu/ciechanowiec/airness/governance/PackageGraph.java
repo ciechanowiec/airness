@@ -33,7 +33,6 @@ import java.util.stream.Stream;
  */
 final class PackageGraph {
 
-    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
     private static final Pattern IMPORT = Pattern.compile("(?m)^\\s*import\\s+(?:static\\s+)?([\\w.]+)\\s*;");
     private static final String ARROW = " -> ";
     private static final char DOT = '.';
@@ -158,12 +157,8 @@ final class PackageGraph {
 
     private static Optional<Map.Entry<String, Set<String>>> declarationsOf(Path source) {
         Optional<String> code = Repository.readText(source).map(JavaCode::blanked);
-        return code.flatMap(PackageGraph::declaredPackage)
+        return code.flatMap(JavaCode::packageOf)
             .map(owner -> Map.entry(owner, code.map(PackageGraph::importedTypes).orElseGet(Set::of)));
-    }
-
-    private static Optional<String> declaredPackage(CharSequence code) {
-        return PACKAGE.matcher(code).results().map(hit -> hit.group(1)).findFirst();
     }
 
     private static Set<String> importedTypes(CharSequence code) {

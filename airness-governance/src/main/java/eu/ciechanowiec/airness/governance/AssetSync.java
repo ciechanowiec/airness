@@ -110,7 +110,7 @@ public final class AssetSync {
         Optional<byte[]> shipped = this.catalogue.canonical(placement.asset());
         Path file = this.safe(placement.file());
         return shipped.isPresent() && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
-            && Arrays.equals(shipped.get(), bytes(file));
+            && Arrays.equals(shipped.get(), Repository.readBytes(file));
     }
 
     private String materialize(AssetPlan.Placement placement) {
@@ -124,7 +124,7 @@ public final class AssetSync {
     private boolean compose(Map.Entry<String, String> section) {
         Path file = this.safe(section.getKey());
         String held = Files.exists(file, LinkOption.NOFOLLOW_LINKS)
-            ? new String(bytes(file), StandardCharsets.UTF_8)
+            ? new String(Repository.readBytes(file), StandardCharsets.UTF_8)
             : "";
         if (ManagedSections.current(held, section.getValue())) {
             return false;
@@ -144,14 +144,6 @@ public final class AssetSync {
             Files.write(file, content);
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not write " + file, exception);
-        }
-    }
-
-    private static byte[] bytes(Path file) {
-        try {
-            return Files.readAllBytes(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
         }
     }
 

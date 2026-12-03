@@ -50,7 +50,9 @@ public final class StreamingJavaIndex {
     @SneakyThrows
     public static List<StreamingInput> read(Path source, String location, Collection<String> origins) {
         String content = Files.readString(source);
-        CompilationUnitTree unit = StreamingJavaSource.read(source, content);
+        CompilationUnitTree unit = JavaParsing.parsed(
+            source, content, "production streaming declarations", (parsed, _) -> parsed
+        );
         StreamingInput file = new StreamingInput(
             "source", location, source.toUri().toString(),
             StreamingTimeoutInputs.fingerprint(content)

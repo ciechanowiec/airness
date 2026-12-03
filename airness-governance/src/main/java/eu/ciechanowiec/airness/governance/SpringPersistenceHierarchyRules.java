@@ -22,7 +22,6 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 final class SpringPersistenceHierarchyRules {
 
-    private static final Pattern ENTITY = Pattern.compile("@Entity\\b");
     private static final Pattern TABLE = Pattern.compile("@Table\\b");
     private static final Pattern INHERITANCE = Pattern.compile("@Inheritance\\s*\\(([^)]*)\\)");
     private static final Pattern SINGLE = Pattern.compile("\\bSINGLE_TABLE\\b");
@@ -34,9 +33,6 @@ final class SpringPersistenceHierarchyRules {
     private static final Pattern EXTENDS = Pattern.compile(
         "\\b(?:class|record)\\s+\\w+\\s+extends\\s+([\\w.$]+)"
     );
-    private static final Pattern IMPORT = Pattern.compile("(?m)^\\s*import\\s+([\\w.]+)\\s*;");
-    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
-    private static final String DOT = ".";
 
     /**
      * Local entity hierarchy mappings that still rely on provider defaults.
@@ -46,10 +42,10 @@ final class SpringPersistenceHierarchyRules {
      */
     static List<String> implicitMappings(SpringTypes types) {
         Map<String, SpringTypes.Declared> declared = types.all().stream()
-            .collect(Collectors.toMap(SpringPersistenceHierarchyRules::qualified, type -> type, (first, _) -> first));
+            .collect(Collectors.toMap(SpringTypes.Declared::qualifiedName, type -> type, (first, _) -> first));
         List<EntityType> entities = types.all().stream()
-            .filter(type -> ENTITY.matcher(type.code()).find())
-            .map(type -> entity(type, declared))
+            .filter(type -> JavaCode.ENTITY.matcher(type.code()).find())
+            .map(SpringPersistenceHierarchyRules::entity)
             .toList();
         Map<String, EntityType> indexed = entities.stream()
             .collect(Collectors.toMap(EntityType::qualified, type -> type, (first, _) -> first, LinkedHashMap::new));
@@ -138,42 +134,11 @@ final class SpringPersistenceHierarchyRules {
         ).isPresent();
     }
 
-    private static EntityType entity(
-        SpringTypes.Declared source, Map<String, SpringTypes.Declared> declared
-    ) {
+    private static EntityType entity(SpringTypes.Declared source) {
         Optional<String> parent = EXTENDS.matcher(source.code()).results()
             .findFirst()
-            .map(found -> resolved(source, found.group(1), declared.keySet()));
-        return new EntityType(source, qualified(source), parent);
-    }
-
-    private static String resolved(
-        SpringTypes.Declared source, String written, Collection<String> declared
-    ) {
-        if (written.contains(DOT)) {
-            return written;
-        }
-        return IMPORT.matcher(source.code()).results()
-            .map(found -> found.group(1))
-            .filter(name -> name.endsWith('.' + written))
-            .findFirst()
-            .orElseGet(
-                () -> declared.stream()
-                    .filter(name -> name.equals(packageName(source) + written))
-                    .findFirst()
-                    .orElse(packageName(source) + written)
-            );
-    }
-
-    private static String qualified(SpringTypes.Declared source) {
-        return packageName(source) + source.name();
-    }
-
-    private static String packageName(SpringTypes.Declared source) {
-        return PACKAGE.matcher(source.code()).results()
-            .findFirst()
-            .map(found -> found.group(1) + '.')
-            .orElse("");
+            .map(found -> source.resolve(found.group(1)));
+        return new EntityType(source, source.qualifiedName(), parent);
     }
 
     private static String offence(SpringTypes.Declared source, String problem) {

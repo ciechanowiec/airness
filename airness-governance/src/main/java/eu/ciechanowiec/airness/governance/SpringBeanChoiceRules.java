@@ -36,13 +36,10 @@ final class SpringBeanChoiceRules {
     private static final Pattern STEREOTYPE = Pattern.compile(
         "@(?:Component|Service|Repository|Controller|RestController|Configuration|SpringBootApplication)\\b"
     );
-    private static final Pattern IMPORT = Pattern.compile("(?m)^\\s*import\\s+([\\w.]+)\\s*;");
-    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
     private static final Pattern WRAPPER = Pattern.compile(
         "\\b(?:Collection|List|Set|Map|Stream|Optional|Provider|ObjectProvider)\\s*<|\\[\\s*]"
     );
     private static final Pattern ANNOTATION = Pattern.compile("@\\w+(?:\\s*\\([^()]*\\))?\\s*");
-    private static final String DOT = ".";
 
     /**
      * Direct injections whose local candidate choice is not declared.
@@ -89,7 +86,7 @@ final class SpringBeanChoiceRules {
         QUALIFIER.matcher(written).results().map(qualifier -> qualifier.group(1)).forEach(names::add);
         return Optional.of(
             new Candidate(
-                resolved(source, declared.group(1)), Set.copyOf(names), PRIMARY.matcher(prefix).find()
+                source.resolve(declared.group(1)), Set.copyOf(names), PRIMARY.matcher(prefix).find()
             )
         );
     }
@@ -121,7 +118,7 @@ final class SpringBeanChoiceRules {
             .filter(source -> !CONDITIONAL.matcher(source.code()).find())
             .flatMap(source -> parameters(source).stream())
             .filter(parameter -> !WRAPPER.matcher(parameter.text()).find())
-            .filter(parameter -> type.equals(resolved(parameter.source(), parameter.type())))
+            .filter(parameter -> type.equals(parameter.source().resolve(parameter.type())))
             .filter(parameter -> !qualified(parameter.parameter().text(), names))
             .map(
                 parameter -> offence(
@@ -164,29 +161,6 @@ final class SpringBeanChoiceRules {
         return QUALIFIER.matcher(parameter).results()
             .map(qualifier -> qualifier.group(1))
             .anyMatch(candidates::contains);
-    }
-
-    private static String resolved(SpringTypes.Declared source, String written) {
-        String compact = written.replaceAll("\\s+", "");
-        int generic = compact.indexOf('<');
-        String base = generic < 0 ? compact : compact.substring(0, generic);
-        String suffix = generic < 0 ? "" : compact.substring(generic);
-        if (base.contains(DOT)) {
-            return base + suffix;
-        }
-        Optional<String> imported = IMPORT.matcher(source.code()).results()
-            .map(found -> found.group(1))
-            .filter(name -> name.endsWith('.' + base))
-            .findFirst();
-        String qualified = imported.orElseGet(() -> packageName(source) + base);
-        return qualified + suffix;
-    }
-
-    private static String packageName(SpringTypes.Declared source) {
-        return PACKAGE.matcher(source.code()).results()
-            .findFirst()
-            .map(found -> found.group(1) + '.')
-            .orElse("");
     }
 
     private static String offence(

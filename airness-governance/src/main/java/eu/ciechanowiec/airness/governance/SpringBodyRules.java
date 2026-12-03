@@ -27,7 +27,6 @@ final class SpringBodyRules {
     private static final Pattern STATIC_FIELD = Pattern.compile(
         "\\bstatic\\s+(?!final\\b)[\\w.<>\\[\\],]+\\s+(\\w+)\\s*[;=]"
     );
-    private static final Pattern ENTITY = Pattern.compile("@Entity\\b");
     /*
      * The annotations between the identifier marker and the field carry arguments of their own, and a scan
      * that simply took the next name found the argument rather than the field. So the annotations are
@@ -99,7 +98,7 @@ final class SpringBodyRules {
      */
     static List<String> generatedIdentityEquality(CharSequence source) {
         String code = JavaCode.blanked(source);
-        Optional<String> identifier = ENTITY.matcher(code).find() ? field(code) : Optional.empty();
+        Optional<String> identifier = JavaCode.ENTITY.matcher(code).find() ? field(code) : Optional.empty();
         return identifier.stream()
             .flatMap(name -> equality(code, name))
             .map(

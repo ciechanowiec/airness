@@ -33,7 +33,7 @@ import lombok.experimental.UtilityClass;
  * {@code scratch}, which no registry serves.
  */
 @UtilityClass
-final class DockerfileReader {
+final class DockerfileText {
 
     private static final Pattern FROM = Pattern.compile("(?i)^[ \\t]*FROM[ \\t]+(?<rest>\\S.*)$");
     private static final Pattern COPY = Pattern.compile("(?i)^[ \t]*COPY[ \t]+(?<rest>\\S.*)$");
@@ -227,7 +227,7 @@ final class DockerfileReader {
     private static Stream<String> packagesIn(Located<String> line) {
         Matcher run = RUN.matcher(line.value());
         return run.find()
-            ? Arrays.stream(COMMAND_SEPARATOR.split(run.group(REST))).flatMap(DockerfileReader::packagesInCommand)
+            ? Arrays.stream(COMMAND_SEPARATOR.split(run.group(REST))).flatMap(DockerfileText::packagesInCommand)
             : Stream.empty();
     }
 

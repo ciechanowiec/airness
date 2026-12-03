@@ -59,7 +59,7 @@ public final class BaseReleases {
     private static boolean hosted(String repository) {
         int slash = repository.indexOf(PATH_SEPARATOR);
         String first = slash < 0 ? "" : repository.substring(0, slash);
-        return first.contains(".") || first.contains(":") || "localhost".equals(first);
+        return ImageReference.isHost(first);
     }
 
     // The repository as the Dockerfile wrote it: the reference up to the tag it names.

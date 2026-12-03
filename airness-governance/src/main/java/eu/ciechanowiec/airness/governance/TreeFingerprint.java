@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -38,7 +37,7 @@ public final class TreeFingerprint {
     /**
      * The paths this fingerprints, each once, in an order that does not depend on the platform.
      *
-     * <p>This asks git the same question {@link Repository#trackedFiles} asks, and keeps two answers
+     * <p>This reads the listing {@link Repository#trackedFiles} reads, and keeps two answers
      * that method drops. An entry that is neither a file nor a symbolic link stays, because a build
      * that leaves one behind has still changed the tree, and that is the whole subject here.
      *
@@ -49,13 +48,7 @@ public final class TreeFingerprint {
      * @return the committable paths, deduplicated and ordered
      */
     private static List<Path> paths(Path root) {
-        String listing = GitPlumbing.run(
-            root, List.of("ls-files", "-z", "--cached", "--others", "--exclude-standard")
-        );
-        return Arrays.stream(listing.split("\0", -1))
-            .filter(name -> !name.isEmpty())
-            .map(root::resolve)
-            .distinct()
+        return Repository.listed(root).stream()
             .sorted(Comparator.comparing(path -> relative(root, path)))
             .toList();
     }

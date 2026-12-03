@@ -1,7 +1,9 @@
 package eu.ciechanowiec.airness.governance;
 
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
 
@@ -48,10 +50,42 @@ final class JavaCode {
             + "|/\\*.*?\\*/|//[^\\n]*"
     );
     static final String TEXT_BLOCK = "\"\"\"";
+
+    /**
+     * The package declaration of a source, read from code with its comments and literals blanked.
+     */
+    static final Pattern PACKAGE = Pattern.compile("\\bpackage\\s+([\\w.]+)\\s*;");
+
+    /**
+     * A single-type import, which names the fully qualified type it brings into scope.
+     */
+    static final Pattern IMPORT = Pattern.compile("(?m)^\\s*import\\s+([\\w.]+)\\s*;");
+
+    /**
+     * The annotation that marks a Spring Boot application class.
+     */
+    static final Pattern APPLICATION = Pattern.compile("@SpringBootApplication\\b");
+
+    /**
+     * The annotation that marks a persistence entity.
+     */
+    static final Pattern ENTITY = Pattern.compile("@Entity\\b");
+
     private static final String BLOCK_COMMENT = "/*";
     private static final String LINE_COMMENT = "//";
     private static final char NEWLINE = '\n';
     private static final char SPACE = ' ';
+
+    /**
+     * The package a source declares.
+     *
+     * @param code the source with its comments and literals blanked
+     * @return the declared package, or nothing for a source in the unnamed package
+     */
+    static Optional<String> packageOf(CharSequence code) {
+        Matcher declaration = PACKAGE.matcher(code);
+        return declaration.find() ? Optional.of(declaration.group(1)) : Optional.empty();
+    }
 
     /**
      * The source with every literal and every comment blanked out.

@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -41,7 +38,7 @@ public final class CoverageReport {
      * @param report the report the coverage tool wrote
      */
     public CoverageReport(Path report) {
-        this.measured = namesIn(read(report));
+        this.measured = namesIn(Repository.read(report));
     }
 
     /**
@@ -114,13 +111,5 @@ public final class CoverageReport {
                 name -> name.replace(PACKAGE_SEPARATOR, SOURCE_SEPARATOR)
                     .replace(NESTING_SEPARATOR, SOURCE_SEPARATOR)
             ).collect(Collectors.toUnmodifiableSet());
-    }
-
-    private static String read(Path report) {
-        try {
-            return Files.readString(report);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read the coverage report at " + report, exception);
-        }
     }
 }

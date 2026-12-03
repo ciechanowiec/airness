@@ -1,8 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -40,7 +37,7 @@ public final class PomLayoutCheck {
      * @return one group of findings per layout rule
      */
     public List<Findings> findings() {
-        String content = read(this.pom);
+        String content = Repository.read(this.pom);
         List<PomTag> tags = PomMarkup.read(content);
         return List.of(
             new Findings(
@@ -176,13 +173,5 @@ public final class PomLayoutCheck {
         return offences.stream()
             .map(offence -> "%s:%d: %s".formatted(name, offence.line(), offence.value()))
             .toList();
-    }
-
-    private static String read(Path file) {
-        try {
-            return Files.readString(file);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
-        }
     }
 }
