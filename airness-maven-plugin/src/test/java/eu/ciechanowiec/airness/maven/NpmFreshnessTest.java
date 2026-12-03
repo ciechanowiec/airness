@@ -137,6 +137,42 @@ class NpmFreshnessTest {
     }
 
     @Test
+    @SneakyThrows
+    void readsAQuotedOrCommentedRegistryAndTokenAsPnpmReadsThem(@TempDir Path directory) {
+        Path user = Files.writeString(
+            directory.resolve("user.npmrc"),
+            """
+                registry=https://npm.corp/npm/ # the mirror
+                //npm.corp/npm/:_authToken="abc=="
+                @corp:registry="https://npm.corp/scoped/"
+                """
+        );
+        NpmRegistries registries = NpmRegistries.of(directory, Map.of("npm_config_userconfig", user.toString()));
+        assertEquals("https://npm.corp/npm/", registries.registry("vitest"), "the comment is no part of the address");
+        assertEquals("https://npm.corp/scoped/", registries.registry("@corp/kit"), "the quotation marks are none");
+        assertEquals(Optional.of("abc=="), registries.token("https://npm.corp/npm/"), "the token npm config set wrote");
+    }
+
+    @Test
+    void namesARegistryAddressThatIsNoUrlWithoutItsCredential() {
+        IllegalStateException refused = assertThrows(
+            IllegalStateException.class, () -> NpmRegistries.address("https://user:" + CREDENTIAL + "@npm corp/?a=1")
+        );
+        assertEquals(
+            "The npm configuration names https://npm corp/ as a registry, which is no URL; correct the address in"
+                + " .npmrc or the npm_config_registry variable",
+            refused.getMessage()
+        );
+        assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://u:p/a@ss@npm corp/#t=1"));
+        assertEquals("npm corp/\"", NpmRegistries.withoutCredentials("\"u:p/a@npm corp/\""), "no scheme, quoted");
+        assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://npm corp/"));
+        NpmRegistries malformed = new NpmRegistries(
+            Map.of("registry", "https://npm corp/"), HttpClient.newHttpClient()
+        );
+        assertThrows(IllegalStateException.class, () -> malformed.versions("vitest"), "a finding rather than a crash");
+    }
+
+    @Test
     void readsTheEnvironmentAsPnpm12ReadsIt(@TempDir Path directory) {
         NpmRegistries environment = NpmRegistries.of(
             directory, Map.of(

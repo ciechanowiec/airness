@@ -6,12 +6,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.TransientRetry;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
@@ -68,6 +66,7 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
     private static final int UNAUTHORIZED = 401;
     private static final int FORBIDDEN = 403;
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String SCHEME_END = "://";
     // Redirects are followed by fetch itself, never by the client: Java's client sends every header it was given
     // to wherever a redirect points, so a registry, or anyone who can make it redirect, would receive the token
     // on another host.
@@ -162,7 +161,7 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
      * @return the token, or nothing when none applies
      */
     Optional<String> token(String registry) {
-        URI url = URI.create(registry);
+        URI url = address(registry);
         if (!HTTPS.equalsIgnoreCase(url.getScheme())) {
             return Optional.empty();
         }
@@ -242,10 +241,29 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
      * @return the address without user information and query
      */
     static String redacted(String address) {
-        URI parsed = URI.create(address);
+        URI parsed = address(address);
         String port = parsed.getPort() < 0 ? "" : ":" + parsed.getPort();
         String path = Optional.ofNullable(parsed.getRawPath()).orElse("");
         return parsed.getScheme() + "://" + parsed.getHost() + port + path;
+    }
+
+    /**
+     * An address that is no URL, as a message may print it. Its user information may hold any character, a slash
+     * included, so everything up to its last at sign goes, after the scheme where there is one, and so do its query
+     * and fragment, which may carry a token.
+     *
+     * @param address the address
+     * @return what is left
+     */
+    static String withoutCredentials(String address) {
+        String bare = address.replaceFirst("[?#].*$", "");
+        int at = bare.lastIndexOf('@');
+        if (at < 0) {
+            return bare;
+        }
+        int scheme = bare.indexOf(SCHEME_END);
+        return scheme >= 0 && scheme < at ? bare.substring(0, scheme + SCHEME_END.length()) + bare.substring(at + 1)
+            : bare.substring(at + 1);
     }
 
     private static boolean covers(String scope, String host, List<String> segments) {
@@ -262,21 +280,26 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
     }
 
     private static Stream<Map.Entry<String, String>> read(Path file, UnaryOperator<String> expand) {
-        if (!Files.isRegularFile(file)) {
-            return Stream.empty();
-        }
+        return NpmrcLines.settings(file).map(setting -> Map.entry(setting.getKey(), expand.apply(setting.getValue())));
+    }
+
+    /**
+     * A registry address the npm configuration names, parsed.
+     *
+     * @param address the address
+     * @return the address as a URI
+     * @throws IllegalStateException when the address is no URI, naming it without any user information or query
+     */
+    static URI address(String address) {
         try {
-            return Files.readAllLines(file).stream().map(String::strip)
-                .filter(line -> !line.startsWith("#") && !line.startsWith(";"))
-                .filter(line -> line.indexOf('=') > 0)
-                .map(
-                    line -> Map.entry(
-                        line.substring(0, line.indexOf('=')).strip(),
-                        expand.apply(line.substring(line.indexOf('=') + 1).strip())
-                    )
-                );
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
+            return URI.create(address);
+        } catch (IllegalArgumentException exception) {
+            String shown = withoutCredentials(address);
+            throw new IllegalStateException(
+                "The npm configuration names " + shown + " as a registry, which is no URL; correct the address in"
+                    + " .npmrc or the npm_config_registry variable",
+                exception
+            );
         }
     }
 
@@ -296,7 +319,7 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
 
     // Follows at most a few redirects itself, each hop by follow.
     private JsonNode fetch(String address, Optional<String> token) {
-        Hop hop = new Hop(URI.create(address), token);
+        Hop hop = new Hop(address(address), token);
         for (int count = 0; count <= MOST_REDIRECTS; count++) {
             HttpResponse<String> response = this.send(hop.address(), hop.token());
             Optional<URI> next = RegistryRedirects.target(

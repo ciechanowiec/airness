@@ -1,16 +1,12 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -38,8 +34,6 @@ final class NodeInstallFiles {
     private static final Pattern LOOPBACK = Pattern.compile(
         "(?i)http://(localhost|127(\\.\\d{1,3}){3}|\\[::1])(:\\d+)?(/.*)?"
     );
-    private static final Pattern QUOTED = Pattern.compile("([\"'])(.*)\\1");
-    private static final Pattern INLINE_COMMENT = Pattern.compile("[;#].*");
 
     private final Path module;
     private final Collection<Path> files;
@@ -89,7 +83,7 @@ final class NodeInstallFiles {
     private static Stream<Map.Entry<String, String>> settings(Path file) {
         String name = String.valueOf(file.getFileName());
         if (NPMRC.equals(name)) {
-            return npmrc(file);
+            return NpmrcLines.settings(file);
         }
         return PnpmWorkspace.FILE.equals(name)
             ? PnpmWorkspace.settings(file).entrySet().stream()
@@ -107,29 +101,6 @@ final class NodeInstallFiles {
         boolean registry = NpmRegistries.REGISTRY.equals(key) || key.endsWith(":" + NpmRegistries.REGISTRY);
         return Optional.of(key + " " + value + " is reached over plain http")
             .filter(_ -> registry && PLAIN.matcher(value).matches() && !LOOPBACK.matcher(value).matches());
-    }
-
-    // An .npmrc is an ini file: a line starting with a hash or a semicolon is a comment, a value may be quoted, and
-    // an unquoted value ends where a hash or a semicolon starts an inline comment, as npm's ini parser reads it.
-    private static Stream<Map.Entry<String, String>> npmrc(Path file) {
-        try {
-            return Files.readAllLines(file).stream()
-                .map(String::strip)
-                .filter(line -> !line.startsWith("#") && !line.startsWith(";") && line.contains("="))
-                .map(
-                    line -> Map.entry(
-                        line.substring(0, line.indexOf('=')).strip(),
-                        unquoted(line.substring(line.indexOf('=') + 1).strip())
-                    )
-                );
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
-        }
-    }
-
-    private static String unquoted(String value) {
-        Matcher quoted = QUOTED.matcher(value);
-        return quoted.matches() ? quoted.group(2) : INLINE_COMMENT.matcher(value).replaceFirst("").strip();
     }
 
     private String named(Path file) {
