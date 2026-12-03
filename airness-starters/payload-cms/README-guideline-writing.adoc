@@ -1433,7 +1433,7 @@ Attach the receipts, sign the form, and keep a copy. Send the original to the of
 [[pronoun-antecedents]]
 ==== Concept Names per Paragraph, Unambiguous Pronouns and Shorthand
 
-. [[paragraph-concept-names]]When a new paragraph mentions a concept already discussed in an earlier paragraph, the first mention repeats the name instead of using a pronoun or shorthand.
+. [[paragraph-concept-names]]When a new paragraph mentions a concept already discussed in an earlier paragraph, the first mention repeats the name instead of referring back to it with a pronoun, shorthand, or another word that stands in for it.
 +
 [.bad-example]
 .{bad-icon} Bad example
@@ -1452,6 +1452,24 @@ This amount is returned when the agreement ends.
 The tenant pays a rental deposit and monthly rent.
 
 The rental deposit is returned when the agreement ends.
+====
++
+[.bad-example]
+.{bad-icon} Bad example
+====
+The landlord inspects the flat when the agreement ends.
+
+The tenant then returns the keys.
+
+(The supplied agreement requires the keys to be returned after the inspection.)
+====
++
+[.good-example]
+.{good-icon} Good example
+====
+The landlord inspects the flat when the agreement ends.
+
+After the inspection, the tenant returns the keys.
 ====
 
 . [[pronoun-reference-rule]]Within a paragraph, a pronoun or shorthand has one clear reference in the same sentence or the immediately preceding sentence. The name is repeated when the reference would otherwise be ambiguous.

@@ -18,7 +18,7 @@ The film journal is example content. When the owner turns this application into 
 - `src/lib/site.ts`: the site name, the default tagline and the default description.
 - `src/app/(frontend)/styles.css`: the theme `paper` (colors, radii, typefaces) and the Fontsource imports.
 - `src/app/icon.svg`: the browser-tab icon.
-- `scripts/seed/posts.ts` and `scripts/seed/images`: the demo categories, posts and cover images, which every test database receives.
+- `scripts/seed/posts.ts` and `scripts/seed/images`: the demo categories, posts and cover images.
 - `.storybook/images`: the images the stories show.
 - The paragraph under `## Starter` above that describes the film journal.
 - `README.adoc`: the name and the description of the site.
@@ -28,8 +28,8 @@ The film journal is example content. When the owner turns this application into 
 - `cp .env.example .env`, then give each empty secret a value and put the database password into `DATABASE_URL`, as its comment shows. The example supplies no default secret.
 - `compose.yaml` defines four services: `db` (PostgreSQL 18, volume `database`), `objects` (RustFS, volume `objects`; it takes `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` as root credentials, refuses to start while either is empty, and its health check creates `S3_BUCKET`), `keycloak` (Keycloak in development mode, which imports `keycloak/realm.json` at every start with `APP_ORIGIN`, `OIDC_CLIENT_SECRET` and `DEMO_USER_PASSWORD`) and `app` (the image of the `Dockerfile`, started once the others are healthy). The `POSTGRES_` variables configure the database, the `S3_` variables the storage and the application. Every service answers on a loopback port only.
 - `scripts/local.ts` publishes every service on a loopback port free on the machine, so several checkouts run side by side. `pnpm dev`, `pnpm seed`, `pnpm run migrate:create` and the other Payload commands start the database, the storage and Keycloak through it and run on the host against them. Keycloak is recreated on every start, so its realm names the ports of that run. It hands the application the addresses of the services and the origin it is served on, the only origin from which it accepts authenticated requests.
-- `pnpm run up` starts all three services from the standalone server `mvn clean verify` built; open the printed address with `/admin` and sign in as `admin` or `editor` with `DEMO_USER_PASSWORD`. `pnpm dev` runs a reloading server on the host instead. `pnpm devsafe` clears a corrupt Next.js cache and starts it again.
-- `pnpm seed` creates the missing demo content, matched by slug. It refuses any database host other than localhost. Accounts come from the identity provider alone.
+- `pnpm run up` starts every service from the standalone server `mvn clean verify` built; open the printed address with `/admin` and sign in as `admin` or `editor` with `DEMO_USER_PASSWORD`. `pnpm dev` runs a reloading server on the host instead. `pnpm devsafe` clears a corrupt Next.js cache and starts it again.
+- `pnpm seed` creates the missing demo content of `scripts/seed/posts.ts`, matched by slug. It refuses any database host other than localhost. Accounts come from the identity provider alone. The test wrapper seeds the same content into every disposable database, so specs may rely on it but create their own data for what they assert.
 - `pnpm run storybook` serves the stories of `src/components` without a database.
 
 ## Deployment
@@ -54,8 +54,6 @@ The public site keeps four layers apart:
 - Every component has a story beside it, such as `src/components/post-card.stories.tsx`, with one story for each state a reader can meet. Run `pnpm run storybook` to see them; the Extended sweep judges every story.
 
 The site has one light theme, in `src/app/(frontend)/styles.css`. Style with daisyUI components and the theme's Tailwind utilities; the harness refuses arbitrary Tailwind values. Icons come from `lucide-react`.
-
-`pnpm seed` creates the local admin and the demo content of `scripts/seed/posts.ts`; the test wrapper seeds the same content into every disposable database, so specs may rely on it but create their own data for what they assert.
 
 Audit events are written from hooks in `src/hooks/audit.ts`.
 
