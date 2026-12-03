@@ -75,6 +75,8 @@ for named_repository in "${local_repository}" "${shared_repository}"; do
             printf 'directory to a path without one, or name another repository with MAVEN_REPO_LOCAL\n' >&2
             exit 1
             ;;
+        *)
+            ;;
     esac
 done
 # The consumer fixtures build outside this clone, so its .mvn/maven.config never reaches them. Each is handed the
