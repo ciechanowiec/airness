@@ -18,13 +18,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.apache.maven.project.MavenProject;
 
 /**
- * The shipped-image half of one module's compliance evidence: what every image the {@code image} gate built holds,
- * and how its findings are judged.
+ * The shipped-image half of one module's compliance evidence: what every image the {@code image} gate of a node
+ * project built holds, and every image the closing step built from the Dockerfiles in the module's own base
+ * directory, and how their findings are judged.
  *
  * <p>Every package an image holds is looked up in OSV and added to the aggregate SBOM. Where a finding is one a newer
  * release of the image's base could answer, the base and its releases are listed too: the release the base's tag
@@ -33,7 +34,8 @@ import org.apache.maven.project.MavenProject;
  * for one OSV query per image.
  *
  * @param documents the images' documents for the aggregate SBOM
- * @param system    the system findings as reported, harness accounts included
+ * @param system    the system findings as reported, harness accounts included, and the language findings of the
+ *                  module's own images, which no allowlist answers for
  * @param language  the language findings of each node project's images, by the node project's directory, which the
  *                  node project's allowlist mitigates beside its npm findings
  * @param repairs   the repairs, each printed while a finding it answers is open
@@ -45,8 +47,6 @@ record ImageReportInputs(
     List<ImageRepair> repairs, List<ReportImagePackage> packages, List<String> listers
 ) {
 
-    private static final Pattern DOCKERFILE = Pattern.compile("^(?:Dockerfile(?:\\..+)?|.+\\.[Dd]ockerfile)$");
-
     ImageReportInputs {
         documents = List.copyOf(documents);
         system = List.copyOf(system);
@@ -57,24 +57,26 @@ record ImageReportInputs(
     }
 
     /**
-     * Reads and judges the images of every node project a module declares.
+     * Reads and judges the images of every node project a module declares, and of its own base directory.
      *
      * @param project the module
      * @param lookups where the verdicts are read from
-     * @return the evidence, empty for a module whose node projects built no image
+     * @return the evidence, empty for a module that built no image
      * @throws IllegalStateException when an image's list, its base or a release cannot be read
      */
     static ImageReportInputs read(MavenProject project, ImageLookups lookups) {
-        List<Judged> judged = NpmEvidence.of(project).stream().flatMap(
-            node -> ImageEvidence.of(node).orElse(List.of()).stream()
-                .map(evidence -> Judged.of(project.getId(), node, evidence, lookups))
+        List<Judged> judged = Stream.concat(
+            NpmEvidence.of(project).stream().map(ImageSource::of), Stream.of(ImageSource.of(project))
+        ).flatMap(
+            source -> ImageEvidence.of(source).orElse(List.of()).stream()
+                .map(evidence -> Judged.of(project.getId(), source, evidence, lookups))
         ).toList();
         return new ImageReportInputs(
             judged.stream().map(Judged::document).toList(),
-            judged.stream().flatMap(entry -> entry.verdict().system().stream()).toList(),
-            judged.stream().collect(
+            judged.stream().flatMap(Judged::reported).toList(),
+            judged.stream().filter(entry -> entry.source().node()).collect(
                 Collectors.groupingBy(
-                    Judged::directory, Collectors.flatMapping(
+                    entry -> entry.source().directory(), Collectors.flatMapping(
                         entry -> entry.verdict().language().stream(), Collectors.toList()
                     )
                 )
@@ -124,15 +126,22 @@ record ImageReportInputs(
 
     /**
      * Why a report over these modules cannot be a final one on account of their images: a node project holds a
-     * Dockerfile whose image the {@code image} gate never listed, as when the report is regenerated on its own.
+     * Dockerfile whose image the {@code image} gate never listed, or a module's base directory one whose image the
+     * closing step never listed, as when the report is regenerated on its own.
      *
      * @param projects the modules the report covers
      * @return the qualifications
      */
     static List<String> qualifications(Collection<MavenProject> projects) {
-        return projects.stream().flatMap(project -> NpmEvidence.of(project).stream())
-            .filter(node -> ImageEvidence.of(node).isEmpty() && holdsDockerfile(node.directory()))
-            .map(ImageReportInputs::unlisted).toList();
+        Stream<String> nodes = projects.stream().flatMap(project -> NpmEvidence.of(project).stream())
+            .filter(node -> ImageEvidence.of(ImageSource.of(node)).isEmpty() && holdsDockerfile(node.directory()))
+            .map(node -> unlisted(".".equals(node.key()) ? "the repository root" : node.key()));
+        Stream<String> modules = projects.stream()
+            .filter(
+                project -> !ModuleImages.dockerfiles(project).isEmpty()
+                    && ImageEvidence.of(ImageSource.of(project)).isEmpty()
+            ).map(project -> unlisted("the base directory of " + project.getArtifactId()));
+        return Stream.concat(nodes, modules).toList();
     }
 
     /**
@@ -169,8 +178,7 @@ record ImageReportInputs(
         return name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
     }
 
-    private static String unlisted(NpmEvidence node) {
-        String place = ".".equals(node.key()) ? "the repository root" : node.key();
+    private static String unlisted(String place) {
         return "Container image not scanned: the image the Dockerfile in " + place + " builds isn't covered.";
     }
 
@@ -178,32 +186,40 @@ record ImageReportInputs(
     // and the report is not drafted on this account.
     private static boolean holdsDockerfile(Path directory) {
         return Repository.committableFiles(directory).orElse(List.of()).stream()
-            .anyMatch(file -> DOCKERFILE.matcher(String.valueOf(file.getFileName())).matches());
+            .anyMatch(file -> ModuleImages.DOCKERFILE.matcher(String.valueOf(file.getFileName())).matches());
     }
 
     /**
-     * One image judged: the node project that built it, its document, its verdict, and what it holds.
+     * One image judged: where it was listed, its document, its verdict, and what it holds.
      *
-     * @param directory the node project's directory
-     * @param document  the image's document for the aggregate SBOM
-     * @param verdict   the verdict
-     * @param packages  every package the image holds
-     * @param lister    the tool that listed the image, when its document names one
+     * @param source   where the image was listed
+     * @param document the image's document for the aggregate SBOM
+     * @param verdict  the verdict
+     * @param packages every package the image holds
+     * @param lister   the tool that listed the image, when its document names one
      */
     private record Judged(
-        Path directory, JsonNode document, ImageVerdict verdict, List<ReportImagePackage> packages,
+        ImageSource source, JsonNode document, ImageVerdict verdict, List<ReportImagePackage> packages,
         Optional<String> lister
     ) {
 
-        static Judged of(String module, NpmEvidence node, ImageEvidence evidence, ImageLookups lookups) {
+        static Judged of(String module, ImageSource source, ImageEvidence evidence, ImageLookups lookups) {
             ImageInventory inventory = ImageInventory.of(evidence.sbom());
-            String image = image(node.key(), evidence.dockerfile(), inventory);
+            String image = image(source.key(), evidence.dockerfile(), inventory);
             return new Judged(
-                node.directory(), ImageSbom.document(module, evidence, inventory),
+                source, ImageSbom.document(module, evidence, inventory),
                 verdict(module, evidence, inventory, lookups), inventory.packages().stream().map(
                     entry -> new ReportImagePackage(image, entry.purl(), entry.licenses(), entry.system())
                 ).toList(), ImageReportInputs.lister(evidence.sbom())
             );
+        }
+
+        // The findings reported as they stand: the system ones, and the language ones of an image no node project's
+        // allowlist answers for.
+        Stream<ReportAdvisory> reported() {
+            Stream<ReportAdvisory> language = this.source.node() ? Stream.empty()
+                : this.verdict.language().stream().map(OsvAdvisory::advisory);
+            return Stream.concat(this.verdict.system().stream(), language);
         }
 
         // The base and its releases are listed only for a finding a newer base could answer.

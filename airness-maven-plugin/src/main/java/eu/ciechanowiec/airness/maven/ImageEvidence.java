@@ -7,34 +7,42 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The packages one image held, as the {@code image} gate listed them beside its result before removing the image.
+ * The packages one image held, as the {@code image} gate of a node project, or the closing step for a module's own
+ * Dockerfiles, listed them beside its result before removing the image.
  *
- * <p>The gate names each file it wrote in its result's evidence, and those are the files read here: a file an
- * earlier run left behind is cleared before the gate runs, so it cannot stand in for an image this run built. A
+ * <p>Each names every file it wrote in its result's evidence, and those are the files read here: a file an
+ * earlier run left behind is cleared before the listing runs, so it cannot stand in for an image this run built. A
  * listed file that is missing or malformed fails the check that reads it, never an empty image that passes.
  *
- * @param dockerfile the Dockerfile that built the image, relative to the node project's directory
+ * @param dockerfile the Dockerfile that built the image, relative to its source's directory
  * @param file       the Dockerfile itself
  * @param sbom       Trivy's CycloneDX document of what the image holds
  */
 record ImageEvidence(String dockerfile, Path file, JsonNode sbom) {
 
     /**
-     * The result file the {@code image} gate writes beside its evidence.
+     * The result file a listing writes beside its evidence.
      */
     static final String RESULT = "image.json";
 
-    private static final int CONTRACT = 1;
-    private static final String PREFIX = "image-";
+    /**
+     * The contract every list of an image's packages is written to.
+     */
+    static final int CONTRACT = 1;
 
     /**
-     * The images the {@code image} gate listed for one node project.
+     * The prefix of every list's file name.
+     */
+    static final String PREFIX = "image-";
+
+    /**
+     * The images listed for one source.
      *
-     * @param project the node project
-     * @return the images, or empty when the gate wrote no result, as a build that never reached it
+     * @param project where the images were listed
+     * @return the images, or empty when no result was written, as by a build that never reached the listing
      * @throws IllegalStateException when a listed file is missing or is not the contract this reads
      */
-    static Optional<List<ImageEvidence>> of(NpmEvidence project) {
+    static Optional<List<ImageEvidence>> of(ImageSource project) {
         Path result = project.results().resolve(RESULT);
         if (!Files.isRegularFile(result)) {
             return Optional.empty();
@@ -45,11 +53,11 @@ record ImageEvidence(String dockerfile, Path file, JsonNode sbom) {
         );
     }
 
-    private static ImageEvidence read(NpmEvidence project, String name) {
+    private static ImageEvidence read(ImageSource project, String name) {
         Path path = project.results().resolve(name);
         if (!Files.isRegularFile(path)) {
             throw new IllegalStateException(
-                project.subject() + ": the image gate lists " + name + ", which is not at " + path
+                project.subject() + ": the image listing names " + name + ", which is not at " + path
             );
         }
         JsonNode document = ReportJson.read(path);

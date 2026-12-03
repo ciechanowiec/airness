@@ -235,6 +235,65 @@ class ImageReportInputsTest {
         );
     }
 
+    @Test
+    @SneakyThrows
+    void judgesTheImageOfTheModulesOwnDockerfileAndReportsItsLanguageFindingsAsTheyStand() {
+        Files.writeString(this.directory.resolve("Dockerfile"), "FROM " + BASE + '\n');
+        Path results = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
+        Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": [\"image-Dockerfile.json\"]}");
+        ReportJson.write(
+            results.resolve("image-Dockerfile.json"), Map.of(
+                "contract", 1, "dockerfile", "Dockerfile", "sbom", ImageDocuments.document(ALPINE, RELEASE, GLOB)
+            )
+        );
+        MavenProject project = NpmFixture.module(this.directory, true);
+        Images docker = new Images(
+            Map.of(
+                BASE, ImageDocuments.document(ALPINE, RELEASE, GLOB),
+                REBUILT, ImageDocuments.document(ALPINE, RELEASE, GLOB)
+            ),
+            Map.of("node:26.8.2-alpine", REBUILT)
+        );
+        try (OsvStub osv = new OsvStub().lists(GLOB_QUERY, "GHSA-glob", GLOB_ADVISORY)) {
+            ImageReportInputs images = ImageReportInputs.read(
+                project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY)
+            );
+            assertAll(
+                () -> assertEquals(
+                    List.of("GHSA-glob"), images.system().stream().map(ReportAdvisory::identity).toList(),
+                    "no node project's allowlist answers for a module's own image"
+                ),
+                () -> assertEquals(Map.of(), images.language()),
+                () -> assertTrue(
+                    images.packages().stream().allMatch(entry -> entry.image().startsWith("Dockerfile, on Alpine")),
+                    images.packages()::toString
+                )
+            );
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void draftsAReportWhoseModuleHoldsADockerfileTheClosingStepNeverListed() {
+        git(this.directory);
+        Files.writeString(this.directory.resolve(".gitignore"), "target/\n");
+        MavenProject project = NpmFixture.module(this.directory, true);
+        Files.writeString(this.directory.resolve("Dockerfile"), "FROM " + BASE + '\n');
+        List<String> unlisted = ImageReportInputs.qualifications(List.of(project));
+        Path results = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
+        Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": []}");
+        assertAll(
+            () -> assertEquals(
+                List.of(
+                    "Container image not scanned: the image the Dockerfile in the base directory of shop builds isn't"
+                        + " covered."
+                ),
+                unlisted
+            ),
+            () -> assertEquals(List.of(), ImageReportInputs.qualifications(List.of(project)))
+        );
+    }
+
     @SneakyThrows
     private static void git(Path root) {
         Process process = new ProcessBuilder("git", "-C", root.toString(), "init", "--quiet").redirectErrorStream(true)

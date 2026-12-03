@@ -31,7 +31,8 @@ import org.jspecify.annotations.Nullable;
  * completes the set runs the closing step, once per invocation, sequentially or as the last of a parallel
  * build: the final tree comparison against the tree the first module saw, a refusal of every participating module
  * that holds code without inheriting an Airness parent, the suppression ceiling across the whole repository, and
- * under the extended profile one SBOM and one compliance report for every module. A
+ * under the extended profile the packages of every image a module's base directory builds, and one SBOM and one
+ * compliance report for every module. A
  * module that fails never records itself, so a failed build never closes.
  */
 @Mojo(
@@ -151,6 +152,8 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
         if (!ReportProjects.extended(this.project())) {
             return List.of();
         }
+        // Every module is packaged by now, so a Dockerfile that copies the archive of another builds too.
+        Findings unlisted = ModuleImages.listEvery(covered);
         ReportInputs inputs = new ReportInputs(this.session().getRequest().getStartTime().toInstant());
         List<ReportModule> modules = covered.stream().map(inputs::read).toList();
         ComplianceReport report = ReportGeneration.from(this.session(), this.project(), this.enforced()).qualified(
@@ -160,6 +163,7 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
         );
         this.getLog().info("Compliance report and SBOM written: " + report.fileStem() + ".html and .pdf");
         return List.of(
+            unlisted,
             new Findings("Dependency compliance report", report.inventory().failures()),
             ImageReportInputs.repairs(modules)
         );

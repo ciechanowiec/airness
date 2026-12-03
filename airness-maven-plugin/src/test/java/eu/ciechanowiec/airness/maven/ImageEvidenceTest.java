@@ -29,7 +29,7 @@ class ImageEvidenceTest {
 
     @Test
     void readsNothingWhereTheImageGateWroteNoResult() {
-        assertEquals(Optional.empty(), ImageEvidence.of(this.node()));
+        assertEquals(Optional.empty(), ImageEvidence.of(ImageSource.of(this.node())));
     }
 
     @Test
@@ -38,7 +38,7 @@ class ImageEvidenceTest {
         this.write(node, "image-web-Dockerfile.json", LISTED);
         this.write(node, "image-stale.json", LISTED);
         this.write(node, ImageEvidence.RESULT, "{\"evidence\": [\"image-web-Dockerfile.json\", \"notes.json\"]}");
-        List<ImageEvidence> images = ImageEvidence.of(node).orElseThrow();
+        List<ImageEvidence> images = ImageEvidence.of(ImageSource.of(node)).orElseThrow();
         assertAll(
             () -> assertEquals(1, images.size(), "a file the result does not name is left over from another run"),
             () -> assertEquals("web/Dockerfile", images.getFirst().dockerfile()),
@@ -51,12 +51,16 @@ class ImageEvidenceTest {
     void failsOnANamedImageThatIsMissingOrNotTheContractItReads() {
         NpmEvidence missing = this.node();
         this.write(missing, ImageEvidence.RESULT, "{\"evidence\": [\"image-Dockerfile.json\"]}");
-        IllegalStateException absent = assertThrows(IllegalStateException.class, () -> ImageEvidence.of(missing));
+        IllegalStateException absent = assertThrows(
+            IllegalStateException.class, () -> ImageEvidence.of(ImageSource.of(missing))
+        );
         this.write(missing, "image-Dockerfile.json", "{\"contract\": 2, \"dockerfile\": \"Dockerfile\", \"sbom\": {}}");
-        IllegalStateException malformed = assertThrows(IllegalStateException.class, () -> ImageEvidence.of(missing));
+        IllegalStateException malformed = assertThrows(
+            IllegalStateException.class, () -> ImageEvidence.of(ImageSource.of(missing))
+        );
         assertAll(
             () -> assertTrue(
-                Objects.requireNonNull(absent.getMessage()).contains("the image gate lists image-Dockerfile.json"),
+                Objects.requireNonNull(absent.getMessage()).contains("the image listing names image-Dockerfile.json"),
                 absent.getMessage()
             ),
             () -> assertTrue(

@@ -82,6 +82,7 @@ run_container_cases() {
     run_qodana_profile
     run_linked_worktree_checks
     run_image_cases
+    run_module_image_cases
 }
 
 # The image gate against a real daemon and a real application: a node server whose image migrates the empty database
@@ -90,6 +91,35 @@ run_container_cases() {
 # The rule variants are proven by the Vitest suite of airness-node; this proves the gate is bound in the installed
 # parent, builds with the daemon, starts the wrapper's services empty and reaches them from the container on the
 # run's network, and leaves no image behind.
+# The image of a Java module that holds no node project: no image gate builds it, so the compliance report lists it
+# itself, once the module is packaged, by the same pinned scanner, and judges it beside the module's dependencies.
+# Report-only mode lets the run finish whatever the scanners say of the fixture's Dockerfile.
+run_module_image_cases() {
+    new_consumer module-image
+    cat > "${consumer_directory}/Dockerfile" <<'DOCKERFILE'
+# The archive is built on the host by Maven and only copied here.
+FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
+WORKDIR /application
+COPY target/consumer-9.4.2.jar consumer.jar
+USER 10001:10001
+ENTRYPOINT ["java", "-cp", "consumer.jar", "org.sample.Example"]
+DOCKERFILE
+    git -C "${consumer_directory}" add Dockerfile
+    git -C "${consumer_directory}" commit --quiet --message 'test(it): ship the consumer in an image' \
+        --message 'The image is the one a Java module ships without a node project.'
+    run_maven module_image containers "${consumer_directory}" -Pextended -Dairness.enforce=false \
+        airness:compliance-report
+    expect_exit module_image 'module image: the compliance report lists the image of a Java module' 0
+    expect_file_match "${consumer_directory}/target/airness-images/image-Dockerfile.json" \
+        'module image: the system packages of the image are listed by the pinned scanner' \
+        '"purl" ?: ?"pkg:apk/alpine/'
+    module_report="$(find "${consumer_directory}/target" -name 'oss-compliance-report-*.html' 2>/dev/null | head -n 1)"
+    expect_file_match "${module_report:-${consumer_directory}/target/compliance/oss-compliance-report.html}" \
+        'module image: the report names the image beside the dependencies' 'Dockerfile, on Alpine'
+    expect_no_match module_image 'module image: the report is final rather than a draft' 'Container image not scanned'
+    expect_no_gate_images 'module image: listing the image leaves no image it tagged'
+}
+
 prepare_image_fixture() {
     image_fixture="${scratch}/node-image"
     mkdir -p "${image_fixture}"

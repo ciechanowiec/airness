@@ -48,6 +48,7 @@ class RepositoryWalkTest {
         Map.entry(PLUGIN + "Closing.java", "one node project" + GIT_FALLBACK),
         Map.entry(PLUGIN + "InputSelection.java", "Maven's resource roots, through Maven's own file filters"),
         Map.entry(PLUGIN + "JavaParents.java", SOURCE_ROOTS_OF_A_MODULE),
+        Map.entry(PLUGIN + "ModuleImages.java", "the image lists it writes under the build directory"),
         Map.entry(PLUGIN + "NewMojo.java", "the top of the directory a new application is written into"),
         Map.entry(PLUGIN + "NodeBuildInputs.java", "a node project's checked source roots, judged against Git"),
         Map.entry(PLUGIN + "NodeGeneratedArtefacts.java", "one node project, for its workspace members"),

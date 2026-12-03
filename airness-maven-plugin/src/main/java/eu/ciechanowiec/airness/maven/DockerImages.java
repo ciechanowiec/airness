@@ -10,7 +10,8 @@ import java.util.Optional;
 import lombok.SneakyThrows;
 
 /**
- * Lists what a registry image holds, and finds what a tag of it names today, through the host's Docker client.
+ * Lists what an image holds, builds and removes a module's own, and finds what a tag of a registry image names today,
+ * through the host's Docker client.
  *
  * <p>The packages are listed the way the {@code image} gate lists a built image's: the image is saved to a file and
  * handed to the pinned scanner on its standard input, in a container with no network, no capability and no mount,
@@ -36,6 +37,31 @@ record DockerImages(String scanner, HostDocker docker) {
      */
     static DockerImages system() {
         return new DockerImages(ScannerTools.image("trivy"), HostDocker.system());
+    }
+
+    /**
+     * Builds the image of a Dockerfile under a tag of the caller's own. What the build prints is kept out of the log
+     * unless it fails, when the failure names it.
+     *
+     * @param dockerfile the Dockerfile
+     * @param context    the build context
+     * @param tag        the tag the image is built under
+     * @throws IllegalStateException when the build fails
+     */
+    void build(Path dockerfile, Path context, String tag) {
+        this.docker.run(
+            List.of(DOCKER, "build", "--quiet", "--file", dockerfile.toString(), "--tag", tag, context.toString()),
+            Optional.empty()
+        );
+    }
+
+    /**
+     * Removes an image this machine holds, and does nothing for one it does not.
+     *
+     * @param tag the image
+     */
+    void remove(String tag) {
+        this.docker.succeeds(List.of(DOCKER, "image", "rm", "--force", tag));
     }
 
     /**
