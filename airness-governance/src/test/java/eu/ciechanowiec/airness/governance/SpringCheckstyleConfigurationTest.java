@@ -143,19 +143,6 @@ class SpringCheckstyleConfigurationTest {
             4
         ),
         new Fixture(
-            "Stored.java",
-            """
-                package example;
-                final class Stored {
-                    String encoded(String password) {
-                        return "{noop}" + password;
-                    }
-                }
-                """,
-            "AirnessSpringSecurityPasswordEncoderIsStrong",
-            4
-        ),
-        new Fixture(
             "Unread.java",
             """
                 package example;
@@ -262,9 +249,6 @@ class SpringCheckstyleConfigurationTest {
                 }
                 void chain(HttpSecurity http) throws Exception {
                     http.sessionManagement(session -> session.sessionFixation().migrateSession());
-                }
-                PasswordEncoder encoder() {
-                    return new BCryptPasswordEncoder(12);
                 }
                 Object remembering() {
                     return ResponseCookie.from("a", "b")

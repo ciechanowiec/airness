@@ -34,21 +34,22 @@ import org.springframework.util.ClassUtils;
  * Spring parent supplies the destination only to test JVMs, so an accidental runtime copy does nothing
  * and the evidence artifact never changes application behaviour outside verification.
  *
- * <p>Four facts are written. The primary source classes of the run, which say that the production
+ * <p>Five facts are written. The primary source classes of the run, which say that the production
  * application was started at all, the mappings its security chain leaves open to an anonymous caller,
- * which say what starting it exposed, and the beans its security expressions name and the context
- * cannot resolve, which say which guards would have thrown rather than decided. How each run executes its
- * work is recorded beside its sources: whether its threads are virtual and which web stack serves it. The
- * addresses at which the application renders a page are recorded wherever the servlet stack maps them, as
- * the route inventory the browser sweep is reconciled with. Template message assessments are also
- * recorded when the Maven manifest is present. Each additional fact
- * is written on its own prefixed line, so a reader looking for an application class still finds one
- * bare line per source and nothing that could be mistaken for one.
+ * which say what starting it exposed, the beans its security expressions name and the context
+ * cannot resolve, which say which guards would have thrown rather than decided, and what in the context
+ * signs people in against a password the application checks rather than at an identity provider. How each
+ * run executes its work is recorded beside its sources: whether its threads are virtual and which web stack
+ * serves it. The addresses at which the application renders a page are recorded wherever the servlet stack
+ * maps them, as the route inventory the browser sweep is reconciled with. Template message assessments are
+ * also recorded when the Maven manifest is present. Each additional fact is written on its own prefixed
+ * line, so a reader looking for an application class still finds one bare line per source and nothing that
+ * could be mistaken for one.
  *
- * <p>The second fact exists only where a servlet stack and a security chain are on the classpath, and
- * the third only where method security is, which an application with no web layer at all may still
- * have. Asking for either anywhere else would link classes that are not there, so each question is put
- * behind a presence test of its own and the class that puts it is loaded only once that test has
+ * <p>The second and the fourth fact exist only where a servlet stack and a security chain are on the
+ * classpath, and the third only where method security is, which an application with no web layer at all may
+ * still have. Asking for any of them anywhere else would link classes that are not there, so each question
+ * is put behind a presence test of its own and the class that puts it is loaded only once that test has
  * passed.
  */
 public final class SpringContextEvidence implements SpringApplicationRunListener {
@@ -153,11 +154,12 @@ public final class SpringContextEvidence implements SpringApplicationRunListener
 
     /**
      * Everything the ready context decides that a reader of the source could not, which is what the
-     * two prefixed families of line carry.
+     * three prefixed families of line carry.
      *
      * @param context the ready context
      * @param sources the primary source class names of the run
-     * @return the open-mapping lines and the refusal line, followed by the guard lines
+     * @return the open-mapping lines, the refusal line and the native sign-in lines, followed by the guard
+     *         lines
      */
     private List<String> decided(ConfigurableApplicationContext context, Collection<String> sources) {
         return Stream.concat(
@@ -200,17 +202,20 @@ public final class SpringContextEvidence implements SpringApplicationRunListener
      * What the built chain of the ready context decided, asked for only where the stack that decides
      * it is on the classpath.
      *
-     * <p>Both questions are asked under the one gate because both are answered by the same chain out
-     * of the same classes, and a gate apiece would be two ways of saying that this application does
-     * not build a web security chain.
+     * <p>The three questions are asked under the one gate because all of them are answered by the same
+     * chain out of the same classes, and a gate apiece would be several ways of saying that this application
+     * does not build a web security chain.
      *
      * @param context the ready context
      * @param sources the primary source class names of the run
-     * @return the mappings it leaves open and the address it draws a refusal at, and nothing where
-     *         this application builds no web security chain
+     * @return the mappings it leaves open, the address it draws a refusal at and what in it signs people in
+     *         natively, and nothing where this application builds no web security chain
      */
     private List<String> chain(ConfigurableApplicationContext context, Collection<String> sources) {
-        return SERVLET_SECURITY ? asked(context, roots(sources)) : List.of();
+        return SERVLET_SECURITY
+            ? Stream.concat(asked(context, roots(sources)).stream(), SpringSignIn.evidence(context, sources).stream())
+                .toList()
+            : List.of();
     }
 
     /**

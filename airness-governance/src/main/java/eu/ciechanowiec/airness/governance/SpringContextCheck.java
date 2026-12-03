@@ -23,7 +23,10 @@ import java.util.stream.Stream;
  * open. The two rules share a file because they share a guarantee: evidence is only worth judging
  * where its absence is already a failure. How each ready run executed its work is read the same way: the
  * environment it resolved, not a file a profile may override, says whether its threads were virtual, and
- * the application, not its classpath, says which web stack served it.
+ * the application, not its classpath, says which web stack served it. What signs people in is read the same
+ * way, because Spring Boot supplies a chain with form login and HTTP Basic to an application that declares no
+ * chain, and a user-details service to one with no identity provider on its classpath, and neither is written
+ * in any source of the application.
  */
 public final class SpringContextCheck {
 
@@ -36,6 +39,13 @@ public final class SpringContextCheck {
     private static final String PLATFORM = "Spring applications not running on virtual threads in a servlet context";
     private static final String RUNTIME = "runtime\t";
     private static final int RUNTIME_FIELDS = 4;
+    private static final String NATIVE = "Spring applications signing people in against a password they check";
+    private static final String SIGN_IN = "native-sign-in\t";
+    private static final int SIGN_IN_FIELDS = 3;
+    private static final String USER_DETAILS = "user-details-service=";
+    private static final String DELEGATE = "; sign people in at an identity provider through OpenID Connect with"
+        + " oauth2Login from spring-boot-starter-security-oauth2-client, whose presence on the classpath also"
+        + " stops Spring Boot from supplying a user-details service";
 
     private final Path evidence;
     private final long started;
@@ -102,6 +112,7 @@ public final class SpringContextCheck {
         return List.of(
             new Findings(MISSING, this.missing(recorded)),
             new Findings(PLATFORM, this.platform(recorded)),
+            new Findings(NATIVE, this.nativeSignIn(recorded)),
             new Findings(OPEN, SpringEndpointRules.undeclared(opened(recorded), this.types)),
             new Findings(UNKNOWN_BEANS, SpringGuardBeanRules.unknownBeans(recorded)),
             new Findings(UNKNOWN_CALLS, SpringGuardBeanRules.unknownCalls(recorded)),
@@ -143,6 +154,39 @@ public final class SpringContextCheck {
             .flatMap(SpringContextCheck::runtimeOffences)
             .distinct()
             .toList();
+    }
+
+    private List<String> nativeSignIn(Collection<String> recorded) {
+        return recorded.stream()
+            .filter(line -> line.startsWith(SIGN_IN))
+            .map(line -> line.split("\t", -1))
+            .filter(fields -> fields.length == SIGN_IN_FIELDS && this.applications.contains(fields[1]))
+            .flatMap(fields -> signIn(fields[2]).map(found -> fields[1] + ": " + found + DELEGATE))
+            .distinct()
+            .toList();
+    }
+
+    // A fact this version does not know is passed over, as evidence lines of every other kind are.
+    private static Stream<String> signIn(String fact) {
+        return switch (fact) {
+            case "form-login" -> Stream.of(
+                "a security filter chain of a ready run signs people in with a form posting a password, which"
+                    + " formLogin adds, and which Spring Boot adds to the chain it supplies where the"
+                    + " application declares none"
+            );
+            case "http-basic" -> Stream.of(
+                "a security filter chain of a ready run signs people in with HTTP Basic, which httpBasic adds,"
+                    + " and which Spring Boot adds to the chain it supplies where the application declares none"
+            );
+            default -> Stream.of(fact)
+                .filter(named -> named.startsWith(USER_DETAILS))
+                .map(
+                    named -> "a ready run holds the user-details service " + named.substring(USER_DETAILS.length())
+                        + ", which checks passwords the application keeps, and which Spring Boot supplies,"
+                        + " holding a user whose password it prints at startup, where no identity provider"
+                        + " is on the classpath"
+                );
+        };
     }
 
     private static Stream<String> runtimeOffences(String... fields) {

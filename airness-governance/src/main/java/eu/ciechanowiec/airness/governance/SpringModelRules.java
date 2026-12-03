@@ -145,9 +145,9 @@ final class SpringModelRules {
                     pom,
                     "the module is repackaged into a deployable archive that serves HTTP and declares no"
                         + " spring-boot-starter-security, so every endpoint it maps answers whoever asks,"
-                        + " and the rules that read a filter chain have no chain to read. A build with no"
-                        + " accounts yet satisfies this with the chain Boot autoconfigures, which asks for"
-                        + " the password it generates at startup"
+                        + " and the rules that read a filter chain have no chain to read. Declare it beside"
+                        + " spring-boot-starter-security-oauth2-client, and sign people in at an identity"
+                        + " provider through OpenID Connect with oauth2Login"
                 )
             )
             : List.of();

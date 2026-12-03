@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -41,6 +42,34 @@ final class ErrorProneRule {
     }
 
     static List<Long> findingsIn(Path directory, String check, String scope, String... sources) {
+        return diagnostics(directory, check, scope, sources).stream().map(Diagnostic::getLineNumber).toList();
+    }
+
+    /**
+     * The lines a check flags in the first source alone, the others being the library it is compiled against,
+     * which may itself use what the check reports.
+     *
+     * @param directory where the sources are written and compiled
+     * @param check     the check to enable
+     * @param scope     the source set every source is written to, such as {@code main} or {@code test}
+     * @param sources   the source to judge, followed by its library
+     * @return the one-based line numbers of the first source the check flagged, in order
+     */
+    static List<Long> findingsInFirst(Path directory, String check, String scope, String... sources) {
+        String judged = write(directory, scope, sources[0]).toUri().getPath();
+        return diagnostics(directory, check, scope, sources).stream()
+            .filter(
+                diagnostic -> Optional.ofNullable(diagnostic.getSource())
+                    .map(file -> file.toUri().getPath())
+                    .filter(judged::equals)
+                    .isPresent()
+            ).map(Diagnostic::getLineNumber)
+            .toList();
+    }
+
+    private static List<Diagnostic<? extends JavaFileObject>> diagnostics(
+        Path directory, String check, String scope, String... sources
+    ) {
         List<Path> files = Arrays.stream(sources).map(source -> write(directory, scope, source)).toList();
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
@@ -71,7 +100,6 @@ final class ErrorProneRule {
         }
         return reported.stream()
             .filter(diagnostic -> diagnostic.getMessage(Locale.ROOT).startsWith("[" + check + "]"))
-            .map(Diagnostic::getLineNumber)
             .toList();
     }
 

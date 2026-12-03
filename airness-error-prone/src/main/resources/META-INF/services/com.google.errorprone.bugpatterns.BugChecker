@@ -32,6 +32,7 @@ eu.ciechanowiec.airness.errorprone.AirnessSequencedAccess
 eu.ciechanowiec.airness.errorprone.AirnessSerialFieldIsAnnotated
 eu.ciechanowiec.airness.errorprone.AirnessSpringDataQueryIsBounded
 eu.ciechanowiec.airness.errorprone.AirnessSpringHasNoAsync
+eu.ciechanowiec.airness.errorprone.AirnessSpringSignInIsDelegated
 eu.ciechanowiec.airness.errorprone.AirnessThreadIsVirtual
 eu.ciechanowiec.airness.errorprone.AirnessToArrayIsTyped
 eu.ciechanowiec.airness.errorprone.AirnessTryResourceClosesItself

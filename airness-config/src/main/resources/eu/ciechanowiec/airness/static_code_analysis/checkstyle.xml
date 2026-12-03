@@ -3197,24 +3197,6 @@
         </module>
         <module name="Regexp">
             <!--
-                The first three store a password that can be recovered, and so does the {noop} prefix, which
-                is the delegating encoder being told to store the password as it was typed. The remaining form
-                stores it at a work factor chosen for the hardware of 2011, and passing a strength explicitly
-                is all it takes to say otherwise.
-            -->
-            <property name="id" value="AirnessSpringSecurityPasswordEncoderIsStrong"/>
-            <property name="format" value="NoOpPasswordEncoder|MessageDigestPasswordEncoder|withDefaultPasswordEncoder|new\s+BCryptPasswordEncoder\s*\(\s*\)|\{noop\}"/>
-            <property name="ignoreComments" value="true"/>
-            <property name="message"
-                      value="This encoder either stores a recoverable password or uses a default work factor. Use BCrypt, PBKDF2 or Argon2 with an explicit strength."/>
-            <property name="illegalPattern" value="true"/>
-        </module>
-        <module name="SuppressionXpathSingleFilter">
-            <property name="id" value="AirnessSpringSecurityPasswordEncoderIsStrong"/>
-            <property name="files" value="${airness.checkstyle.spring.suppressed}"/>
-        </module>
-        <module name="Regexp">
-            <!--
                 Turning off frame options makes the application framable, which is clickjacking, and it is the
                 usual fix for an embedded console that should not be deployed at all. The sameOrigin setting
                 is a different call and is not matched.
@@ -3374,25 +3356,6 @@
         <module name="SuppressionXpathSingleFilter">
             <property name="id" value="AirnessSpringSecurityActuatorIsNotPublic"/>
             <property name="files" value="${airness.checkstyle.spring.suppressed}"/>
-        </module>
-        <module name="Regexp">
-            <!--
-                The shape a tutorial leaves behind, and it ships a working credential inside the artifact.
-            -->
-            <property name="id" value="AirnessSpringSecurityHasNoInMemoryUsers"/>
-            <property name="format" value="InMemoryUserDetailsManager"/>
-            <property name="ignoreComments" value="true"/>
-            <property name="message"
-                      value="An in-memory user ships a working credential with the artifact. Load users from the system that owns them."/>
-            <property name="illegalPattern" value="true"/>
-        </module>
-        <module name="SuppressionXpathSingleFilter">
-            <property name="id" value="AirnessSpringSecurityHasNoInMemoryUsers"/>
-            <property name="files" value="${airness.checkstyle.spring.suppressed}"/>
-        </module>
-        <module name="SuppressionXpathSingleFilter">
-            <property name="id" value="AirnessSpringSecurityHasNoInMemoryUsers"/>
-            <property name="files" value=".*(Test|IT)\.java$"/>
         </module>
 
         <!--

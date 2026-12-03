@@ -7,7 +7,8 @@
 # sweeps it, while a protected page answered by the sign-in page is reported rather than passed over, and the
 # htmx fragment the home page requests is not requested again as a page. Once the module holds a sign-in
 # setup, the sweep visits it signed in as well, and reaches the protected page itself; the account page links to
-# an address that signs out on a GET, which the signed-in crawl stops at and names.
+# an address that signs out on a GET, which the signed-in crawl stops at and names. People sign in at an identity
+# provider through OpenID Connect, which a stand-in provider of the run answers for the sign-in setup.
 #
 # Extended binds Qodana and the vulnerability scan to package, which this case does not need, so it stops at
 # prepare-package and packs the artifact with the two goals package would have run. Both are in the same
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 pom = Path(sys.argv[1])
 text = pom.read_text()
-security = """            <artifactId>spring-boot-starter-security</artifactId>
+security = """            <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
             <scope>compile</scope>
         </dependency>
 """
@@ -166,14 +167,18 @@ JAVA
 package org.sample;
 
 import lombok.SneakyThrows;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
+import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -192,22 +197,31 @@ public final class Security {
     // behind a proxy that terminates TLS is never one, and a browser ignores the header over plain HTTP.
     private static final long TRANSPORT_SECURITY = 63_072_000L;
 
-    private static final String VISITOR = "visitor";
+    private static final String REGISTRATION = "fixture";
 
     /**
-     * Finds the one visitor the sign-in setup signs in as, whose password is encoded when the application starts.
+     * Names this application's client at the identity provider people sign in through, with every endpoint
+     * written out, so the application starts without asking the provider anything.
      *
-     * @return the visitors
+     * @param provider the origin of the identity provider
+     * @return the registrations
      */
     @Bean
-    UserDetailsService visitors() {
-        String encoded = PasswordEncoderFactories.createDelegatingPasswordEncoder().encode("fixture-visitor-password");
-        return name -> {
-            if (!VISITOR.equals(name)) {
-                throw new UsernameNotFoundException(name);
-            }
-            return User.withUsername(name).password(encoded).roles("USER").build();
-        };
+    ClientRegistrationRepository registrations(@Value("${fixture.identity-provider}") String provider) {
+        return new InMemoryClientRegistrationRepository(
+            ClientRegistration.withRegistrationId(REGISTRATION)
+                .clientId("java-web")
+                .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
+                .scope(OidcScopes.OPENID)
+                .issuerUri(provider)
+                .authorizationUri(provider + "/authorize")
+                .tokenUri(provider + "/token")
+                .jwkSetUri(provider + "/jwks")
+                .userNameAttributeName(IdTokenClaimNames.SUB)
+                .build()
+        );
     }
 
     /**
@@ -230,7 +244,7 @@ public final class Security {
                 .requestMatchers("/img/mark.svg").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated()
-        ).formLogin(form -> form.loginPage("/login")).logout(
+        ).oauth2Login(login -> login.loginPage("/login")).logout(
             out -> out.logoutRequestMatcher(exit).logoutSuccessUrl("/")
         ).headers(
             headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(POLICY))
@@ -243,9 +257,11 @@ public final class Security {
     }
 }
 JAVA
-    # The session cookie the sign-in form's token opens is marked Secure, which the sweep asks of every cookie
-    # the production server sets.
+    # The session cookie a sign-in opens is marked Secure, which the sweep asks of every cookie the production
+    # server sets. The identity provider is a host that resolves nowhere, which no test reaches; the sweep
+    # serves the application against the stand-in provider below.
     cat > "${java_web}/src/main/resources/application.properties" <<'PROPERTIES'
+fixture.identity-provider=https://identity.fixture.test
 server.servlet.session.cookie.secure=true
 server.shutdown=graceful
 spring.threads.virtual.enabled=true
@@ -297,11 +313,7 @@ HTML
 <body>
     <main>
         <h1>Sign in</h1>
-        <form method="post" th:action="@{/login}">
-            <label for="username">User name</label>
-            <input id="username" name="username" type="text" autocomplete="username">
-            <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password">
+        <form method="post" th:action="@{/oauth2/authorization/fixture}">
             <button type="submit">Sign in</button>
         </form>
     </main>
@@ -382,13 +394,16 @@ button {
 }
 CSS
     java_web_port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+    java_web_provider_port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+    # The application validates the ID tokens of its identity provider, which it would read as long expired at
+    # the fixed instant, so the sweep serves it on the real clock.
     cat > "${java_web}/package.json" <<JSON
 {
   "name": "java-web",
   "private": true,
   "license": "LicenseRef-Proprietary",
   "scripts": {
-    "serve": "\"\$JAVA_HOME/bin/java\" -jar \"\$AIRNESS_APPLICATION_ARTIFACT\" --server.port=\$PORT"
+    "serve": "\"\$JAVA_HOME/bin/java\" -jar \"\$AIRNESS_APPLICATION_ARTIFACT\" --server.port=\$PORT --fixture.identity-provider=http://127.0.0.1:${java_web_provider_port}"
   },
   "devDependencies": {
     "@airness/node": "${harness_version}",
@@ -396,6 +411,7 @@ CSS
     "@types/node": "26.6.11"
   },
   "airness": {
+    "clock": "real",
     "serve": "serve",
     "serverUrl": "http://127.0.0.1:${java_web_port}"
   }
@@ -426,6 +442,70 @@ sweep_java_web() {
         clean prepare-package jar:jar spring-boot:repackage@repackage-application \
         airness:node-gate@node-gate-types airness:node-gate@node-gate-biome airness:node-gate@node-gate-eslint \
         airness:node-gate@node-gate-knip airness:node-gate@node-gate-css airness:node-gate@node-gate-e2e
+}
+
+# The identity provider the application signs in through, standing in for a real one for the sign-in setup:
+# it sends the browser straight back with a code, redeems the code for an ID token naming the visitor, signed
+# with a key of its own run, and publishes that key. It lives in the scratch directory, outside any governed
+# tree, and serves the port the serve script names.
+start_java_web_provider() {
+    java_web_provider_script="${scratch}/java-web-provider.mjs"
+    cat > "${java_web_provider_script}" <<'JS'
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
+import { createServer } from 'node:http'
+
+const issuer = `http://127.0.0.1:${process.argv[2]}`
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const key = { ...publicKey.export({ format: 'jwk' }), kid: 'fixture', alg: 'RS256', use: 'sig' }
+const nonces = new Map()
+const encoded = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+const signed = (claims) => {
+  const content = `${encoded({ alg: 'RS256', kid: 'fixture', typ: 'JWT' })}.${encoded(claims)}`
+  return `${content}.${sign('sha256', Buffer.from(content), privateKey).toString('base64url')}`
+}
+const json = (response, body) => {
+  response.writeHead(200, { 'content-type': 'application/json' })
+  response.end(JSON.stringify(body))
+}
+createServer((request, response) => {
+  const url = new URL(request.url, issuer)
+  if (url.pathname === '/authorize') {
+    const code = randomUUID()
+    nonces.set(code, url.searchParams.get('nonce'))
+    const back = new URL(url.searchParams.get('redirect_uri'))
+    back.searchParams.set('code', code)
+    back.searchParams.set('state', url.searchParams.get('state'))
+    response.writeHead(302, { location: back.href })
+    response.end()
+  } else if (url.pathname === '/token') {
+    let body = ''
+    request.on('data', (chunk) => {
+      body += chunk
+    })
+    request.on('end', () => {
+      const form = new URLSearchParams(body)
+      const now = Math.floor(Date.now() / 1000)
+      const claims = { iss: issuer, sub: 'visitor', aud: form.get('client_id'), iat: now, exp: now + 300 }
+      const nonce = nonces.get(form.get('code'))
+      json(response, {
+        access_token: randomUUID(),
+        token_type: 'Bearer',
+        expires_in: 300,
+        scope: 'openid',
+        id_token: signed(nonce ? { ...claims, nonce } : claims),
+      })
+    })
+  } else if (url.pathname === '/jwks') {
+    json(response, { keys: [key] })
+  } else {
+    response.writeHead(404)
+    response.end()
+  }
+}).listen(Number(process.argv[2]), '127.0.0.1')
+JS
+    "${node_home}/bin/node" "${java_web_provider_script}" "${java_web_provider_port}" \
+        > "${scratch}/java-web-provider.log" 2>&1 &
+    java_web_provider=$!
 }
 
 run_java_web_cases() {
@@ -472,8 +552,6 @@ import { expect, test } from '@playwright/test'
 
 test('signs in as the visitor the sweep visits the application as', async ({ page }) => {
   await page.goto('/login')
-  await page.getByLabel('User name').fill('visitor')
-  await page.getByLabel('Password').fill('fixture-visitor-password')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
   await saveSweepSession(page)
@@ -491,6 +569,7 @@ PY
     git -C "${java_web}" commit --quiet \
         --message 'test(it): visit the Thymeleaf application signed in' \
         --message 'The unlinked pages gain links, and a sign-in setup hands the sweep a session.'
+    start_java_web_provider
     sweep_java_web java_web_session_ended
     expect_exit java_web_session_ended 'java web: a page that ends the session on a GET fails the sweep' 1
     expect_match java_web_session_ended 'java web: the signed-in crawl names the page that ended its session' \
@@ -519,6 +598,8 @@ PY
     sweep_java_web java_web_covered
     kill "${java_web_holder}" 2> /dev/null || true
     wait "${java_web_holder}" 2> /dev/null || true
+    kill "${java_web_provider}" 2> /dev/null || true
+    wait "${java_web_provider}" 2> /dev/null || true
     expect_exit java_web_covered \
         'java web: a CSS-only Thymeleaf application refusing inline style passes the shared sweep' 0
     expect_no_match java_web_covered 'java web: a server holding the declared port leaves the run on a port of its own' \

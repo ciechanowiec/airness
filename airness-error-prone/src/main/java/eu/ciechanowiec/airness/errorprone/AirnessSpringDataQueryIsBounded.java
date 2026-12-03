@@ -65,8 +65,6 @@ public final class AirnessSpringDataQueryIsBounded extends BugChecker
     @Serial
     private static final long serialVersionUID = 1L;
 
-    private static final String TEST_SOURCES = "/src/test/";
-
     private static final String SPRING_DATA = "org.springframework.data.";
 
     private static final String DOMAIN = SPRING_DATA + "domain.";
@@ -135,8 +133,7 @@ public final class AirnessSpringDataQueryIsBounded extends BugChecker
     private Description judgeCall(
         ExpressionTree call, Symbol.MethodSymbol symbol, @Nullable ExpressionTree receiver, VisitorState state
     ) {
-        String path = state.getPath().getCompilationUnit().getSourceFile().toUri().getPath();
-        boolean production = !path.contains(TEST_SOURCES);
+        boolean production = SourceSets.production(state);
         if (production && UNBOUND.matches(call, state)) {
             return this.report(call, REMOVED);
         }

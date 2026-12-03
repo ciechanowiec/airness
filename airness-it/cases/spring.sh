@@ -44,6 +44,15 @@ versioned "${spring_fixture}/pom.xml" <<'POM'
             <artifactId>spring-boot-starter-security</artifactId>
             <scope>compile</scope>
         </dependency>
+        <!--
+            People sign in at an identity provider. The client on the classpath is also what keeps Spring Boot
+            from supplying a user-details service with a generated password, which the context goal refuses.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+            <scope>compile</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -103,6 +112,39 @@ public final class Application {
      */
     static void main(String[] args) {
         SpringApplication.run(Application.class, args);
+    }
+}
+JAVA
+# The application declares its own chain, because the one Spring Boot supplies where it declares none signs
+# people in with form login and HTTP Basic, which the context goal refuses. This one signs nobody in itself.
+cat > "${spring_fixture}/src/main/java/org/sample/Security.java" <<'JAVA'
+package org.sample;
+
+import lombok.SneakyThrows;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * What this application asks of a caller.
+ */
+@Configuration(proxyBeanMethods = false)
+public final class Security {
+
+    /**
+     * Builds the chain every request is decided by.
+     *
+     * @param http the chain under construction
+     * @return the built chain
+     */
+    @Bean
+    @SneakyThrows
+    SecurityFilterChain chain(HttpSecurity http) {
+        return http.authorizeHttpRequests(
+            registry -> registry.requestMatchers("/error").permitAll()
+                .anyRequest().authenticated()
+        ).build();
     }
 }
 JAVA
@@ -726,6 +768,70 @@ run_maven spring_platform_profile spring "${spring_platform}" airness:spring-con
 expect_exit spring_platform_profile 'spring: a profile turning virtual threads off is refused' 1
 expect_match spring_platform_profile 'spring: the profile refusal names the file and the key' \
     'application-production[.]properties.*spring[.]threads[.]virtual[.]enabled'
+
+# People sign in at an identity provider, never with a password the application checks. The compiler refuses
+# a password encoder in production code, and admits no suppression for it.
+spring_sign_in_code="${scratch}/spring-sign-in-code"
+clone_tree "${spring_app}" "${spring_sign_in_code}"
+cat > "${spring_sign_in_code}/src/main/java/org/sample/Passwords.java" <<'JAVA'
+package org.sample;
+
+import eu.ciechanowiec.airness.Justification;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+/**
+ * Checks the passwords the application keeps, behind a justified suppression.
+ */
+@Configuration(proxyBeanMethods = false)
+public final class Passwords {
+
+    /**
+     * Supplies the encoder every stored password is checked with.
+     *
+     * @return the encoder
+     */
+    @Bean
+    @SuppressWarnings("AirnessSpringSignInIsDelegated")
+    @Justification("the accounts predate the identity provider")
+    PasswordEncoder encoder() {
+        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+}
+JAVA
+git -C "${spring_sign_in_code}" add --all
+run_maven spring_sign_in_code spring "${spring_sign_in_code}" compile
+expect_exit spring_sign_in_code 'spring: a password encoder in production code fails the compile' 1
+expect_match spring_sign_in_code 'spring: the finding names the sign-in rule at its file' \
+    'Passwords[.]java:.*AirnessSpringSignInIsDelegated'
+
+# What signs people in is also read from the ready context, because Spring Boot supplies it where no source
+# states it. Without a chain of its own, the application is served one with form login and HTTP Basic.
+spring_default_chain="${scratch}/spring-default-chain"
+clone_tree "${spring_app}" "${spring_default_chain}"
+rm "${spring_default_chain}/src/main/java/org/sample/Security.java"
+git -C "${spring_default_chain}" add --all
+run_maven spring_default_chain spring "${spring_default_chain}" clean test airness:spring-context
+expect_exit spring_default_chain 'spring: the chain Spring Boot supplies fails the context goal' 1
+expect_match spring_default_chain 'spring: native sign-in is reported under its own headline' \
+    'Spring applications signing people in against a password they check'
+expect_match spring_default_chain 'spring: the supplied chain is reported for its form login' 'which formLogin adds'
+expect_match spring_default_chain 'spring: the supplied chain is reported for its HTTP Basic' 'which httpBasic adds'
+expect_match spring_default_chain 'spring: the refusal names the repair' 'with oauth2Login from'
+
+# Without an identity provider client on its classpath, the application is given a user-details service
+# holding a user whose password Spring Boot prints at startup.
+spring_in_memory_users="${scratch}/spring-in-memory-users"
+clone_tree "${spring_app}" "${spring_in_memory_users}"
+perl -0pi -e 's{        <!--\n            People sign in at an identity provider[.].*?</dependency>\n}{}s' \
+    "${spring_in_memory_users}/pom.xml"
+git -C "${spring_in_memory_users}" add --all
+run_maven spring_in_memory_users spring "${spring_in_memory_users}" clean test airness:spring-context
+expect_exit spring_in_memory_users 'spring: the user-details service Spring Boot supplies fails the context goal' 1
+expect_match spring_in_memory_users 'spring: the refusal names the user-details service bean' \
+    'holds the user-details service [A-Za-z]+, which checks passwords the application keeps'
 
 # A guard delegating to a bean is a string until a caller arrives, and the name inside it is resolved
 # against the beans the container assembled out of this module and every auto-configuration on its
