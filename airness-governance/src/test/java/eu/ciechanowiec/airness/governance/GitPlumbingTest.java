@@ -40,9 +40,9 @@ class GitPlumbingTest {
     @Test
     void addsNothingWhenGitGaveNoReason() {
         assertEquals(
-            "", new GitPlumbing.Outcome(1, "", "").explanation(), "a failure without a reason ends where it is"
+            "", new GitOutcome(1, "", "").explanation(), "a failure without a reason ends where it is"
         );
-        assertEquals(": refused", new GitPlumbing.Outcome(1, "", "refused").explanation());
+        assertEquals(": refused", new GitOutcome(1, "", "refused").explanation());
     }
 
     @Test

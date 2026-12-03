@@ -82,13 +82,14 @@ final class ScannerCommand {
      * @throws IOException      when the command cannot start or is interrupted
      * @throws TimeoutException when the command did not finish within the limit, after it was stopped
      */
-    static Ended quiet(List<String> command, Duration limit) throws IOException, TimeoutException {
+    static QuietOutcome quiet(List<String> command, Duration limit) throws IOException, TimeoutException {
         ProcessBuilder builder = new ProcessBuilder(command)
             .redirectInput(ProcessBuilder.Redirect.INHERIT)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD);
         try (ProcessErrorTail error = ProcessErrorTail.of(builder)) {
             Process process = builder.start();
-            return new Ended(awaitQuiet(process, command, limit), error);
+            int exit = awaitQuiet(process, command, limit);
+            return new QuietOutcome(exit, exit == 0 ? "" : error.text());
         }
     }
 
@@ -121,29 +122,6 @@ final class ScannerCommand {
             process.destroyForcibly();
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted Docker operation; see " + output, exception);
-        }
-    }
-
-    /**
-     * How a quiet command ended.
-     *
-     * @param exit  the exit code
-     * @param error the end of the command's error output after a non-zero exit, otherwise empty
-     */
-    record Ended(int exit, String error) {
-
-        private Ended(int exit, ProcessErrorTail error) {
-            this(exit, exit == 0 ? "" : error.text());
-        }
-
-        /**
-         * A failure message followed by what the command reported, when it reported anything.
-         *
-         * @param message the failure as the build describes it
-         * @return the message, and on a line of its own the command's error output
-         */
-        String explained(String message) {
-            return this.error.isEmpty() ? message : message + System.lineSeparator() + "It reported: " + this.error;
         }
     }
 }

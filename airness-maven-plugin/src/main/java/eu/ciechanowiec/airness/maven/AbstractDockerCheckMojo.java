@@ -186,7 +186,7 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
 
     private static void requireDocker() throws MojoExecutionException {
         try {
-            ScannerCommand.Ended info = ScannerCommand.quiet(DOCKER_INFO, DAEMON_ANSWER);
+            QuietOutcome info = ScannerCommand.quiet(DOCKER_INFO, DAEMON_ANSWER);
             if (info.exit() != SUCCESS) {
                 throw new MojoExecutionException(info.explained("Docker is installed but its daemon is not reachable"));
             }
@@ -208,7 +208,7 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
         List<String> probe, Path mount, String unreadable
     ) throws MojoExecutionException {
         try {
-            ScannerCommand.Ended read = ScannerCommand.quiet(probe, PROBE_RUN);
+            QuietOutcome read = ScannerCommand.quiet(probe, PROBE_RUN);
             if (read.exit() != SUCCESS) {
                 throw new MojoExecutionException(read.explained(unreadable));
             }

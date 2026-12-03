@@ -87,9 +87,10 @@ public final class AirnessProcessErrorIsKept extends BugChecker implements Metho
     }
 
     private static boolean earlierInChain(MethodInvocationTree invocation, Predicate<MethodInvocationTree> wanted) {
-        if (!(ASTHelpers.getReceiver(invocation) instanceof MethodInvocationTree call)) {
-            return false;
-        }
+        return ASTHelpers.getReceiver(invocation) instanceof MethodInvocationTree call && fromHere(call, wanted);
+    }
+
+    private static boolean fromHere(MethodInvocationTree call, Predicate<MethodInvocationTree> wanted) {
         return wanted.test(call) || earlierInChain(call, wanted);
     }
 }

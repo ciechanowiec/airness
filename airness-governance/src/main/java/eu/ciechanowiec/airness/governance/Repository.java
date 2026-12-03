@@ -76,7 +76,7 @@ public final class Repository {
      * @throws IllegalStateException when git reports no working tree for {@code start}
      */
     public static Path rootFrom(Path start) {
-        GitPlumbing.Outcome outcome = GitPlumbing.outcome(start, List.of("rev-parse", "--show-toplevel"));
+        GitOutcome outcome = GitPlumbing.outcome(start, List.of("rev-parse", "--show-toplevel"));
         if (outcome.exit() != 0) {
             throw new IllegalStateException(
                 "Airness reads the project through git, but git could not report a working tree for " + start

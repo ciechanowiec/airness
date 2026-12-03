@@ -1,9 +1,9 @@
 package eu.ciechanowiec.airness.maven;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,7 +31,7 @@ import lombok.experimental.UtilityClass;
 final class NpmrcLines {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final char DOUBLE = '"';
+    private static final String QUOTES = "\"'";
     private static final char SINGLE = '\'';
     private static final char ESCAPE = '\\';
     private static final String COMMENTS = "#;";
@@ -73,7 +73,7 @@ final class NpmrcLines {
      */
     static String value(String written) {
         String value = written.strip();
-        boolean quoted = value.length() > 1 && (value.charAt(0) == DOUBLE || value.charAt(0) == SINGLE)
+        boolean quoted = value.length() > 1 && QUOTES.indexOf(value.charAt(0)) >= 0
             && value.charAt(value.length() - 1) == value.charAt(0);
         if (!quoted) {
             return unescaped(value);
@@ -83,10 +83,12 @@ final class NpmrcLines {
     }
 
     // A JSON string is decoded, and any other JSON value is kept as written, as the parser keeps what it cannot read.
+    // A reader over a string never fails to read, so the only failure it raises is text that is not JSON.
     private static Optional<String> json(String value) {
         try {
-            return Optional.of(JSON.readTree(value)).filter(JsonNode::isTextual).map(JsonNode::textValue);
-        } catch (JsonProcessingException _) {
+            return Optional.of(JSON.readTree(new StringReader(value))).filter(JsonNode::isTextual)
+                .map(JsonNode::textValue);
+        } catch (IOException _) {
             return Optional.empty();
         }
     }

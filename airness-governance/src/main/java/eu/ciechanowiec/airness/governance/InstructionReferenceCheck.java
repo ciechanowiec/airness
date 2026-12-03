@@ -89,15 +89,17 @@ public final class InstructionReferenceCheck {
             .collect(Collectors.toSet());
         return InstructionReferences.paths(Repository.readText(document).orElse("")).stream()
             .filter(path -> !packages.contains(InstructionReferences.specifierPackage(path)))
-            .filter(path -> !this.committed(directory, path) && !this.committed(this.root, path))
+            .filter(path -> this.missing(directory, path) && this.missing(this.root, path))
             .map(path -> this.root.relativize(document) + ": " + path);
     }
 
-    // A file a fresh clone holds: committed or committable, and named in the case git records, as MarkdownLinks
-    // reads a link. A file on disk that git ignores, or one named in another case, is missing from that clone.
-    private boolean committed(Path base, String path) {
+    // Whether a fresh clone lacks the file. It holds a file committed or committable, named in the case git
+    // records, as MarkdownLinks reads a link. A file on disk that git ignores, or one named in another case, is
+    // missing from that clone, as is any path outside the repository.
+    private boolean missing(Path base, String path) {
         Path resolved = base.resolve(path).normalize();
-        return resolved.startsWith(this.root) && this.committable.contains(slashed(this.root.relativize(resolved)));
+        boolean inside = resolved.startsWith(this.root);
+        return !inside || !this.committable.contains(slashed(this.root.relativize(resolved)));
     }
 
     private static String slashed(Path relative) {

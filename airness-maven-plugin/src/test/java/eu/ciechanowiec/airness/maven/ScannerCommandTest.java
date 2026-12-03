@@ -52,22 +52,22 @@ class ScannerCommandTest {
     @Test
     @SneakyThrows
     void runsAQuietCommandToItsExitCode() {
-        assertEquals(new ScannerCommand.Ended(0, ""), ScannerCommand.quiet(List.of("git", "--version"), AMPLE));
+        assertEquals(new QuietOutcome(0, ""), ScannerCommand.quiet(List.of("git", "--version"), AMPLE));
         assertTrue(ScannerCommand.quiet(List.of("git", "--airness-invalid-option"), AMPLE).exit() > 0);
     }
 
     @Test
     @SneakyThrows
     void keepsWhatAFailedQuietCommandReported() {
-        ScannerCommand.Ended ended = ScannerCommand.quiet(
+        QuietOutcome ended = ScannerCommand.quiet(
             List.of("sh", "-c", "echo seen; echo refused >&2; exit 4"), AMPLE
         );
 
-        assertEquals(new ScannerCommand.Ended(4, "refused"), ended, "the error output is kept and the output is not");
+        assertEquals(new QuietOutcome(4, "refused"), ended, "the error output is kept and the output is not");
         assertEquals(
             "Probe failed." + System.lineSeparator() + "It reported: refused", ended.explained("Probe failed.")
         );
-        assertEquals("Probe failed.", new ScannerCommand.Ended(4, "").explained("Probe failed."));
+        assertEquals("Probe failed.", new QuietOutcome(4, "").explained("Probe failed."));
     }
 
     @Test
