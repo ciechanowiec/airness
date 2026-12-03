@@ -402,7 +402,7 @@ run_extended_consumer() {
     expect_match extended_profile 'extended: the real Qodana inspection runs in the profile' \
         'Qodana - Detailed summary|Analysis results:'
     expect_match extended_profile 'extended: report-only keeps the history finding visible' \
-        'Commit messages that break the policy'
+        'Commits that break the policy'
     expect_analysis_before_qodana extended_profile
 }
 
