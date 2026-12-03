@@ -1,0 +1,28 @@
+# Every setting the shipped Checkstyle and PMD configurations give a rule that measures a cap of the guideline's
+# Size and Complexity Caps or its ban on bare numbers, each beside the guideline clause that allows it, quoted
+# verbatim. CapExceptionsTest fails on a setting missing here, on a row no setting answers, and on a clause the
+# guideline no longer holds, so no exception reaches the harness without the guideline allowing it.
+tool	rule	setting	clause
+checkstyle	FileLength	max=500	|File length |500 lines
+checkstyle	LineLength	fileExtensions=java	|Line length |120 characters
+checkstyle	LineLength	max=120	|Line length |120 characters
+checkstyle	MagicNumber	ignoreAnnotation=true	an annotation attribute
+checkstyle	MagicNumber	ignoreFieldDeclaration=true	A declaration that names its number in place counts as such a declaration: a field
+checkstyle	MagicNumber	ignoreNumbers=-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	a short structural-value allowlist, such as 0 and 1, that the xref:#governed-repository[governed repository] declares
+checkstyle	MagicNumber	suppressed where files=[/\\]src[/\\]test[/\\]	The second is a bare number in test code that states an input or an expected value
+checkstyle	NestedForDepth	max=0	may set caps stricter than the table
+checkstyle	NestedIfDepth	max=0	may set caps stricter than the table
+checkstyle	NestedTryDepth	max=0	may set caps stricter than the table
+checkstyle	CyclomaticComplexity	max=8	|Cyclomatic complexity per callable |8
+checkstyle	CyclomaticComplexity	suppressed where query=//METHOD_DEF[./SLIST/LITERAL_RETURN/EXPR/LITERAL_SWITCH/SWITCH_RULE and count(./SLIST/*[not(self::RCURLY)]) = 1]	whose whole body is one `switch` expression with one arrow per case
+checkstyle	MethodLength	max=50	|Callable length |50 lines
+checkstyle	RecordComponentNumber	max=7	The components of a record are capped at 7
+checkstyle	ParameterNumber	max=4	|Parameters per callable |4
+checkstyle	ParameterNumber	ignoreOverriddenMethods=true	The parameter cap doesn't bind on a xref:#callable[callable] that overrides another
+pmd	CyclomaticComplexity	classReportLevel=80	may set caps stricter than the table
+pmd	CyclomaticComplexity	methodReportLevel=8	|Cyclomatic complexity per callable |8
+pmd	CyclomaticComplexity	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[Block[count(*) = 1]/ReturnStatement/SwitchExpression[not(SwitchFallthroughBranch)]]	whose whole body is one `switch` expression with one arrow per case
+pmd	ExcessiveParameterList	minimum=5	|Parameters per callable |4
+pmd	ExcessiveParameterList	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[ModifierList/Annotation[@SimpleName='Override']]	The parameter cap doesn't bind on a xref:#callable[callable] that overrides another
+pmd	AvoidLiteralsInIfCondition	ignoreMagicNumbers=-0,-1,-2,-3,-4,-5,-6,-7,-8,-9,-10,0,1,2,3,4,5,6,7,8,9,10	a short structural-value allowlist, such as 0 and 1, that the xref:#governed-repository[governed repository] declares
+pmd	AvoidLiteralsInIfCondition	ignoreExpressions=false	a number appears only in the declaration of a named constant

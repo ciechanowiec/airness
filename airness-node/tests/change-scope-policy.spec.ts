@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { type Baseline, baselineRemote, changeBaseline, trackingBranch } from '@/change-baseline'
 import {
-  type Baseline,
-  baselineRemote,
   type ChangedFile,
-  changeBaseline,
   coversEveryEngine,
-  importGraphOf,
   isSweepScope,
   routeReason,
   type ScopeInputs,
@@ -15,8 +12,8 @@ import {
   storyFileOf,
   storyReason,
   sweepScopeOf,
-  trackingBranch,
 } from '@/change-scope-policy'
+import { importGraphOf } from '@/import-graph'
 import { type DeclaredRoute, declaredRoutesOf } from '@/route-map'
 
 const APP: string = 'src/app/(frontend)'

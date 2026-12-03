@@ -1,31 +1,19 @@
 // The sweep's discovery pass: what the later passes scan, read from the running application.
-import { type APIResponse, expect, type Page, type Response, type TestInfo, test } from '@playwright/test'
+import { expect, type Page, type Response, type TestInfo, test } from '@playwright/test'
 import { declaredRoutes, isSkippedSweepRoute, MAX_SWEEP_ROUTES } from './a11y.js'
-import {
-  type AlternateLink,
-  alternateHrefs,
-  type DiscoveredStory,
-  localAddress,
-  onOrigin,
-  type SitemapEntries,
-  sitemapEntries,
-  storiesOfIndex,
-  storyLocation,
-  storyUrl,
-  templateSamples,
-} from './browser-discovery.js'
+import { alternateHrefs, type DiscoveredStory, localAddress, templateSamples } from './browser-discovery.js'
 import { type BrowserFinding, findingAt } from './browser-findings.js'
 import { BROKEN_LINK_RULE } from './browser-health.js'
 import { breakpointEdges } from './browser-viewports.js'
 import { routeReason, storyReason } from './change-scope-policy.js'
 import { writeJson } from './project.js'
-import { projectSettings } from './project-settings.js'
 import type { DeclaredRoute } from './route-map.js'
 import { clearCompletedScans } from './scan-evidence.js'
 import { engineOf } from './scanner.js'
-import { settleForScan } from './settle.js'
 import { type AnswersSoFar, coversItsRoute, NO_ANSWERS, type PageAnswers, pageAnswers } from './sweep-answers.js'
+import { parseUrl, sitemapPages, storiesOf, storyLocations } from './sweep-discovery-sources.js'
 import { discoverNotFound, type NotFoundDiscovery } from './sweep-not-found.js'
+import { type PageFacts, readPageFacts } from './sweep-page-facts.js'
 import {
   type Chosen,
   chosen,
@@ -58,18 +46,11 @@ import {
 import {
   armBudget,
   type Budget,
-  CONTROLS,
-  type CssRule,
-  DESKTOP,
   type Discovery,
   type DiscoveryReport,
-  type DomDocument,
-  type DomElement,
   discoveryFile,
   discoveryReportFile,
-  loadLocation,
   origin,
-  placeAt,
   preparePage,
   type SweepLocation,
   visitedAs,
@@ -85,20 +66,9 @@ import {
   visitorOfTags,
 } from './sweep-visitors.js'
 
-// The browser surface the page functions below touch, declared for the reason `settle.ts` records.
-declare const document: DomDocument
-
 const SEED_ROUTE: string = '/'
 
 const STATIC_ASSET: RegExp = /\.[a-z\d]+$/iu
-
-const parseUrl = (href: string): URL | undefined => {
-  try {
-    return new URL(href, origin)
-  } catch {
-    return undefined
-  }
-}
 
 const toRoute = (href: string): string | undefined => {
   const url: URL | undefined = parseUrl(href)
@@ -113,75 +83,6 @@ const toRoute = (href: string): string | undefined => {
 const isSweptLanding = (href: string, isSeed: boolean): boolean => {
   const url: URL | undefined = parseUrl(href)
   return isSeed && url?.origin === origin ? !isSkippedSweepRoute(url.pathname) : toRoute(href) !== undefined
-}
-
-interface PageFacts {
-  /** The width conditions of the media rules that style an element of this page. */
-  readonly mediaTexts: readonly string[]
-  /** The page's `<link rel="canonical">` href, or empty. */
-  readonly canonical: string
-  readonly hasDarkMedia: boolean
-  readonly controls: number
-  readonly hrefs: readonly string[]
-  readonly alternates: readonly AlternateLink[]
-  /** The `hx-get` values of the page, the fragments htmx would request from it. */
-  readonly fragments: readonly string[]
-}
-
-// Read through the CSSOM, so a breakpoint in any stylesheet the page loaded counts, nested at-rules
-// included. A stylesheet from another origin cannot be read and has already been blocked anyway.
-const pageFactsInPage = (controls: string): PageFacts => {
-  const rulesOf = (sheet: { readonly cssRules?: ArrayLike<CssRule> }): readonly CssRule[] => {
-    try {
-      return Array.from(sheet.cssRules ?? []).flatMap((rule: CssRule): readonly CssRule[] => [rule, ...rulesOf(rule)])
-    } catch {
-      return []
-    }
-  }
-  const rules: readonly CssRule[] = Array.from(document.styleSheets).flatMap(
-    (sheet: { readonly cssRules?: ArrayLike<CssRule> }): readonly CssRule[] => rulesOf(sheet),
-  )
-  // A media rule moves this page only when a rule inside it styles an element here. A stylesheet
-  // shipping every breakpoint of a utility framework would otherwise add edges no element responds
-  // to. State and pseudo-element parts are removed before matching, which can only widen the match.
-  const isStyling = (rule: CssRule): boolean => {
-    const selector: string = (rule.selectorText ?? '').replaceAll(/(?<!\\)::?[a-z-]+(?:\([^)]*\))?/giu, '').trim()
-    if (rule.selectorText === undefined) {
-      return false
-    }
-    try {
-      return document.querySelector(selector === '' ? '*' : selector) !== null
-    } catch {
-      return true
-    }
-  }
-  const mediaRules: readonly CssRule[] = rules.filter((rule: CssRule): boolean => rule.media !== undefined)
-  const mediaTexts: readonly string[] = mediaRules
-    .filter((rule: CssRule): boolean => rulesOf(rule).some((inner: CssRule): boolean => isStyling(inner)))
-    .flatMap((rule: CssRule): readonly string[] => [rule.media?.mediaText ?? ''])
-  return {
-    mediaTexts: [...new Set<string>(mediaTexts)],
-    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '',
-    hasDarkMedia: mediaRules.some((rule: CssRule): boolean =>
-      (rule.media?.mediaText ?? '').includes('prefers-color-scheme'),
-    ),
-    controls: document.querySelectorAll(controls).length,
-    hrefs: Array.from(
-      document.querySelectorAll('a[href]'),
-      (anchor: DomElement): string => anchor.getAttribute('href') ?? '',
-    ),
-    alternates: Array.from(
-      document.querySelectorAll('link[rel="alternate"][hreflang]'),
-      (link: DomElement): AlternateLink => ({
-        hreflang: link.getAttribute('hreflang') ?? '',
-        href: link.getAttribute('href') ?? '',
-      }),
-    ),
-    fragments: Array.from(
-      document.querySelectorAll<HTMLElement>('[hx-get], [data-hx-get]'),
-      (element: HTMLElement): string => element.getAttribute('hx-get') ?? element.dataset['hxGet'] ?? '',
-    ),
-  }
 }
 
 interface CrawlState extends QueuedCrawl, AnswersSoFar {
@@ -267,7 +168,7 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
     return answered
   }
   const settled: CrawlState = await settledUnrequested(page, answered, queued.route, response.url())
-  const facts: PageFacts = await page.evaluate(pageFactsInPage, CONTROLS)
+  const facts: PageFacts = await readPageFacts(page)
   const location: SweepLocation = routeLocation(page.url(), facts, await pageStructure(page))
   const answers: PageAnswers = await pageAnswers(page, settled, {
     response,
@@ -328,105 +229,6 @@ const crawlAs = async (
     : await withSessionWatch(
         async (watch: SessionWatch): Promise<CrawlState> => await crawlWithSeeds(page, start, seeds, watch),
       )
-
-const MAX_SITEMAPS: number = 50
-
-const fetched = async (page: Page, url: string): Promise<APIResponse<unknown> | undefined> => {
-  try {
-    return await page.request.get(url)
-  } catch {
-    return undefined
-  }
-}
-
-const NO_ENTRIES: SitemapEntries = { pages: [], sitemaps: [] }
-
-const sitemapAt = async (page: Page, url: string, read: number): Promise<SitemapEntries> => {
-  if (read >= MAX_SITEMAPS || parseUrl(url)?.origin !== origin) {
-    return NO_ENTRIES
-  }
-  const response: APIResponse<unknown> | undefined = await fetched(page, url)
-  return response?.ok() === true ? sitemapEntries(await response.text()) : NO_ENTRIES
-}
-
-const sitemapPages = async (page: Page, urls: readonly string[], read: number = 0): Promise<readonly string[]> => {
-  const [url, ...rest] = urls
-  if (url === undefined) {
-    return []
-  }
-  const entries: SitemapEntries = await sitemapAt(page, url, read)
-  const local = (locations: readonly string[]): readonly string[] =>
-    locations.flatMap((location: string): readonly string[] => {
-      const address: string | undefined = onOrigin(location, origin)
-      return address === undefined ? [] : [address]
-    })
-  return [...local(entries.pages), ...(await sitemapPages(page, [...rest, ...local(entries.sitemaps)], read + 1))]
-}
-
-const storiesOf = async (page: Page): Promise<readonly DiscoveredStory[]> => {
-  const lists: readonly (readonly DiscoveredStory[])[] = await Promise.all(
-    projectSettings.auxiliaryServers.map(async (server): Promise<readonly DiscoveredStory[]> => {
-      const serverOrigin: string = new URL(server.url).origin
-      const response: APIResponse<unknown> | undefined = await fetched(page, `${serverOrigin}/index.json`)
-      if (response?.ok() !== true) {
-        return []
-      }
-      try {
-        return storiesOfIndex(await response.json(), serverOrigin) ?? []
-      } catch {
-        return []
-      }
-    }),
-  )
-  return lists.flat()
-}
-
-const readStoryLocation = async (page: Page, story: DiscoveredStory): Promise<SweepLocation> => {
-  const location: SweepLocation = {
-    location: storyLocation(story),
-    url: storyUrl(story),
-    isStory: true,
-    edges: [],
-    hasDarkMedia: false,
-    controls: 0,
-  }
-  await loadLocation(page, location, DESKTOP, placeAt(page, location, undefined, 'discovery'))
-  await settleForScan(page)
-  const facts: PageFacts = await page.evaluate(pageFactsInPage, CONTROLS)
-  return {
-    ...location,
-    edges: breakpointEdges(facts.mediaTexts),
-    hasDarkMedia: facts.hasDarkMedia,
-    controls: facts.controls,
-  }
-}
-
-// Each story is read on a page of its own, so a story's state cannot reach the next one.
-const storyLocationOf = async (page: Page, story: DiscoveredStory): Promise<SweepLocation> => {
-  const storyPage: Page = await page.context().newPage()
-  try {
-    await preparePage(storyPage)
-    return await readStoryLocation(storyPage, story)
-  } finally {
-    await storyPage.close()
-  }
-}
-
-// Stories are read this many at a time. Each read is one load, independent of the others; the route
-// crawl stays sequential, because the routes it visits next depend on the links it has read.
-const STORY_CONCURRENCY: number = 4
-
-const storyLocations = async (page: Page, stories: readonly DiscoveredStory[]): Promise<readonly SweepLocation[]> => {
-  if (stories.length === 0) {
-    return []
-  }
-  const batch: readonly SweepLocation[] = await Promise.all(
-    stories
-      .slice(0, STORY_CONCURRENCY)
-      .map(async (story: DiscoveredStory): Promise<SweepLocation> => await storyLocationOf(page, story)),
-  )
-  return [...batch, ...(await storyLocations(page, stories.slice(STORY_CONCURRENCY)))]
-}
 
 // The seed route first, then every page the sitemaps list.
 const crawlStart = (fromSitemap: readonly string[], earlier: readonly string[]): CrawlState =>

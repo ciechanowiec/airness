@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { biomeSelection, isServerTemplate } from '@/biome-selection.js'
 import { matchesGlob } from '@/file-roles.js'
 import { globAlternatives } from '@/glob-alternatives.js'
-import { findUnreachedExclusionsBySetting, readSettings, type Settings } from '@/settings.js'
+import { readSettings, type Settings } from '@/settings.js'
+import { findUnreachedExclusionsBySetting } from '@/settings-findings.js'
 import { allowedJavaScriptFiles, isCommonJsExport, memberFiles } from '@/source-selection.js'
 
 const role = (pattern: string): { readonly pattern: string; readonly reason: string } => ({

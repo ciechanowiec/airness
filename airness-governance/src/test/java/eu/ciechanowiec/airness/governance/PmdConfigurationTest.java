@@ -115,11 +115,11 @@ class PmdConfigurationTest {
             3
         ),
         new Fixture(
-            "Wide.java",
+            "WideTest.java",
             """
                 package example;
-                final class Wide {
-                    Wide(String first, String second, String third, String fourth, String fifth) {
+                final class WideTest {
+                    WideTest(String first, String second, String third, String fourth, String fifth) {
                     }
                 }
                 """,
@@ -186,12 +186,6 @@ class PmdConfigurationTest {
                         case SEVEN -> "seven";
                         case EIGHT -> "eight";
                     };
-                }
-            }
-            final class WideTest {
-                private final String joined;
-                WideTest(String first, String second, String third, String fourth, String fifth) {
-                    this.joined = first + second + third + fourth + fifth;
                 }
             }
             final class Grouped {

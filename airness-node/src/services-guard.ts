@@ -6,6 +6,8 @@
 // A guard, a process of its own in a session of its own that writes nowhere, waits for the wrapper to be gone,
 // however it went, and then removes whatever carries the run's prefix. The next run's removal of the
 // containers of runs that are gone stays as the last resort, for a machine that went down with both.
+import { type ChildProcess, spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import type { RunResult } from './exec.js'
 
 /** How often the guard asks whether the wrapper is still there. */
@@ -87,15 +89,56 @@ export const guardRun = async (machine: GuardMachine, prefix: string): Promise<r
   return [...first, ...removeByPrefix(machine.docker, prefix)]
 }
 
+// The arguments that start a guard for a run, after the Node executable: its entry point, the wrapper it watches
+// and the run's prefix.
+const guardArguments = (script: string, pid: number, prefix: string): readonly string[] => [script, String(pid), prefix]
+
+/** Where a guard comes from and where it says that it could not start, replaceable only by tests. */
+export interface GuardStart {
+  /** The guard's entry point. */
+  readonly script?: string
+  /** The Node executable that runs it. */
+  readonly command?: string
+  /** The shell that starts it in the background and leaves it behind. */
+  readonly shell?: string
+  /** Where a guard that could not be started is reported. */
+  readonly complain?: (line: string) => void
+}
+
+// Started in the background by a shell that ends at once, the guard is left to the system, so it is no longer
+// under the wrapper: what stops a run, which sends its signal to every process under the command it ran, does
+// not reach it. The guard also ignores the stop signals itself, since Node resets every signal a shell set to
+// be ignored, so only SIGKILL ends it before its work is done.
+const GUARD_LAUNCH: string = '"$@" &'
+
 /**
- * The arguments that start a guard for a run, after the Node executable.
- * @param script the guard's entry point.
- * @param pid the wrapper the guard watches.
+ * Start the guard of a run as a process of its own: detached, so it leads a session of its own that no
+ * terminal signal and no end of the wrapper's process group reaches, outside the wrapper's process tree, and
+ * writing nowhere, so no output pipe that closes with the wrapper can end it. The wrapper does not wait for it.
  * @param prefix the run's prefix.
- * @returns the arguments.
+ * @param start where the guard comes from, the harness's own entry point run by this Node unless a test says.
  */
-export const guardArguments = (script: string, pid: number, prefix: string): readonly string[] => [
-  script,
-  String(pid),
-  prefix,
-]
+export const startGuard = (prefix: string, start: GuardStart = {}): void => {
+  const script: string = start.script ?? fileURLToPath(import.meta.resolve('#harness/services-guard-main'))
+  const guard: ChildProcess = spawn(
+    start.shell ?? '/bin/sh',
+    [
+      '-c',
+      GUARD_LAUNCH,
+      'airness-services-guard',
+      start.command ?? process.execPath,
+      ...guardArguments(script, process.pid, prefix),
+    ],
+    {
+      detached: true,
+      stdio: 'ignore',
+      cwd: process.cwd(),
+    },
+  )
+  guard.once('error', (error: Error): void => {
+    ;(start.complain ?? console.error)(
+      `[services] the guard of ${prefix} could not be started, so only this process removes it: ${error.message}`,
+    )
+  })
+  guard.unref()
+}

@@ -9,6 +9,7 @@
 // derived from Git each time, and it is safe only because `full` sweeps the default branch completely.
 import path from 'node:path'
 import { BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE } from './browser-run.js'
+import type { Baseline } from './change-baseline.js'
 import { isWithinSourceRoots, STYLESHEET_EXTENSIONS } from './file-roles.js'
 import { isArray, isRecord } from './json-shapes.js'
 import { LOCKFILE } from './lockfile.js'
@@ -27,74 +28,6 @@ export const SWEEP_SCOPE_ENVIRONMENT_VARIABLE: string = 'AIRNESS_SWEEP_SCOPE'
 export const coversEveryEngine = (environment: Readonly<Record<string, string | undefined>>): boolean =>
   environment[BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE] !== undefined &&
   environment[SWEEP_SCOPE_ENVIRONMENT_VARIABLE] === undefined
-
-/** The default branch a remote names when its own `HEAD` is not recorded. */
-const DEFAULT_BRANCH: string = 'main'
-
-/** The remote a clone names first, and the one the baseline is read from when it exists. */
-const PREFERRED_REMOTE: string = 'origin'
-
-/**
- * The remote whose default branch is the baseline: `origin` when there is one, otherwise the first.
- * @param remotes the repository's remotes, as `git remote` lists them.
- * @returns the remote, or undefined when the repository has none.
- */
-export const baselineRemote = (remotes: readonly string[]): string | undefined =>
-  remotes.includes(PREFERRED_REMOTE) ? PREFERRED_REMOTE : remotes[0]
-
-const REMOTES_PREFIX: string = 'refs/remotes/'
-
-/**
- * The remote-tracking branch that stands for the remote's default branch.
- * @param remote the remote.
- * @param symbolicHead what `refs/remotes/<remote>/HEAD` points at, or undefined when it is not recorded.
- * @returns a ref such as `origin/main`.
- */
-export const trackingBranch = (remote: string, symbolicHead: string | undefined): string =>
-  symbolicHead?.startsWith(`${REMOTES_PREFIX}${remote}/`) === true
-    ? symbolicHead.slice(REMOTES_PREFIX.length)
-    : `${remote}/${DEFAULT_BRANCH}`
-
-/** What Git said about the baseline. */
-export interface BaselineFacts {
-  /** The remote-tracking default branch, or undefined when the repository has none. */
-  readonly branch: string | undefined
-  readonly isShallow: boolean
-  /** The merge-base of HEAD with the branch, or undefined when there is none. */
-  readonly mergeBase: string | undefined
-}
-
-/** The commit a change is measured from, or why there is none. */
-export type Baseline =
-  | { readonly commit: string; readonly branch: string }
-  | { readonly commit: undefined; readonly problem: string }
-
-/**
- * Decide the commit a change is measured from. Local `main` is never it: a commit made on it would be
- * its own baseline and never be checked. A shallow clone may lack the true merge-base, so it has none.
- * @param facts what Git said.
- * @returns the merge-base, or why the sweep has to be complete.
- */
-export const changeBaseline = (facts: BaselineFacts): Baseline => {
-  if (facts.branch === undefined) {
-    return {
-      commit: undefined,
-      problem: `the repository has no remote-tracking default branch, such as ${PREFERRED_REMOTE}/${DEFAULT_BRANCH}`,
-    }
-  }
-  if (facts.isShallow) {
-    return {
-      commit: undefined,
-      problem: `the clone is shallow, so its merge-base with ${facts.branch} is unknown`,
-    }
-  }
-  return facts.mergeBase === undefined
-    ? {
-        commit: undefined,
-        problem: `HEAD and ${facts.branch} share no merge-base`,
-      }
-    : { commit: facts.mergeBase, branch: facts.branch }
-}
 
 /** A file that differs from the baseline, relative to the repository root. */
 export interface ChangedFile {
@@ -534,39 +467,6 @@ export const storyReason = (scope: SweepScope, storyFile: string): string | unde
     return 'its file is outside this application, so what reaches it is unknown'
   }
   return scope.stories.find((target: ScopedTarget): boolean => target.target === storyFile)?.reason
-}
-
-/** One module of dependency-cruiser's JSON report, reduced to what the graph needs. */
-interface CruisedModule {
-  readonly source: string
-  readonly dependencies: readonly unknown[]
-}
-
-const isCruisedModule = (value: unknown): value is CruisedModule =>
-  isRecord(value) && typeof value['source'] === 'string' && isArray(value['dependencies'])
-
-/**
- * The import graph in dependency-cruiser's JSON report, the analyzer the architecture gate runs.
- * @param report the parsed report.
- * @returns each module, relative to where the analyzer ran, and the modules it imports; or undefined
- *   when the value is not such a report.
- */
-export const importGraphOf = (report: unknown): Readonly<Record<string, readonly string[]>> | undefined => {
-  const modules: unknown = isRecord(report) ? report['modules'] : undefined
-  if (!(isArray(modules) && modules.every((module: unknown): boolean => isCruisedModule(module)))) {
-    return undefined
-  }
-  return Object.fromEntries(
-    modules
-      .filter((module: unknown): module is CruisedModule => isCruisedModule(module))
-      .map((module: CruisedModule): readonly [string, readonly string[]] => [
-        module.source,
-        module.dependencies.flatMap((dependency: unknown): readonly string[] => {
-          const resolved: unknown = isRecord(dependency) ? dependency['resolved'] : undefined
-          return typeof resolved === 'string' ? [resolved] : []
-        }),
-      ]),
-  )
 }
 
 /**

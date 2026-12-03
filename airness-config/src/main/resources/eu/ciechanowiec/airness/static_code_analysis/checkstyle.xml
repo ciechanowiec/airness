@@ -799,7 +799,6 @@
         <module name="MagicNumber">
             <property name="ignoreAnnotation" value="true"/>
             <property name="ignoreFieldDeclaration" value="true"/>
-            <property name="ignoreHashCodeMethod" value="true"/>
             <!--
                 A short allowlist of structural values. 50, 100 and 1000 and their negatives are gone: they
                 are quantities rather than structure, and a quantity is what a named constant is for.
@@ -1531,28 +1530,6 @@
                 this code's own wherever the method came from, and stay measured.
             -->
             <property name="ignoreOverriddenMethods" value="true"/>
-        </module>
-        <module name="SuppressionXpathSingleFilter">
-            <!-- See: https://github.com/checkstyle/checkstyle/issues/7432#issuecomment-570259104 -->
-            <property name="checks" value="ParameterNumber"/>
-            <property name="query"
-                      value="//CTOR_DEF/IDENT[../MODIFIERS/ANNOTATION/IDENT[@text='Inject'] or ../MODIFIERS/ANNOTATION/IDENT[@text='Autowired']]
-                            |
-                            //METHOD_DEF/IDENT[../MODIFIERS/ANNOTATION/IDENT[@text='Inject'] or ../MODIFIERS/ANNOTATION/IDENT[@text='Autowired']]"/>
-        </module>
-        <module name="SuppressionXpathSingleFilter">
-            <!--
-                The same exemption for the injection that carries no annotation. A test class is built by the
-                container, which reads the constructor and hands it every collaborator the case needs, so the
-                list is no more the author's choice than an annotated one is. A test of anything that spans
-                several tables reaches the cap on the fixtures alone, and the shape the cap then asks for is a
-                test that reaches its subject some other way, which is a worse test rather than a smaller one.
-
-                Constructors only. A test method taking five arguments chose them.
-            -->
-            <property name="checks" value="ParameterNumber"/>
-            <property name="query" value="//CTOR_DEF/IDENT"/>
-            <property name="files" value="[/\\]src[/\\]test[/\\]"/>
         </module>
 
         <!--

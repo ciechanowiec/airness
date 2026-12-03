@@ -106,12 +106,9 @@ export const focusSamplesInPage = (points: readonly (readonly [number, number])[
   const isPainted = (element: DomElement, branch: DomElement, hasDrawn: boolean): boolean => {
     const style: DomStyle = getComputedStyle(element)
     const isDrawn: boolean = hasDrawn || hasPaint(element, style)
-    if (Number(style.getPropertyValue('opacity')) === 0) {
-      return false
-    }
-    return element === branch || element.parentElement === null
-      ? isDrawn
-      : isPainted(element.parentElement, branch, isDrawn)
+    const parent: DomElement | null = element === branch ? null : element.parentElement
+    const isShown: boolean = Number(style.getPropertyValue('opacity')) !== 0
+    return isShown && (parent === null ? isDrawn : isPainted(parent, branch, isDrawn))
   }
   const holder: DomElement | null = pinned(active)
   const coverOf = (hit: DomElement): DomElement | null => {

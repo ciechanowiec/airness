@@ -1,0 +1,108 @@
+// The browser surface the layout scan's page code touches, and the steps it hands itself as `tools`, declared
+// rather than taken from lib.dom for the reason `settle.ts` records. layout.ts holds the steps themselves and joins
+// their source into the page function; these are only the shapes they agree on.
+import type { PageInlineStyle } from './layout-reserved.js'
+import type { FontFaceFacts, LayoutBorders, LayoutNode, LayoutRect, MediaFacts } from './layout-snapshot.js'
+import type { SizesTools, SourceSizes } from './layout-sources.js'
+import type { flowOf, PageStyle } from './layout-style.js'
+
+export interface PageRect {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly bottom: number
+}
+
+export interface PageText {
+  readonly nodeType: number
+  readonly textContent: string | null
+}
+
+export interface PageRange {
+  readonly setStart: (node: PageText, offset: number) => void
+  readonly setEnd: (node: PageText, offset: number) => void
+  readonly getClientRects: () => ArrayLike<PageRect>
+}
+
+export interface PageBox {
+  readonly width: number
+  readonly height: number
+}
+
+export interface PageElement {
+  readonly tagName: string
+  readonly style: PageInlineStyle
+  readonly id: string
+  readonly namespaceURI: string | null
+  readonly classList: ArrayLike<string>
+  readonly parentElement: PageElement | null
+  readonly childNodes: ArrayLike<PageText>
+  readonly textContent: string | null
+  readonly scrollWidth: number
+  readonly clientWidth: number
+  readonly scrollHeight: number
+  readonly clientHeight: number
+  readonly getAttribute: (name: string) => string | null
+  readonly contains: (other: PageElement) => boolean
+  readonly closest: (selectors: string) => PageElement | null
+  readonly getClientRects: () => ArrayLike<PageRect>
+  readonly querySelector: (selectors: string) => PageElement | null
+  readonly querySelectorAll: (selectors: string) => ArrayLike<PageElement>
+  readonly children: ArrayLike<PageElement>
+  readonly getBoundingClientRect: () => PageBox
+  readonly cloneNode: (isDeep: boolean) => PageElement
+  readonly removeAttribute: (name: string) => void
+  readonly setAttribute: (name: string, value: string) => void
+  readonly before: (node: PageElement) => void
+  readonly remove: () => void
+  readonly complete?: boolean
+  readonly naturalWidth?: number
+  readonly naturalHeight?: number
+  readonly currentSrc?: string
+}
+
+/** Where an element sits among the measured elements, and the source sizes its media are judged by. */
+export interface NodeContext {
+  readonly index: number
+  readonly parent: number
+  readonly sources: SourceSizes
+}
+
+/** An element's own text, and how the block it is set in lays out its lines. */
+export type OwnText = Pick<
+  LayoutNode,
+  'textAlign' | 'textAlignLast' | 'textRects' | 'textWrapStyle' | 'whiteSpace' | 'words'
+>
+
+/** The steps of the page code, each handed the others. */
+export interface LayoutTools extends SizesTools {
+  readonly isClosedDetails: (element: PageElement) => boolean
+  readonly isHiddenByDisclosure: (element: PageElement, tools: LayoutTools) => boolean
+  readonly isOutsideView: (element: PageElement) => boolean
+  readonly roundRects: (rects: ArrayLike<PageRect>) => readonly LayoutRect[]
+  readonly ownText: (element: PageElement, tools: LayoutTools) => readonly PageText[]
+  readonly textOf: (element: PageElement, style: PageStyle, tools: LayoutTools) => OwnText
+  readonly bordersOf: (style: PageStyle) => LayoutBorders
+  readonly lineHeightOf: (style: PageStyle) => number
+  readonly labelOf: (element: PageElement, tools: LayoutTools) => string
+  readonly paintOrderOf: (style: PageStyle) => Pick<LayoutNode, 'rotate' | 'transform' | 'zIndex'>
+  readonly flowOf: typeof flowOf
+  readonly describe: (element: PageElement, context: NodeContext, tools: LayoutTools) => LayoutNode
+  readonly reservedBoxOf: (element: PageElement) => PageBox
+  readonly contentSizeOf: (box: PageBox, style: PageStyle) => Pick<MediaFacts, 'contentHeight' | 'contentWidth'>
+  readonly weightOf: (source: string) => number
+  readonly loadedSourceOf: (
+    element: PageElement,
+    sources: SourceSizes,
+    tools: LayoutTools,
+  ) => Pick<MediaFacts, 'encodedBytes' | 'isVector' | 'naturalHeight' | 'naturalWidth'>
+  readonly mediaOf: (
+    element: PageElement,
+    style: PageStyle,
+    sources: SourceSizes,
+    tools: LayoutTools,
+  ) => MediaFacts | undefined
+  readonly measuredElements: (tools: LayoutTools) => readonly PageElement[]
+  readonly fontFacesOf: () => readonly FontFaceFacts[]
+  readonly keyOfElement: (element: PageElement, tools: LayoutTools) => string
+}

@@ -309,6 +309,8 @@ const ARRAY_OPEN: string = '['
 const EMPTY_LIST: string = '[]'
 // A quoted string with nothing that could be a substitution inside it; a MIME type carries no quote.
 const STRING_LITERAL: RegExp = /^(['"`])([^'"`$]*)\1$/
+// The group of STRING_LITERAL that holds the text between the quotes.
+const LITERAL_TEXT: number = 2
 
 type SvgAdmission =
   | { readonly verdict: 'admitted'; readonly entry: string }
@@ -350,7 +352,7 @@ const arrayElements = (inner: string): readonly string[] => {
     .filter((element: string): boolean => element.length > 0)
 }
 
-const literalOf = (element: string): string | undefined => STRING_LITERAL.exec(element)?.[2]
+const literalOf = (element: string): string | undefined => STRING_LITERAL.exec(element)?.[LITERAL_TEXT]
 
 // A provable admission outranks an unreadable neighbour, so `[...IMAGE_TYPES, 'image/svg+xml']` is
 // reported for the entry that can be named rather than for the spread that cannot.

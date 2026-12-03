@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,20 +37,11 @@ class SignInTest {
 
     private final JdbcTemplate database;
 
-    private final WebSecurity security;
-
-    private final PasswordEncoder encoder;
-
-    SignInTest(
-        Users users, SignIns signIns, UserRepository repository, JdbcTemplate database, WebSecurity security,
-        PasswordEncoder encoder
-    ) {
+    SignInTest(Users users, SignIns signIns, UserRepository repository, JdbcTemplate database) {
         this.users = users;
         this.signIns = signIns;
         this.repository = repository;
         this.database = database;
-        this.security = security;
-        this.encoder = encoder;
     }
 
     private String reference(String email) {
@@ -87,20 +79,24 @@ class SignInTest {
     }
 
     @Test
-    void comparesThePasswordOfALockedAccountAndRefusesItAsAWrongOne() {
+    void comparesThePasswordOfALockedAccountAndRefusesItAsAWrongOne(
+        @Autowired WebSecurity security, @Autowired PasswordEncoder encoder
+    ) {
         String email = Accounts.admitted(this.users, "compared", Role.USER);
         IntStream.range(0, Lockout.LIMIT).forEach(_ -> this.signIns.reserved(email));
-        Comparisons comparisons = new Comparisons(this.encoder);
-        AuthenticationProvider provider = this.security.signIn(this.repository, this.signIns, comparisons);
+        Comparisons comparisons = new Comparisons(encoder);
+        AuthenticationProvider provider = security.signIn(this.repository, this.signIns, comparisons);
         UsernamePasswordAuthenticationToken attempt = UsernamePasswordAuthenticationToken.unauthenticated(email, WRONG);
         assertThrows(BadCredentialsException.class, () -> provider.authenticate(attempt));
         assertEquals(1, comparisons.made());
     }
 
     @Test
-    void comparesThePasswordTypedUnderAnAddressNobodySignsInUnder() {
-        Comparisons comparisons = new Comparisons(this.encoder);
-        AuthenticationProvider provider = this.security.signIn(this.repository, this.signIns, comparisons);
+    void comparesThePasswordTypedUnderAnAddressNobodySignsInUnder(
+        @Autowired WebSecurity security, @Autowired PasswordEncoder encoder
+    ) {
+        Comparisons comparisons = new Comparisons(encoder);
+        AuthenticationProvider provider = security.signIn(this.repository, this.signIns, comparisons);
         UsernamePasswordAuthenticationToken attempt = UsernamePasswordAuthenticationToken.unauthenticated(
             Accounts.fresh("unknown"), Accounts.SECRET
         );

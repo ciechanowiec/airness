@@ -31,6 +31,8 @@ const LITERAL_SOURCE_PATH: RegExp = new RegExp(
   String.raw`(['"\`])(!?(?:${CARVE_OUT_ALTERNATION})/[^'"\`\n]*?\.[A-Za-z0-9]+)\1`,
   'g',
 )
+// The group of a match that holds the quoted body, the path between the quotes.
+const QUOTED_BODY_GROUP: number = 2
 
 // Glob and regex metacharacters. A token carrying any of these is a pattern, not a concrete path, so it
 // cannot be existence-checked and is dropped.
@@ -46,7 +48,7 @@ export const extractLiteralSourcePaths = (content: string): readonly string[] =>
     // The second group is the quoted body, which the pattern always captures when it matches. The
     // conversion is written out rather than guarded, because a guard here would describe a case that
     // cannot occur and would report as an untested branch forever.
-    .map((match: RegExpExecArray): string => String(match[2]))
+    .map((match: RegExpExecArray): string => String(match[QUOTED_BODY_GROUP]))
     .map((token: string): string => (token.startsWith('!') ? token.slice(1) : token))
     .filter((candidate: string): boolean => !METACHARACTER.test(candidate))
   const paths: ReadonlySet<string> = new Set<string>(candidates)

@@ -3,8 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { RunResult } from '@/exec.js'
-import { startGuard } from '@/services.js'
-import { type GuardMachine, guardArguments, guardRun, isRunning, removeByPrefix } from '@/services-guard.js'
+import { type GuardMachine, guardRun, isRunning, removeByPrefix, startGuard } from '@/services-guard.js'
 import { PROCESS_TIME } from './helpers/process-time.js'
 
 const answered = (stdout: string = '', code: number = 0): RunResult => ({ code, output: stdout, stdout })
@@ -118,10 +117,6 @@ describe('a guard', () => {
   it('answers with the removals that failed in either sweep', async () => {
     const { machine }: Machine = machineOf(0, RUN_LISTING, answered('in use', 1))
     expect(await guardRun(machine, 'teron-0a1b')).toHaveLength(4)
-  })
-
-  it('is started with the script, the process it watches and the prefix', () => {
-    expect(guardArguments('/opt/guard.js', 4321, 'teron-0a1b')).toEqual(['/opt/guard.js', '4321', 'teron-0a1b'])
   })
 })
 

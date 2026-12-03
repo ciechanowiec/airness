@@ -1,21 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
   ACCESSIBILITY_ROUTE_BUDGET,
-  accessibilityLevelFindings,
   accessibilityLevels,
   BUNDLE_BUDGET_BYTES,
   DEFAULT_SOURCE_ROOTS,
   type DeclaredExclusion,
-  findConvenienceExclusions,
-  findUnreachedExclusions,
-  findUnreachedExclusionsBySetting,
   isHonouredExclusion,
   LAYER_AREA_BUDGET,
   LAYOUT_MINIMUM_GAP,
   readSettings,
-  retiredSettings,
   type Settings,
 } from '@/settings.js'
+import {
+  accessibilityLevelFindings,
+  findConvenienceExclusions,
+  findUnreachedExclusions,
+  findUnreachedExclusionsBySetting,
+  retiredSettings,
+} from '@/settings-findings.js'
 
 const REASON: string = 'written by the API client generator'
 

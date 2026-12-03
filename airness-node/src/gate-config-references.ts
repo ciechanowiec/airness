@@ -12,13 +12,12 @@ import { failed, type GateResult, passed } from './gate-result.js'
 import { harnessDirectory, type Member } from './project.js'
 import { skipRouteFindings } from './route-exclusions.js'
 import { appRootOf, type DeclaredRoute, declaredRoutesOf } from './route-map.js'
+import { type DeclaredExclusion, VITEST_CONFIG_FILE } from './settings.js'
 import {
-  type DeclaredExclusion,
   findConvenienceExclusions,
   findUnreachedExclusions,
   findUnreachedExclusionsBySetting,
-  VITEST_CONFIG_FILE,
-} from './settings.js'
+} from './settings-findings.js'
 import { memberFiles } from './source-selection.js'
 import { presentWorkingTreeFiles } from './working-tree.js'
 

@@ -351,8 +351,9 @@ const isTurnedTransform = (transform: string): boolean => {
   if (match === null) {
     return false
   }
-  const terms: readonly number[] = (match[2] ?? '').split(',').map(Number)
-  return turnTermsOf(terms, match[1] !== undefined).some(
+  const [, spatial, values] = match
+  const terms: readonly number[] = (values ?? '').split(',').map(Number)
+  return turnTermsOf(terms, spatial !== undefined).some(
     (term: number | undefined): boolean => Math.abs(term ?? 0) > TURN_EPSILON,
   )
 }

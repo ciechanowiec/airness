@@ -15,7 +15,6 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
-import { DEVICE_SCALE_FACTOR } from './browser-rules.js'
 import {
   BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE,
   BROWSER_TUNNEL_ENVIRONMENT_VARIABLE,
@@ -31,6 +30,7 @@ import { coversEveryEngine } from './change-scope-policy.js'
 import { clockedEnvironment } from './clock-environment.js'
 import { portOf, runEnvironmentFiles } from './environment-files.js'
 import { type LayerProject, layerPackagesFor, layerProjectsFor, SHIPPED_SPECS } from './layer.js'
+import { DEVICE_SCALE_FACTOR } from './media-rules.js'
 import { loadProductionEnvironment } from './production-environment.js'
 import { shellArgument } from './production-output.js'
 import { readJson } from './project.js'

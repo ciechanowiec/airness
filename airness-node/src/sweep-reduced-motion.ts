@@ -146,12 +146,13 @@ const baselineInPage = async (query: BaselineQuery): Promise<void> => {
   await watch()
 }
 
+/** What the watch has read so far. A type, so it is erased before the page function is shipped as text. */
+type Found = readonly MarkedRecording[]
+
 // Watches the running animations for the given time after a step, about once a frame, and reads each the first
 // time it is seen, marking its element so a finding can name it. An animation the baseline marked on its
 // element was running before the step.
-const watchInPage = async (query: WatchQuery): Promise<readonly MarkedRecording[]> => {
-  /** What the watch has read so far. */
-  type Found = readonly MarkedRecording[]
+const watchInPage = async (query: WatchQuery): Promise<Found> => {
   const read = (animation: Animation, index: number): readonly MarkedRecording[] => {
     const effect: AnimationEffect | null = animation.effect
     if (!(effect instanceof KeyframeEffect) || effect.target === null) {

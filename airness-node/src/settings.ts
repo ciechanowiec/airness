@@ -8,17 +8,10 @@ import { type AuxiliaryServer, browserSettings } from './browser-settings.js'
 // files are framework glue, and which hand-written JavaScript a tool forces on the project. There is no
 // field that turns a gate off. An exclusion is an exclusion by file role, so an entry that names no role
 // is not honoured, which leaves the gate stricter rather than looser.
-import {
-  hasExtension,
-  JAVASCRIPT_EXTENSIONS,
-  matchesGlob,
-  matchesRole,
-  normalisedSourceRoot,
-  type RolePattern,
-} from './file-roles.js'
+import { normalisedSourceRoot, type RolePattern } from './file-roles.js'
 import { type InvocationSettings, invocationSettings } from './invocation-settings.js'
-import { isJavascriptRuntime, JAVASCRIPT_RUNTIMES, type RuntimeRole } from './javascript-runtimes.js'
-import { asRecord, asText, isArray, isRecord, readKey } from './json-shapes.js'
+import { isJavascriptRuntime, type RuntimeRole } from './javascript-runtimes.js'
+import { asRecord, asText, isArray, isRecord } from './json-shapes.js'
 import { isSubtreePrefix } from './route-exclusions.js'
 
 /** The key of package.json a node project declares its settings under. */
@@ -198,7 +191,8 @@ const DEFAULT_JAVASCRIPT_RUNTIMES: readonly RuntimeRole[] = DEFAULT_JAVASCRIPT_A
   (role: string): RuntimeRole => ({ role, runtime: 'node' }),
 )
 
-const JAVASCRIPT_SETTING: string = 'javascriptAllowlist'
+/** The setting a project allowlists hand-written JavaScript under. */
+export const JAVASCRIPT_SETTING: string = 'javascriptAllowlist'
 
 const isTextArray = (raw: unknown): raw is readonly string[] =>
   isArray(raw) && raw.every((entry: unknown): boolean => typeof entry === 'string')
@@ -267,7 +261,12 @@ export const declaredRuntimeRoles = (entries: readonly DeclaredExclusion[]): rea
 const honouredRoutes = (routes: readonly DeclaredExclusion[]): readonly string[] =>
   honoured(routes).filter((prefix: string): boolean => isSubtreePrefix(prefix))
 
-const withoutTrailingSlash = (directory: string): string =>
+/**
+ * A directory without the trailing slashes it may be declared with.
+ * @param directory the declared directory.
+ * @returns the directory, `lib/` read as `lib`.
+ */
+export const withoutTrailingSlash = (directory: string): string =>
   directory.endsWith('/') ? withoutTrailingSlash(directory.slice(0, -1)) : directory
 
 // The pure-logic floor: every layer's, then every directory the project declares with a reason.
@@ -346,15 +345,11 @@ export interface AccessibilityLevels {
   readonly contrast: AccessibilityLevel
 }
 
-const LEVELS: ReadonlySet<unknown> = new Set(['AA', 'AAA'])
-
 /** The setting a project raises the size of a pointer target to AAA's 44 CSS pixels with. */
 export const TARGET_SIZE_SETTING: string = 'accessibilityTargetSize'
 
 /** The setting a project raises the contrast of text to AAA's 7:1 with. */
 export const CONTRAST_SETTING: string = 'accessibilityContrast'
-
-const LEVEL_SETTINGS: readonly string[] = [TARGET_SIZE_SETTING, CONTRAST_SETTING]
 
 const RAISED_LEVEL: AccessibilityLevel = 'AAA'
 
@@ -370,19 +365,6 @@ const accessibilityLevelOf = (value: unknown): AccessibilityLevel => (value === 
 export const accessibilityLevels = (
   settings: Pick<Settings, 'accessibilityTargetSize' | 'accessibilityContrast'>,
 ): AccessibilityLevels => ({ targetSize: settings.accessibilityTargetSize, contrast: settings.accessibilityContrast })
-
-/**
- * Why a level setting reads as nothing it can mean, so a mistyped "AAA" is not taken for the AA it falls back to.
- * @param manifest the member's package.json.
- * @returns one sentence per setting that names neither level.
- */
-export const accessibilityLevelFindings = (manifest: unknown): readonly string[] =>
-  LEVEL_SETTINGS.flatMap((setting: string): readonly string[] => {
-    const value: unknown = readKey(readKey(manifest, SETTINGS_KEY), setting)
-    return value === undefined || LEVELS.has(value)
-      ? []
-      : [`airness.${setting} is ${JSON.stringify(value)}; name "AA", the default, or "AAA"`]
-  })
 
 /** The setting a project names the production entry points knip cannot see under. */
 export const PRODUCTION_ENTRIES_SETTING: string = 'productionEntries'
@@ -415,26 +397,6 @@ const imageProbesOf = (layers: readonly LayerDefaults[]): readonly string[] => [
       .filter((probe: string): boolean => probe.startsWith('/') && !probe.startsWith('//')),
   ),
 ]
-
-// Settings the harness once read and no longer does, each with why. Any other key the block does not know is passed
-// over, but a project that still declares one of these believes it changes a gate, so it is told to delete it.
-const RETIRED_SETTINGS: ReadonlyMap<string, string> = new Map([
-  ['productionDeadCode', 'the production run of the knip gate always happens, so the key changes nothing'],
-])
-
-/**
- * Report every retired setting the project still declares.
- * @param packageJson the parsed package.json of the node project.
- * @returns one finding per retired key, naming why it is retired and the repair.
- */
-export const retiredSettings = (packageJson: unknown): readonly string[] => {
-  const declared: Record<string, unknown> = settingsBlock(packageJson)
-  return [...RETIRED_SETTINGS]
-    .filter(([key]: readonly [string, string]): boolean => Object.hasOwn(declared, key))
-    .map(
-      ([key, reason]: readonly [string, string]): string => `package.json ${SETTINGS_KEY}.${key}: ${reason}; delete it`,
-    )
-}
 
 /** The raw `airness` block of a manifest, before any default is applied. */
 export const settingsBlock = (packageJson: unknown): Record<string, unknown> => {
@@ -520,102 +482,3 @@ export const readSettings = (packageJson: unknown, layers: readonly LayerDefault
     ...browserSettings(raw),
   }
 }
-
-/**
- * Report every declared exclusion the harness cannot honour because it states no role.
- * @param entries the exclusions the project declared.
- * @returns one message per entry that states no reason.
- */
-export const findConvenienceExclusions = (entries: readonly DeclaredExclusion[]): readonly string[] =>
-  entries.flatMap((entry: DeclaredExclusion): readonly string[] =>
-    entry.reason.length === 0
-      ? [
-          `${entry.setting} entry "${entry.pattern}" states no reason; ` +
-            'an exclusion is granted by file role, so the role must be written down',
-        ]
-      : [],
-  )
-
-/**
- * Report every allowlist entry that names no engine its file runs in, or one the harness does not lint for.
- * @param entries the exclusions the project declared.
- * @returns one message per entry, listing the runtimes it may declare.
- */
-export const findUndeclaredRuntimes = (entries: readonly DeclaredExclusion[]): readonly string[] =>
-  entries
-    .filter(
-      (entry: DeclaredExclusion): boolean =>
-        entry.setting === JAVASCRIPT_SETTING && !isJavascriptRuntime(entry.runtime),
-    )
-    .map(
-      (entry: DeclaredExclusion): string =>
-        `${entry.setting} entry "${entry.pattern}" ` +
-        (entry.runtime === undefined || entry.runtime.length === 0
-          ? 'declares no runtime'
-          : `declares unknown runtime "${entry.runtime}"`) +
-        `; declare the engine its file runs in, one of: ${JAVASCRIPT_RUNTIMES.join(', ')}`,
-    )
-
-const reachesCandidate = (entry: DeclaredExclusion, candidate: string): boolean => {
-  if (entry.kind === 'glob') {
-    return matchesGlob(entry.pattern, candidate)
-  }
-  if (entry.kind === 'directory') {
-    return candidate.startsWith(`${withoutTrailingSlash(entry.pattern)}/`)
-  }
-  return matchesRole(candidate, [entry.pattern])
-}
-
-// A route prefix names a URL the running application serves, which no file in the tree can show, so its
-// reach is not judged here.
-const reachesAny = (entry: DeclaredExclusion, candidates: readonly string[]): boolean =>
-  entry.kind === 'route' || candidates.some((candidate: string): boolean => reachesCandidate(entry, candidate))
-
-/**
- * Report every declared exclusion that matches none of the paths it could have excluded.
- *
- * An exclusion that reaches nothing leaves the report reading exactly as it would have read without it,
- * so it records a decision nobody can see the effect of, and it outlives the file it was written for.
- * @param entries the exclusions the project declared.
- * @param candidates the paths the corresponding gate would otherwise have judged.
- * @returns one message per entry that reaches nothing.
- */
-export const findUnreachedExclusions = (
-  entries: readonly DeclaredExclusion[],
-  candidates: readonly string[],
-): readonly string[] =>
-  entries
-    .filter((entry: DeclaredExclusion): boolean => entry.pattern.length > 0 && entry.reason.length > 0)
-    .filter((entry: DeclaredExclusion): boolean => !reachesAny(entry, candidates))
-    .map((entry: DeclaredExclusion): string =>
-      entry.setting === PRODUCTION_ENTRIES_SETTING
-        ? `${entry.setting} entry "${entry.pattern}" names no file; ` +
-          'an entry point that matches nothing records a decision with no effect'
-        : `${entry.setting} entry "${entry.pattern}" excludes nothing; ` +
-          'it matches no file the gate would have judged, so it records a decision with no effect',
-    )
-
-// Which paths an exclusion has to reach is decided by the SETTING it came from, never by how its pattern
-// is written: a JavaScript allowlist entry is judged against the JavaScript files alone.
-const candidatesFor = (setting: string, tracked: readonly string[]): readonly string[] =>
-  setting === JAVASCRIPT_SETTING
-    ? tracked.filter((file: string): boolean => hasExtension(file, JAVASCRIPT_EXTENSIONS))
-    : tracked
-
-/**
- * Report every declared exclusion that reaches none of the paths ITS OWN setting could have excluded.
- * @param entries the exclusions the project declared, across every setting.
- * @param tracked the member-relative paths of the files a commit would carry.
- * @returns one message per entry that reaches nothing.
- */
-export const findUnreachedExclusionsBySetting = (
-  entries: readonly DeclaredExclusion[],
-  tracked: readonly string[],
-): readonly string[] =>
-  [...new Set<string>(entries.map((entry: DeclaredExclusion): string => entry.setting))].flatMap(
-    (setting: string): readonly string[] =>
-      findUnreachedExclusions(
-        entries.filter((entry: DeclaredExclusion): boolean => entry.setting === setting),
-        candidatesFor(setting, tracked),
-      ),
-  )

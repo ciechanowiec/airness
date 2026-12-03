@@ -70,6 +70,9 @@ import { loadFontFacesInPage, usedFontFamiliesInPage } from './font-settle.js'
 // gives every verdict measured on it the standing of a coin toss.
 const SETTLE_BUDGET_MS: number = 10_000
 
+// How many consecutive animation frames the element count must hold steady across, for the reason given above.
+const QUIET_FRAMES: number = 2
+
 // WHY A BUSY REGION IS WAITED FOR, AND ON A CEILING OF ITS OWN. `aria-busy="true"` is a page saying
 // in so many words that a region is still being filled, and a framework's loading fallback says it:
 // Next streams a route's content into a hidden container and React reveals it in place of the busy
@@ -119,16 +122,31 @@ declare const document: {
 declare const requestAnimationFrame: (callback: () => void) => number
 declare const setTimeout: (callback: () => void, delayMs: number) => unknown
 
+/** What the settle is given: its ceiling in milliseconds, whether it waits for motion, and its quiet frames. */
+type SettleQuery = readonly [number, boolean, number]
+
 // Everything this function needs is inside it. Playwright ships a page function to the browser as its
 // own source text, so a reference to anything at module scope here would be a ReferenceError in the
 // page rather than a compile error in this file - the one mistake this shape cannot be checked for.
 // It is also why the animation wait below is written inline rather than as a helper of its own.
-const isSettledInPage = async ([budgetMs, shouldWaitForMotion]: readonly [number, boolean]): Promise<boolean> => {
-  const quietFrames: number = 2
-  // Recursive rather than a loop over a counter, because there is no mutable binding to count with:
-  // this repository bans `let` and in-place mutation in its own source as well as in a consumer's. Each
-  // step awaits a frame, so what grows is frames rather than stack - an awaited recursion returns to
-  // the microtask queue every time. The frame is awaited inline because this is its only caller.
+//
+// The steps it takes, each explained here so the function itself stays within the length cap:
+// - `stable` is recursive rather than a loop over a counter, because there is no mutable binding to count with:
+//   this repository bans `let` and in-place mutation in its own source as well as in a consumer's. Each
+//   step awaits a frame, so what grows is frames rather than stack - an awaited recursion returns to
+//   the microtask queue every time. The frame is awaited inline because this is its only caller.
+// - The optional call on the font set covers a document carrying no font set at all, which must skip the wait
+//   rather than fail the settle.
+// - The element count FIRST, and this order is the whole of it. An animation does not exist until
+//   something creates it, and on a hydrating page that something is the mount: measured before the
+//   framework has mounted, `getAnimations` answers an honest empty list, and a settle that believed
+//   it would scan the very frame the animation is about to start from. Waiting for the tree to stop
+//   changing is waiting for the mount, which is what puts the animations on the page to be found.
+// - The animations are settled rather than all fulfilled: a cancelled animation rejects rather than resolving.
+//   The cancellation is a state change like any other and the count after them is what notices it.
+// - The count again afterwards, because an animation that ends by revealing a panel adds elements as it
+//   finishes. This pass costs two frames on a page where nothing moved.
+const isSettledInPage = async ([budgetMs, shouldWaitForMotion, quietFrames]: SettleQuery): Promise<boolean> => {
   const stable = async (previous: number, remaining: number): Promise<void> => {
     await new Promise<void>((resolve: () => void): void => {
       requestAnimationFrame((): void => {
@@ -143,8 +161,6 @@ const isSettledInPage = async ([budgetMs, shouldWaitForMotion]: readonly [number
     }
   }
   const hasSettled = async (): Promise<boolean> => {
-    // The optional call covers a document carrying no font set at all, which must skip the wait
-    // rather than fail the settle.
     await document.fonts?.ready
     // Settled rather than all fulfilled: a broken image is the image rule's finding, reported with its
     // element.
@@ -156,14 +172,7 @@ const isSettledInPage = async ([budgetMs, shouldWaitForMotion]: readonly [number
         await image.decode()
       }),
     )
-    // The element count FIRST, and this order is the whole of it. An animation does not exist until
-    // something creates it, and on a hydrating page that something is the mount: measured before the
-    // framework has mounted, `getAnimations` answers an honest empty list, and a settle that believed
-    // it would scan the very frame the animation is about to start from. Waiting for the tree to stop
-    // changing is waiting for the mount, which is what puts the animations on the page to be found.
     await stable(document.querySelectorAll('*').length, quietFrames)
-    // Settled rather than all fulfilled: a cancelled animation rejects rather than resolving. The
-    // cancellation is a state change like any other and the count below is what notices it.
     await Promise.allSettled(
       (shouldWaitForMotion ? (document.getAnimations?.() ?? []) : [])
         .filter(
@@ -175,19 +184,15 @@ const isSettledInPage = async ([budgetMs, shouldWaitForMotion]: readonly [number
         )
         .map(async (animation: PageAnimation): Promise<unknown> => await animation.finished),
     )
-    // And again afterwards, because an animation that ends by revealing a panel adds elements as it
-    // finishes. This pass costs two frames on a page where nothing moved.
     await stable(document.querySelectorAll('*').length, quietFrames)
     return true
   }
-  const isSettledByDeadline = async (): Promise<boolean> => {
-    await new Promise<void>((resolve: () => void): void => {
+  const isSettledByDeadline = async (): Promise<boolean> =>
+    await new Promise<boolean>((resolve: (isSettled: boolean) => void): void => {
       setTimeout((): void => {
-        resolve()
+        resolve(false)
       }, budgetMs)
     })
-    return false
-  }
   return await Promise.race([hasSettled(), isSettledByDeadline()])
 }
 
@@ -234,7 +239,7 @@ const busyInPage = async (budgetMs: number): Promise<BusyOutcome> => {
 const SETTLE_ATTEMPTS: number = 2
 
 const isSettledWithin = async (page: Page, attempts: number, shouldWaitForMotion: boolean): Promise<boolean> =>
-  (await page.evaluate(isSettledInPage, [SETTLE_BUDGET_MS, shouldWaitForMotion] as const)) ||
+  (await page.evaluate(isSettledInPage, [SETTLE_BUDGET_MS, shouldWaitForMotion, QUIET_FRAMES] as const)) ||
   (attempts > 1 && (await isSettledWithin(page, attempts - 1, shouldWaitForMotion)))
 
 /** How a settle ended. */

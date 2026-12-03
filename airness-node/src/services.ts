@@ -19,7 +19,6 @@
 // container on that network, reaches each service by its container rather than by a port on the host's loopback.
 import { type ChildProcess, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
 import { type RunResult, run } from './exec.js'
 import {
   type ContainerOwner,
@@ -36,7 +35,7 @@ import {
   SERVICES_DESCRIPTION_VARIABLE,
   type ServicesDescription,
 } from './services-description.js'
-import { guardArguments, removeByPrefix } from './services-guard.js'
+import { removeByPrefix, startGuard } from './services-guard.js'
 
 /** One container a run needs. */
 export interface ServiceContainer {
@@ -162,56 +161,6 @@ const startCommand = async (launch: CommandLaunch): Promise<number> =>
       resolve(code ?? (signal === null ? 1 : signalled(signal)))
     })
   })
-
-/** Where a guard comes from and where it says that it could not start, replaceable only by tests. */
-export interface GuardStart {
-  /** The guard's entry point. */
-  readonly script?: string
-  /** The Node executable that runs it. */
-  readonly command?: string
-  /** The shell that starts it in the background and leaves it behind. */
-  readonly shell?: string
-  /** Where a guard that could not be started is reported. */
-  readonly complain?: (line: string) => void
-}
-
-// Started in the background by a shell that ends at once, the guard is left to the system, so it is no longer
-// under the wrapper: what stops a run, which sends its signal to every process under the command it ran, does
-// not reach it. The guard also ignores the stop signals itself, since Node resets every signal a shell set to
-// be ignored, so only SIGKILL ends it before its work is done.
-const GUARD_LAUNCH: string = '"$@" &'
-
-/**
- * Start the guard of a run as a process of its own: detached, so it leads a session of its own that no
- * terminal signal and no end of the wrapper's process group reaches, outside the wrapper's process tree, and
- * writing nowhere, so no output pipe that closes with the wrapper can end it. The wrapper does not wait for it.
- * @param prefix the run's prefix.
- * @param start where the guard comes from, the harness's own entry point run by this Node unless a test says.
- */
-export const startGuard = (prefix: string, start: GuardStart = {}): void => {
-  const script: string = start.script ?? fileURLToPath(import.meta.resolve('#harness/services-guard-main'))
-  const guard: ChildProcess = spawn(
-    start.shell ?? '/bin/sh',
-    [
-      '-c',
-      GUARD_LAUNCH,
-      'airness-services-guard',
-      start.command ?? process.execPath,
-      ...guardArguments(script, process.pid, prefix),
-    ],
-    {
-      detached: true,
-      stdio: 'ignore',
-      cwd: process.cwd(),
-    },
-  )
-  guard.once('error', (error: Error): void => {
-    ;(start.complain ?? console.error)(
-      `${PREFIX} the guard of ${prefix} could not be started, so only this process removes it: ${error.message}`,
-    )
-  })
-  guard.unref()
-}
 
 /** The machine itself. */
 export const SYSTEM_RUNTIME: ServicesRuntime = {

@@ -11,7 +11,6 @@ import com.example.starter.identity.Accounts;
 import com.example.starter.identity.Role;
 import com.example.starter.identity.Users;
 import com.example.starter.media.Pictures;
-import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +18,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -51,16 +51,13 @@ class AttachmentPagesTest {
 
     private final Tasks tasks;
 
-    private final EntityManager entities;
-
     private final JdbcTemplate database;
 
     private final LocalDate today;
 
-    AttachmentPagesTest(Users users, Tasks tasks, EntityManager entities, JdbcTemplate database, Clock clock) {
+    AttachmentPagesTest(Users users, Tasks tasks, JdbcTemplate database, Clock clock) {
         this.users = users;
         this.tasks = tasks;
-        this.entities = entities;
         this.database = database;
         this.today = LocalDate.now(clock);
     }
@@ -243,14 +240,12 @@ class AttachmentPagesTest {
     void recordsAnAdministratorAttachingToSomebodyElsesTask(@LocalServerPort int port) {
         UUID task = this.task(this.reader());
         Caller.administrator(port).upload(attachments(task), FILES, Map.of("audit.png", Pictures.png(SMALL, SMALL)));
-        Long recorded = this.entities.createQuery(
-            """
-                SELECT COUNT(event) FROM AuditEvent event
-                WHERE event.deed.target = :target AND event.deed.action = :action
-                """,
-            Long.class
-        ).setParameter("target", task.toString()).setParameter("action", AuditAction.ATTACHMENT_ADDED)
-            .getSingleResult();
+        Long recorded = Objects.requireNonNull(
+            this.database.queryForObject(
+                "SELECT COUNT(*) FROM audit_event WHERE target = ? AND action = ?", Long.class, task.toString(),
+                AuditAction.ATTACHMENT_ADDED.name()
+            )
+        );
         assertEquals(1L, recorded);
     }
 

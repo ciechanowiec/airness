@@ -75,35 +75,35 @@ const isComparison = (text: string): text is Comparison => COMPARISONS.has(text)
 
 const legacyConditions = (media: string): readonly WidthCondition[] =>
   [...media.matchAll(new RegExp(String.raw`\(\s*(min|max)-width\s*:\s*${NUMBER}\s*\)`, 'giu'))].map(
-    (match: RegExpExecArray): WidthCondition => ({
-      comparison: String(match[1]).toLowerCase() === 'min' ? '>=' : '<=',
-      pixels: pixelsOf(String(match[2]), String(match[3]).toLowerCase()),
+    ([, bound, value, unit]: RegExpExecArray): WidthCondition => ({
+      comparison: String(bound).toLowerCase() === 'min' ? '>=' : '<=',
+      pixels: pixelsOf(String(value), String(unit).toLowerCase()),
     }),
   )
 
 const rangeConditions = (media: string): readonly WidthCondition[] => {
   const after: readonly WidthCondition[] = [
     ...media.matchAll(new RegExp(String.raw`(?<![\w-])width\s*(>=|<=|>|<)\s*${NUMBER}`, 'giu')),
-  ].flatMap((match: RegExpExecArray): readonly WidthCondition[] => {
-    const comparison: string = String(match[1])
+  ].flatMap(([, operator, value, unit]: RegExpExecArray): readonly WidthCondition[] => {
+    const comparison: string = String(operator)
     return isComparison(comparison)
       ? [
           {
             comparison,
-            pixels: pixelsOf(String(match[2]), String(match[3]).toLowerCase()),
+            pixels: pixelsOf(String(value), String(unit).toLowerCase()),
           },
         ]
       : []
   })
   const before: readonly WidthCondition[] = [
     ...media.matchAll(new RegExp(String.raw`${NUMBER}\s*(>=|<=|>|<)\s*width(?![\w-])`, 'giu')),
-  ].flatMap((match: RegExpExecArray): readonly WidthCondition[] => {
-    const comparison: string = String(match[3])
+  ].flatMap(([, value, unit, operator]: RegExpExecArray): readonly WidthCondition[] => {
+    const comparison: string = String(operator)
     return isComparison(comparison)
       ? [
           {
             comparison: MIRRORED[comparison],
-            pixels: pixelsOf(String(match[1]), String(match[2]).toLowerCase()),
+            pixels: pixelsOf(String(value), String(unit).toLowerCase()),
           },
         ]
       : []

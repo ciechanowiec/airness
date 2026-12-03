@@ -18,7 +18,7 @@ import { isFromItsRegistry, type NpmConfig, npmConfigOf } from './npmrc.js'
 import { harnessDirectory, type Member, readJson, readText } from './project.js'
 import { securityOverrideCatalog } from './security-override-catalog.js'
 import { type SecurityOverride, securityOverrideLockFindings } from './security-overrides.js'
-import { accessibilityLevelFindings } from './settings.js'
+import { accessibilityLevelFindings } from './settings-findings.js'
 import { wiringFindings } from './wiring-policy.js'
 import { presentWorkingTreeFiles } from './working-tree.js'
 

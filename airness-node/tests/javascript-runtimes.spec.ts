@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { matchesRole } from '@/file-roles.js'
 import { isJavascriptRuntime, type RuntimeRole, rolesFor } from '@/javascript-runtimes.js'
-import { findUndeclaredRuntimes, readSettings, type Settings } from '@/settings.js'
+import { readSettings, type Settings } from '@/settings.js'
+import { findUndeclaredRuntimes } from '@/settings-findings.js'
 
 const EDGE: string = String.raw`^edge/viewer-request\.cjs$`
 const REASON: string = 'the CloudFront Function of the website, which CloudFront runs without a build step'

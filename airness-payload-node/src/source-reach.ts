@@ -49,6 +49,9 @@ const calledNamesIn = (body: string): readonly string[] => [
 // Every quantifier here is bounded by a literal that cannot itself match, so the scan is linear: a
 // binding clause runs to the one brace that closes it, and a specifier to the one quote that ends it.
 const IMPORT_BINDING: RegExp = /\bimport\s+\{([^}]+)\}\s+from\s*['"]([^'"]+)['"]/g
+// The groups of IMPORT_BINDING: the bound names, and the module specifier they come from.
+const BOUND_NAMES: number = 1
+const SPECIFIER: number = 2
 
 const boundNames = (clause: string): readonly string[] =>
   clause
@@ -64,8 +67,8 @@ const boundNames = (clause: string): readonly string[] =>
  */
 const moduleOfImport = (code: string, name: string): string | undefined =>
   [...code.matchAll(IMPORT_BINDING)]
-    .filter((match: RegExpExecArray): boolean => boundNames(match[1] ?? '').includes(name))
-    .map((match: RegExpExecArray): string | undefined => match[2])
+    .filter((match: RegExpExecArray): boolean => boundNames(match[BOUND_NAMES] ?? '').includes(name))
+    .map((match: RegExpExecArray): string | undefined => match[SPECIFIER])
     .at(0)
 
 const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.tsx']

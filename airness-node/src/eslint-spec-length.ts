@@ -4,10 +4,10 @@
 // the cap was never aimed at: the body of a `describe`, which is a list of independent declarations rather than
 // a unit of logic. Switching the core rule off for specs to spare that body also spared every test, hook and
 // helper beside it, so a 150-line `it` passed in TypeScript where the same test failed in Java. This rule
-// measures every function of a spec as the core rule does, skipping blank and comment-only lines, and passes
-// over a group body alone.
+// measures every function of a spec as the core rule does, counting every line it spans, blank and comment lines
+// included, as the guideline counts a line, and passes over a group body alone.
 
-import type { AST, Rule, SourceCode } from 'eslint'
+import type { Rule } from 'eslint'
 import { calleeNames, isList, isSyntaxNode } from './eslint-spec-syntax.js'
 
 // The calls whose callback is a group of tests rather than a test: Vitest's `describe` and its `suite` alias,
@@ -26,20 +26,14 @@ const isGroupBody = (node: Rule.Node): boolean => {
   )
 }
 
-const span = (first: number, last: number): readonly number[] =>
-  Array.from({ length: last - first + 1 }, (_unused: unknown, offset: number): number => first + offset)
-
-// The lines a code token stands on. A comment is no token, and a blank line holds none, so both are skipped.
-const codeLines = (sourceCode: SourceCode, node: Rule.Node): number =>
-  new Set<number>(
-    sourceCode
-      .getTokens(node)
-      .flatMap((token: AST.Token): readonly number[] => span(token.loc.start.line, token.loc.end.line)),
-  ).size
+// The lines a function spans, from the line it opens on to the line it closes on, blank and comment lines among
+// them. A node the parser placed nowhere spans none.
+const spannedLines = (node: Rule.Node): number =>
+  node.loc === undefined || node.loc === null ? 0 : node.loc.end.line - node.loc.start.line + 1
 
 /**
- * Caps every function of a spec at the given number of code lines, but the body of a group of tests.
- * @param max the most code lines a function may span.
+ * Caps every function of a spec at the given number of lines, but the body of a group of tests.
+ * @param max the most lines a function may span.
  * @returns the rule.
  */
 export const specFunctionLength = (max: number): Rule.RuleModule => ({
@@ -48,14 +42,14 @@ export const specFunctionLength = (max: number): Rule.RuleModule => ({
     schema: [],
     messages: {
       tooLong:
-        'This function spans {{lines}} code lines; a spec function is capped at {{max}}, as every function is. ' +
+        'This function spans {{lines}} lines; a spec function is capped at {{max}}, as every function is. ' +
         'Split the test by the behaviors it checks, or move its arrangement into a named helper. Only the ' +
         'body of a describe or suite is exempt.',
     },
   },
   create(context: Rule.RuleContext): Rule.RuleListener {
     const check = (node: Rule.Node): void => {
-      const lines: number = codeLines(context.sourceCode, node)
+      const lines: number = spannedLines(node)
       if (lines > max && !isGroupBody(node)) {
         context.report({
           node,

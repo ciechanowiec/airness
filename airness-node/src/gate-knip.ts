@@ -38,9 +38,9 @@ import {
   type DeclaredExclusion,
   isHonouredExclusion,
   PRODUCTION_ENTRIES_SETTING,
-  retiredSettings,
   VITEST_CONFIG_FILE,
 } from './settings.js'
+import { retiredSettings } from './settings-findings.js'
 import { allowedJavaScriptFiles, memberFiles } from './source-selection.js'
 import { isTestFile } from './spec-roles.js'
 import { SIGN_IN_SETUP } from './sweep-visitors.js'

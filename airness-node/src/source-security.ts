@@ -207,6 +207,8 @@ const comparisonIn = (masked: string, source: string): Comparison | undefined =>
 }
 
 const STRING_LITERAL: RegExp = /^(['"`])(.*)\1$/s
+// The group of a string literal that holds its body, between the quotes.
+const LITERAL_BODY_GROUP: number = 2
 
 const isInequality = (operator: string): boolean => operator === '!==' || operator === '!='
 
@@ -219,7 +221,7 @@ const isDefined = ({ operator, constant }: Comparison): boolean =>
   isInequality(operator) && (constant === 'undefined' || constant === 'null')
 
 const isDefinedByType = ({ operator, constant }: Comparison): boolean => {
-  const type: string | undefined = STRING_LITERAL.exec(constant)?.[2]
+  const type: string | undefined = STRING_LITERAL.exec(constant)?.[LITERAL_BODY_GROUP]
   return (
     type !== undefined &&
     ((isEquality(operator) && type !== 'undefined') || (isInequality(operator) && type === 'undefined'))

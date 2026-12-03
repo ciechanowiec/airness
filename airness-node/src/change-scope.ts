@@ -4,15 +4,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import {
-  type Baseline,
-  baselineRemote,
-  type ChangedFile,
-  changeBaseline,
-  type SweepScope,
-  sweepScopeOf,
-  trackingBranch,
-} from './change-scope-policy.js'
+import { type Baseline, baselineRemote, changeBaseline, trackingBranch } from './change-baseline.js'
+import { type ChangedFile, type SweepScope, sweepScopeOf } from './change-scope-policy.js'
 import { type RunResult, run } from './exec.js'
 import { isNextApp } from './facets.js'
 import { importGraph } from './gate-architecture.js'

@@ -26,7 +26,7 @@ const reportedLines = (code: string): readonly number[] =>
     ])
     .map((message: Linter.LintMessage): number => message.line)
 
-// A body of the given number of code lines, the opening and closing lines of the function included.
+// A body of the given number of lines, the opening and closing lines of the function included.
 const statements = (lines: number): string => 'expect(1).toBe(1)\n'.repeat(lines - 2)
 
 // A call up to its callback, such as `it('reads', ` or `beforeEach(`, then a callback of the given length.
@@ -61,9 +61,10 @@ describe('the functions a spec holds to the cap', () => {
     expect([reportedLines(declaration), reportedLines(expression)]).toEqual([[1], [1]])
   })
 
-  it('counts neither a blank line nor a comment', () => {
-    const padded: string = `it('reads', () => {\n${'// why\n\n'.repeat(CAP)}${statements(CAP)}})\n`
-    expect(reportedLines(padded)).toEqual([])
+  it('counts a blank line and a comment line as lines', () => {
+    const blank: string = `it('reads', () => {\n\n${statements(CAP)}})\n`
+    const commented: string = `it('reads', () => {\n// why\n${statements(CAP)}})\n`
+    expect([reportedLines(blank), reportedLines(commented)]).toEqual([[1], [1]])
   })
 })
 
