@@ -15,12 +15,12 @@ public record BuildInput(Path directory, String kind, Set<String> selected) {
     /**
      * Keeps a stable selection independent of the caller's collection.
      *
-     * @param directory the input directory
+     * @param directory the input directory, resolved through any symbolic link, as git resolves the root
      * @param kind      the diagnostic description
      * @param selected  selected relative file names
      */
     public BuildInput {
-        directory = directory.toAbsolutePath().normalize();
+        directory = Repository.real(directory);
         selected = Set.copyOf(selected);
     }
 }

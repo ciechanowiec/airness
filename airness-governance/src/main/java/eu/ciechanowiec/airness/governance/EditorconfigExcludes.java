@@ -82,8 +82,8 @@ public final class EditorconfigExcludes {
      * @param generated repository-relative globs of the files a generator owns
      */
     public EditorconfigExcludes(Path root, Path module, Collection<String> generated) {
-        this.root = root;
-        this.module = module;
+        this.root = Repository.real(root);
+        this.module = Repository.real(module);
         this.generated = List.copyOf(generated);
     }
 

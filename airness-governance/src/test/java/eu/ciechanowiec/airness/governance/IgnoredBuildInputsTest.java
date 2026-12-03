@@ -4,10 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class IgnoredBuildInputsTest {
 
@@ -27,6 +30,18 @@ class IgnoredBuildInputsTest {
         assertEquals(1, problems.size());
         assertTrue(problems.getFirst().contains(KIND + ": ignored build input " + MODULE));
         assertTrue(problems.getFirst().contains("Track this input or generate it under a Maven build directory"));
+    }
+
+    @Test
+    @SneakyThrows
+    void rejectsAnIgnoredInputMavenNamesThroughALinkedDirectory(@TempDir Path links) {
+        Path root = new GitFixture("ignored-linked").write(IGNORE, "build/\n")
+            .write(MODULE, "Published viewer bytes\n").root();
+        Path linked = Files.createSymbolicLink(links.resolve("linked"), root);
+        BuildInput input = new BuildInput(linked.resolve(ROOT), KIND, Set.of(VIEWER));
+        List<String> problems = new IgnoredBuildInputs(linked, List.of(input), List.of(linked.resolve("target")))
+            .problems();
+        assertEquals(1, problems.size(), "the input lies under the root git reports, however Maven spelled it");
     }
 
     @Test

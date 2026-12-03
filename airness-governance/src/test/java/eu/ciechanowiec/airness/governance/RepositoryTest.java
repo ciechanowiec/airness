@@ -135,4 +135,19 @@ class RepositoryTest {
         assertTrue(Repository.trackedFiles(root).contains(root.resolve("linked")));
         assertFalse(Repository.trackedFiles(root).contains(root.resolve("directory")));
     }
+
+    // Git resolves links in the root it reports, and Maven keeps the spelling it was given, as under mvn -f.
+    @Test
+    @SneakyThrows
+    void spellsAPathThroughALinkAsGitSpellsTheRoot(@TempDir Path links) {
+        Path root = new GitFixture("real-paths").write("src/main/java/A.java", "class A {}\n").root();
+        Path linked = Files.createSymbolicLink(links.resolve("linked"), root);
+
+        assertEquals(root.resolve("src/main/java"), Repository.real(linked.resolve("src/main/java")));
+        assertEquals(
+            root.resolve("target/classes"), Repository.real(linked.resolve("target/classes")),
+            "a build directory that does not exist yet is resolved through its existing ancestor"
+        );
+        assertEquals(root.resolve("src/main/java"), Repository.real(linked.resolve("src/../src/main/java")));
+    }
 }

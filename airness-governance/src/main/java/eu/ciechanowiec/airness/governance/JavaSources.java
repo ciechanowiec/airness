@@ -26,12 +26,14 @@ final class JavaSources {
      * Every tracked Java source beneath any of the given roots.
      *
      * @param root        the working tree root
-     * @param sourceRoots the directories to read, each relative to {@code root} or absolute
+     * @param sourceRoots the directories to read, each relative to {@code root} or absolute, and resolved through
+     *                    any symbolic link, as git resolves the root
      * @return the matching sources
      */
     static List<Path> under(Path root, Collection<Path> sourceRoots) {
-        List<Path> resolved = sourceRoots.stream().map(root::resolve).map(Path::normalize).toList();
-        return Repository.trackedFiles(root).stream()
+        Path real = Repository.real(root);
+        List<Path> resolved = sourceRoots.stream().map(real::resolve).map(Repository::real).toList();
+        return Repository.trackedFiles(real).stream()
             .filter(file -> file.getFileName().toString().endsWith(JAVA))
             .filter(file -> resolved.stream().anyMatch(file::startsWith))
             .toList();

@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.BuildInput;
+import eu.ciechanowiec.airness.governance.Repository;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -23,8 +24,8 @@ final class ProjectBuildInputs {
 
     ProjectBuildInputs(MavenProject project, Collection<Path> outputs, Path root, Collection<String> phases) {
         this.project = project;
-        this.root = root;
-        this.outputs = List.copyOf(outputs);
+        this.root = Repository.real(root);
+        this.outputs = outputs.stream().map(Repository::real).toList();
         this.executions = new InputExecutions(project, Set.copyOf(phases));
     }
 
@@ -102,7 +103,7 @@ final class ProjectBuildInputs {
         if (unresolved) {
             throw new IllegalStateException("Cannot resolve Maven build input path: " + value);
         }
-        return this.project.getBasedir().toPath().resolve(value).toAbsolutePath().normalize();
+        return Repository.real(this.project.getBasedir().toPath().resolve(value));
     }
 
     private boolean repositoryInput(Path directory) {

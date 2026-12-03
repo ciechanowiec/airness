@@ -1,6 +1,5 @@
 package eu.ciechanowiec.airness.governance;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -129,8 +128,9 @@ public final class PomPortabilityCheck {
     }
 
     private List<String> escapes(Element project, List<Element> profiles) {
-        Path directory = real(this.pom.toAbsolutePath().resolveSibling(""));
-        Path root = real(this.repository.toAbsolutePath());
+        // The repository root comes from git, which resolves symbolic links, so the pom's directory is resolved too.
+        Path directory = Repository.real(this.pom.toAbsolutePath().resolveSibling(""));
+        Path root = Repository.real(this.repository.toAbsolutePath());
         Stream<String> modules = Stream.concat(Stream.of(project), profiles.stream())
             .flatMap(owner -> Xml.firstChild(owner, "modules").stream())
             .flatMap(block -> Xml.children(block, "module").stream())
@@ -160,14 +160,5 @@ public final class PomPortabilityCheck {
     private static String label(Element profile) {
         String id = Xml.idTextOrEmpty(profile);
         return "profile " + (id.isEmpty() ? "without an id" : id);
-    }
-
-    // The repository root comes from git, which resolves symbolic links, so the pom's directory is resolved too.
-    private static Path real(Path path) {
-        try {
-            return path.toRealPath();
-        } catch (IOException _) {
-            return path.normalize();
-        }
     }
 }

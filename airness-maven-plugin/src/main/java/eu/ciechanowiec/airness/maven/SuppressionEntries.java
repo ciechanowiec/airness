@@ -1,8 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
+import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.SuppressionDocument;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -63,7 +62,7 @@ final class SuppressionEntries {
     private static Stream<String> documentProblems(String entry, Path document, Path root) {
         Optional<String> refused = Files.isRegularFile(document)
             ? Optional.of(refusal(entry, "lies outside the repository"))
-                .filter(_ -> !real(document).startsWith(real(root)))
+                .filter(_ -> !Repository.real(document).startsWith(Repository.real(root)))
             : Optional.of(refusal(entry, "is not an existing regular file"));
         return refused.map(Stream::of).orElseGet(() -> new SuppressionDocument(document).problems().stream());
     }
@@ -72,13 +71,5 @@ final class SuppressionEntries {
         return PROPERTY + " names " + entry + ", which " + reason
             + "; name a suppression document kept inside the repository, such as " + DEFAULT
             + " in the module whose dependency it excuses";
-    }
-
-    private static Path real(Path path) {
-        try {
-            return path.toRealPath();
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not resolve " + path, exception);
-        }
     }
 }

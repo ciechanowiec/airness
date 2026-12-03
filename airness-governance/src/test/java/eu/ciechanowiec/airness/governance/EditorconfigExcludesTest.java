@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class EditorconfigExcludesTest {
 
@@ -94,6 +97,20 @@ class EditorconfigExcludesTest {
             .root();
         List<String> patterns = new EditorconfigExcludes(root, root.resolve("module")).patterns();
         assertTrue(patterns.contains("scratch"), "the linter matches a pattern against the module it reads");
+    }
+
+    @Test
+    @SneakyThrows
+    void namesAnIgnoredPathOfAModuleMavenNamesThroughALinkedDirectory(@TempDir Path links) {
+        Path root = new GitFixture("editorconfig-linked")
+            .write(".gitignore", IGNORING_A_DIRECTORY)
+            .write("module/scratch/notes.txt", "Notes.\n")
+            .commit("feat(core): ignore scratch directories anywhere")
+            .root();
+        Path linked = Files.createSymbolicLink(links.resolve("linked"), root);
+        List<String> patterns = new EditorconfigExcludes(root, linked.resolve("module")).patterns();
+        assertTrue(patterns.contains("scratch"), "the module is placed under the root git reports");
+        assertEquals(new EditorconfigExcludes(root, root.resolve("module")).patterns(), patterns);
     }
 
     @Test

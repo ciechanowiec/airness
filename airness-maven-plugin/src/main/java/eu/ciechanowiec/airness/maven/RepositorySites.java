@@ -6,8 +6,6 @@ import eu.ciechanowiec.airness.governance.Layer;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.maven.NodeProjects.NodeProject;
 import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
@@ -126,7 +124,7 @@ final class RepositorySites {
      *         directory, carrying the union of what every module listing it says it is
      */
     static List<AssetSite> of(Path root, Collection<MavenProject> modules) {
-        Path repository = real(root);
+        Path repository = Repository.real(root);
         List<MavenProject> consumers = modules.stream()
             .filter(module -> !RepositoryProjects.harnessParent(module))
             .toList();
@@ -199,7 +197,7 @@ final class RepositorySites {
 
     private static Stream<String> nodeDirectories(Path repository, MavenProject module) {
         String declared = module.getProperties().getProperty(NodeProjects.PROPERTY);
-        return NodeProjects.of(real(module.getBasedir().toPath()), declared).projects().stream()
+        return NodeProjects.of(Repository.real(module.getBasedir().toPath()), declared).projects().stream()
             .filter(NodeProject::hasManifest)
             .map(project -> relative(repository, project.directory()));
     }
@@ -228,13 +226,5 @@ final class RepositorySites {
             .sorted()
             .map(file -> root.resolve(file).toFile())
             .toList();
-    }
-
-    private static Path real(Path path) {
-        try {
-            return path.toRealPath();
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not resolve " + path, exception);
-        }
     }
 }

@@ -141,6 +141,19 @@ class ProjectBuildInputsTest {
         assertThrows(IllegalStateException.class, () -> this.selected(project, JAVA));
     }
 
+    @Test
+    @SneakyThrows
+    void selectsTheInputsOfAModuleMavenNamesThroughALinkedDirectory(@TempDir Path links) {
+        this.write("src/main/java/Keep.java");
+        Path linked = Files.createSymbolicLink(links.resolve("linked"), this.directory);
+        MavenProject project = InputProjects.project(linked);
+        Set<String> selected = new ProjectBuildInputs(
+            project, List.of(linked.resolve("target")), this.directory.toRealPath(), Set.of("compile")
+        ).selections().stream().filter(input -> input.kind().endsWith(JAVA))
+            .map(BuildInput::selected).flatMap(Set::stream).collect(Collectors.toUnmodifiableSet());
+        assertEquals(Set.of(KEEP), selected, "the module lies under the root git reports, however Maven spelled it");
+    }
+
     private Set<String> selected(MavenProject project, String kind) {
         return new ProjectBuildInputs(
             project, List.of(this.directory.resolve("target")), this.directory, Set.of("compile")

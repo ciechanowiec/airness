@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.BuildInput;
 import eu.ciechanowiec.airness.governance.IgnoredBuildInputs;
+import eu.ciechanowiec.airness.governance.Repository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -123,7 +124,7 @@ class NodeBuildInputsTest {
     }
 
     private static String relative(Path module, Path directory) {
-        String name = module.toAbsolutePath().normalize().relativize(directory).toString();
+        String name = Repository.real(module).relativize(directory).toString();
         return name.isEmpty() ? "." : name;
     }
 

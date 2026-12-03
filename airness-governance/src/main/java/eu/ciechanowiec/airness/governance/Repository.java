@@ -29,6 +29,33 @@ public final class Repository {
     );
 
     /**
+     * A path spelled as git spells the repository root, with every symbolic link resolved.
+     *
+     * <p>Git resolves symbolic links in the root it reports, and Maven keeps the spelling it was given, as under
+     * {@code mvn -f} with a path through a linked directory or under the temporary directories of macOS. A path
+     * Maven hands over is therefore resolved before it is compared with the root, or no file under it would lie
+     * under the root. A path that does not exist yet, such as a build directory before the first build, is
+     * resolved through its longest existing ancestor.
+     *
+     * @param path the path to resolve
+     * @return the absolute path with its existing part resolved
+     * @throws UncheckedIOException when an existing part cannot be resolved
+     */
+    public static Path real(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        if (Files.exists(absolute)) {
+            try {
+                return absolute.toRealPath();
+            } catch (IOException exception) {
+                throw new UncheckedIOException("Could not resolve " + absolute, exception);
+            }
+        }
+        return Optional.ofNullable(absolute.getParent())
+            .map(parent -> real(parent).resolve(String.valueOf(absolute.getFileName())))
+            .orElse(absolute);
+    }
+
+    /**
      * The working tree root, asked of git rather than assumed from the current directory.
      *
      * <p>The current directory is the wrong answer under a multi-module build, where it is the module

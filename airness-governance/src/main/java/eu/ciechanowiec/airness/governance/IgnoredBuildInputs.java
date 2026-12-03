@@ -30,9 +30,9 @@ public final class IgnoredBuildInputs {
      * @param outputs the configured build directories
      */
     public IgnoredBuildInputs(Path root, Collection<BuildInput> inputs, Collection<Path> outputs) {
-        this.root = root.toAbsolutePath().normalize();
+        this.root = Repository.real(root);
         this.inputs = List.copyOf(inputs);
-        this.outputs = outputs.stream().map(path -> path.toAbsolutePath().normalize()).toList();
+        this.outputs = outputs.stream().map(Repository::real).toList();
     }
 
     /**
