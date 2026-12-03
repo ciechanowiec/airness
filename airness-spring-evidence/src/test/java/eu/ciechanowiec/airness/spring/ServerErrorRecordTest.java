@@ -154,6 +154,27 @@ class ServerErrorRecordTest {
         assertEquals(Optional.of(this.fault), handed.get());
     }
 
+    // A nested test class runs inside the class that encloses it, and its errors are its own to declare.
+    @Test
+    void leavesTheErrorsOfANestedClassToItsOwnRecord() {
+        ServerErrorRecord inner = ServerErrorRecord.open();
+        try {
+            LOG.error("nested");
+            inner.uncaughtException(Thread.currentThread(), this.fault);
+        } finally {
+            inner.close();
+        }
+        Thread worker = Thread.currentThread();
+        assertEquals(
+            List.of(
+                SOURCE + ": nested",
+                "%s: Exception in thread \"%s\" %s".formatted(worker.getName(), worker.getName(), this.fault)
+            ),
+            inner.drain().stream().map(ServerError::described).toList()
+        );
+        assertEquals(List.of(), this.recorded(), "the enclosing class neither saw the log nor the forwarded exception");
+    }
+
     @Test
     void handsTheSlotAndLogbackBackWhenItCloses() {
         ServerErrorRecord inner = ServerErrorRecord.open();

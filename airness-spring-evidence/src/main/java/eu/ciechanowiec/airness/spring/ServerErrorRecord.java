@@ -142,10 +142,23 @@ final class ServerErrorRecord extends TurboFilter implements Thread.UncaughtExce
         return List.copyOf(drained);
     }
 
+    /**
+     * Whether this is the record of the innermost test class that runs. A nested test class runs inside the class
+     * that encloses it, and the enclosing record stays in Logback's filters and behind the nested one in the
+     * handler slot meanwhile, so only the record in the slot takes an error, which the nested class may declare.
+     *
+     * @return true when the record holds the default handler slot
+     */
+    private boolean isCurrent() {
+        return this.equals(Thread.getDefaultUncaughtExceptionHandler());
+    }
+
     @Override
     public void uncaughtException(Thread thread, Throwable exception) {
-        String message = "Exception in thread \"%s\" %s".formatted(thread.getName(), exception);
-        this.recorded.add(new ServerError(thread.getName(), message, false));
+        if (this.isCurrent()) {
+            String message = "Exception in thread \"%s\" %s".formatted(thread.getName(), exception);
+            this.recorded.add(new ServerError(thread.getName(), message, false));
+        }
         Optional.ofNullable(this.previous).ifPresent(handler -> handler.uncaughtException(thread, exception));
     }
 
@@ -157,7 +170,7 @@ final class ServerErrorRecord extends TurboFilter implements Thread.UncaughtExce
     ) {
         Optional<Throwable> carried = Optional.ofNullable(thrown);
         boolean logged = Optional.ofNullable(format).isPresent() || carried.isPresent();
-        if (logged && level.isGreaterOrEqual(Level.ERROR)) {
+        if (logged && level.isGreaterOrEqual(Level.ERROR) && this.isCurrent()) {
             String message = MessageFormatter.arrayFormat(format, parameters, thrown).getMessage();
             String described = carried.or(() -> Optional.ofNullable(MessageFormatter.getThrowableCandidate(parameters)))
                 .map(exception -> "%s %s".formatted(message, exception))

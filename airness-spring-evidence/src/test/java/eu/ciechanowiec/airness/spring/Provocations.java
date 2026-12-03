@@ -30,4 +30,10 @@ interface Provocations {
     @ExpectedServerError(logger = ServerErrorListenerTest.class, reason = REASON)
     @ExpectedServerError(logger = Provocations.class, reason = REASON)
     void declaredTwice();
+
+    /**
+     * Declares the errors a nested test class logs, while the class that encloses it declares none.
+     */
+    @ExpectedServerError(logger = ServerErrorListenerNestingTest.class, reason = REASON)
+    void declaredNested();
 }
