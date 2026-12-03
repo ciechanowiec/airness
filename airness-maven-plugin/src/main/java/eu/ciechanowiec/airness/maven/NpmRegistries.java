@@ -248,22 +248,19 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
     }
 
     /**
-     * An address that is no URL, as a message may print it. Its user information may hold any character, a slash
-     * included, so everything up to its last at sign goes, after the scheme where there is one, and so do its query
-     * and fragment, which may carry a token.
+     * An address that is no URL, as a message may print it. Its user information may hold any character, a slash, a
+     * question mark or a hash included, so everything up to its last at sign goes first, after the scheme where
+     * there is one, and then its query and fragment, which may carry a token.
      *
      * @param address the address
      * @return what is left
      */
     static String withoutCredentials(String address) {
-        String bare = address.replaceFirst("[?#].*$", "");
-        int at = bare.lastIndexOf('@');
-        if (at < 0) {
-            return bare;
-        }
-        int scheme = bare.indexOf(SCHEME_END);
-        return scheme >= 0 && scheme < at ? bare.substring(0, scheme + SCHEME_END.length()) + bare.substring(at + 1)
-            : bare.substring(at + 1);
+        int at = address.lastIndexOf('@');
+        int scheme = address.indexOf(SCHEME_END);
+        String host = at < 0 ? address : address.substring(at + 1);
+        String kept = scheme >= 0 && scheme < at ? address.substring(0, scheme + SCHEME_END.length()) + host : host;
+        return kept.replaceFirst("[?#].*$", "");
     }
 
     private static boolean covers(String scope, String host, List<String> segments) {
@@ -286,20 +283,28 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
     /**
      * A registry address the npm configuration names, parsed.
      *
+     * <p>The exception {@link URI#create(String)} throws quotes the whole address in its message, a credential
+     * included, so it is dropped rather than carried as the cause.
+     *
      * @param address the address
-     * @return the address as a URI
-     * @throws IllegalStateException when the address is no URI, naming it without any user information or query
+     * @return the address as a {@link URI}
+     * @throws IllegalStateException when the address is no {@link URI}, naming it without anything that could be
+     *                               a credential
      */
     static URI address(String address) {
+        return parsed(address).orElseThrow(
+            () -> new IllegalStateException(
+                "The npm configuration names " + withoutCredentials(address) + " as a registry, which is no URL;"
+                    + " correct the address in .npmrc or the npm_config_registry variable"
+            )
+        );
+    }
+
+    private static Optional<URI> parsed(String address) {
         try {
-            return URI.create(address);
-        } catch (IllegalArgumentException exception) {
-            String shown = withoutCredentials(address);
-            throw new IllegalStateException(
-                "The npm configuration names " + shown + " as a registry, which is no URL; correct the address in"
-                    + " .npmrc or the npm_config_registry variable",
-                exception
-            );
+            return Optional.of(URI.create(address));
+        } catch (IllegalArgumentException _) {
+            return Optional.empty();
         }
     }
 

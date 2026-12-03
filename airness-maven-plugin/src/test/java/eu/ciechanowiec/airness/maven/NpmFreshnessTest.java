@@ -163,9 +163,11 @@ class NpmFreshnessTest {
                 + " .npmrc or the npm_config_registry variable",
             refused.getMessage()
         );
+        assertEquals(Optional.empty(), Optional.ofNullable(refused.getCause()), "the parser's message quotes it whole");
         assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://u:p/a@ss@npm corp/#t=1"));
         assertEquals("npm corp/\"", NpmRegistries.withoutCredentials("\"u:p/a@npm corp/\""), "no scheme, quoted");
         assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://npm corp/"));
+        assertEquals("https://npm corp/", NpmRegistries.withoutCredentials("https://u:p?a#ss@npm corp/?t=1"));
         NpmRegistries malformed = new NpmRegistries(
             Map.of("registry", "https://npm corp/"), HttpClient.newHttpClient()
         );
