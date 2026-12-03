@@ -65,25 +65,63 @@ public final class NewMojo extends AbstractMojo {
         if (!problems.isEmpty()) {
             throw new MojoFailureException(String.join(System.lineSeparator(), problems));
         }
+        this.requireMachine();
         Path destination = this.destination(request);
+        StarterDestination site = StarterDestination.of(destination);
+        boolean made = false;
         try {
-            this.write(request, destination);
-            // The harness reads a project through Git, so the repository exists before assets-init reads it.
-            this.run(List.of("git", "init", "--quiet", "--initial-branch=main"), destination, "git-init.log");
-            this.run(this.assetsInit(), destination, "assets-init.log");
-            this.lock(destination);
-            this.commit(request, destination);
-            this.getLog().info(
-                "Made " + request.name() + " in " + destination + ". Run mvn clean verify there for its first verdict."
-            );
-            this.getLog().info(
-                "Extended verification never fetches the browsers it starts, so fetch them there before its first "
-                    + "run: " + browsers(destination)
-            );
+            this.make(request, destination);
+            made = true;
         } catch (IOException exception) {
             throw new MojoExecutionException(
                 "Could not make " + destination + " from the " + this.starter() + " starter: "
-                    + exception.getMessage(), exception
+                    + exception.getMessage() + System.lineSeparator() + "The output of the step that failed is"
+                    + " printed above, and what the goal wrote is removed, so the same command can run again.",
+                exception
+            );
+        } finally {
+            if (!made) {
+                this.clear(site);
+            }
+        }
+    }
+
+    // Git's identity and a SNAPSHOT harness's interpreter are asked for before a file is written.
+    private void requireMachine() throws MojoFailureException {
+        List<String> missing = StarterPreflight.problems(
+            StarterCopy.snapshot(this.version()),
+            command -> StarterPreflight.refusal(Path.of(this.session().getExecutionRootDirectory()), command)
+        );
+        if (!missing.isEmpty()) {
+            throw new MojoFailureException(String.join(System.lineSeparator(), missing));
+        }
+    }
+
+    private void make(StarterRequest request, Path destination) throws IOException {
+        this.write(request, destination);
+        // The harness reads a project through Git, so the repository exists before assets-init reads it.
+        this.run(List.of("git", "init", "--quiet", "--initial-branch=main"), destination, "git-init.log");
+        this.run(this.assetsInit(), destination, "assets-init.log");
+        this.lock(destination);
+        this.commit(request, destination);
+        this.getLog().info(
+            "Made " + request.name() + " in " + destination + ". Run mvn clean verify there for its first verdict."
+        );
+        this.getLog().info(
+            "Extended verification never fetches the browsers it starts, so fetch them there before its first "
+                + "run: " + browsers(destination)
+        );
+    }
+
+    // A failed attempt leaves nothing behind that a second attempt would refuse. Removing it never hides the failure,
+    // so a removal that fails is reported beside it rather than in its place.
+    private void clear(StarterDestination site) {
+        try {
+            site.clear();
+        } catch (IOException exception) {
+            this.getLog().error(
+                "Could not remove what the goal wrote into " + site.path() + " (" + exception.getMessage()
+                    + "); remove it before running the goal again"
             );
         }
     }

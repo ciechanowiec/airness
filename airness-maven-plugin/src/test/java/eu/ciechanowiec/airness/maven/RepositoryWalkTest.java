@@ -60,6 +60,7 @@ class RepositoryWalkTest {
         Map.entry(PLUGIN + "ScannerTree.java", "the scanner cache beneath the home directory and a staged tree in it"),
         Map.entry(PLUGIN + "SourceFormattingMojo.java", SOURCE_ROOTS_OF_A_MODULE),
         Map.entry(PLUGIN + "StarterCopy.java", "a starter project the plugin carries"),
+        Map.entry(PLUGIN + "StarterDestination.java", "the directory a failed new application was written into"),
         Map.entry(PLUGIN + "WebInterface.java", "a module's static web locations"),
         Map.entry(PLUGIN + "WebSweepLaunch.java", "the static location of a web module"),
         Map.entry(GOVERNANCE + "ArtifactContentCheck.java", "a module's build output, compared with its archive"),
