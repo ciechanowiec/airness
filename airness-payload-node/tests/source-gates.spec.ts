@@ -43,6 +43,15 @@ describe('payload-source-rules', PROCESS_TIME, () => {
     ).toBe(true)
   })
 
+  it('reads every source of a member that names its own directory as a source root', () => {
+    const root: string = projectForTest({
+      'lib/reads.ts': "export const read = () => payload.find({ collection: 'posts' })",
+    })
+    const manifest: unknown = { name: 'site', dependencies: { payload: '3.91.0' }, airness: { sourceRoots: ['.'] } }
+    const result: GateResult = payloadSourceRules(payloadMemberAt(root, manifest))
+    expect(result.findings.join('\n')).toContain('lib/reads.ts:1 [no-unbounded-find]')
+  })
+
   // The handler's own file holds no Local API call; the helper it calls holds the privileged default.
   it('names the route handler whose helper leaves the access decision to the default', () => {
     const root: string = projectForTest({

@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { SpecSource } from '@airness/node/axe-coverage'
-import { TYPESCRIPT_SOURCE_EXTENSIONS } from '@airness/node/file-roles'
+import { isWithinSourceRoots, TYPESCRIPT_SOURCE_EXTENSIONS } from '@airness/node/file-roles'
 import { matchesAnyGlob, memberFiles } from '@airness/node/source-selection'
 import { workingTreeFiles } from '@airness/node/working-tree'
 import type { PayloadMember } from './payload-member.js'
@@ -22,7 +22,7 @@ export const payloadSourcesOf = (target: PayloadMember): readonly SpecSource[] =
     .filter(
       (file: string): boolean =>
         isTypeScript(file) &&
-        settings.sourceRoots.some((sourceRoot: string): boolean => file.startsWith(`${sourceRoot}/`)) &&
+        isWithinSourceRoots(file, settings.sourceRoots) &&
         !matchesAnyGlob(file, settings.generatedArtefacts) &&
         existsSync(path.join(root, file)),
     )
