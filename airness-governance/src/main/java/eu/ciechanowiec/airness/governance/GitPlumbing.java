@@ -14,17 +14,21 @@ import lombok.experimental.UtilityClass;
 /**
  * Runs read-only {@code git} plumbing commands in a repository working tree and returns their standard
  * output as text. The governance checks lean on this to read the commit history, the tracked file set,
- * and per-commit diffs without pulling in a third-party git library. Standard error is discarded so a
- * chatty command cannot deadlock on an unread pipe.
+ * and per-commit diffs without pulling in a third-party git library. Standard error goes to a file rather
+ * than a pipe, so a chatty command cannot deadlock on it, and its end explains a failure, because git's own
+ * reason, such as a repository owned by another user or a stale index lock, is what the reader can act on.
  */
 @UtilityClass
 final class GitPlumbing {
 
     static String run(Path repository, List<String> arguments) {
-        Process process = start(repository, arguments);
-        String output = read(process);
-        awaitSuccess(process, arguments);
-        return output;
+        Outcome outcome = outcome(repository, arguments);
+        if (outcome.exit() != 0) {
+            throw new IllegalStateException(
+                "git " + arguments + " exited with code " + outcome.exit() + outcome.explanation()
+            );
+        }
+        return outcome.output();
     }
 
     /**
@@ -40,19 +44,34 @@ final class GitPlumbing {
      * @return the standard output, or nothing when git exited non-zero
      */
     static Optional<String> attempt(Path repository, Collection<String> arguments) {
-        Process process = start(repository, arguments);
-        String output = read(process);
-        return await(process) == 0 ? Optional.of(output) : Optional.empty();
+        Outcome outcome = outcome(repository, arguments);
+        return outcome.exit() == 0 ? Optional.of(outcome.output()) : Optional.empty();
     }
 
-    private static Process start(Path repository, Collection<String> arguments) {
+    /**
+     * Runs a command and returns how it ended, for a caller that reports a failure in its own words and needs
+     * git's reason to do so.
+     *
+     * @param repository the working tree to run in
+     * @param arguments  the git arguments, without the command name
+     * @return the exit code, the standard output, and the end of the standard error when the exit is non-zero
+     */
+    static Outcome outcome(Path repository, Collection<String> arguments) {
         if (Thread.currentThread().isInterrupted()) {
             throw new IllegalStateException("Interrupted before starting git");
         }
         List<String> command = Stream.concat(Stream.of("git"), arguments.stream()).toList();
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(repository.toFile());
-        builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+        try (ProcessErrorTail error = ProcessErrorTail.of(builder)) {
+            Process process = start(builder, arguments);
+            String output = read(process);
+            int exit = await(process);
+            return new Outcome(exit, output, exit == 0 ? "" : error.text());
+        }
+    }
+
+    private static Process start(ProcessBuilder builder, Collection<String> arguments) {
         try {
             return builder.start();
         } catch (IOException exception) {
@@ -68,19 +87,31 @@ final class GitPlumbing {
         }
     }
 
-    private static void awaitSuccess(Process process, List<String> arguments) {
-        int code = await(process);
-        if (code != 0) {
-            throw new IllegalStateException("git " + arguments + " exited with code " + code);
-        }
-    }
-
     private static int await(Process process) {
         try {
             return process.waitFor();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while waiting for git", exception);
+        }
+    }
+
+    /**
+     * How a git command ended.
+     *
+     * @param exit   the exit code
+     * @param output the standard output
+     * @param error  the end of the standard error after a non-zero exit, otherwise empty
+     */
+    record Outcome(int exit, String output, String error) {
+
+        /**
+         * Git's reason for a failure, ready to follow a sentence that names the failure.
+         *
+         * @return {@code ": "} and the reason, or nothing when git gave none
+         */
+        String explanation() {
+            return this.error.isEmpty() ? "" : ": " + this.error;
         }
     }
 }

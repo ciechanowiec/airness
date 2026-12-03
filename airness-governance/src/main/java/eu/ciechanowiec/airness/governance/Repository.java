@@ -38,27 +38,26 @@ public final class Repository {
      * a test.
      *
      * <p>Git answers a directory outside a working tree by exiting non-zero, and a raw exit status names
-     * neither what was asked nor what the caller has to do about it. The build that hits this is usually
-     * a directory that was never a clone, so a non-zero exit is taken as the answer it is and the failure
-     * says which directory was read and what would make it usable. Nothing is lost by taking the exit
-     * that way: every non-zero exit of this question means the same thing, that git found no working
-     * tree to report, while a missing git or a missing directory still fails on its own terms.
+     * neither what was asked nor what the caller has to do about it. Git also exits non-zero for other
+     * reasons, such as a repository owned by another user, which it refuses until the directory is declared
+     * safe, or a corrupt index. The failure therefore names the directory that was read and carries git's own
+     * reason, and suggests {@code git init} only as the remedy for a directory that was never a clone. Git
+     * translates its messages, so its reason is passed on rather than matched.
      *
      * @param start a directory inside the working tree
      * @return the working tree root
-     * @throws IllegalStateException when {@code start} is not inside a git working tree
+     * @throws IllegalStateException when git reports no working tree for {@code start}
      */
     public static Path rootFrom(Path start) {
-        String toplevel = GitPlumbing.attempt(start, List.of("rev-parse", "--show-toplevel"))
-            .map(String::strip)
-            .orElseThrow(
-                () -> new IllegalStateException(
-                    "Airness reads the project through git, but " + start
-                        + " is not inside a git working tree; run git init in the repository root,"
-                        + " or build the project from a clone"
-                )
+        GitPlumbing.Outcome outcome = GitPlumbing.outcome(start, List.of("rev-parse", "--show-toplevel"));
+        if (outcome.exit() != 0) {
+            throw new IllegalStateException(
+                "Airness reads the project through git, but git could not report a working tree for " + start
+                    + outcome.explanation() + System.lineSeparator() + "If the directory was never a clone,"
+                    + " run git init in the repository root, or build the project from a clone"
             );
-        return Path.of(toplevel).toAbsolutePath().normalize();
+        }
+        return Path.of(outcome.output().strip()).toAbsolutePath().normalize();
     }
 
     /**

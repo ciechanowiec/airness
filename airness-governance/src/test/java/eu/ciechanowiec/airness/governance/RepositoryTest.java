@@ -46,6 +46,10 @@ class RepositoryTest {
             thrown.toString().contains("git init"),
             "a directory that was never a clone has to be told what makes it usable"
         );
+        assertTrue(
+            thrown.toString().contains(": " + GitErrors.of(outside, List.of("rev-parse", "--show-toplevel"))),
+            "git's own reason tells a refused clone from a directory that never was one"
+        );
     }
 
     @Test
