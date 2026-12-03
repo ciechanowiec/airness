@@ -13,22 +13,27 @@ import javax.lang.model.SourceVersion;
 
 /**
  * What an application made from a starter is called and who it belongs to: its Maven coordinates, the Java package
- * its code moves to, the name its pages and documents show, and the owner its pom names.
+ * its code moves to, the name its pages and documents show, the goal its agent instructions state, and the owner
+ * its pom names.
  *
  * @param groupId     the Maven group of the application
  * @param artifactId  the Maven artifact of the application, which also names its archive, its database and the
  *                    user its container runs as
  * @param javaPackage the package the starter's code moves to
  * @param name        the name the pages, the README and the agent instructions show
+ * @param goal        the project goal {@code AGENTS.md} states: what the application achieves and for whom
  * @param owner       who the application belongs to and on what terms
  */
-record StarterRequest(String groupId, String artifactId, String javaPackage, String name, StarterOwner owner) {
+record StarterRequest(
+    String groupId, String artifactId, String javaPackage, String name, String goal, StarterOwner owner
+) {
 
     private static final Pattern PACKAGE = Pattern.compile("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*");
     // Letters and digits only, because the name is written into HTML, XML, YAML and properties files unescaped.
     private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}]+( [\\p{L}\\p{N}]+)*");
     private static final String HYPHEN = "-";
     private static final String PREFIX = "airness.";
+    private static final String GOAL = "airness.goal";
 
     /**
      * Answers the request for the given coordinates. Without a package of its own the code moves to the group
@@ -39,7 +44,8 @@ record StarterRequest(String groupId, String artifactId, String javaPackage, Str
      * @param artifactId  the Maven artifact of the application
      * @param javaPackage the package the code moves to, if one is given
      * @param name        the name the application shows, if one is given
-     * @return the request, owned by nobody until {@link #owned(StarterOwner)} names an owner
+     * @return the request, owned by nobody until {@link #owned(StarterOwner)} names an owner, and with no goal until
+     *         {@link #aimed(String)} states one
      */
     static StarterRequest of(
         String groupId, String artifactId, Optional<String> javaPackage, Optional<String> name
@@ -48,15 +54,15 @@ record StarterRequest(String groupId, String artifactId, String javaPackage, Str
             () -> groupId.replace(HYPHEN, "") + "." + artifactId.replace(HYPHEN, "")
         );
         return new StarterRequest(
-            groupId, artifactId, packaged, name.orElseGet(() -> titled(artifactId)),
+            groupId, artifactId, packaged, name.orElseGet(() -> titled(artifactId)), "",
             new StarterOwner("", "", "", Year.of(1))
         );
     }
 
     /**
      * Answers the request the properties of a command line make, which is where a goal that runs outside any
-     * project reads its parameters: {@code airness.groupId}, {@code airness.artifactId} and the owner's
-     * {@code airness.organization} and {@code airness.url}, and optionally {@code airness.package},
+     * project reads its parameters: {@code airness.groupId}, {@code airness.artifactId}, {@code airness.goal} and
+     * the owner's {@code airness.organization} and {@code airness.url}, and optionally {@code airness.package},
      * {@code airness.name} and {@code airness.license}. A property that is missing or blank reads as empty, which
      * {@link #problems(LicenseCatalogue)} refuses.
      *
@@ -68,7 +74,7 @@ record StarterRequest(String groupId, String artifactId, String javaPackage, Str
         return of(
             given(properties, "groupId").orElse(""), given(properties, "artifactId").orElse(""),
             given(properties, "package"), given(properties, "name")
-        ).owned(StarterOwner.of(properties, year));
+        ).aimed(given(properties, "goal").orElse("")).owned(StarterOwner.of(properties, year));
     }
 
     /**
@@ -78,7 +84,17 @@ record StarterRequest(String groupId, String artifactId, String javaPackage, Str
      * @return the request with that owner
      */
     StarterRequest owned(StarterOwner owner) {
-        return new StarterRequest(this.groupId, this.artifactId, this.javaPackage, this.name, owner);
+        return new StarterRequest(this.groupId, this.artifactId, this.javaPackage, this.name, this.goal, owner);
+    }
+
+    /**
+     * Answers the same request with a goal.
+     *
+     * @param stated what the application achieves and for whom, as one paragraph of prose
+     * @return the request with that goal
+     */
+    StarterRequest aimed(String stated) {
+        return new StarterRequest(this.groupId, this.artifactId, this.javaPackage, this.name, stated, this.owner);
     }
 
     /**
@@ -113,10 +129,24 @@ record StarterRequest(String groupId, String artifactId, String javaPackage, Str
                     "a lower-case Java package name, such as org.sample.tracker"
                 ),
                 keyword,
-                refusal(NAME, this.name, "airness.name", "words of letters and digits separated by single spaces")
+                refusal(NAME, this.name, "airness.name", "words of letters and digits separated by single spaces"),
+                this.goalProblem()
             ).flatMap(Optional::stream),
             this.owner.problems(licenses).stream()
         ).toList();
+    }
+
+    // The goal becomes a paragraph of AGENTS.md, so it is one line of prose that ends its last sentence.
+    private Optional<String> goalProblem() {
+        if (this.goal.isEmpty()) {
+            return Optional.of(
+                GOAL + " is missing, but it is the project goal AGENTS.md states: what the application achieves and"
+                    + " for whom, such as -Dairness.goal=\"Tracker lets a small team keep its tasks and due days.\""
+            );
+        }
+        return this.goal.lines().count() > 1 || !this.goal.endsWith(".")
+            ? Optional.of(GOAL + " is '" + this.goal + "', but it must be one paragraph that ends with a full stop")
+            : Optional.empty();
     }
 
     private Optional<String> groupProblem() {

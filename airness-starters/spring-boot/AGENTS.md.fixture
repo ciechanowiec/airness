@@ -1,6 +1,8 @@
 ## Starter
 
-Starter is a multi-user task tracker: people sign in, keep tasks with a status and a due day, and administrators manage the accounts. It began from the Airness Spring Boot template, a generic beginning for an application built on Airness with Spring Boot, Thymeleaf, htmx, Tailwind CSS with daisyUI, and PostgreSQL. Replace this paragraph with the goal of the application it becomes.
+@GOAL@
+
+Starter began from the Airness Spring Boot template, a generic beginning for an application built on Airness with Spring Boot, Thymeleaf, htmx, Tailwind CSS with daisyUI, and PostgreSQL. The template's example is a multi-user task tracker: people sign in, keep tasks with a status and a due day, and administrators manage the accounts. The example serves no goal of its own: it is reshaped toward the goal above.
 
 - `README.adoc` explains the template to people. It follows `README-guideline-writing.adoc` and must pass `adocent lint README.adoc`. Its diagrams are draw.io PNG files under `.adocent/resources/visuals` that carry their editable source: edit them in draw.io and export them with the diagram embedded again.
 - A local run starts with `cp .env.example .env`, choosing the passwords, the storage key pair and the hexadecimal imgproxy key and salt the copy leaves empty, then `mvn clean verify` and `pnpm run up`, which starts `compose.yaml` on a free loopback port and prints the address, so several checkouts of the application run side by side. `.env.example` sets `APP_DEMO_DATA=true`, so the first start against an empty database writes a demonstration team, whose accounts sign in with the administrator's password at addresses in the administrator's domain, such as `maja.kowalska@starter.local`.

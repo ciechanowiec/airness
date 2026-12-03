@@ -1,6 +1,8 @@
 ## Starter
 
-Starter is a small film journal: editors write posts, categories and the site settings in the Payload admin, preview drafts and publish them, and visitors read the published posts on a public site styled with Tailwind CSS and daisyUI. Editors sign in through an identity provider with OpenID Connect, Keycloak on this machine; native Payload login is off. Every sign-in and account change is recorded as an audit event. It began from the Airness Payload CMS template. Replace this paragraph with the goal of the application it becomes.
+@GOAL@
+
+Starter began from the Airness Payload CMS template, whose example is a small film journal: editors write posts, categories and the site settings in the Payload admin, preview drafts and publish them, and visitors read the published posts on a public site styled with Tailwind CSS and daisyUI. Editors sign in through an identity provider with OpenID Connect, Keycloak on this machine; native Payload login is off. Every sign-in and account change is recorded as an audit event. The film journal serves no goal of its own: it is reshaped toward the goal above.
 
 - `README.adoc` explains the mechanisms and the architecture of the application to people, juniors included. It holds no run or deployment commands: those belong in this file. It follows `README-guideline-writing.adoc`, must pass `adocent lint README.adoc`, and is updated in the same change as a mechanism it describes. Its diagrams are draw.io files with the editable source embedded, under `.adocent/resources/visuals/`; edit them in draw.io and export them again with the source embedded.
 - Both `mvn clean verify` and `mvn clean verify -Pextended` need Docker: the test wrapper `scripts/with-services.ts` starts a PostgreSQL, a RustFS and a Keycloak container of its own for each wrapped command, and creates the realm of `keycloak/realm.json` in Keycloak.
@@ -18,7 +20,7 @@ The film journal is example content. When the owner turns this application into 
 - `src/app/icon.svg`: the browser-tab icon.
 - `scripts/seed/posts.ts` and `scripts/seed/images`: the demo categories, posts and cover images, which every test database receives.
 - `.storybook/images`: the images the stories show.
-- The paragraph under `## Starter` above: the goal of the application.
+- The paragraph under `## Starter` above that describes the film journal.
 - `README.adoc`: the name and the description of the site.
 
 ## Local Run

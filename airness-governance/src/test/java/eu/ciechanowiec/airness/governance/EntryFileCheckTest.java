@@ -60,6 +60,32 @@ class EntryFileCheckTest {
     }
 
     @Test
+    void reportsAnInstructionFileThatStillAsksForTheGoal() {
+        Path root = new GitFixture("entry-placeholder-goal")
+            .write(
+                EntryFileRules.INSTRUCTIONS, AIRNESS + "## Tracker\n\nTracker is a task tracker. "
+                    + EntryFileRules.GOAL_PLACEHOLDER + "\n"
+            ).root();
+        assertEquals(
+            List.of(EntryFileRules.INSTRUCTIONS),
+            Verdicts.offences(check(root).findings(), "still asks for the project goal"),
+            "the starter's request for a goal is no goal, so agents would judge features against the example"
+        );
+    }
+
+    @Test
+    void acceptsAnInstructionFileThatStatesItsGoal() {
+        Path root = new GitFixture("entry-stated-goal")
+            .write(EntryFileRules.INSTRUCTIONS, AIRNESS + INSTRUCTION_BODY)
+            .root();
+        assertEquals(
+            List.of(),
+            Verdicts.offences(check(root).findings(), "still asks for the project goal"),
+            "a file without the starter's request states a goal of its own"
+        );
+    }
+
+    @Test
     void reportsEveryClaudeEntryFileInTheTree() {
         Path root = new GitFixture("entry-claude-forbidden")
             .write(EntryFileRules.INSTRUCTIONS, AIRNESS + INSTRUCTION_BODY)

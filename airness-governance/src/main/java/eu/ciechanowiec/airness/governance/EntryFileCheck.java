@@ -15,6 +15,10 @@ import java.util.Optional;
  * ones. The names are constants rather than project parameters, and no setting exempts a path, because
  * a configurable rule could pass over the very file the tool would read.
  *
+ * <p>{@code AGENTS.md} states the project goal. An application made from a starter before {@code airness:new}
+ * took the goal still holds the starter's request to replace the example's description with it, and is refused
+ * until it does.
+ *
  * <p>The rule directories of the other agent tools and a {@code GEMINI.md} below the root are refused the
  * same way, because each holds instructions of its own beside {@code AGENTS.md}.
  */
@@ -22,6 +26,9 @@ public final class EntryFileCheck {
 
     private static final String MISSING_INSTRUCTIONS = "The mandatory AGENTS.md file is missing";
     private static final String EMPTY_INSTRUCTIONS = "AGENTS.md contains no instructions";
+    private static final String PLACEHOLDER_GOAL = "AGENTS.md still asks for the project goal in place of stating"
+        + " it (replace the starter's sentence '" + EntryFileRules.GOAL_PLACEHOLDER + "' and the example's"
+        + " description around it with what the application achieves and for whom)";
     private static final String FORBIDDEN_CLAUDE
         = "CLAUDE.md files are forbidden because Claude Code reads AGENTS.md (delete them)";
     private static final String FORBIDDEN_TOOL_RULES = "Agent tool rule directories and nested GEMINI.md files are "
@@ -48,6 +55,7 @@ public final class EntryFileCheck {
         return List.of(
             new Findings(MISSING_INSTRUCTIONS, this.missingInstructions()),
             new Findings(EMPTY_INSTRUCTIONS, this.emptyInstructions()),
+            new Findings(PLACEHOLDER_GOAL, this.placeholderGoal()),
             new Findings(FORBIDDEN_CLAUDE, this.forbiddenClaude()),
             new Findings(FORBIDDEN_TOOL_RULES, this.forbiddenToolRules())
         );
@@ -62,6 +70,13 @@ public final class EntryFileCheck {
     private List<String> emptyInstructions() {
         return this.readInstructions()
             .filter(content -> !EntryFileRules.hasInstructions(content))
+            .map(_ -> List.of(EntryFileRules.INSTRUCTIONS))
+            .orElseGet(List::of);
+    }
+
+    private List<String> placeholderGoal() {
+        return this.readInstructions()
+            .filter(EntryFileRules::holdsGoalPlaceholder)
             .map(_ -> List.of(EntryFileRules.INSTRUCTIONS))
             .orElseGet(List::of);
     }

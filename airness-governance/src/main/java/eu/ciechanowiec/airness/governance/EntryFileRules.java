@@ -22,6 +22,8 @@ import lombok.experimental.UtilityClass;
 final class EntryFileRules {
 
     static final String INSTRUCTIONS = "AGENTS.md";
+    // The sentence a starter's AGENTS.md held before airness:new took the goal, in place of the project goal.
+    static final String GOAL_PLACEHOLDER = "Replace this paragraph with the goal of the application it becomes.";
     // Compared in lower case: on a case-insensitive file system claude.md is the same file to the tool.
     private static final Set<String> FORBIDDEN = Set.of("claude.md", "claude.local.md");
     // Matched against the path below the root, in lower case and with forward slashes.
@@ -35,6 +37,10 @@ final class EntryFileRules {
 
     static boolean hasInstructions(CharSequence content) {
         return content.codePoints().anyMatch(Character::isLetterOrDigit);
+    }
+
+    static boolean holdsGoalPlaceholder(String content) {
+        return content.contains(GOAL_PLACEHOLDER);
     }
 
     static boolean isForbidden(Path file) {

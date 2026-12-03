@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 class StarterRequestTest {
 
     private static final String GROUP = "org.sample";
+    private static final String GOAL = "Tracker lets a small team keep its tasks and their due days.";
     private static final LicenseCatalogue LICENSES = SpdxLicenses.current();
     private static final Year YEAR = Year.of(2026);
     private static final StarterOwner OWNER = new StarterOwner(
@@ -40,15 +41,16 @@ class StarterRequestTest {
     @Test
     void admitsWellFormedNamesUnderAnOwner() {
         assertTrue(
-            StarterRequest.of(GROUP, "tracker", Optional.empty(), Optional.of("Zadania 2")).owned(OWNER)
+            StarterRequest.of(GROUP, "tracker", Optional.empty(), Optional.of("Zadania 2")).aimed(GOAL).owned(OWNER)
                 .problems(LICENSES).isEmpty()
         );
     }
 
     @Test
     void refusesEachMalformedValueByItsProperty() {
-        List<String> problems = new StarterRequest("Com.Example", "Task_Tracker", "com.Example", "Task  Tracker", OWNER)
-            .problems(LICENSES);
+        List<String> problems = new StarterRequest(
+            "Com.Example", "Task_Tracker", "com.Example", "Task  Tracker", GOAL, OWNER
+        ).problems(LICENSES);
 
         assertEquals(4, problems.size(), problems.toString());
         assertTrue(problems.getFirst().startsWith("airness.groupId is 'Com.Example'"), problems.getFirst());
@@ -64,8 +66,8 @@ class StarterRequestTest {
                 "airness.groupId is 'com.example', but it must be a reverse domain the owner holds, of lower-case "
                     + "words joined by dots, such as org.sample"
             ),
-            StarterRequest.of("com.example", "tracker", Optional.empty(), Optional.empty()).owned(OWNER)
-                .problems(LICENSES)
+            StarterRequest.of("com.example", "tracker", Optional.empty(), Optional.empty()).aimed(GOAL)
+                .owned(OWNER).problems(LICENSES)
         );
         assertTrue(
             StarterRequest.of("sample", "tracker", Optional.of("sample.tracker"), Optional.empty()).owned(OWNER)
@@ -75,8 +77,8 @@ class StarterRequestTest {
 
     @Test
     void refusesAPackageWithAJavaKeywordInIt() {
-        List<String> problems = StarterRequest.of(GROUP, "new", Optional.empty(), Optional.empty()).owned(OWNER)
-            .problems(LICENSES);
+        List<String> problems = StarterRequest.of(GROUP, "new", Optional.empty(), Optional.empty()).aimed(GOAL)
+            .owned(OWNER).problems(LICENSES);
 
         assertEquals(List.of("airness.package is 'org.sample.new', but a part of it is a Java keyword"), problems);
     }
@@ -85,7 +87,7 @@ class StarterRequestTest {
     void refusesAMalformedPackageOnceRatherThanAlsoAsAKeyword() {
         List<String> problems = StarterRequest.of(
             GROUP, "tracker", Optional.of("org.sample.task-tracker"), Optional.empty()
-        ).owned(OWNER).problems(LICENSES);
+        ).aimed(GOAL).owned(OWNER).problems(LICENSES);
 
         assertEquals(1, problems.size(), problems.toString());
         assertTrue(problems.getFirst().startsWith("airness.package is 'org.sample.task-tracker'"), problems.getFirst());
@@ -108,11 +110,12 @@ class StarterRequestTest {
         properties.setProperty("airness.artifactId", "books");
         properties.setProperty("airness.package", "org.sample.library");
         properties.setProperty("airness.name", "  ");
+        properties.setProperty("airness.goal", " " + GOAL + " ");
         properties.setProperty("airness.organization", "Sample Organization");
         properties.setProperty("airness.url", "https://git.sample.org/tracker");
 
         assertEquals(
-            new StarterRequest("org.sample", "books", "org.sample.library", "Books", OWNER),
+            new StarterRequest("org.sample", "books", "org.sample.library", "Books", GOAL, OWNER),
             StarterRequest.of(properties, YEAR)
         );
     }
@@ -124,5 +127,28 @@ class StarterRequestTest {
         assertTrue(problems.getFirst().startsWith("airness.groupId is ''"), problems.toString());
         assertTrue(problems.get(1).startsWith("airness.artifactId is ''"), problems.toString());
         assertTrue(problems.contains("airness.organization is not set, but it must name who owns the application"));
+        assertTrue(
+            problems.stream().anyMatch(problem -> problem.startsWith("airness.goal is missing")), problems.toString()
+        );
+    }
+
+    @Test
+    void refusesAGoalThatIsNoSingleParagraphEndedByAFullStop() {
+        StarterRequest request = StarterRequest.of(GROUP, "tracker", Optional.empty(), Optional.empty()).owned(OWNER);
+
+        assertEquals(
+            List.of(
+                "airness.goal is 'Tracker keeps tasks', but it must be one paragraph that ends with a full stop"
+            ),
+            request.aimed("Tracker keeps tasks").problems(LICENSES)
+        );
+        assertEquals(
+            List.of(
+                "airness.goal is 'Tracker keeps tasks.\nFor teams.', but it must be one paragraph that ends with a"
+                    + " full stop"
+            ),
+            request.aimed("Tracker keeps tasks.\nFor teams.").problems(LICENSES)
+        );
+        assertTrue(request.problems(LICENSES).getFirst().startsWith("airness.goal is missing"));
     }
 }

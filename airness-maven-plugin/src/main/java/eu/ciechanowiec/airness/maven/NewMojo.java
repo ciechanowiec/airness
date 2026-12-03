@@ -34,11 +34,13 @@ import org.jspecify.annotations.Nullable;
  * registry. Its own logs stay under the application's ignored target directory.
  *
  * <p>Outside a project a parameter can come from the command line alone, so each is read there:
- * {@code -Dairness.groupId}, {@code -Dairness.artifactId}, {@code -Dairness.organization} and {@code -Dairness.url},
- * and optionally {@code -Dairness.package}, {@code -Dairness.name}, {@code -Dairness.license}, which is
- * {@code LicenseRef-Proprietary} unless it is set, {@code -Dairness.directory} and {@code -Dairness.starter}, which
- * is {@code spring-boot} unless it is set. The organization, the address and the license become the application's
- * own metadata, so its pom inherits none from Airness.
+ * {@code -Dairness.groupId}, {@code -Dairness.artifactId}, {@code -Dairness.goal}, {@code -Dairness.organization} and
+ * {@code -Dairness.url}, and optionally {@code -Dairness.package}, {@code -Dairness.name}, {@code -Dairness.license},
+ * which is {@code LicenseRef-Proprietary} unless it is set, {@code -Dairness.directory} and
+ * {@code -Dairness.starter}, which is {@code spring-boot} unless it is set. The organization, the address and the
+ * license become the application's own metadata, so its pom inherits none from Airness. The goal becomes the project
+ * goal {@code AGENTS.md} opens with, so the application's agents judge its features against its own goal rather than
+ * the starter's example.
  */
 @Mojo(name = "new", aggregator = true, requiresProject = false, threadSafe = true)
 public final class NewMojo extends AbstractMojo {
