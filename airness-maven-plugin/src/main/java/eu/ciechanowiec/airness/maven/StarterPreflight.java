@@ -70,20 +70,32 @@ final class StarterPreflight {
     static Optional<String> refusal(Path directory, List<String> command, Duration limit) {
         ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile())
             .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        String named = String.join(" ", command);
         try (ProcessErrorTail error = ProcessErrorTail.of(builder)) {
-            Process process = builder.start();
-            if (!process.waitFor(limit)) {
-                process.destroyForcibly();
-                return Optional.of(String.join(" ", command) + " did not finish within " + limit.toMillis() + " ms");
-            }
-            int exit = process.exitValue();
-            String reason = error.text().isEmpty() ? String.join(" ", command) + " exited with " + exit : error.text();
-            return Optional.of(reason).filter(_ -> exit != 0);
+            return ended(builder.start(), named, limit, error);
         } catch (IOException exception) {
-            return Optional.of(String.join(" ", command) + " could not start: " + exception.getMessage());
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            return Optional.of("interrupted while running " + String.join(" ", command));
+            return Optional.of(named + " could not start: " + exception.getMessage());
         }
+    }
+
+    private static Optional<String> ended(Process process, String named, Duration limit, ProcessErrorTail error) {
+        try {
+            return process.waitFor(limit) ? failure(process.exitValue(), named, error) : stopped(process, named, limit);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+            process.destroyForcibly();
+            return Optional.of("interrupted while running " + named);
+        }
+    }
+
+    // What the command wrote to its error output, or how it ended when it wrote nothing, after a non-zero exit.
+    private static Optional<String> failure(int exit, String named, ProcessErrorTail error) {
+        String reason = error.text().isEmpty() ? named + " exited with " + exit : error.text();
+        return Optional.of(reason).filter(_ -> exit != 0);
+    }
+
+    private static Optional<String> stopped(Process process, String named, Duration limit) {
+        process.destroyForcibly();
+        return Optional.of(named + " did not finish within " + limit.toMillis() + " ms");
     }
 }

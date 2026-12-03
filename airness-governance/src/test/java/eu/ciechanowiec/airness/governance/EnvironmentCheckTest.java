@@ -259,8 +259,7 @@ class EnvironmentCheckTest {
                     POSTGRES_PASSWORD_FILE=/run/secrets/db
                     CLIENTSECRET=value
                     """
-            )
-            .root();
+            ).root();
         assertEquals(
             List.of("CLIENTSECRET in .env.example"),
             Verdicts.offences(new EnvironmentCheck(root).findings(), "gives a value"),

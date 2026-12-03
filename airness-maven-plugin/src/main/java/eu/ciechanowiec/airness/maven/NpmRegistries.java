@@ -19,7 +19,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
-import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -67,8 +66,6 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
     private static final int UNAUTHORIZED = 401;
     private static final int FORBIDDEN = 403;
     private static final ObjectMapper JSON = new ObjectMapper();
-    // A scheme as RFC 3986 spells one, which holds no user information, so it is the one part before it kept.
-    private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*://");
     // Redirects are followed by fetch itself, never by the client: Java's client sends every header it was given
     // to wherever a redirect points, so a registry, or anyone who can make it redirect, would receive the token
     // on another host.
@@ -163,7 +160,7 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
      * @return the token, or nothing when none applies
      */
     Optional<String> token(String registry) {
-        URI url = address(registry);
+        URI url = RegistryAddress.parse(registry);
         if (!HTTPS.equalsIgnoreCase(url.getScheme())) {
             return Optional.empty();
         }
@@ -243,25 +240,10 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
      * @return the address without user information and query
      */
     static String redacted(String address) {
-        URI parsed = address(address);
+        URI parsed = RegistryAddress.parse(address);
         String port = parsed.getPort() < 0 ? "" : ":" + parsed.getPort();
         String path = Optional.ofNullable(parsed.getRawPath()).orElse("");
         return parsed.getScheme() + "://" + parsed.getHost() + port + path;
-    }
-
-    /**
-     * An address that is no URL, as a message may print it. Its user information may hold any character, a slash, a
-     * question mark or a hash included, so everything up to its last at sign goes first, after a well-formed scheme
-     * where the address opens with one, and then its query and fragment, which may carry a token.
-     *
-     * @param address the address
-     * @return what is left
-     */
-    static String withoutCredentials(String address) {
-        String scheme = SCHEME.matcher(address).results().map(MatchResult::group).findFirst().orElse("");
-        int at = address.lastIndexOf('@');
-        String rest = at < 0 ? address.substring(scheme.length()) : address.substring(at + 1);
-        return (scheme + rest).replaceFirst("[?#].*$", "");
     }
 
     private static boolean covers(String scope, String host, List<String> segments) {
@@ -281,34 +263,6 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
         return NpmrcLines.settings(file).map(setting -> Map.entry(setting.getKey(), expand.apply(setting.getValue())));
     }
 
-    /**
-     * A registry address the npm configuration names, parsed.
-     *
-     * <p>The exception {@link URI#create(String)} throws quotes the whole address in its message, a credential
-     * included, so it is dropped rather than carried as the cause.
-     *
-     * @param address the address
-     * @return the address as a {@link URI}
-     * @throws IllegalStateException when the address is no {@link URI}, naming it without anything that could be
-     *                               a credential
-     */
-    static URI address(String address) {
-        return parsed(address).orElseThrow(
-            () -> new IllegalStateException(
-                "The npm configuration names " + withoutCredentials(address) + " as a registry, which is no URL;"
-                    + " correct the address in .npmrc or the npm_config_registry variable"
-            )
-        );
-    }
-
-    private static Optional<URI> parsed(String address) {
-        try {
-            return Optional.of(URI.create(address));
-        } catch (IllegalArgumentException _) {
-            return Optional.empty();
-        }
-    }
-
     // A refusal names the credential the registry wants, and any other answer but a success names its status.
     private static void accepted(String address, int status) {
         if (status == OK) {
@@ -325,7 +279,7 @@ record NpmRegistries(Map<String, String> config, HttpClient client) {
 
     // Follows at most a few redirects itself, each hop by follow.
     private JsonNode fetch(String address, Optional<String> token) {
-        Hop hop = new Hop(address(address), token);
+        Hop hop = new Hop(RegistryAddress.parse(address), token);
         for (int count = 0; count <= MOST_REDIRECTS; count++) {
             HttpResponse<String> response = this.send(hop.address(), hop.token());
             Optional<URI> next = RegistryRedirects.target(

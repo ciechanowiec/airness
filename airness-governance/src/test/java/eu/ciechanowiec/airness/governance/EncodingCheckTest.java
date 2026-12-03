@@ -19,16 +19,16 @@ class EncodingCheckTest {
 
     @Test
     void namesATextFileSavedInALegacyEncodingWithTheOffsetOfItsFirstForeignByte() {
+        byte[] properties = "greeting=Grüße\n".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] notes = "# Notes\n\nCafé here.\n".getBytes(Charset.forName("windows-1252"));
         Path root = new GitFixture("encoding-legacy")
-            .write(
-                "src/main/resources/messages_de.properties", "greeting=Grüße\n".getBytes(StandardCharsets.ISO_8859_1)
-            )
-            .write("docs/notes.md", "# Notes\n\nIt\u2019s here.\n".getBytes(Charset.forName("windows-1252")))
-            .write("README.md", "# Readme\n\nGrüße, \u201Cquoted\u201D.\n")
+            .write("src/main/resources/messages_de.properties", properties)
+            .write("docs/notes.md", notes)
+            .write("README.md", "# Readme\n\nGrüße, café.\n")
             .root();
         assertEquals(
             List.of(
-                "docs/notes.md: not UTF-8 at byte 11", "src/main/resources/messages_de.properties: not UTF-8 at byte 11"
+                "docs/notes.md: not UTF-8 at byte 12", "src/main/resources/messages_de.properties: not UTF-8 at byte 11"
             ),
             offences(root).stream().sorted().toList()
         );
@@ -36,8 +36,8 @@ class EncodingCheckTest {
 
     @Test
     void passesABinaryFileByItsSuffixOrItsNulByte() {
-        byte[] foreign = {(byte) 0xff, (byte) 0xfe, 'a'};
-        byte[] nul = {'a', 0, (byte) 0xff};
+        byte[] foreign = {(byte) 0xFF, (byte) 0xFE, 'a'};
+        byte[] nul = {'a', 0, (byte) 0xFF};
         Path root = new GitFixture("encoding-binary")
             .write("assets/logo.PNG", foreign)
             .write("fonts/body.woff", foreign)
@@ -49,7 +49,7 @@ class EncodingCheckTest {
 
     @Test
     void findsASequenceCutOffAtTheEndOfTheFile() {
-        byte[] cut = {'a', (byte) 0xc3};
+        byte[] cut = {'a', (byte) 0xC3};
         assertEquals(OptionalInt.of(1), EncodingCheck.malformedAt(cut));
         assertEquals(
             OptionalInt.empty(), EncodingCheck.malformedAt("ü".repeat(10_000).getBytes(StandardCharsets.UTF_8))

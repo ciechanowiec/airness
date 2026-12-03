@@ -38,7 +38,8 @@ final class BinaryFiles {
     static boolean binary(Path file, byte[] bytes) {
         String name = String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT);
         int dot = name.lastIndexOf('.');
-        return (dot >= 0 && SUFFIXES.contains(name.substring(dot + 1))) || holdsNul(bytes);
+        boolean binaryName = dot >= 0 && SUFFIXES.contains(name.substring(dot + 1));
+        return binaryName || holdsNul(bytes);
     }
 
     private static boolean holdsNul(byte[] bytes) {

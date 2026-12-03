@@ -26,10 +26,8 @@ class ServerErrorListenerNestingTest {
         return context;
     }
 
-    @Test
-    void passesAnEnclosingClassOnTheErrorsItsNestedClassDeclared() {
-        ServerErrorListener listener = new ServerErrorListener();
-        Optional<ServerErrorRecord> before = ServerErrorRecord.current();
+    // The listener's calls as JUnit makes them around a nested class whose one test declares the error it logs.
+    private static void runAnEnclosingAndANestedClass(ServerErrorListener listener) {
         listener.beforeTestClass(context("undeclared"));
         listener.beforeTestClass(context("declaredNested"));
         TestContext nested = context("declaredNested");
@@ -40,6 +38,12 @@ class ServerErrorListenerNestingTest {
         assertDoesNotThrow(
             () -> listener.afterTestClass(context("undeclared")), "the enclosing class never saw the nested error"
         );
+    }
+
+    @Test
+    void passesAnEnclosingClassOnTheErrorsItsNestedClassDeclared() {
+        Optional<ServerErrorRecord> before = ServerErrorRecord.current();
+        runAnEnclosingAndANestedClass(new ServerErrorListener());
         assertEquals(before, ServerErrorRecord.current(), "both records handed the slot back");
     }
 }

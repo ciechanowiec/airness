@@ -12,7 +12,6 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.tools.javac.code.Symbol;
 import java.io.Serial;
-import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
@@ -57,15 +56,24 @@ public final class AirnessProcessErrorIsKept extends BugChecker implements Metho
     }
 
     private static boolean discarded(MethodInvocationTree invocation, VisitorState state) {
-        if (REDIRECT_ERROR.matches(invocation, state)) {
-            return discards(invocation);
-        }
-        if (REDIRECT_OUTPUT.matches(invocation, state)) {
-            return discards(invocation)
-                && earlierInChain(invocation, call -> MERGE_ERROR.matches(call, state) && merges(call));
-        }
-        return MERGE_ERROR.matches(invocation, state) && merges(invocation)
-            && earlierInChain(invocation, call -> REDIRECT_OUTPUT.matches(call, state) && discards(call));
+        boolean errorDiscarded = discardsTheError(invocation, state);
+        boolean mergedThenDiscarded = discardsTheOutput(invocation, state)
+            && earlierInChain(invocation, call -> mergesTheError(call, state));
+        boolean discardedThenMerged = mergesTheError(invocation, state)
+            && earlierInChain(invocation, call -> discardsTheOutput(call, state));
+        return errorDiscarded || mergedThenDiscarded || discardedThenMerged;
+    }
+
+    private static boolean discardsTheError(MethodInvocationTree call, VisitorState state) {
+        return REDIRECT_ERROR.matches(call, state) && discards(call);
+    }
+
+    private static boolean discardsTheOutput(MethodInvocationTree call, VisitorState state) {
+        return REDIRECT_OUTPUT.matches(call, state) && discards(call);
+    }
+
+    private static boolean mergesTheError(MethodInvocationTree call, VisitorState state) {
+        return MERGE_ERROR.matches(call, state) && merges(call);
     }
 
     private static boolean discards(MethodInvocationTree call) {
@@ -79,13 +87,9 @@ public final class AirnessProcessErrorIsKept extends BugChecker implements Metho
     }
 
     private static boolean earlierInChain(MethodInvocationTree invocation, Predicate<MethodInvocationTree> wanted) {
-        Optional<ExpressionTree> receiver = Optional.ofNullable(ASTHelpers.getReceiver(invocation));
-        while (receiver.orElse(null) instanceof MethodInvocationTree call) {
-            if (wanted.test(call)) {
-                return true;
-            }
-            receiver = Optional.ofNullable(ASTHelpers.getReceiver(call));
+        if (!(ASTHelpers.getReceiver(invocation) instanceof MethodInvocationTree call)) {
+            return false;
         }
-        return false;
+        return wanted.test(call) || earlierInChain(call, wanted);
     }
 }

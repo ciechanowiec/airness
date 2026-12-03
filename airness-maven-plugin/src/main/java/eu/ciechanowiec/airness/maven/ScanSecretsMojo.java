@@ -21,13 +21,13 @@ import org.jspecify.annotations.Nullable;
 @Mojo(name = "scan-secrets", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class ScanSecretsMojo extends AbstractDockerCheckMojo {
 
-    private static final String CONFIGURATION = ".gitleaks.toml";
-    private static final String IGNORE = ".gitleaksignore";
     /**
      * Gitleaks exits with 1 for findings by default and also for every failure, so findings get a code of their
      * own.
      */
     static final int FINDINGS = 99;
+    private static final String CONFIGURATION = ".gitleaks.toml";
+    private static final String IGNORE = ".gitleaksignore";
 
     @Parameter(property = "gitleaks.image", required = true)
     private @Nullable String image;
