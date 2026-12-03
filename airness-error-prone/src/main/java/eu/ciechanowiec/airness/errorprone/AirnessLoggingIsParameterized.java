@@ -22,6 +22,7 @@ import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
+import com.sun.source.util.TreePath;
 import com.sun.tools.javac.code.Symbol;
 import java.io.Serial;
 import java.util.List;
@@ -65,6 +66,10 @@ public final class AirnessLoggingIsParameterized extends BugChecker
     private static final Set<String> LEVELS = Set.of("trace", "debug", "info", "warn", "error");
 
     private static final Set<String> GUARDED_LEVELS = Set.of("trace", "debug", "info");
+    private static final Set<Tree.Kind> BOUNDARIES = Set.of(
+        Tree.Kind.LAMBDA_EXPRESSION, Tree.Kind.METHOD, Tree.Kind.CLASS, Tree.Kind.RECORD, Tree.Kind.ENUM,
+        Tree.Kind.INTERFACE
+    );
 
     private static final Matcher<ExpressionTree> LOG = MethodMatchers.instanceMethod()
         .onDescendantOf(SIMPLE_LOGGING).namedAnyOf(LEVELS);
@@ -189,10 +194,39 @@ public final class AirnessLoggingIsParameterized extends BugChecker
     ) {
         boolean fine = GUARDED_LEVELS.contains(ASTHelpers.getSymbol(call).getSimpleName().toString());
         boolean expensive = values.stream().anyMatch(MethodInvocationTree.class::isInstance);
-        boolean guarded = Optional.ofNullable(state.findEnclosing(IfTree.class))
-            .map(guard -> ENABLED.matches(ASTHelpers.stripParentheses(guard.getCondition()), state))
+        return fine && expensive && !guarded(state);
+    }
+
+    /**
+     * Whether the statement runs only when its level is enabled: it lies in the then-branch of an {@code if} whose
+     * condition is a level check, or a conjunction with one among its operands, at any depth of the statements that
+     * enclose it. A lambda, a method or a class ends the search, because what it encloses runs later, when the
+     * check may no longer hold.
+     */
+    private static boolean guarded(VisitorState state) {
+        return guardedFrom(state.getPath(), state);
+    }
+
+    private static boolean guardedFrom(TreePath path, VisitorState state) {
+        return Optional.ofNullable(path.getParentPath())
+            .filter(outer -> !BOUNDARIES.contains(outer.getLeaf().getKind()))
+            .map(outer -> guards(outer.getLeaf(), path.getLeaf(), state) || guardedFrom(outer, state))
             .orElse(false);
-        return fine && expensive && !guarded;
+    }
+
+    private static boolean guards(Tree enclosing, Tree inner, VisitorState state) {
+        return enclosing instanceof IfTree guard && guard.getThenStatement().equals(inner)
+            && checksTheLevel(guard.getCondition(), state);
+    }
+
+    private static boolean checksTheLevel(ExpressionTree condition, VisitorState state) {
+        ExpressionTree bare = ASTHelpers.stripParentheses(condition);
+        return ENABLED.matches(bare, state) || conjunctionChecksTheLevel(bare, state);
+    }
+
+    private static boolean conjunctionChecksTheLevel(ExpressionTree condition, VisitorState state) {
+        return condition instanceof BinaryTree both && both.getKind() == Tree.Kind.CONDITIONAL_AND
+            && (checksTheLevel(both.getLeftOperand(), state) || checksTheLevel(both.getRightOperand(), state));
     }
 
     private static List<MethodInvocationTree> logStatements(StatementTree body, VisitorState state) {
