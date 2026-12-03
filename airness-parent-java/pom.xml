@@ -548,6 +548,18 @@
                         </goals>
                     </execution>
                     <!--
+                        Reads the compiled classes and the files copied beside them, so it waits for both. A
+                        module here is a library whose public classes are its interface; the Spring Boot parent
+                        overrides this execution for an application, which declares none.
+                    -->
+                    <execution>
+                        <id>airness-unused-classes</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>unused-classes</goal>
+                        </goals>
+                    </execution>
+                    <!--
                         The Java half of the source checks the generic parent binds at the same phase, for
                         the reason given there: each reads sources or resources and none reads a class file.
                     -->

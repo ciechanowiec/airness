@@ -346,6 +346,51 @@ build_spring_context_test "${spring_app}"
 run_maven spring_verify spring "${spring_app}" clean verify
 expect_exit spring_verify 'spring: a conforming Spring Boot application verifies' 0
 expect_match spring_verify 'spring: the conforming lifecycle reaches a build verdict' 'BUILD SUCCESS'
+expect_match spring_verify 'spring: every class of the application is reached from what production starts' \
+    'airness:[^ ]+:unused-classes [(]airness-unused-classes[)]'
+
+# A class an edit left behind, which only its old test still runs. The application declares no public interface,
+# so being public keeps it no more than the test does.
+spring_leftover="${scratch}/spring-leftover"
+clone_tree "${spring_app}" "${spring_leftover}"
+cat > "${spring_leftover}/src/main/java/org/sample/Leftover.java" <<'JAVA'
+package org.sample;
+
+/**
+ * A greeting the application no longer answers with.
+ */
+public final class Leftover {
+
+    /**
+     * Greets one name.
+     *
+     * @param name the name to greet
+     * @return the greeting
+     */
+    public String greet(String name) {
+        return "hi " + name;
+    }
+}
+JAVA
+cat > "${spring_leftover}/src/test/java/org/sample/LeftoverTest.java" <<'JAVA'
+package org.sample;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+class LeftoverTest {
+
+    @Test
+    void greetsByName() {
+        assertEquals("hi Ada", new Leftover().greet("Ada"));
+    }
+}
+JAVA
+run_maven spring_leftover spring "${spring_leftover}" clean verify
+expect_exit spring_leftover 'spring: a production class only a test reaches fails' 1
+expect_match spring_leftover 'spring: the failure names the class no production entry point reaches' \
+    'org[.]sample[.]Leftover'
 # The startup evidence must pass before the isolated source-formatting violation is reached.
 spring_static_failure="${scratch}/spring-static-failure"
 clone_tree "${spring_app}" "${spring_static_failure}"

@@ -1,6 +1,10 @@
 package eu.ciechanowiec.airness.governance;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import lombok.SneakyThrows;
 
 /**
  * The two compiled output directories of one module, main and test.
@@ -14,4 +18,27 @@ import java.nio.file.Path;
  * @param test compiled test-output directory
  */
 public record ModuleOutput(Path main, Path test) {
+
+    /**
+     * The suffix of a compiled class file, which every check of a module's output reads by.
+     */
+    static final String CLASS_SUFFIX = ".class";
+
+    /**
+     * Every file under a directory of a module's sources or output whose name ends with a suffix, sorted.
+     *
+     * @param root   the directory, which may be absent
+     * @param suffix the suffix, empty for every file
+     * @return the files, none when the directory is absent
+     */
+    @SneakyThrows
+    static List<Path> files(Path root, String suffix) {
+        if (!Files.isDirectory(root)) {
+            return List.of();
+        }
+        try (Stream<Path> paths = Files.walk(root)) {
+            return paths.filter(Files::isRegularFile).filter(path -> path.toString().endsWith(suffix)).sorted()
+                .toList();
+        }
+    }
 }

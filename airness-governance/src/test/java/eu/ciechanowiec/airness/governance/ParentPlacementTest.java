@@ -86,7 +86,8 @@ class ParentPlacementTest {
                     "message-parity", "package-cycles", "prepare-test-evidence", "qodana", "source-formatting",
                     "stylesheet-selectors", "template-calls", "template-expressions", "template-fragments",
                     "template-inline", "template-links", "template-output", "template-parse", "template-reach",
-                    "template-replacements", "template-scope", "web-accessibility", "web-interface"
+                    "template-replacements", "template-scope", "unused-classes", "web-accessibility",
+                    "web-interface"
                 ).map(AIRNESS::concat),
                 Stream.of(
                     "jacoco-maven-plugin:check", "jacoco-maven-plugin:prepare-agent", "jacoco-maven-plugin:report",

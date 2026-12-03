@@ -8,7 +8,6 @@ import java.lang.classfile.ClassModel;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.attribute.MethodParametersAttribute;
 import java.lang.reflect.AccessFlag;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -30,7 +29,6 @@ import java.util.stream.Stream;
  */
 public final class ParameterMetadataCheck {
 
-    private static final String CLASS_SUFFIX = ".class";
     private static final String JAVA_SUFFIX = ".java";
     private final List<Path> productionSources;
     private final List<Path> testSources;
@@ -65,7 +63,7 @@ public final class ParameterMetadataCheck {
     }
 
     private Stream<String> offences(String kind, Collection<Path> sources, Path classes) {
-        List<Path> compiled = files(classes, CLASS_SUFFIX);
+        List<Path> compiled = ModuleOutput.files(classes, ModuleOutput.CLASS_SUFFIX);
         if (hasJavaFile(sources) && compiled.isEmpty()) {
             return Stream.of(kind + " Java sources produced no class files under " + classes);
         }
@@ -117,21 +115,7 @@ public final class ParameterMetadataCheck {
     }
 
     private static boolean hasJavaFile(Collection<Path> roots) {
-        return roots.stream().flatMap(root -> files(root, JAVA_SUFFIX).stream()).findAny().isPresent();
-    }
-
-    private static List<Path> files(Path root, String suffix) {
-        if (!Files.isDirectory(root)) {
-            return List.of();
-        }
-        try (Stream<Path> paths = Files.walk(root)) {
-            return paths.filter(Files::isRegularFile)
-                .filter(path -> path.toString().endsWith(suffix))
-                .sorted()
-                .toList();
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not inspect files under " + root, exception);
-        }
+        return roots.stream().flatMap(root -> ModuleOutput.files(root, JAVA_SUFFIX).stream()).findAny().isPresent();
     }
 
     private static String relative(Path root, Path file) {

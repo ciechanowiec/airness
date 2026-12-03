@@ -16,7 +16,8 @@
          - UnusedProperty: runtime-read config properties look unused to static analysis
          - CheckTagEmptyBody: intentionally empty XML elements are valid
          - unused: whole-program reachability cannot see framework, service-loader, or reflective entry points;
-           UnusedSymbol remains enabled for declarations whose unused status is locally provable
+           the unused-classes goal judges each production class from those entry points instead, and the private
+           members are left to the compiler, PMD and SpotBugs
          - InstanceVariableInitialization: dependency-injection frameworks initialize fields after construction;
            InstanceVariableUninitializedUse remains enabled for reads that can actually observe an uninitialized field
          - UnnecessaryModuleDependencyInspection: source analysis cannot see dependencies consumed through resources

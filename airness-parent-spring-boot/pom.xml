@@ -318,6 +318,16 @@
                         reported only once all of it had already run, and a child execution merges after
                         the inherited ones, so the phase is the only place that order can be settled.
                     -->
+                    <!--
+                        A Spring Boot application is no library: nothing outside it calls its public classes,
+                        so every class has to be reached from what production starts.
+                    -->
+                    <execution>
+                        <id>airness-unused-classes</id>
+                        <configuration>
+                            <application>true</application>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>airness-spring-governance</id>
                         <phase>process-classes</phase>
