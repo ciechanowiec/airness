@@ -288,6 +288,7 @@
                         <id>airness-governance-sources</id>
                         <phase>process-test-classes</phase>
                         <goals>
+                            <goal>encoding</goal>
                             <goal>typography</goal>
                             <goal>indentation</goal>
                             <goal>entry-files</goal>
