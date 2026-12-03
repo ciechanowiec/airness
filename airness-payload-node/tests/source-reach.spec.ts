@@ -202,3 +202,69 @@ describe('reachedFunctions', () => {
     expect(reachedFunctions(code, 'await warm()', CONFIG_PATH, [seed]).map((found) => found.name)).toEqual(['warm'])
   })
 })
+
+// Each spelling of an import a file may reach a function through, with the module that exports it.
+describe('reachedFunction over every spelling of an import and an export', () => {
+  it.each([
+    [
+      'a default import of a default function',
+      "import seed from '@/seed'",
+      'export default async function seed() { a() }',
+    ],
+    ['a default import of an anonymous function', "import seed from '@/seed'", 'export default function () { a() }'],
+    ['a default import of an arrow', "import seed from '@/seed'", 'export default async () => { a() }'],
+    ['a default import of a name', "import seed from '@/seed'", 'const run = () => { a() }\nexport default run'],
+    [
+      'a default import of a renamed name',
+      "import seed from '@/seed'",
+      'const run = () => { a() }\nexport { run as default }',
+    ],
+    [
+      'a default import beside a braced clause',
+      "import seed, { warm } from '@/seed'",
+      'export default function seed() { a() }',
+    ],
+    [
+      'a braced import beside a default one',
+      "import other, { seed } from '@/seed'",
+      'export const seed = () => { a() }',
+    ],
+    [
+      'an import renamed from the default',
+      "import { default as seed } from '@/seed'",
+      'export default function x() { a() }',
+    ],
+    ['a type-qualified import', "import { type Kind, seed } from '@/seed'", 'export function seed() { a() }'],
+  ])('reads %s', (_spelling: string, code: string, module: string) => {
+    expect(reachedFunction(code, 'seed', CONFIG_PATH, [file('src/seed.ts', module)])?.body).toBe(' a() ')
+  })
+
+  it('reads a name imported under another one by the name its module exports', () => {
+    const code: string = "import { listPosts as posts } from '@/seed'"
+    const module: SpecSource = file(
+      'src/seed.ts',
+      'const posts = () => { b() }\nexport const listPosts = () => { a() }',
+    )
+    expect(reachedFunction(code, 'posts', CONFIG_PATH, [module])?.body).toBe(' a() ')
+  })
+
+  it('reads nothing from a default import of a module whose default export is no function', () => {
+    const module: SpecSource = file('src/seed.ts', 'export default { a: 1 }')
+    expect(reachedFunction("import seed from '@/seed'", 'seed', CONFIG_PATH, [module])).toBeUndefined()
+  })
+})
+
+describe('reachedFunctions over the components a body renders', () => {
+  it('follows a component the body renders as a tag, and no element, type argument or comparison', () => {
+    const code: string = "import { Latest, Footer, Card } from '@/components'"
+    const components: SpecSource = file(
+      'src/components.tsx',
+      ['Latest', 'Footer', 'Card'].map((name: string): string => `export function ${name}() { a() }`).join('\n'),
+    )
+    const body: string = 'return <main><Latest limit={3} /><Footer/></main> ?? list as Array<Card> ?? (n <Card)'
+    expect(reachedFunctions(code, body, 'src/app/page.tsx', [components]).map((found) => found.name)).toEqual([
+      'Latest',
+      'Footer',
+    ])
+  })
+})

@@ -3,7 +3,8 @@
 // and a helper the handler calls in another of the member's files.
 import type { SpecSource } from '@airness/node/axe-coverage'
 import { describe, expect, it } from 'vitest'
-import { findEndpointViolations, findReachedEndpointViolations } from '@/payload-policy.js'
+import { findEndpointViolations } from '@/payload-policy.js'
+import { findReachedEndpointViolations } from '@/payload-reached-endpoints.js'
 import type { LocatedViolation } from '@/relationship-cleanup.js'
 
 const endpointRulesOf = (path: string, source: string): readonly string[] =>
@@ -203,5 +204,151 @@ describe('require-endpoint-access, one call into the member source', () => {
       { path: shared, source: 'export const listPosts = (payload) => payload.count({})' },
     ]
     expect(reachedOf(files)).toEqual([])
+  })
+})
+
+const PAGE: string = 'src/app/(frontend)/page.tsx'
+const COMPONENT: string = 'src/components/LatestPosts.tsx'
+const QUERY: string = 'src/queries/posts.ts'
+
+const pageRendering = (importLine: string): string =>
+  [importLine, 'export default async function Page() {', '  return <main><LatestPosts /></main>', '}'].join('\n')
+
+const locatedOf = (files: readonly SpecSource[]): readonly (readonly [string, number])[] =>
+  reachedOf(files).map((located: LocatedViolation): readonly [string, number] => [located.path, located.violation.line])
+
+// An async server component is where the App Router fetches data, and it renders for whoever requested the page.
+describe('require-endpoint-access, through a server component a page renders', () => {
+  it.each([
+    ['by name', "import { LatestPosts } from '@/components/LatestPosts'", 'export async function LatestPosts() {'],
+    [
+      'as the default',
+      "import LatestPosts from '@/components/LatestPosts'",
+      'export default async function LatestPosts() {',
+    ],
+  ])(
+    'reports a component imported %s that reads with the default',
+    (_how: string, importLine: string, opening: string) => {
+      const component: string = [
+        opening,
+        "  const posts = await payload.find({ collection: 'posts', depth: 0 })",
+        '}',
+      ].join('\n')
+      expect(
+        locatedOf([
+          { path: PAGE, source: pageRendering(importLine) },
+          { path: COMPONENT, source: component },
+        ]),
+      ).toEqual([[PAGE, 3]])
+    },
+  )
+
+  it('follows the query a rendered component calls, and names the component', () => {
+    const component: string = [
+      "import { latestPosts } from '@/queries/posts'",
+      'export async function LatestPosts() {',
+      '  const posts = await latestPosts()',
+      '}',
+    ].join('\n')
+    const query: string = [
+      "import { getPayload, type Payload } from 'payload'",
+      'export async function latestPosts() {',
+      '  const cms: Payload = await getPayload({ config })',
+      "  return cms.find({ collection: 'posts', depth: 0 })",
+      '}',
+    ].join('\n')
+    const found: readonly LocatedViolation[] = reachedOf([
+      { path: PAGE, source: pageRendering("import { LatestPosts } from '@/components/LatestPosts'") },
+      { path: COMPONENT, source: component },
+      { path: QUERY, source: query },
+    ])
+    expect(found.map((located) => [located.path, located.violation.line])).toEqual([[PAGE, 3]])
+    const reason: string = found[0]?.violation.reason ?? ''
+    expect([
+      reason.includes('latestPosts()'),
+      reason.includes('LatestPosts'),
+      reason.includes('@/queries/posts'),
+    ]).toEqual([true, true, true])
+  })
+
+  it('accepts a rendered component whose query states the decision', () => {
+    const component: string = [
+      "import { latestPosts } from '@/queries/posts'",
+      'export async function LatestPosts() { return latestPosts(payload) }',
+    ].join('\n')
+    const query: string = 'export const latestPosts = (payload) => payload.find({ depth: 0, overrideAccess: false })'
+    expect(
+      locatedOf([
+        { path: PAGE, source: pageRendering("import { LatestPosts } from '@/components/LatestPosts'") },
+        { path: COMPONENT, source: component },
+        { path: QUERY, source: query },
+      ]),
+    ).toEqual([])
+  })
+
+  it('follows no further than a client component, which runs in the browser', () => {
+    const component: string = [
+      "'use client'",
+      "import { latestPosts } from '@/queries/posts'",
+      'export function LatestPosts() { return latestPosts(payload) }',
+    ].join('\n')
+    const query: string = 'export const latestPosts = (payload) => payload.find({ depth: 0 })'
+    expect(
+      locatedOf([
+        { path: PAGE, source: pageRendering("import { LatestPosts } from '@/components/LatestPosts'") },
+        { path: COMPONENT, source: component },
+        { path: QUERY, source: query },
+      ]),
+    ).toEqual([])
+  })
+
+  it('follows a helper a page imports as a module default', () => {
+    const page: string = [
+      "import listPosts from '@/lib/posts'",
+      'export default async function Page() {',
+      '  const posts = await listPosts()',
+      '}',
+    ].join('\n')
+    const helper: string = 'const listPosts = (payload) => payload.find({ depth: 0 })\nexport default listPosts'
+    expect(
+      locatedOf([
+        { path: PAGE, source: page },
+        { path: HELPER, source: helper },
+      ]),
+    ).toEqual([[PAGE, 3]])
+  })
+})
+
+describe('require-endpoint-access, through an instance typed as Payload under another name', () => {
+  it.each([
+    ['a parameter', 'export const listPosts = (client: Payload) => client.find({ depth: 0 })'],
+    ['an optional parameter', 'export function listPosts(client?: Payload) { return client.count({}) }'],
+    [
+      'a declaration',
+      'export async function listPosts() { const cms: Payload = await payloadClient(); return cms.find({ depth: 0 }) }',
+    ],
+  ])('reports %s', (_shape: string, helper: string) => {
+    expect(
+      locatedOf([
+        { path: 'src/endpoints/posts.ts', source: handlerCalling('return listPosts(req.payload)') },
+        { path: HELPER, source: helper },
+      ]),
+    ).toEqual([['src/endpoints/posts.ts', 3]])
+  })
+
+  it('reads a name in the handler typed as Payload as a receiver', () => {
+    expect(endpointRulesOf(PAGE, 'const cms: Payload = await client()\nawait cms.find({ depth: 0 })')).toEqual([
+      'require-endpoint-access',
+    ])
+  })
+
+  it('reads no object property that holds a value named payload, nor a member of the type, as one', () => {
+    const source: string = [
+      'const props = { list: payload }',
+      'const config: Payload.Config = load()',
+      'const first = list.find((post) => post.id)',
+      'const second = config.find((entry) => entry.id)',
+    ].join('\n')
+    expect(endpointRulesOf(PAGE, source)).toEqual([])
   })
 })

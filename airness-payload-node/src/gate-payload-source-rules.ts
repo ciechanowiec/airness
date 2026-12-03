@@ -17,7 +17,8 @@ import {
   migrationDirectoriesFor,
 } from './payload-database.js'
 import type { PayloadMember } from './payload-member.js'
-import { findEndpointViolations, findPayloadViolations, findReachedEndpointViolations } from './payload-policy.js'
+import { findEndpointViolations, findPayloadViolations } from './payload-policy.js'
+import { findReachedEndpointViolations } from './payload-reached-endpoints.js'
 import type { PayloadViolation } from './payload-source.js'
 import { payloadSourcesOf } from './payload-sources.js'
 import { findUnguardedRelationships, type LocatedViolation } from './relationship-cleanup.js'

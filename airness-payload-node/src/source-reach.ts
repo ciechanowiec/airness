@@ -46,30 +46,80 @@ const calledNamesIn = (body: string): readonly string[] => [
   ),
 ]
 
-// Every quantifier here is bounded by a literal that cannot itself match, so the scan is linear: a
-// binding clause runs to the one brace that closes it, and a specifier to the one quote that ends it.
-const IMPORT_BINDING: RegExp = /\bimport\s+\{([^}]+)\}\s+from\s*['"]([^'"]+)['"]/g
-// The groups of IMPORT_BINDING: the bound names, and the module specifier they come from.
-const BOUND_NAMES: number = 1
-const SPECIFIER: number = 2
-
-const boundNames = (clause: string): readonly string[] =>
-  clause
-    .split(',')
-    .map((binding: string): string => binding.trim().split(/\s+/).at(-1) ?? '')
-    .filter((name: string): boolean => name.length > 0)
+// The components a body renders, as JSX tags: an uppercase first letter is what tells a component from an
+// HTML element, and a tag directly follows its `<`, which a comparison's `<` and a type argument's do not.
+const RENDERED_COMPONENT: RegExp = /(?<![\w$.)\]])<([A-Z][\w$]*)(?=[\s/>])/g
 
 /**
- * The module specifier a name is imported from.
- * @param code the importing file's text.
- * @param name the imported binding to find.
- * @returns the specifier, or undefined when the file imports no such name.
+ * The distinct names a body calls or renders, in reading order.
+ * @param body the text to read, with comments already stripped.
+ * @returns each name once.
  */
-const moduleOfImport = (code: string, name: string): string | undefined =>
-  [...code.matchAll(IMPORT_BINDING)]
-    .filter((match: RegExpExecArray): boolean => boundNames(match[BOUND_NAMES] ?? '').includes(name))
-    .map((match: RegExpExecArray): string | undefined => match[SPECIFIER])
+const reachedNamesIn = (body: string): readonly string[] => [
+  ...new Set([
+    ...calledNamesIn(body),
+    ...[...body.matchAll(RENDERED_COMPONENT)].map((match: RegExpExecArray): string => match[1] ?? ''),
+  ]),
+]
+
+// Every quantifier here is bounded by a literal that cannot itself match, so the scan is linear: a
+// binding clause runs to the one brace that closes it, and a specifier to the one quote that ends it. A default
+// binding may precede the braced clause, as in `import Page, { metadata } from`.
+const IMPORT_BINDING: RegExp = /\bimport\s+(?:[a-z_$][\w$]*\s*,\s*)?\{([^}]+)\}\s+from\s*['"]([^'"]+)['"]/gi
+const DEFAULT_BINDING: RegExp = /\bimport\s+([a-z_$][\w$]*)\s*(?:,\s*\{[^}]*\}\s*)?from\s*['"]([^'"]+)['"]/gi
+
+// The groups of IMPORT_BINDING and DEFAULT_BINDING: the bound names or name, and the module specifier.
+const BOUND: number = 1
+const SPECIFIER: number = 2
+
+/** The name a module exports a binding under, `default` for its default export. */
+const DEFAULT_EXPORT: string = 'default'
+
+/** An imported binding: the module it comes from, and the name that module exports it under. */
+interface ImportedBinding {
+  readonly specifier: string
+  readonly exported: string
+}
+
+// One entry of a braced clause, `name`, `type name` or `exported as local`, as the exported and the local name.
+const bindingsOf = (clause: string): readonly (readonly [string, string])[] =>
+  clause
+    .split(',')
+    .map((binding: string): readonly string[] =>
+      binding
+        .trim()
+        .split(/\s+/)
+        .filter((word: string) => word !== 'type'),
+    )
+    .filter((words: readonly string[]): boolean => words.length > 0)
+    .map((words: readonly string[]): readonly [string, string] => [words[0] ?? '', words.at(-1) ?? ''])
+
+/**
+ * The module a name is imported from, and the name that module exports it under.
+ * @param code the importing file's text.
+ * @param name the local binding to find.
+ * @returns the binding, or undefined when the file imports no such name.
+ */
+const importOf = (code: string, name: string): ImportedBinding | undefined => {
+  const braced: ImportedBinding | undefined = [...code.matchAll(IMPORT_BINDING)]
+    .flatMap((match: RegExpExecArray): readonly ImportedBinding[] =>
+      bindingsOf(match[BOUND] ?? '')
+        .filter(([, local]: readonly [string, string]): boolean => local === name)
+        .map(
+          ([exported]: readonly [string, string]): ImportedBinding => ({ specifier: match[SPECIFIER] ?? '', exported }),
+        ),
+    )
     .at(0)
+  return (
+    braced ??
+    [...code.matchAll(DEFAULT_BINDING)]
+      .filter((match: RegExpExecArray): boolean => match[BOUND] === name && name !== 'type')
+      .map(
+        (match: RegExpExecArray): ImportedBinding => ({ specifier: match[SPECIFIER] ?? '', exported: DEFAULT_EXPORT }),
+      )
+      .at(0)
+  )
+}
 
 const SOURCE_EXTENSIONS: readonly string[] = ['.ts', '.tsx']
 const ALIAS: string = '@/'
@@ -228,6 +278,64 @@ export const functionBodyIn = (source: string, name: string): string | undefined
   return assignment === null ? undefined : functionValueBody(source.slice(end + assignment.index + 1))
 }
 
+// A default export written in place, `export default async function Page(`, whose body follows its parameters.
+const DEFAULT_FUNCTION: RegExp = /(?:^|[^\w$.])export\s+default\s+(?:async\s+)?function\b\s*\*?\s*(?:[a-z_$][\w$]*)?/i
+// A default export of a value: a name declared elsewhere in the module, or an arrow written in place.
+const DEFAULT_VALUE: RegExp = /(?:^|[^\w$.])export\s+default\s+(?!function\b|async\s+function\b)/
+
+/**
+ * The local name a module exports under another name in a clause, `export { seedContent as seed }`.
+ * @param source the module's text, with comments already stripped.
+ * @param exported the name the module exports.
+ * @returns the local name, or undefined when no clause renames a binding to it.
+ */
+const renamedExportOf = (source: string, exported: string): string | undefined =>
+  new RegExp(
+    String.raw`\bexport\s*\{[^}]*?(?<![\w$])([A-Za-z_$][\w$]*)\s+as\s+${escapeForRegex(exported)}(?![\w$])`,
+  ).exec(source)?.[1]
+
+/**
+ * The body of the function a module exports as its default.
+ * @param source the module's text, with comments already stripped.
+ * @returns the body, or undefined when the module's default export is no function this reading can see.
+ */
+const defaultBodyIn = (source: string): string | undefined => {
+  const declared: RegExpExecArray | null = DEFAULT_FUNCTION.exec(source)
+  if (declared !== null) {
+    return bodyAfterParameters(source, declared.index + declared[0].length)
+  }
+  const named: string | undefined = renamedExportOf(source, DEFAULT_EXPORT)
+  if (named !== undefined) {
+    return functionBodyIn(source, named)
+  }
+  const value: RegExpExecArray | null = DEFAULT_VALUE.exec(source)
+  if (value === null) {
+    return undefined
+  }
+  const rest: string = source.slice(value.index + value[0].length)
+  const identifier: string | undefined = IDENTIFIER.exec(rest)?.[0]
+  return identifier === undefined ||
+    identifier === 'async' ||
+    rest.slice(identifier.length).trimStart().startsWith(ARROW)
+    ? functionValueBody(rest)
+    : functionBodyIn(source, identifier)
+}
+
+/**
+ * The body of the function a module exports under a name: declared under it, renamed to it in an export clause,
+ * or exported as the default.
+ * @param source the module's text, with comments already stripped.
+ * @param exported the name the module exports, `default` for its default export.
+ * @returns the body, or undefined when the module exports no such function.
+ */
+const exportedBodyIn = (source: string, exported: string): string | undefined => {
+  if (exported === DEFAULT_EXPORT) {
+    return defaultBodyIn(source)
+  }
+  const renamed: string | undefined = renamedExportOf(source, exported)
+  return functionBodyIn(source, exported) ?? (renamed === undefined ? undefined : functionBodyIn(source, renamed))
+}
+
 /** A function one call reaches in another of the member's own modules. */
 export interface ReachedFunction {
   /** The name the calling file imports it by. */
@@ -243,7 +351,8 @@ export interface ReachedFunction {
 }
 
 /**
- * The function an imported name reaches in the member's own source.
+ * The function an imported name reaches in the member's own source, whether the file imports it by name, under
+ * another name, or as the module's default export.
  * @param code the importing file's text, with comments already stripped.
  * @param name the imported binding.
  * @param fromPath the member-relative path of the importing file.
@@ -257,24 +366,25 @@ export const reachedFunction = (
   fromPath: string,
   files: readonly SpecSource[],
 ): ReachedFunction | undefined => {
-  const specifier: string | undefined = moduleOfImport(code, name)
-  const paths: readonly string[] = specifier === undefined ? [] : candidatePathsFor(specifier, fromPath)
+  const binding: ImportedBinding | undefined = importOf(code, name)
+  const paths: readonly string[] = binding === undefined ? [] : candidatePathsFor(binding.specifier, fromPath)
   const target: SpecSource | undefined = files.find((file: SpecSource): boolean => paths.includes(file.path))
-  if (specifier === undefined || target === undefined) {
+  if (binding === undefined || target === undefined) {
     return undefined
   }
   const module: string = stripComments(target.source)
-  const body: string | undefined = functionBodyIn(module, name)
-  return body === undefined ? undefined : { name, specifier, path: target.path, module, body }
+  const body: string | undefined = exportedBodyIn(module, binding.exported)
+  return body === undefined ? undefined : { name, specifier: binding.specifier, path: target.path, module, body }
 }
 
 /**
- * Every function a body reaches in one call into the member's own source.
+ * Every function a body reaches in one call into the member's own source: each name it calls, and each
+ * component it renders as a JSX tag, since rendering a server component runs it.
  * @param code the file's text, with comments already stripped, whose imports resolve the names.
  * @param body the part of that file whose calls are followed.
  * @param fromPath the member-relative path of the file.
  * @param files every source file of the member, as read.
- * @returns one entry per distinct name the body calls that resolves to such a function.
+ * @returns one entry per distinct name the body calls or renders that resolves to such a function.
  */
 export const reachedFunctions = (
   code: string,
@@ -282,7 +392,7 @@ export const reachedFunctions = (
   fromPath: string,
   files: readonly SpecSource[],
 ): readonly ReachedFunction[] =>
-  calledNamesIn(body).flatMap((name: string): readonly ReachedFunction[] => {
+  reachedNamesIn(body).flatMap((name: string): readonly ReachedFunction[] => {
     const reached: ReachedFunction | undefined = reachedFunction(code, name, fromPath, files)
     return reached === undefined ? [] : [reached]
   })

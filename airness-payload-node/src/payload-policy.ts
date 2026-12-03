@@ -1,7 +1,6 @@
 // The Payload half of the source rules: explicit read bounds, request threading, and access decisions.
 // The language half, which holds in any package, is the node layer's source-rules gate.
 
-import type { SpecSource } from '@airness/node/axe-coverage'
 import { balancedArguments, lineOf, occurrences, stripComments, topLevelSlice } from '@airness/node/source-text'
 import { escapeForRegex } from '@airness/node/text-escapes'
 import {
@@ -16,8 +15,6 @@ import {
 import { findUnreviewedSchemaPush } from './payload-database.js'
 import { findUnprotectedPrivilegedFields } from './payload-field-access.js'
 import type { PayloadViolation } from './payload-source.js'
-import type { LocatedViolation } from './relationship-cleanup.js'
-import { type ReachedFunction, reachedFunctions } from './source-reach.js'
 
 interface BoundedCallRule {
   readonly call: string
@@ -67,15 +64,23 @@ const PAYLOAD_RECEIVER: RegExp = receiverOf(SHARED_RECEIVERS)
 // wildcard would read every object that happens to hold a `payload` property as the Local API.
 const BOUND_INSTANCE: RegExp = /\b(?:const|let|var)\s+([a-z_$][\w$]*)\s*(?::[^=;]*)?=\s*await\s+getPayload\s*\(/gi
 
+// A name whose type is written as Payload's own, a declaration `const cms: Payload = ...` or a parameter
+// `(client: Payload)`, however the instance was obtained. The type checker requires a type on every variable,
+// so the annotation is where a renamed instance announces itself. A member of the type, `Payload.Config`, is not
+// it, and the type is matched in its own case, so an object property holding a value named `payload` is not either.
+const TYPED_INSTANCE: RegExp = /(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:\?\s*)?:\s*Payload(?![\w$.<])/g
+
+const boundNamesIn = (code: string, pattern: RegExp): readonly string[] =>
+  [...code.matchAll(pattern)].map((match: RegExpExecArray): string => match[1] ?? '')
+
 /**
- * The Payload receivers of one text: the shared ones, and every name it binds to `getPayload()`.
+ * The Payload receivers of one text: the shared ones, every name it binds to `getPayload()`, and every name
+ * it types as `Payload`.
  * @param code the text whose calls are judged, with comments already stripped.
  * @returns the receiver pattern, which matches the text before a call's `.`.
  */
 export const payloadReceiverIn = (code: string): RegExp => {
-  const bound: readonly string[] = [...code.matchAll(BOUND_INSTANCE)].map(
-    (match: RegExpExecArray): string => match[1] ?? '',
-  )
+  const bound: readonly string[] = [...boundNamesIn(code, BOUND_INSTANCE), ...boundNamesIn(code, TYPED_INSTANCE)]
   return bound.length === 0
     ? PAYLOAD_RECEIVER
     : receiverOf([SHARED_RECEIVERS, ...new Set(bound.map((name: string): string => escapeForRegex(name)))].join('|'))
@@ -284,7 +289,7 @@ const GENERATED_APP_PATH: string = 'src/app/(payload)/'
 // One statement of a directive prologue, the run of string statements that opens a module.
 const PROLOGUE_STATEMENT: RegExp = /^(?<quote>['"])(?<directive>[^'"\n]*)\k<quote>;?/u
 
-const prologueOf = (code: string): readonly string[] => {
+export const prologueOf = (code: string): readonly string[] => {
   const text: string = code.trimStart()
   const statement: RegExpExecArray | null = PROLOGUE_STATEMENT.exec(text)
   return statement === null
@@ -301,7 +306,7 @@ const opensWithServerDirective = (code: string): boolean => prologueOf(code).inc
 const FUNCTION_SERVER_DIRECTIVE: RegExp = /\{\s*(['"])use server\1/gu
 
 /** A run of a file's text, by offset, whose Local API calls answer to a stranger. */
-interface EndpointScope {
+export interface EndpointScope {
   readonly start: number
   readonly end: number
 }
@@ -314,10 +319,10 @@ const serverActionScopes = (code: string): readonly EndpointScope[] =>
 
 // The whole file for an endpoint module, a route handler, a rendered App Router module or a server-action
 // module; each inline server action's body otherwise.
-const isEndpointModule = (filePath: string, code: string): boolean =>
+export const isEndpointModule = (filePath: string, code: string): boolean =>
   ENDPOINT_PATH.test(filePath) || RENDER_MODULE_PATH.test(filePath) || opensWithServerDirective(code)
 
-const endpointScopesIn = (filePath: string, code: string): readonly EndpointScope[] => {
+export const endpointScopesIn = (filePath: string, code: string): readonly EndpointScope[] => {
   if (filePath.startsWith(GENERATED_APP_PATH)) {
     return []
   }
@@ -333,13 +338,13 @@ const isAccessLeftToDefault = (source: string, call: string, found: number, rece
   return topLevel === undefined || !hasEffectiveAccessControl(topLevel)
 }
 
-const ENDPOINT_RULE: string = 'require-endpoint-access'
-const ENDPOINT_CONSEQUENCE: string =
+export const ENDPOINT_RULE: string = 'require-endpoint-access'
+export const ENDPOINT_CONSEQUENCE: string =
   'Payload defaults it to true, so an omission runs as an administrator and serves the document to ' +
   'whoever called the route or action or requested the page - set overrideAccess: false'
 
 // The Local API calls of a text that leave the decision to the default, as offsets.
-const unstatedAccessIn = (code: string, receiver: RegExp): readonly (readonly [string, number])[] =>
+export const unstatedAccessIn = (code: string, receiver: RegExp): readonly (readonly [string, number])[] =>
   LOCAL_API_CALLS.flatMap((call: string): readonly (readonly [string, number])[] =>
     occurrences(code, call)
       .filter((found: number): boolean => isAccessLeftToDefault(code, call, found, receiver))
@@ -407,57 +412,3 @@ export const findEndpointViolations = (filePath: string, source: string): readon
       }),
     )
 }
-
-// Where a scope first calls a name, so the finding points at the line that reaches the helper.
-const callSiteOf = (code: string, scope: EndpointScope, name: string): number => {
-  const call: RegExp = new RegExp(String.raw`(?<![\w$.])${escapeForRegex(name)}\s*\(`, 'u')
-  const found: number = code.slice(scope.start, scope.end).search(call)
-  return scope.start + Math.max(found, 0)
-}
-
-const reachedAccessViolations = (
-  code: string,
-  scope: EndpointScope,
-  reached: ReachedFunction,
-): readonly PayloadViolation[] =>
-  [
-    ...new Set(
-      unstatedAccessIn(reached.body, payloadReceiverIn(reached.body)).map(([call]: readonly [string, number]): string =>
-        call.slice(1, -1),
-      ),
-    ),
-  ].map(
-    (operation: string): PayloadViolation => ({
-      line: lineOf(code, callSiteOf(code, scope, reached.name)),
-      rule: ENDPOINT_RULE,
-      reason:
-        `state overrideAccess: false on ${operation}() in ${reached.name}(), which this route handler, ` +
-        `server action or page calls from "${reached.specifier}"; ${ENDPOINT_CONSEQUENCE}`,
-    }),
-  )
-
-/**
- * The access decision a route handler, server action or rendered page leaves to the default in a function
- * it calls.
- *
- * A handler that hands its read to a helper in `src/lib` runs that read on behalf of the same stranger, so
- * the helper's call answers to the rule exactly as one written in the handler would. The call is followed
- * once, into the member's own source, as `source-reach.ts` explains; a helper in a module the rule already
- * judges whole is left to that module's own finding.
- * @param files every source file of the member, as read.
- * @returns one violation per operation a reached function leaves to the default, located on the line of
- *   the handler that calls it.
- */
-export const findReachedEndpointViolations = (files: readonly SpecSource[]): readonly LocatedViolation[] =>
-  files.flatMap((file: SpecSource): readonly LocatedViolation[] => {
-    const code: string = stripComments(file.source)
-    return endpointScopesIn(file.path, code)
-      .flatMap((scope: EndpointScope): readonly PayloadViolation[] =>
-        reachedFunctions(code, code.slice(scope.start, scope.end), file.path, files)
-          .filter((reached: ReachedFunction): boolean => !isEndpointModule(reached.path, reached.module))
-          .flatMap((reached: ReachedFunction): readonly PayloadViolation[] =>
-            reachedAccessViolations(code, scope, reached),
-          ),
-      )
-      .map((violation: PayloadViolation): LocatedViolation => ({ path: file.path, violation }))
-  })
