@@ -231,16 +231,13 @@ record_timing() {
 # rather than a file holding a process id, because $$ inside a lane subshell is the parent's identifier
 # and every lane would claim the same one. The lock lives under the run's own scratch directory, so it
 # does not serialise two concurrent invocations of this suite on one machine.
+# A waiting lane waits for as long as the lock is held and never breaks it. One Extended execution can hold it
+# past half an hour, and breaking it then let two of them share the database and the memory. A lane that ends
+# releases the lock through its EXIT trap, and await_lanes stops a waiting lane when the other lane dies, so no
+# lock is left for a waiter to break.
 acquire_exclusive() {
-    exclusive_waited=0
     while ! mkdir "${exclusive_lock}" 2>/dev/null; do
-        if [ "${exclusive_waited}" -ge 1800 ]; then
-            printf 'the exclusive lock was held for %ss, so it is being broken\n' "${exclusive_waited}" >&2
-            rm -rf "${exclusive_lock}"
-            continue
-        fi
         command sleep 2
-        exclusive_waited=$((exclusive_waited + 2))
     done
     exclusive_held=yes
 }

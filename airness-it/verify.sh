@@ -65,6 +65,18 @@ export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
 
 . "${repository}/airness-it/local-repository.sh"
 shared_repository="${HOME}/.m2/repository"
+# MAVEN_ARGS reaches mvn split at every blank, so a repository path holding one would break every fixture build
+# with an error about a lifecycle phase. The clone's own build reads .mvn/maven.config, which keeps the blank.
+for named_repository in "${local_repository}" "${shared_repository}"; do
+    case "${named_repository}" in
+        *[[:space:]]*)
+            printf '%s holds a blank, which the consumer fixtures cannot be handed; move the clone or the home\n' \
+                "${named_repository}" >&2
+            printf 'directory to a path without one, or name another repository with MAVEN_REPO_LOCAL\n' >&2
+            exit 1
+            ;;
+    esac
+done
 # The consumer fixtures build outside this clone, so its .mvn/maven.config never reaches them. Each is handed the
 # clone's repository instead, with the shared one behind it, so it reads the harness this clone installed.
 fixture_repository="-Dmaven.repo.local=${local_repository}"
