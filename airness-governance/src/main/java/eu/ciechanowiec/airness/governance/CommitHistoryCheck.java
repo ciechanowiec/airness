@@ -6,8 +6,9 @@ import java.util.stream.Stream;
 
 /**
  * Every commit reachable from the history, back to and including the first commit, satisfies the
- * commit-message policy that {@link CommitMessageRules} states and the writing rules that
- * {@link CommitProseRules} states.
+ * commit-message policy that {@link CommitMessageRules} states, the writing rules that
+ * {@link CommitProseRules} states, and the ban on an AI agent as author or committer that
+ * {@link CommitIdentityRules} states.
  *
  * <p>This walks the whole history, so it belongs to the slow verification profile, and it is worth
  * nothing over a shallow clone: the commits that were never fetched pass by not existing. The caller
@@ -16,7 +17,7 @@ import java.util.stream.Stream;
  */
 public final class CommitHistoryCheck {
 
-    private static final String HEADLINE = "Commit messages that break the policy";
+    private static final String HEADLINE = "Commits that break the policy";
 
     private final List<Commit> commits;
 
@@ -51,9 +52,10 @@ public final class CommitHistoryCheck {
     }
 
     private static List<String> annotate(Commit commit) {
-        return Stream.concat(
-            CommitMessageRules.validate(commit.message(), commit.stat()).stream(),
-            CommitProseRules.validate(commit.message()).stream()
-        ).map(violation -> commit.sha() + ": " + violation).toList();
+        return Stream.of(
+            CommitMessageRules.validate(commit.message(), commit.stat()),
+            CommitProseRules.validate(commit.message()),
+            CommitIdentityRules.validate(commit.author(), commit.committer())
+        ).flatMap(List::stream).map(violation -> commit.sha() + ": " + violation).toList();
     }
 }

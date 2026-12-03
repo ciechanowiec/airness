@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The history is read by one stream, and what it reads is what a command per commit would have read: the
- * same hashes in the same order, the same messages, the same change statistics and the same merges.
+ * same hashes in the same order, the same authors and committers, the same messages, the same change
+ * statistics and the same merges.
  */
 class CommitLogTest {
 
@@ -73,18 +74,51 @@ class CommitLogTest {
 
     @Test
     void readsARecordWithoutAMessageLineAsACommitWithAnEmptyMessage() {
-        Commit expected = new Commit("abc", CommitMessages.parse(""), DiffStats.parse(""), false);
+        CommitIdentity nobody = new CommitIdentity("", "");
+        Commit expected = new Commit("abc", nobody, nobody, CommitMessages.parse(""), DiffStats.parse(""), false);
         assertEquals(
             List.of(expected), CommitLog.parse(NUL + "abc def" + NUL + NUL),
             "a record holding only the hashes still yields its commit"
         );
     }
 
+    @Test
+    void readsTheAuthorAndCommitterAsStoredWhateverAMailmapSays() {
+        GitFixture fixture = new GitFixture("commit-log-identities")
+            .write(FILE, "Only.\n")
+            .write(".mailmap", "Fixture <fixture@example.invalid> Claude <noreply@anthropic.com>\n")
+            .stage();
+        fixture.git(
+            "-c", "user.name=claude[bot]", "-c", "user.email=209825114+claude[bot]@users.noreply.github.com",
+            "commit", "--quiet", "--no-verify", "--author=Claude <noreply@anthropic.com>",
+            "--message", "feat(core): add the only fixture file"
+        );
+        Commit commit = CommitLog.commits(fixture.root()).getFirst();
+        assertEquals(
+            new CommitIdentity("Claude", "noreply@anthropic.com"), commit.author(),
+            "the author is the one git stored, since a tracked mailmap must not rename an agent away"
+        );
+        assertEquals(
+            new CommitIdentity("claude[bot]", "209825114+claude[bot]@users.noreply.github.com"), commit.committer(),
+            "and the committer is read apart from the author"
+        );
+    }
+
     private static Commit expectedCommit(Path root, String line) {
         String[] hashes = line.strip().split("\\s+", -1);
         String sha = hashes[0];
+        List<String> identities = GitPlumbing.run(
+            root, List.of("show", "--no-patch", "--format=%an%n%ae%n%cn%n%ce", sha)
+        ).lines().toList();
         String message = GitPlumbing.run(root, List.of("show", "--no-patch", "--format=%B", sha));
         String numstat = GitPlumbing.run(root, List.of("show", "--numstat", "--format=", sha));
-        return new Commit(sha, CommitMessages.parse(message), DiffStats.parse(numstat), hashes.length > 2);
+        return new Commit(
+            sha,
+            new CommitIdentity(identities.getFirst(), identities.get(1)),
+            new CommitIdentity(identities.get(2), identities.get(3)),
+            CommitMessages.parse(message),
+            DiffStats.parse(numstat),
+            hashes.length > 2
+        );
     }
 }

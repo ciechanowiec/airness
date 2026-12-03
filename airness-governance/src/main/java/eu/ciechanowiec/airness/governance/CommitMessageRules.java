@@ -43,7 +43,7 @@ final class CommitMessageRules {
     private static final List<String> JUNK_WORDS = List.of(
         "wip", "tmp", "temp", "misc", "stuff", "asdf", "fixup"
     );
-    private static final String AGENT_NAMES = "claude|anthropic|copilot|cursor|codex|chatgpt|gpt|gemini|devin|aider";
+    private static final String AGENT_NAMES = String.join("|", AiAgents.NAMES);
     private static final String AGENTS = "\\b(" + AGENT_NAMES + ")\\b";
     private static final String SESSION_NAMERS = "(" + AGENT_NAMES + "|assistant|agent)";
     /**
@@ -70,10 +70,12 @@ final class CommitMessageRules {
      */
     private static final String CREDIT = "[\\w-]+-by:";
     /**
-     * Agents whose names are ordinary words or names in prose, such as "amp", and the addresses they sign
+     * Agents whose names are ordinary words or names in prose, such as "amp", and the domains they sign
      * with. They are read only inside a credit trailer, which is the one place such a word names an agent.
      */
-    private static final String TRAILER_AGENTS = "\\b(openhands|all-hands\\.dev|amp|ampcode\\.com|jules)\\b";
+    private static final String TRAILER_AGENTS = "\\b(" + String.join(
+        "|", Stream.concat(AiAgents.WORD_NAMES.stream(), AiAgents.DOMAINS.stream().map(Pattern::quote)).toList()
+    ) + ")\\b";
     private static final List<Pattern> ATTRIBUTION = List.of(
         Pattern.compile("(?i)\\b" + CREDIT + ".*" + AGENTS),
         Pattern.compile("(?im)^\\s*" + CREDIT + ".*" + TRAILER_AGENTS),

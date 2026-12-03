@@ -488,7 +488,7 @@ run_git_boundaries() {
     expect_exit git_merge 'history: merge topology and its header report without stopping the batch' 0
     expect_match git_merge 'history: the real merge topology is rejected' 'Merge commits in the history'
     expect_match git_merge 'history: the merge header is read like every other header' \
-        'Commit messages that break the policy'
+        'Commits that break the policy'
     expect_count git_merge 'history: both requested installed Git goals executed' \
         'airness:[^ ]+:(linear-history|commit-history) \(default-cli\)' 2
 
@@ -500,7 +500,16 @@ run_git_boundaries() {
     run_maven git_complete repository "${git_complete}" airness:commit-history
     expect_exit git_complete 'history: a later good commit cannot hide an earlier bad one' 1
     expect_match git_complete 'history: complete-history evidence names the bad header' \
-        'Commit messages that break the policy|wip'
+        'Commits that break the policy|wip'
+
+    new_consumer git-agent-author
+    git_agent="${consumer_directory}"
+    git -C "${git_agent}" commit --quiet --allow-empty --author 'Claude <noreply@anthropic.com>' \
+        --message 'test(core): record a commit under an agent identity'
+    run_maven git_agent repository "${git_agent}" airness:commit-history
+    expect_exit git_agent 'history: a commit authored by an AI agent is rejected' 1
+    expect_match git_agent 'history: the agent author is named' \
+        'Commit author is an AI agent: Claude <noreply@anthropic.com>'
 }
 
 check_published_assets() {

@@ -58,14 +58,15 @@ The section Commit Messages of the governing standard states the policy. A publi
 
 No commit shape is exempt from the policy, including the headers Git writes by default for a merge and for a revert. Every tool that makes one of those offers to edit the message, so a conforming message is always reachable: a revert says what it undid and why, like any other change. A breaking change is described in the body rather than marked in the header, because a marker a reader has to notice says less than a sentence saying what breaks.
 
-A commit message is author-written prose, so it takes no semicolon, for the reason the writing guideline's rule No Semicolons in Author-Written Prose gives: two statements read better as two sentences or joined by a word that names their relationship. Each body paragraph is one source line, as each Markdown paragraph is, because a viewer narrower than a hard break wraps the text a second time and leaves every second line holding a word or two. Like the rest of the policy, these two rules reach every commit back to the first, with no start date or baseline, so a history written before them is rewritten to comply. No commit message attributes the change to an AI agent or to an AI agent session, and that ban binds in prose as well as by pattern: a marker that no pattern yet knows is still a violation.
+A commit message is author-written prose, so it takes no semicolon, for the reason the writing guideline's rule No Semicolons in Author-Written Prose gives: two statements read better as two sentences or joined by a word that names their relationship. Each body paragraph is one source line, as each Markdown paragraph is, because a viewer narrower than a hard break wraps the text a second time and leaves every second line holding a word or two. Like the rest of the policy, these two rules reach every commit back to the first, with no start date or baseline, so a history written before them is rewritten to comply. No commit attributes the change to an AI agent or to an AI agent session, neither in its message nor by recording an agent as its author or committer, and that ban binds in prose as well as by pattern: a marker that no pattern yet knows is still a violation.
 
-Five traps account for most failures:
+Six traps account for most failures:
 
 - The junk-word scan reads the whole header, so `chore(temp): rotate the build cache keys` fails on its scope.
 - The 15-character floor rejects a short subject such as `fix typo`.
 - The body threshold counts added and deleted lines together, so a routine change crosses it quickly.
 - The attribution and typography scans read the body as well as the header, so a signature or an em dash in an explanation fails exactly as it would in a subject.
+- The attribution scan reads the author and committer of each commit as well as its message, so a commit a cloud agent records under its own identity, such as `claude[bot]` or `Cursor Agent <cursoragent@cursor.com>`, fails even with a clean message. Recreate it under the human identity with `git commit --amend --reset-author` or a rebase.
 - An editor that wraps the body at 72 columns, as many do by default, cuts every paragraph across lines.
 
 Check a commit as soon as it is recorded, with `mvn airness:commit-history airness:commit-typography airness:linear-history`. All three goals read the repository rather than the module, so none of them needs a build, and an unpublished commit can still be amended.

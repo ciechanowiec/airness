@@ -9,8 +9,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The commit-history check applies the message policy to every commit it can reach, counts what it read,
- * and names the commit each violation belongs to.
+ * The commit-history check applies the message policy and the identity ban to every commit it can reach,
+ * counts what it read, and names the commit each violation belongs to.
  */
 class CommitHistoryCheckTest {
 
@@ -61,6 +61,21 @@ class CommitHistoryCheckTest {
             ),
             offences,
             "the history check applies the writing rules to the message git stored, carriage returns and all"
+        );
+    }
+
+    @Test
+    void reportsACommitAnAgentRecordedUnderItsOwnIdentity() {
+        GitFixture fixture = new GitFixture("history-agent-author").write(FILE, "First.\n").stage();
+        fixture.git(
+            "commit", "--quiet", "--no-verify", "--author=Cursor Agent <cursoragent@cursor.com>",
+            "--message", "feat(core): add the first fixture file"
+        );
+        String head = GitPlumbing.run(fixture.root(), List.of("rev-parse", "HEAD")).strip();
+        assertEquals(
+            List.of(head + ": Commit author is an AI agent: Cursor Agent <cursoragent@cursor.com>"),
+            Verdicts.offences(new CommitHistoryCheck(fixture.root()).findings(), "break the policy"),
+            "a clean message does not clear a commit whose author is an agent"
         );
     }
 
