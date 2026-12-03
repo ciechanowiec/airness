@@ -34,9 +34,16 @@ final class EnvironmentRules {
     private static final Pattern EMPTY_QUOTES = Pattern.compile("^(?:\"\"|'')$");
     // A switch, bare or in quotation marks, which says whether a feature is on and carries no secret.
     private static final Pattern SWITCH = Pattern.compile("^([\"']?)(?:true|false)\\1$", Pattern.CASE_INSENSITIVE);
-    // A name that marks its value as a credential, matched in any case.
+    // A name that marks its value as a credential, matched in any case. The word ends where a letter does not
+    // follow, so MAXTOKENS and TOKENURI name no token, and only a name's end marks a key, so KEYCLOAK_URL and
+    // MONKEY_BUSINESS name none either.
     private static final Pattern CREDENTIAL = Pattern.compile(
-        "PASSWORD|PASSWD|SECRET|TOKEN|KEY$", Pattern.CASE_INSENSITIVE
+        "(?:PASSWORD|PASSWD|SECRET|TOKEN)(?![A-Z])|KEY$", Pattern.CASE_INSENSITIVE
+    );
+    // A last part that names where a credential is kept or what shape it takes rather than the credential itself,
+    // as an issuer's TOKEN_URL, a Docker secret's PASSWORD_FILE, or a policy's PASSWORD_MIN_LENGTH does.
+    private static final Pattern ABOUT_CREDENTIAL = Pattern.compile(
+        "_(?:URI|URL|FILE|TTL|LENGTH)$", Pattern.CASE_INSENSITIVE
     );
     // A compose interpolation with no default. ${NAME:-x} and ${NAME-x} supply themselves and
     // ${NAME:?message} declares its own failure, so only the bare braced form must be supplied. The
@@ -102,11 +109,12 @@ final class EnvironmentRules {
      * Whether a variable's name marks its value as a credential, which every rule on credentials reads alike.
      *
      * @param name the name of the variable
-     * @return whether it holds {@code PASSWORD}, {@code PASSWD}, {@code SECRET} or {@code TOKEN}, or ends in
-     *         {@code KEY}, in any case
+     * @return whether it holds the word {@code PASSWORD}, {@code PASSWD}, {@code SECRET} or {@code TOKEN}, not
+     *         followed by a letter, or ends in {@code KEY}, in any case, and its last part after an underscore is
+     *         none of {@code URI}, {@code URL}, {@code FILE}, {@code TTL} and {@code LENGTH}
      */
     static boolean credential(String name) {
-        return CREDENTIAL.matcher(name).find();
+        return CREDENTIAL.matcher(name).find() && !ABOUT_CREDENTIAL.matcher(name).find();
     }
 
     /**

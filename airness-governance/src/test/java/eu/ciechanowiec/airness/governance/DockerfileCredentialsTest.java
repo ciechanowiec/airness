@@ -44,6 +44,17 @@ class DockerfileCredentialsTest {
     }
 
     @Test
+    void readsACredentialWordRatherThanAFragmentOrASettingAboutOne() {
+        String dockerfile = """
+            FROM node:26.8.2-alpine
+            ENV PASSWORD_MIN_LENGTH=12 OAUTH_TOKEN_URL=https://id.example.invalid MAXTOKENS=4096
+            ARG POSTGRES_PASSWORD_FILE
+            ARG APIKEY
+            """;
+        assertEquals(List.of(new Located<>(4, "ARG APIKEY")), DockerfileCredentials.declared(dockerfile));
+    }
+
+    @Test
     void passesADockerfileThatDeclaresNoCredential() {
         assertEquals(
             List.of(),

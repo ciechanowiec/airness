@@ -248,6 +248,27 @@ class EnvironmentCheckTest {
     }
 
     @Test
+    void passesAnExampleFileThatGivesSettingsAboutCredentialsAValue() {
+        Path root = new GitFixture("environment-credential-settings")
+            .write(
+                ".env.example", """
+                    SPRING_AI_OPENAI_CHAT_OPTIONS_MAXTOKENS=4096
+                    GF_AUTH_GENERIC_OAUTH_TOKEN_URL=https://id.example.invalid
+                    PASSWORD_MIN_LENGTH=12
+                    JWT_TOKEN_TTL=3600
+                    POSTGRES_PASSWORD_FILE=/run/secrets/db
+                    CLIENTSECRET=value
+                    """
+            )
+            .root();
+        assertEquals(
+            List.of("CLIENTSECRET in .env.example"),
+            Verdicts.offences(new EnvironmentCheck(root).findings(), "gives a value"),
+            "a limit, a lifetime, an address or a file of a credential is no credential"
+        );
+    }
+
+    @Test
     void passesAnExampleFileThatLeavesEveryCredentialEmpty() {
         Path root = new GitFixture("environment-credentials-empty")
             .write(".env.example", "DB_PASSWORD=\nDB_USER=app\n")

@@ -187,6 +187,23 @@ class ComposeHardeningTest {
     }
 
     @Test
+    void passesASettingAboutACredentialAndTheDockerSecretsFileIdiom() {
+        String compose = """
+            services:
+              db:
+                environment:
+                  POSTGRES_PASSWORD_FILE: /run/secrets/postgres
+                  KEYCLOAK_TOKENURI: http://id.localhost/token
+                  JWT_TOKEN_TTL: 3600
+                  MONKEY_BUSINESS: value
+                  DB_PASSWORD2: fixed
+            """;
+        assertEquals(
+            List.of("8: db gives DB_PASSWORD2 a value"), described(ComposeHardening.valuedCredentials(compose))
+        );
+    }
+
+    @Test
     void readsNothingOutsideTheServices() {
         assertEquals(
             List.of(),

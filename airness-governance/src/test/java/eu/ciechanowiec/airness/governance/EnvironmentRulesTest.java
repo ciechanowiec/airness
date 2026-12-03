@@ -67,6 +67,32 @@ class EnvironmentRulesTest {
     }
 
     @Test
+    void readsACredentialWordRatherThanAFragmentOfAnother() {
+        String example = """
+            APIKEY=value
+            CLIENTSECRET=value
+            DB_PASSWORD2=value
+            SECRET_KEY_BASE=value
+            Github_Tokens=value
+            SPRING_AI_OPENAI_CHAT_OPTIONS_MAXTOKENS=4096
+            SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_TOKENURI=https://id.example.invalid/token
+            GF_AUTH_GENERIC_OAUTH_TOKEN_URL=https://id.example.invalid/token
+            VAULT_SECRET_URI=https://vault.example.invalid/app
+            PASSWORD_MIN_LENGTH=12
+            JWT_TOKEN_TTL=3600
+            POSTGRES_PASSWORD_FILE=/run/secrets/postgres
+            MONKEY_BUSINESS=value
+            SERVER_SSL_KEY_STORE_TYPE=PKCS12
+            """;
+        assertEquals(
+            Set.of("APIKEY", "CLIENTSECRET", "DB_PASSWORD2", "SECRET_KEY_BASE"),
+            EnvironmentRules.valuedCredentials(example),
+            "a credential word followed by a letter is another word, and a name ending in where or how a credential"
+                + " is kept names no credential"
+        );
+    }
+
+    @Test
     void leavesAnEmptyCredentialAlone() {
         String example = """
             DB_PASSWORD=
