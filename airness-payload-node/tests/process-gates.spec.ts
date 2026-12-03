@@ -140,7 +140,8 @@ describe('payload-generated', PROCESS_TIME, () => {
   })
 
   it('fails when the Payload CLI is not installed', () => {
-    const root: string = projectForTest({})
+    // Detached, because a project beside the specs resolves the Payload this package installs for itself.
+    const root: string = detachedProjectForTest({})
     expect(payloadGenerated(payloadMemberAt(root, PAYLOAD_MANIFEST)).summary).toBe(
       'the Payload CLI could not be resolved from the member',
     )
