@@ -4,7 +4,7 @@
 // nothing; the policies and the compliance report that read it do.
 import type { InstalledPackage } from './installed-packages.js'
 import { asRecord, asText, isArray } from './json-shapes.js'
-import { type DirectDependency, productionKeys, type ResolvedPackage } from './lockfile.js'
+import { productionKeys, type ResolvedPackage, splitPackageKey } from './lockfile.js'
 import { packageNotices } from './package-notices.js'
 import type { ResolvedSet } from './resolved-set.js'
 
@@ -53,8 +53,15 @@ const licenseOf = (manifest: unknown): string => {
     .join(' OR ')
 }
 
-const isDirect = (direct: readonly DirectDependency[], name: string, version: string): boolean =>
-  direct.some((dependency: DirectDependency): boolean => dependency.name === name && dependency.version === version)
+// The coordinates the importers depend on directly, read from the snapshot keys they name rather than from the
+// names they declare, since an aliased dependency declares one name and installs another.
+const coordinatesOf = (keys: readonly string[]): ReadonlySet<string> =>
+  new Set(
+    keys.map((key: string): string => {
+      const { name, version } = splitPackageKey(key)
+      return `${name}@${version}`
+    }),
+  )
 
 /**
  * The inventory of a node project: every package the lockfile resolves, with the license of its installed
@@ -64,7 +71,7 @@ const isDirect = (direct: readonly DirectDependency[], name: string, version: st
  * @returns the evidence.
  */
 export const inventoryOf = (set: ResolvedSet): Inventory => {
-  const direct: readonly DirectDependency[] = [...set.lockfile.importers.values()].flat()
+  const direct: ReadonlySet<string> = coordinatesOf(set.lockfile.roots)
   const production: ReadonlySet<string> = productionKeys(set.lockfile)
   const isProduction = (name: string, version: string): boolean => production.has(`${name}@${version}`)
   return {
@@ -75,7 +82,7 @@ export const inventoryOf = (set: ResolvedSet): Inventory => {
           name: entry.name,
           version: entry.version,
           license: licenseOf(entry.manifest),
-          direct: isDirect(direct, entry.name, entry.version),
+          direct: direct.has(`${entry.name}@${entry.version}`),
           installed: true,
           production: isProduction(entry.name, entry.version),
           notices: isProduction(entry.name, entry.version) ? packageNotices(entry.directory) : {},
@@ -86,7 +93,7 @@ export const inventoryOf = (set: ResolvedSet): Inventory => {
           name: resolved.name,
           version: resolved.version,
           license: '',
-          direct: isDirect(direct, resolved.name, resolved.version),
+          direct: direct.has(`${resolved.name}@${resolved.version}`),
           installed: false,
           production: isProduction(resolved.name, resolved.version),
           notices: {},

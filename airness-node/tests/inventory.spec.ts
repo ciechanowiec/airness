@@ -116,4 +116,42 @@ describe('the npm inventory', () => {
       removeProject(tool)
     }
   })
+
+  it('counts a package a member installs under an alias as direct and as production, with its notices', () => {
+    const shipped: string = temporaryProject({ 'package.json': '{}\n', LICENSE: 'Width terms\n' })
+    try {
+      const lockfile: Lockfile = {
+        importers: new Map([
+          [
+            '.',
+            [
+              {
+                name: 'strings',
+                specifier: 'npm:string-width@1.0.0',
+                version: 'string-width@1.0.0',
+                block: 'dependencies',
+              },
+            ],
+          ],
+        ]),
+        packages: [resolved('string-width')],
+        roots: ['string-width@1.0.0'],
+        productionRoots: ['string-width@1.0.0'],
+        edges: new Map([['string-width@1.0.0', []]]),
+        rewrites: [],
+      }
+      const set: ResolvedSet = resolvedSetOf(lockfile, [
+        { ...installed('string-width', { license: 'MIT' }), directory: shipped },
+      ])
+      expect(inventoryOf(set).packages).toEqual([
+        {
+          ...entry('string-width', 'MIT', true, true),
+          production: true,
+          notices: { LICENSE: 'Width terms\n' },
+        },
+      ])
+    } finally {
+      removeProject(shipped)
+    }
+  })
 })

@@ -139,6 +139,17 @@ describe('wiring', () => {
     ).toEqual(['vitest resolves to 5.0.4, but the harness runs 5.0.5; declare it at exactly 5.0.5'])
   })
 
+  it('judges a library the harness decides by the name a member declares it under, though an alias installs another', () => {
+    const aliased: readonly DirectDependency[] = [
+      HARNESS,
+      { name: 'vitest', specifier: 'npm:vitest-fork@5.0.5', version: 'vitest-fork@5.0.5', block: 'devDependencies' },
+      { name: '@vitest/coverage-v8', specifier: '5.0.5', version: '5.0.5', block: 'devDependencies' },
+    ]
+    expect(
+      wiringFindings({ ...CONFORMING, lockfile: lockfileOf({ '.': aliased }, [resolvedHarness('2.0.0')]) }),
+    ).toEqual(['vitest resolves to vitest-fork@5.0.5, but the harness runs 5.0.5; declare it at exactly 5.0.5'])
+  })
+
   it('asks a member with source for the suite libraries, and a member without none', () => {
     const bare: Lockfile = lockfileOf({ '.': [HARNESS] }, [resolvedHarness('2.0.0')])
     expect(wiringFindings({ ...CONFORMING, lockfile: bare })).toEqual([

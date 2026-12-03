@@ -10,7 +10,7 @@ import { BUILD_DIRECTORY_MARKER, evaluateBundle, parseBuildDirectory } from '@/b
 import { hasScriptSources } from '@/facets.js'
 import { notApplicable, passed, resultOf } from '@/gate-result.js'
 import { asRecord } from '@/json-shapes.js'
-import type { Lockfile } from '@/lockfile.js'
+import { type Lockfile, readLockfile } from '@/lockfile.js'
 import type { ResolvedSet } from '@/resolved-set.js'
 import { type SbomSubject, sbomOf } from '@/sbom.js'
 import { PROCESS_TIME } from './helpers/process-time.js'
@@ -263,6 +263,36 @@ describe('sbomOf against the CycloneDX 1.6 schema', PROCESS_TIME, () => {
       { ref: 'pkg:npm/web', dependsOn: ['pkg:npm/%40scope/tool@1.0.0'] },
       { ref: 'pkg:npm/%40scope/tool@1.0.0', dependsOn: ['pkg:npm/fsevents@2.3.3', 'pkg:npm/left-pad@1.3.0'] },
       { ref: 'pkg:npm/left-pad@1.3.0', dependsOn: [] },
+    ])
+  })
+
+  it('names the package an alias installs, and leaves out a link whose path holds an at sign', () => {
+    const read: Lockfile | undefined = readLockfile(
+      [
+        "lockfileVersion: '9.0'",
+        'importers:',
+        '  .:',
+        '    devDependencies:',
+        '      pad:',
+        '        specifier: npm:left-pad@1.3.0',
+        '        version: left-pad@1.3.0',
+        '      ui:',
+        '        specifier: link:packages/@acme/ui',
+        '        version: link:packages/@acme/ui',
+        'snapshots:',
+        '  left-pad@1.3.0:',
+        '    dependencies:',
+        "      tool: '@scope/tool@1.0.0'",
+        "  '@scope/tool@1.0.0': {}",
+        '',
+      ].join('\n'),
+    )
+    expect(read).toBeDefined()
+    const aliased: ResolvedSet = { ...SET, lockfile: read ?? LOCKFILE }
+    expect(sbomOf(aliased, { name: 'web', version: '', harnessVersion: '2' })['dependencies']).toEqual([
+      { ref: 'pkg:npm/web', dependsOn: ['pkg:npm/left-pad@1.3.0'] },
+      { ref: 'pkg:npm/%40scope/tool@1.0.0', dependsOn: [] },
+      { ref: 'pkg:npm/left-pad@1.3.0', dependsOn: ['pkg:npm/%40scope/tool@1.0.0'] },
     ])
   })
 })

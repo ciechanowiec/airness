@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InstalledPackage } from '@/installed-packages.js'
-import type { Lockfile, ResolvedPackage } from '@/lockfile.js'
+import { type Lockfile, type ResolvedPackage, readLockfile } from '@/lockfile.js'
 import { type ResolvedSet, resolvedSetOf } from '@/resolved-set.js'
 
 const PACKAGES: number = 2000
@@ -63,5 +63,34 @@ describe('the resolved set', () => {
     expect(set.installed.map((entry: InstalledPackage): string => entry.name)).toEqual([nameOf(0)])
     expect(set.missing.map((entry: ResolvedPackage): string => entry.name)).toEqual([nameOf(1), nameOf(2)])
     expect(set.elsewhere.map((entry: ResolvedPackage): string => entry.name)).toEqual([nameOf(3)])
+  })
+
+  it('expects a package a member installs under an alias, and what it depends on, here', () => {
+    const read: Lockfile | undefined = readLockfile(
+      [
+        "lockfileVersion: '9.0'",
+        'importers:',
+        '  .:',
+        '    dependencies:',
+        '      strings:',
+        '        specifier: npm:string-width@4.2.3',
+        '        version: string-width@4.2.3',
+        'packages:',
+        '  string-width@4.2.3:',
+        '    resolution: {integrity: sha512-a}',
+        '  strip-ansi@6.0.1:',
+        '    resolution: {integrity: sha512-b}',
+        'snapshots:',
+        '  string-width@4.2.3:',
+        '    dependencies:',
+        '      strip-ansi: 6.0.1',
+        '  strip-ansi@6.0.1: {}',
+        '',
+      ].join('\n'),
+    )
+    expect(read).toBeDefined()
+    const set: ResolvedSet = resolvedSetOf(read ?? widelyShared, [])
+    expect(set.missing.map((entry: ResolvedPackage): string => entry.name)).toEqual(['string-width', 'strip-ansi'])
+    expect(set.elsewhere).toEqual([])
   })
 })

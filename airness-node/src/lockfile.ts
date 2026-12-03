@@ -131,24 +131,44 @@ const resolvedPackage = (key: string, entry: unknown): ResolvedPackage => {
 
 const EDGE_BLOCKS: readonly string[] = ['dependencies', 'optionalDependencies']
 
+/**
+ * The snapshot key a dependency names. An aliased dependency, `string-width-cjs: string-width@4.2.3`, names the
+ * package it installs under the alias, so its value is the key itself. A plain version, and a protocol such as
+ * `link:` or a tarball URL that may hold an `@` of its own, follows the dependency's name.
+ * @param name the dependency's name, an alias for an aliased dependency.
+ * @param value the version the lockfile records for it.
+ * @returns the `name@version` snapshot key.
+ */
+const targetKey = (name: string, value: string): string => {
+  const plain: string = withoutPeers(value)
+  const at: number = plain.indexOf('@', 1)
+  return at > 0 && !plain.slice(0, at).includes(':') ? value : `${name}@${value}`
+}
+
 const edgesOf = (snapshot: unknown): readonly string[] =>
   EDGE_BLOCKS.flatMap((block: string): readonly string[] =>
-    Object.entries(asRecord(asRecord(snapshot)[block])).map(
-      ([name, version]: readonly [string, unknown]): string => `${name}@${asText(version)}`,
+    Object.entries(asRecord(asRecord(snapshot)[block])).map(([name, version]: readonly [string, unknown]): string =>
+      targetKey(name, asText(version)),
     ),
   )
 
-const LINK_PROTOCOL: string = 'link:'
+const LINK_MARKER: string = '@link:'
 
 // Each `name@version` key an importer's blocks name, the version as the lockfile writes it, peers included.
 const keysIn = (importer: unknown, blocks: readonly DependencyBlock[]): readonly string[] =>
   blocks.flatMap((block: DependencyBlock): readonly string[] =>
-    Object.entries(asRecord(asRecord(importer)[block])).map(
-      ([name, entry]: readonly [string, unknown]): string => `${name}@${asText(asRecord(entry)['version'])}`,
+    Object.entries(asRecord(asRecord(importer)[block])).map(([name, entry]: readonly [string, unknown]): string =>
+      targetKey(name, asText(asRecord(entry)['version'])),
     ),
   )
 
-const isLink = (key: string): boolean => splitPackageKey(key).version.startsWith(LINK_PROTOCOL)
+/**
+ * Whether a key names a link to another importer, which no snapshot describes. The link's path may hold an `@` of
+ * its own, as `link:packages/@acme/ui` does, so the protocol is found after the name rather than after the last `@`.
+ * @param key the `name@version` key.
+ * @returns whether the key is a workspace link.
+ */
+export const isLink = (key: string): boolean => withoutPeers(key).includes(LINK_MARKER)
 
 // An importer's dependency on another importer is a link, which no snapshot describes.
 const rootsOf = (importers: Record<string, unknown>): readonly string[] =>

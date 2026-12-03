@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isLink,
   type Lockfile,
   lockfileDefect,
   productionKeys,
@@ -89,6 +90,44 @@ const WORKSPACE: string = [
   '  peer@3.0.0: {}',
   '  accelerator@1.0.0: {}',
   '  shared@1.0.0: {}',
+  '',
+].join('\n')
+
+// A member whose dependencies install packages under aliases, as `npm:` specifiers do, beside a tarball and a
+// workspace link whose path holds an `@` of its own.
+const ALIASES: string = [
+  "lockfileVersion: '9.0'",
+  'importers:',
+  '  .:',
+  '    dependencies:',
+  '      glob:',
+  '        specifier: 10.4.5',
+  '        version: 10.4.5',
+  '      strings:',
+  '        specifier: npm:string-width@4.2.3',
+  '        version: string-width@4.2.3',
+  '      bundle:',
+  '        specifier: https://example.invalid/bundle-1.0.0.tgz',
+  '        version: https://example.invalid/bundle-1.0.0.tgz',
+  '      ui:',
+  '        specifier: link:packages/@acme/ui',
+  '        version: link:packages/@acme/ui',
+  'snapshots:',
+  '  glob@10.4.5:',
+  '    dependencies:',
+  "      '@isaacs/cliui': 8.0.2",
+  "  '@isaacs/cliui@8.0.2':",
+  '    dependencies:',
+  '      string-width-cjs: string-width@4.2.3',
+  "      wrap-ansi-cjs: '@scoped/wrap-ansi@7.0.0'",
+  '      dom: react-dom@18.0.0(react@18.0.0)',
+  '  string-width@4.2.3:',
+  '    dependencies:',
+  '      strip-ansi: 6.0.1',
+  '  strip-ansi@6.0.1: {}',
+  "  '@scoped/wrap-ansi@7.0.0': {}",
+  '  react-dom@18.0.0(react@18.0.0): {}',
+  '  bundle@https://example.invalid/bundle-1.0.0.tgz: {}',
   '',
 ].join('\n')
 
@@ -196,5 +235,50 @@ describe('the lockfile', () => {
     expect(read === undefined ? undefined : productionKeys(read)).toEqual(
       new Set(['accelerator@1.0.0', 'binding@1.0.0', 'framework@2.0.0', 'peer@3.0.0', 'runtime@1.0.0', 'shared@1.0.0']),
     )
+  })
+
+  it('follows an alias to the package it installs, in a snapshot and in an importer, peers and scope included', () => {
+    const read: Lockfile | undefined = readLockfile(ALIASES)
+    expect(read?.edges.get('@isaacs/cliui@8.0.2')).toEqual([
+      'string-width@4.2.3',
+      '@scoped/wrap-ansi@7.0.0',
+      'react-dom@18.0.0(react@18.0.0)',
+    ])
+    expect(read?.roots).toEqual([
+      'glob@10.4.5',
+      'string-width@4.2.3',
+      'bundle@https://example.invalid/bundle-1.0.0.tgz',
+    ])
+    expect(read === undefined ? undefined : productionKeys(read)).toEqual(
+      new Set([
+        'glob@10.4.5',
+        '@isaacs/cliui@8.0.2',
+        'string-width@4.2.3',
+        'strip-ansi@6.0.1',
+        '@scoped/wrap-ansi@7.0.0',
+        'react-dom@18.0.0',
+        'bundle@https://example.invalid/bundle-1.0.0.tgz',
+      ]),
+    )
+  })
+
+  it('keeps the name and the version a member declares an aliased dependency with', () => {
+    expect(
+      readLockfile(ALIASES)
+        ?.importers.get('.')
+        ?.find((dependency) => dependency.name === 'strings'),
+    ).toEqual({
+      name: 'strings',
+      specifier: 'npm:string-width@4.2.3',
+      version: 'string-width@4.2.3',
+      block: 'dependencies',
+    })
+  })
+
+  it('tells a workspace link from a package, whatever its path holds', () => {
+    expect(isLink('ui@link:packages/@acme/ui')).toBe(true)
+    expect(isLink('@acme/ui@link:../ui')).toBe(true)
+    expect(isLink('string-width@4.2.3')).toBe(false)
+    expect(isLink('bundle@https://example.invalid/link:bundle.tgz')).toBe(false)
   })
 })
