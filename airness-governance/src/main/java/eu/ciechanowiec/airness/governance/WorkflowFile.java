@@ -28,7 +28,6 @@ final class WorkflowFile {
         "[{,][ \\t]*uses:[ \\t]*(?<value>\"[^\"]*\"|'[^']*'|[^\\s,}#]+)"
     );
     private static final Pattern DISTRIBUTION = Pattern.compile("^[ \\t]*distribution:[ \\t]*(?<value>[^\\s#].*)$");
-    private static final Pattern COMMENTED = Pattern.compile("\\s#.*$");
     private static final String COMMENT = "#";
 
     /**
@@ -76,6 +75,6 @@ final class WorkflowFile {
             .map(pattern -> pattern.matcher(line))
             .filter(Matcher::find)
             .findFirst()
-            .map(matched -> Quotes.stripped(COMMENTED.matcher(matched.group("value")).replaceFirst("")));
+            .map(matched -> Quotes.stripped(YamlText.beforeComment(matched.group("value"))));
     }
 }

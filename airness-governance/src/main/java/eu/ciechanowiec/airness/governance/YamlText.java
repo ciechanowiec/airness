@@ -18,10 +18,14 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 final class YamlText {
 
+    /**
+     * Where a comment opens: a {@code #} at the start or after blank space, which is what YAML says.
+     */
+    static final Pattern COMMENT = Pattern.compile("(?:^|\\s)#");
+
     private static final Pattern QUOTED = Pattern.compile(
         "(?<![^\\s\\[{,])(?:\"(?:[^\"\\\\]|\\\\.)*+\"|'(?:[^']|'')*+')"
     );
-    private static final Pattern COMMENT = Pattern.compile("(?:^|\\s)#");
     private static final Pattern MAPPING = Pattern.compile(":(?=\\s|$)");
     private static final Pattern PROPERTIES = Pattern.compile("^(?:[&!]\\S*\\s*)+");
     private static final Pattern MARKER = Pattern.compile("^(?:(?:---|\\.\\.\\.)(?:\\s.*)?|%.*)$");
@@ -61,6 +65,19 @@ final class YamlText {
      */
     static boolean marker(CharSequence line) {
         return MARKER.matcher(line).matches();
+    }
+
+    /**
+     * The text before the first place a comment could open, without the blank space after it.
+     *
+     * <p>Quotation marks are not read, so a caller strips a quoted value first or holds none.
+     *
+     * @param text the text as written
+     * @return the text up to its comment
+     */
+    static String beforeComment(String text) {
+        Matcher comment = COMMENT.matcher(text);
+        return (comment.find() ? text.substring(0, comment.start()) : text).stripTrailing();
     }
 
     /**

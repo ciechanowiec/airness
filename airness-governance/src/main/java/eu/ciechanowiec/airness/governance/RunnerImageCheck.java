@@ -71,7 +71,6 @@ public final class RunnerImageCheck {
         "(?<![\\w./:@-])ubuntu-(?:latest|(?<release>\\d{2}\\.\\d{2})(?<rest>(?:-[a-z0-9]+)*))(?![\\w/@-]|[.:]\\w)",
         Pattern.CASE_INSENSITIVE
     );
-    private static final Pattern COMMENT = Pattern.compile("(?:^|\\s)#.*$");
     private static final Pattern AZURE_DEFINITION = Pattern.compile("^azure-pipelines\\.ya?ml$");
     private static final Pattern YAML = Pattern.compile("^.+\\.ya?ml$");
     private static final Path AZURE_TEMPLATES = Path.of(".azure-pipelines");
@@ -139,7 +138,7 @@ public final class RunnerImageCheck {
         return IntStream.range(0, lines.size())
             .boxed()
             .flatMap(
-                index -> LABEL.matcher(COMMENT.matcher(lines.get(index)).replaceFirst("")).results()
+                index -> LABEL.matcher(YamlText.beforeComment(lines.get(index))).results()
                     .flatMap(label -> refusal(label).stream())
                     .map(refusal -> refusal.at(relative + LINE_SEPARATOR + (index + 1)))
             );

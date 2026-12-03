@@ -24,7 +24,6 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 final class ComposeLines {
 
-    private static final Pattern COMMENTED = Pattern.compile("(?:^|\\s)#");
     private static final Pattern QUOTED = Pattern.compile("^([\"'])(?<inner>.*?)\\1(?:\\s+#.*)?$");
     private static final Pattern KEYED = Pattern.compile("^(?<key>[^\\s'\"#\\[{-][^:#]*?)\\s*:(?:\\s+(?<value>.*))?$");
     // A key of a flow mapping and its value, which a colon and blank space separate.
@@ -137,7 +136,6 @@ final class ComposeLines {
         if (quoted.matches()) {
             return Optional.ofNullable(quoted.group("inner")).orElse("");
         }
-        Matcher comment = COMMENTED.matcher(text);
-        return (comment.find() ? text.substring(0, comment.start()) : text).strip();
+        return YamlText.beforeComment(text);
     }
 }

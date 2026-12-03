@@ -119,4 +119,19 @@ class ComposeFileTest {
             List.of(), images("volumes:\n  data:\n    image: postgres:18\n"), "an image elsewhere is not pulled"
         );
     }
+
+    @Test
+    void readsAQuotedImageFollowedByAComment() {
+        String yaml = """
+            services:
+              web:
+                image: "nginx:1.27" # pinned
+              cache:
+                image: 'valkey/valkey:8.1' # the open fork
+            """;
+        assertEquals(
+            List.of(new PulledImage("web", "nginx:1.27"), new PulledImage("cache", "valkey/valkey:8.1")), images(yaml),
+            "the blocklist reads the image without its quotation marks, whatever comment follows them"
+        );
+    }
 }

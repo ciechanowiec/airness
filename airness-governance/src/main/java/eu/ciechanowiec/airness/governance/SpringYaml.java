@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
 final class SpringYaml {
 
     private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"|'[^']*'");
-    private static final Pattern COMMENTED = Pattern.compile("(?:^|\\s)#");
     private static final String SPACE = " ";
     private static final String COMMENT = "#";
     private static final String DOCUMENT = "---";
@@ -171,7 +170,7 @@ final class SpringYaml {
      */
     private static String scalar(String value) {
         String readable = QUOTED.matcher(value).replaceAll(SpringYaml::blanked);
-        Matcher comment = COMMENTED.matcher(readable);
+        Matcher comment = YamlText.COMMENT.matcher(readable);
         return comment.find() ? value.substring(FIRST, comment.start()).strip() : value;
     }
 
