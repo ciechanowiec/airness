@@ -83,15 +83,15 @@ const signedIn = async (
   ])
 }
 
-// Redeem the code and sign the account in, or refuse: an ID token without an email or a refresh token, or an account
-// the provider grants no admin-panel role, gets no session.
+// Redeem the code and sign the account in, or refuse: an ID token without an email the provider verified or without a
+// refresh token, or an account the provider grants no admin-panel role, gets no session.
 const signInWith = async (
   req: PayloadRequest,
   environment: ServerEnvironment,
   transaction: SignInTransaction,
 ): Promise<Response> => {
   const tokens: Tokens = await redeem(req, environment, transaction)
-  const claims: AccountClaims | undefined = accountClaimsOf(tokens.claims())
+  const claims: AccountClaims | undefined = accountClaimsOf(tokens.claims(), environment.oidc.rolesClaim)
   const { refresh_token: refreshToken, id_token: idToken } = tokens
   if (claims === undefined || refreshToken === undefined || idToken === undefined || !canUsePanel(claims.roles)) {
     return await refused(req, environment, claims?.email ?? UNNAMED_TARGET)

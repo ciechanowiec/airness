@@ -1,7 +1,9 @@
 // Signing in through the identity provider, and the session it opens, against the run's own Keycloak.
 import { createHash } from 'node:crypto'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import type { Payload, PayloadRequest } from 'payload'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { type AccountClaims, renewAccount } from '@/auth/accounts'
 import { findSession, SESSION_POLICY } from '@/auth/sessions'
@@ -21,7 +23,7 @@ import {
   withdrawRoles,
 } from '../helpers/oidc'
 import { payloadInstance } from '../helpers/payload'
-import { demoUser } from '../helpers/realm-users'
+import { demoUser, required } from '../helpers/realm-users'
 
 const PURPOSE: string = 'sign-in'
 
@@ -102,6 +104,7 @@ const issuer: string | undefined = process.env['OIDC_ISSUER']
 
 afterEach(() => {
   process.env['OIDC_ISSUER'] = issuer
+  delete process.env['OIDC_LOGOUT_URL']
 })
 
 describe('signing in through the identity provider', () => {
@@ -146,6 +149,14 @@ describe('signing in through the identity provider', () => {
     expect(await eventsNaming(user.email)).toEqual([
       expect.objectContaining({ action: 'login-failed', outcome: 'failure', actor: 'anonymous' }),
     ])
+  })
+
+  it('refuses a user whose email the provider did not verify, without creating an account', async () => {
+    const user: MadeUser = await createProviderUser(PURPOSE, ['editor'], { emailVerified: false })
+    const signIn: SignIn = await signInThroughProvider(user)
+    expect(locationOf(signIn.response).search).toBe('?error=sign-in')
+    expect(signIn.identifier).toBe('')
+    expect(await accountByEmail(user.email)).toBeUndefined()
   })
 
   it('refuses an answer that arrives without the sealed attempt', async () => {
@@ -389,5 +400,67 @@ describe('the account a session belongs to', () => {
     const { user } = await signedInSpecUser(['editor'])
     const account: User | undefined = await accountByEmail(user.email)
     expect(await accountOf(account?.sub ?? '')).toEqual(account)
+  })
+})
+
+// A provider of its own on the loopback interface whose discovery document names no end-session endpoint, as Amazon
+// Cognito's does not. It answers the discovery document alone, which is all a sign-out asks of it.
+describe('signing out at a provider without an end-session endpoint', () => {
+  // eslint-disable-next-line functional/no-let -- started in beforeAll, read by the tests
+  let server: Server
+  // eslint-disable-next-line functional/no-let -- the issuer the server answers as, known once it started
+  let cognitoLike: string
+
+  beforeAll(async () => {
+    server = createServer((_request: IncomingMessage, response: ServerResponse) => {
+      response.writeHead(OK, { 'Content-Type': 'application/json' })
+      response.end(
+        JSON.stringify({
+          issuer: cognitoLike,
+          authorization_endpoint: `${cognitoLike}/oauth2/authorize`,
+          token_endpoint: `${cognitoLike}/oauth2/token`,
+          jwks_uri: `${cognitoLike}/.well-known/jwks.json`,
+          response_types_supported: ['code'],
+          subject_types_supported: ['public'],
+          id_token_signing_alg_values_supported: ['RS256'],
+        }),
+      )
+    })
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve)
+    })
+    cognitoLike = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/pool`
+  })
+
+  afterAll(() => {
+    server.close()
+  })
+
+  const signOutOfSession = async (): Promise<{ identifier: string; response: Response }> => {
+    const identifier: string = await sessionIdentifierOf(await createAccount('editor', PURPOSE))
+    process.env['OIDC_ISSUER'] = cognitoLike
+    const response: Response = await callApi({
+      method: 'POST',
+      path: '/users/oidc/logout',
+      cookie: cookieOf(identifier),
+    })
+    return { identifier, response }
+  }
+
+  it('goes on to the logout URL with the client ID and the home page to return to', async () => {
+    process.env['OIDC_LOGOUT_URL'] = 'https://sign-out.example.test/logout'
+    const { identifier, response } = await signOutOfSession()
+    expect(response.status).toBe(SEE_OTHER)
+    const location: URL = locationOf(response)
+    expect(`${location.origin}${location.pathname}`).toBe('https://sign-out.example.test/logout')
+    expect(location.searchParams.get('client_id')).toBe(required('OIDC_CLIENT_ID'))
+    expect(location.searchParams.get('logout_uri')).toBe(new URL('/', ORIGIN).href)
+    expect(await storedSession(identifier)).toBeUndefined()
+  })
+
+  it('goes to the home page when no logout URL is set', async () => {
+    const { identifier, response } = await signOutOfSession()
+    expect(locationOf(response).href).toBe(new URL('/', ORIGIN).href)
+    expect(await storedSession(identifier)).toBeUndefined()
   })
 })

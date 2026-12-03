@@ -19,7 +19,8 @@ COPY --chown=10001:10001 .next/standalone/ ./
 COPY --chown=10001:10001 .next/static/ ./.next/static/
 USER 10001:10001
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["wget", "--quiet", "--spider", "http://127.0.0.1:3000/"]
+# The health endpoint answers 200 only while the database does, so a server that lost it is marked unhealthy.
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["wget", "--quiet", "--spider", "http://127.0.0.1:3000/api/health"]
 # The container reads its configuration when it starts, and applies the pending migrations before it serves;
 # AGENTS.md, section Deployment, describes it.
 CMD ["node", "server.js"]

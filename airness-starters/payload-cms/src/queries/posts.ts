@@ -3,7 +3,14 @@
 import type { PaginatedDocs, Payload, TypedUser, Where } from 'payload'
 
 import { POSTS_PER_PAGE } from '@/lib/pagination'
-import { type PostArticle, type PostSummary, toPostArticle, toPostSummary } from '@/lib/views'
+import {
+  type PageLink,
+  type PostArticle,
+  type PostSummary,
+  toPostArticle,
+  toPostLink,
+  toPostSummary,
+} from '@/lib/views'
 import type { Post } from '@/payload-types'
 import { payloadClient } from './payload'
 
@@ -11,6 +18,8 @@ import { payloadClient } from './payload'
 const POST_DEPTH: number = 1
 const NEWEST_FIRST: string = '-publishedAt'
 const ONE: number = 1
+/** The most posts the sitemap lists, the newest; a site with more splits its sitemap. */
+const LINKED_POSTS: number = 1000
 
 /** One page of a list of posts. */
 export interface PostPage {
@@ -68,6 +77,23 @@ export const findLeadingPosts = async (count: number): Promise<readonly PostSumm
     overrideAccess: false,
   })
   return result.docs.map((post: Post): PostSummary => toPostSummary(post))
+}
+
+/**
+ * The pages of the published posts, newest first, as the sitemap lists them.
+ * @returns each post's address and the time it last changed.
+ */
+export const findPublishedPostLinks = async (): Promise<readonly PageLink[]> => {
+  const payload: Payload = await payloadClient()
+  const result: PaginatedDocs<Pick<Post, 'slug' | 'updatedAt'>> = await payload.find({
+    collection: 'posts',
+    select: { slug: true, updatedAt: true },
+    sort: NEWEST_FIRST,
+    limit: LINKED_POSTS,
+    depth: 0,
+    overrideAccess: false,
+  })
+  return result.docs.map((post: Pick<Post, 'slug' | 'updatedAt'>): PageLink => toPostLink(post))
 }
 
 /**

@@ -134,13 +134,24 @@ export interface MadeUser extends ProviderUser {
   readonly email: string
 }
 
+/** What a spec may choose about a realm user beyond its roles. */
+interface ProviderUserChoice {
+  /** Whether the provider verified the user's email, which every user but one a spec about it makes has. */
+  readonly emailVerified?: boolean
+}
+
 /**
  * Create a realm user of its own for a spec, holding the given roles of the application's client.
  * @param purpose - the spec's subject, which names the user.
  * @param roles - the client roles it holds, possibly none.
+ * @param choice - whether the provider verified its email, which it did unless the choice says otherwise.
  * @returns the user.
  */
-export const createProviderUser = async (purpose: string, roles: readonly string[]): Promise<MadeUser> => {
+export const createProviderUser = async (
+  purpose: string,
+  roles: readonly string[],
+  choice: ProviderUserChoice = {},
+): Promise<MadeUser> => {
   const admin: KeycloakAdmin = keycloakAdmin()
   const username: string = `${purpose}-${randomUUID()}`
   const credential: string = randomUUID()
@@ -155,7 +166,7 @@ export const createProviderUser = async (purpose: string, roles: readonly string
       firstName: 'Spec',
       lastName: purpose,
       enabled: true,
-      emailVerified: true,
+      emailVerified: choice.emailVerified ?? true,
       credentials: [{ type: 'password', value: credential, temporary: false }],
     }),
   )

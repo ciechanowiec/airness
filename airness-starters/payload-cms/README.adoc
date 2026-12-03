@@ -53,6 +53,9 @@ endif::[]
 :l-postgresql: https://www.postgresql.org/[PostgreSQL^]
 :l-rustfs: https://rustfs.com/[RustFS^]
 :l-keycloak: https://www.keycloak.org/[Keycloak^]
+:l-aws: https://aws.amazon.com/[Amazon Web Services^]
+:l-amazon-cognito: https://aws.amazon.com/cognito/[Amazon Cognito^]
+:l-amazon-s3: https://aws.amazon.com/s3/[Amazon S3^]
 :l-openid-connect: https://openid.net/connect/[OpenID Connect^]
 :l-docker: https://www.docker.com/[Docker^]
 :l-maven: https://maven.apache.org/[Maven^]
@@ -236,6 +239,7 @@ export default async function PostPage(properties: Readonly<PostPageProperties>)
 .Rendering of a post page
 image::.adocent/resources/visuals/page-rendering.drawio.png["A request for /posts/drive-in-theatres-a-short-history passes through four steps: the proxy adds security headers, the page posts/[slug]/page.tsx calls the query findPublishedPost, and the query calls the Local API, whose access rule allows published posts only. The Local API reads PostgreSQL with SQL. The response passes back through four steps: the post document with its cover image and category, the view values that toPostArticle makes, the components ArticleHeader and ArticleBody, and the HTML page that goes back to the browser."]
 . Every xref:#site-pages[site page] renders on each request, so a published change shows on the next visit without a rebuild. All site pages share one layout, `src/app/(frontend)/layout.tsx`, with the header and the footer.
+. The files `src/app/sitemap.ts` and `src/app/robots.ts` answer `/sitemap.xml` and `/robots.txt` for search engines, also on each request. The sitemap lists the home page, the list of posts, every published post, and every category through the xref:#query[queries], so it never lists a xref:#draft[draft]. The file `robots.txt` lets search engines read the site, keeps them away from `/admin`, `/api`, and `/preview`, and names the sitemap.
 
 [[editorial-workflow]]
 === Editorial Workflow
@@ -261,6 +265,8 @@ image::.adocent/resources/visuals/images.drawio.png["In the browser, an editor u
 . *Upload*
 +
 An xref:#editor[editor] uploads an image to the `Media` xref:#collection[collection] in the Admin Panel. The `Media` collection accepts the image types `image/png`, `image/jpeg`, `image/webp`, `image/gif`, and `image/avif` and refuses SVG images, because an SVG file can carry a script. {l-payload} stores the original file in a bucket of the object store, not on the disk of the server, so every server sees every upload. {l-payload} makes no smaller copies of the image.
++
+In development and in the tests, the object store is {l-rustfs}, and the server signs its requests with the keys of the environment. In {l-aws} (AWS), the object store is {l-amazon-s3}, and the server signs its requests with the role of its container, so no key is stored anywhere.
 . *Originals*
 +
 {l-payload} serves each original at its own address under `/api/media/file/`, and the Admin Panel shows the originals from there.
@@ -306,8 +312,9 @@ The resized images come from the xref:#image-optimizer[image optimizer], as the 
 [[accounts-and-roles]]
 === Accounts and Roles
 
-. Users sign in to the Admin Panel through an [[identity-provider]]_identity provider_, a service that manages the people, their passwords, and their roles `admin`, `editor`, and `user`, and signs them in to applications with {l-openid-connect}. In development and in the tests, the identity provider is {l-keycloak}, configured in `keycloak/realm.json`. Each sign-in creates or updates the account from the identity provider's data. Only an xref:#editor[editor] may sign in.
-. A session ends after 8 hours, after 30 minutes without a request, or at logout, which also signs the user out of the xref:#identity-provider[identity provider]. Every 5 minutes, the session renews its tokens with the identity provider, so a disabled user or a withdrawn role loses access within 5 minutes. The identity provider limits failed sign-ins.
+. Users sign in to the Admin Panel through an [[identity-provider]]_identity provider_, a service that manages the people, their passwords, and their roles `admin`, `editor`, and `user`, and signs them in to applications with {l-openid-connect}. In development and in the tests, the identity provider is {l-keycloak}, configured in `keycloak/realm.json`. In {l-aws}, the identity provider is {l-amazon-cognito}, which names the roles in another claim of the ID token. Each sign-in creates or updates the account from the identity provider's data. Only an xref:#editor[editor] may sign in.
+. The application knows each person by their email, so a sign-in succeeds only when the xref:#identity-provider[identity provider] states that it verified the email. Otherwise, anybody could register the email of another person at an identity provider that allows registration and take over that person's account.
+. A session ends after 8 hours, after 30 minutes without a request, or at logout, which also signs the user out of the xref:#identity-provider[identity provider]. An identity provider without the standard sign-out address of {l-openid-connect}, such as {l-amazon-cognito}, signs the user out at the address that the environment names. Every 5 minutes, the session renews its tokens with the identity provider, so a disabled user or a withdrawn role loses access within 5 minutes. The identity provider limits failed sign-ins.
 
 [[repository-architecture]]
 == Repository Architecture
@@ -403,6 +410,7 @@ image::.adocent/resources/visuals/build-and-image.drawio.png["Default verificati
 . The `Dockerfile` copies the xref:#standalone-server[standalone server] and the files under `.next/static` into the container image and installs nothing itself, so the container image holds exactly what the build verified. The file `compose.yaml` builds the same image and runs it beside a {l-postgresql} container and a {l-rustfs} container.
 . [[migrations-at-start]]When {l-payload} starts in the production server, it applies the migrations that the database lacks before it reads or writes the first document.
 . The container image reads its settings from environment variables when it starts.
+. The address `/api/health` answers whether the server can reach its database, with the status 200 or 503. The health check of the container image asks that address, and a load balancer can ask it too, so a server that lost its database stops receiving requests.
 . A production server needs the public address of the site, because the server accepts the requests of signed-in users from that origin only.
 
 == About the Document

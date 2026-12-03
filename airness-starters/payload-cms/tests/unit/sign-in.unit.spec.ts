@@ -96,10 +96,18 @@ const token = (claims: Record<string, unknown>): IDToken => ({
   ...claims,
 })
 
+// A token of an address the provider verified, which every account is made from.
+const verified = (claims: Record<string, unknown>): IDToken => token({ email_verified: true, ...claims })
+
+const ROLES_CLAIM: string = 'roles'
+
 describe('the account an ID token describes', () => {
   it('keeps the subject, the email, the name and the known roles', () => {
     expect(
-      accountClaimsOf(token({ email: ' a@example.test ', name: 'A Person', roles: ['editor', 'owner', 1] })),
+      accountClaimsOf(
+        verified({ email: ' a@example.test ', name: 'A Person', roles: ['editor', 'owner', 1] }),
+        ROLES_CLAIM,
+      ),
     ).toEqual({
       sub: 'person-1',
       email: 'a@example.test',
@@ -109,15 +117,45 @@ describe('the account an ID token describes', () => {
   })
 
   it('falls back to the username, then the email, for the name, and to no roles', () => {
-    expect(accountClaimsOf(token({ email: 'a@example.test', preferred_username: 'person' }))?.name).toBe('person')
-    expect(accountClaimsOf(token({ email: 'a@example.test', roles: 'admin' }))).toEqual(
+    expect(
+      accountClaimsOf(verified({ email: 'a@example.test', preferred_username: 'person' }), ROLES_CLAIM)?.name,
+    ).toBe('person')
+    expect(accountClaimsOf(verified({ email: 'a@example.test' }), ROLES_CLAIM)).toEqual(
       expect.objectContaining({ name: 'a@example.test', roles: [] }),
     )
   })
 
   it('is no account without an email, or without a token', () => {
-    expect(accountClaimsOf(token({ name: 'A Person' }))).toBeUndefined()
-    expect(accountClaimsOf(undefined)).toBeUndefined()
+    expect(accountClaimsOf(verified({ name: 'A Person' }), ROLES_CLAIM)).toBeUndefined()
+    expect(accountClaimsOf(undefined, ROLES_CLAIM)).toBeUndefined()
+  })
+
+  // Anybody can type an address into a provider that lets people register, so only the boolean true admits one.
+  it.each([
+    { name: 'false', claims: { email_verified: false } },
+    { name: 'absent', claims: {} },
+    { name: 'the string true', claims: { email_verified: 'true' } },
+    { name: 'the number one', claims: { email_verified: 1 } },
+  ])('is no account when the provider says the email is verified as $name', ({ claims }) => {
+    expect(
+      accountClaimsOf(token({ email: 'a@example.test', roles: ['admin'], ...claims }), ROLES_CLAIM),
+    ).toBeUndefined()
+  })
+
+  it.each([
+    { name: 'a list', value: ['editor', 'admin'], roles: ['admin', 'editor'] },
+    { name: 'a single value', value: 'editor', roles: ['editor'] },
+    { name: 'a single unknown value', value: 'owner', roles: [] },
+  ])('reads the roles from the claim the environment names, holding $name', ({ value, roles }) => {
+    expect(accountClaimsOf(verified({ email: 'a@example.test', roles: value }), ROLES_CLAIM)?.roles).toEqual(roles)
+  })
+
+  it.each([
+    { name: 'a list', value: ['admin'] },
+    { name: 'a single value', value: 'admin' },
+  ])('reads the roles from a claim whose name holds a colon, as cognito:groups, holding $name', ({ value }) => {
+    const claims: IDToken = verified({ email: 'a@example.test', roles: ['editor'], 'cognito:groups': value })
+    expect(accountClaimsOf(claims, 'cognito:groups')?.roles).toEqual(['admin'])
   })
 
   it('admits admins and editors to the admin panel, and nobody else', () => {
@@ -188,6 +226,8 @@ const settings = (issuer: string, internalOrigin: string | undefined): OidcEnvir
   clientId: 'admin-panel',
   clientSecret: 'client-key',
   internalOrigin,
+  rolesClaim: 'roles',
+  logoutUrl: undefined,
 })
 
 describe('reaching the identity provider', () => {

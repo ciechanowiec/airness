@@ -91,7 +91,21 @@ describe('where a form may lead', () => {
   })
 
   it("adds the identity provider's origin, where a log-out is sent on to", () => {
-    expect(directiveOf(contentSecurityPolicy(NONCE, false, 'none', 'https://id.example.test'), 'form-action')).toBe(
+    expect(directiveOf(contentSecurityPolicy(NONCE, false, 'none', ['https://id.example.test']), 'form-action')).toBe(
+      "form-action 'self' https://id.example.test",
+    )
+  })
+
+  it("adds the logout URL's origin beside the issuer's, as a provider without an end-session endpoint needs", () => {
+    const origins: readonly string[] = ['https://id.example.test', 'https://sign-out.example.test']
+    expect(directiveOf(contentSecurityPolicy(NONCE, false, 'none', origins), 'form-action')).toBe(
+      "form-action 'self' https://id.example.test https://sign-out.example.test",
+    )
+  })
+
+  it('names an origin the issuer and the logout URL share once', () => {
+    const origins: readonly string[] = ['https://id.example.test', 'https://id.example.test']
+    expect(directiveOf(contentSecurityPolicy(NONCE, false, 'none', origins), 'form-action')).toBe(
       "form-action 'self' https://id.example.test",
     )
   })

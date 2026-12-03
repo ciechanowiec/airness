@@ -3,6 +3,8 @@
 // The provider is where people and their roles are managed: an account here is created at its first sign-in and
 // brought up to date, roles included, at every sign-in and every renewal of its session. Only an account the provider
 // grants `admin` or `editor` may use the admin panel; a sign-in without either is refused before any account is made.
+// An account is known by its email, so a token that does not say the provider verified the email describes no account:
+// a provider that lets people register would otherwise let anybody claim an address they do not hold.
 import type { IDToken } from 'openid-client'
 import type { Payload } from 'payload'
 
@@ -31,24 +33,30 @@ const textClaim = (claims: IDToken, name: string): string | undefined => {
 
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value)
 
-const rolesClaim = (claims: IDToken): Role[] => {
-  const value: unknown = claims['roles']
-  const held: readonly unknown[] = isList(value) ? value : []
+// The claim holds a list of roles, or a single one where the provider grants one, as a group claim may.
+const rolesClaim = (claims: IDToken, claim: string): Role[] => {
+  const value: unknown = claims[claim]
+  const held: readonly unknown[] = isList(value) ? value : [value]
   return ROLES.filter((role: Role): boolean => held.includes(role))
 }
+
+// The email, when the provider says it verified it: the claim is the boolean true, and nothing else counts.
+const verifiedEmail = (claims: IDToken): string | undefined =>
+  claims['email_verified'] === true ? textClaim(claims, 'email') : undefined
 
 /**
  * The account an ID token describes.
  * @param claims - the token's claims.
- * @returns the account, or undefined when the token carries no email.
+ * @param rolesClaimName - the claim that holds the roles, such as `roles` or `cognito:groups`.
+ * @returns the account, or undefined when the token carries no email the provider verified.
  */
-export const accountClaimsOf = (claims: IDToken | undefined): AccountClaims | undefined => {
-  const email: string | undefined = claims === undefined ? undefined : textClaim(claims, 'email')
+export const accountClaimsOf = (claims: IDToken | undefined, rolesClaimName: string): AccountClaims | undefined => {
+  const email: string | undefined = claims === undefined ? undefined : verifiedEmail(claims)
   if (claims === undefined || email === undefined) {
     return undefined
   }
   const name: string = textClaim(claims, 'name') ?? textClaim(claims, 'preferred_username') ?? email
-  return { sub: claims.sub, email, name, roles: rolesClaim(claims) }
+  return { sub: claims.sub, email, name, roles: rolesClaim(claims, rolesClaimName) }
 }
 
 /**

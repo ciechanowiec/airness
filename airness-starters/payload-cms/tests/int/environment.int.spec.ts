@@ -57,14 +57,15 @@ describe('loadServerEnvironment', () => {
         endpoint: 'http://127.0.0.1:9000',
         bucket: 'uploads',
         region: 'us-east-1',
-        accessKeyId: 'access',
-        secretAccessKey: 'storage-key',
+        credentials: { accessKeyId: 'access', secretAccessKey: 'storage-key' },
       },
       oidc: {
         issuer: 'https://id.example.com/realms/site',
         clientId: 'admin-panel',
         clientSecret: 'client-key',
         internalOrigin: undefined,
+        rolesClaim: 'roles',
+        logoutUrl: undefined,
       },
     })
   })
@@ -135,6 +136,38 @@ describe('the identity provider', () => {
   it('admits a plain-HTTP issuer, which the client checks when it asks', () => {
     const issuer: [string, string] = ['OIDC_ISSUER', `${PLAIN_HTTP}://id.example.com/realms/site`]
     expect(environmentFrom([SECRET, DATABASE, issuer]).oidc.issuer).toBe(issuer[1])
+  })
+
+  it.each([
+    { name: 'unset', pairs: [] },
+    { name: 'blank', pairs: [['OIDC_ROLES_CLAIM', ' '.repeat(3)]] },
+  ] as { name: string; pairs: [string, string][] }[])(
+    'reads the roles from the claim roles when OIDC_ROLES_CLAIM is $name',
+    ({ pairs }) => {
+      expect(environmentFrom([SECRET, DATABASE, ...pairs]).oidc.rolesClaim).toBe('roles')
+    },
+  )
+
+  it('reads the roles from the claim OIDC_ROLES_CLAIM names, a colon included, as Amazon Cognito names its groups', () => {
+    const claim: [string, string] = ['OIDC_ROLES_CLAIM', 'cognito:groups']
+    expect(environmentFrom([SECRET, DATABASE, claim]).oidc.rolesClaim).toBe('cognito:groups')
+  })
+
+  it.each(['https://sign-in.example.test/logout', `${PLAIN_HTTP}://localhost:8080/logout`])(
+    'keeps the logout URL %s',
+    (url: string) => {
+      expect(environmentFrom([SECRET, DATABASE, ['OIDC_LOGOUT_URL', url]]).oidc.logoutUrl).toBe(url)
+    },
+  )
+
+  it('has no logout URL when OIDC_LOGOUT_URL is blank', () => {
+    expect(environmentFrom([SECRET, DATABASE, ['OIDC_LOGOUT_URL', ' ']]).oidc.logoutUrl).toBeUndefined()
+  })
+
+  it.each(['sign-in.example.test/logout', 'javascript:alert(1)'])('rejects the logout URL %s', (url: string) => {
+    expect(messageFrom(() => environmentFrom([SECRET, DATABASE, ['OIDC_LOGOUT_URL', url]]))).toBe(
+      'Invalid environment configuration:\n  - OIDC_LOGOUT_URL must be an http or https URL when set.',
+    )
   })
 })
 
@@ -249,21 +282,51 @@ describe('upload storage environment', () => {
     expect(environmentFrom([SECRET, DATABASE, ['S3_REGION', 'eu-central-1']]).storage.region).toBe('eu-central-1')
   })
 
-  it('names every missing storage variable, and only those, when none is set', () => {
+  it('requires only the bucket when no storage variable is set', () => {
     const message: string = messageFrom(() => bareEnvironmentFrom([...OIDC, SECRET, DATABASE]))
-    const expected: string = [
-      'Invalid environment configuration:',
-      '  - S3_ENDPOINT is required and must be non-empty.',
-      '  - S3_BUCKET is required and must be non-empty.',
-      '  - S3_ACCESS_KEY_ID is required and must be non-empty.',
-      '  - S3_SECRET_ACCESS_KEY is required and must be non-empty.',
-    ].join('\n')
-    expect(message).toBe(expected)
+    expect(message).toBe('Invalid environment configuration:\n  - S3_BUCKET is required and must be non-empty.')
+  })
+
+  // In AWS the bucket is on Amazon S3, and the role of the ECS task signs the requests.
+  it('reaches Amazon S3 with the credentials the SDK finds when the endpoint and the key pair are unset', () => {
+    const environment: ServerEnvironment = bareEnvironmentFrom([...OIDC, SECRET, DATABASE, ['S3_BUCKET', 'uploads']])
+    expect(environment.storage).toEqual({
+      endpoint: undefined,
+      bucket: 'uploads',
+      region: 'us-east-1',
+      credentials: undefined,
+    })
+  })
+
+  it('treats a blank endpoint and blank keys as unset', () => {
+    const blank: string = ' '.repeat(3)
+    const environment: ServerEnvironment = bareEnvironmentFrom([
+      ...OIDC,
+      SECRET,
+      DATABASE,
+      ['S3_BUCKET', 'uploads'],
+      ['S3_ENDPOINT', blank],
+      ['S3_ACCESS_KEY_ID', blank],
+      ['S3_SECRET_ACCESS_KEY', blank],
+    ])
+    expect([environment.storage.endpoint, environment.storage.credentials]).toEqual([undefined, undefined])
+  })
+
+  it.each([
+    ['S3_ACCESS_KEY_ID', 'access'],
+    ['S3_SECRET_ACCESS_KEY', 'storage-key'],
+  ] as [string, string][])('refuses %s without the other key', (name: string, value: string) => {
+    const message: string = messageFrom(() =>
+      bareEnvironmentFrom([...OIDC, SECRET, DATABASE, ['S3_BUCKET', 'uploads'], [name, value]]),
+    )
+    expect(message).toBe(
+      'Invalid environment configuration:\n  - S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together or both left empty.',
+    )
   })
 
   it('rejects an S3_ENDPOINT that is not a URL', () => {
     expect(messageFrom(() => environmentFrom([SECRET, DATABASE, ['S3_ENDPOINT', 'not a url']]))).toBe(
-      'Invalid environment configuration:\n  - S3_ENDPOINT must be a valid URL.',
+      'Invalid environment configuration:\n  - S3_ENDPOINT must be a valid URL when set.',
     )
   })
 })

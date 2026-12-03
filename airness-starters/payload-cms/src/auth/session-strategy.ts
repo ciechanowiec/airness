@@ -97,7 +97,11 @@ interface Renewal {
 
 const renewWith = async ({ payload, session, account, settings, now }: Renewal): Promise<Kept> => {
   const tokens: Tokens = await oidc.refreshTokenGrant(await discoverProvider(settings), session.refreshToken)
-  const current: User | undefined = await renewAccount(payload, account, accountClaimsOf(tokens.claims()))
+  const current: User | undefined = await renewAccount(
+    payload,
+    account,
+    accountClaimsOf(tokens.claims(), settings.rolesClaim),
+  )
   if (current === undefined || !canUsePanel(current.roles)) {
     return await endRefused(payload, session, current ?? account)
   }

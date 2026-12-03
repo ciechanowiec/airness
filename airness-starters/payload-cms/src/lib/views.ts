@@ -40,6 +40,12 @@ export interface PostArticle {
   readonly content: Post['content']
 }
 
+/** A page of a post or a category as a sitemap lists it: its address and when it last changed. */
+export interface PageLink {
+  readonly href: string
+  readonly updatedAt: string
+}
+
 /** One link of the site's navigation. */
 export interface NavigationLink {
   readonly label: string
@@ -64,6 +70,10 @@ const isCategory = (value: unknown): value is Category =>
 
 const isPositive = (value: number | null | undefined): value is number => typeof value === 'number' && value > 0
 
+const postHref = (slug: string): string => `/posts/${encodeURIComponent(slug)}`
+
+const categoryHref = (slug: string): string => `/categories/${encodeURIComponent(slug)}`
+
 const textOr = (value: string | null | undefined, fallback: string): string =>
   typeof value === 'string' && value.trim() !== '' ? value : fallback
 
@@ -87,7 +97,7 @@ const coverImageOf = (value: unknown): CoverImage | undefined => {
 export const toCategorySummary = (category: Category): CategorySummary => ({
   title: category.title,
   slug: category.slug,
-  href: `/categories/${encodeURIComponent(category.slug)}`,
+  href: categoryHref(category.slug),
   description: category.description ?? '',
 })
 
@@ -105,7 +115,7 @@ export const toPostSummary = (post: Post): PostSummary => {
   return {
     title: post.title,
     slug: post.slug,
-    href: `/posts/${encodeURIComponent(post.slug)}`,
+    href: postHref(post.slug),
     excerpt: post.excerpt,
     readingMinutes: readingMinutes(post.content),
     ...(typeof post.publishedAt === 'string' && { publishedAt: post.publishedAt }),
@@ -113,6 +123,26 @@ export const toPostSummary = (post: Post): PostSummary => {
     ...(category !== undefined && { category }),
   }
 }
+
+/**
+ * A post's page as a sitemap lists it.
+ * @param post the post, read with its slug and the time it last changed.
+ * @returns the page's address and that time.
+ */
+export const toPostLink = (post: Pick<Post, 'slug' | 'updatedAt'>): PageLink => ({
+  href: postHref(post.slug),
+  updatedAt: post.updatedAt,
+})
+
+/**
+ * A category's page as a sitemap lists it.
+ * @param category the category, read with its slug and the time it last changed.
+ * @returns the page's address and that time.
+ */
+export const toCategoryLink = (category: Pick<Category, 'slug' | 'updatedAt'>): PageLink => ({
+  href: categoryHref(category.slug),
+  updatedAt: category.updatedAt,
+})
 
 /**
  * A post as its own page shows it.

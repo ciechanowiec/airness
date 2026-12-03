@@ -1,5 +1,5 @@
 import { NextRequest, type NextResponse } from 'next/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { config, proxy } from '@/proxy'
 import { directiveOf } from '../helpers/csp'
 
@@ -59,10 +59,29 @@ describe('where the proxy runs', () => {
   })
 })
 
-// The run's identity provider is named by OIDC_ISSUER, which the services wrapper sets.
+// The run's identity provider is named by OIDC_ISSUER, which the services wrapper sets; it sets no OIDC_LOGOUT_URL,
+// since its Keycloak names an end-session endpoint.
 describe('where a form may lead', () => {
+  afterEach(() => {
+    delete process.env['OIDC_LOGOUT_URL']
+  })
+
   it("admits the identity provider's origin, where the log-out control's redirect goes", () => {
     const issuer: URL = new URL(process.env['OIDC_ISSUER'] ?? '')
+    expect(directiveOf(policyOf(respondToHome()), 'form-action')).toBe(`form-action 'self' ${issuer.origin}`)
+  })
+
+  it("admits the logout URL's origin too, where a provider without an end-session endpoint signs people out", () => {
+    const issuer: URL = new URL(process.env['OIDC_ISSUER'] ?? '')
+    process.env['OIDC_LOGOUT_URL'] = 'https://sign-out.example.test/logout'
+    expect(directiveOf(policyOf(respondToHome()), 'form-action')).toBe(
+      `form-action 'self' ${issuer.origin} https://sign-out.example.test`,
+    )
+  })
+
+  it('leaves out a logout URL that is not a URL', () => {
+    const issuer: URL = new URL(process.env['OIDC_ISSUER'] ?? '')
+    process.env['OIDC_LOGOUT_URL'] = 'not a url'
     expect(directiveOf(policyOf(respondToHome()), 'form-action')).toBe(`form-action 'self' ${issuer.origin}`)
   })
 })

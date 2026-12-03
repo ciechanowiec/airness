@@ -31,10 +31,11 @@ const PREVIEW_PATH: string = '/preview/'
  */
 export const framingOf = (pathname: string): Framing => (pathname.startsWith(PREVIEW_PATH) ? 'same-origin' : 'none')
 
-// The log-out control posts to this origin, which answers by sending the browser on to the identity provider's
-// end-session endpoint; a browser holds that redirect to `form-action` too, so the provider's origin is admitted.
-const formActionSources = (identityProviderOrigin: string | undefined): string =>
-  [SELF, ...(identityProviderOrigin === undefined ? [] : [identityProviderOrigin])].join(' ')
+// The log-out control posts to this origin, which answers by sending the browser on to the identity provider, at its
+// end-session endpoint or at the logout URL the environment names; a browser holds that redirect to `form-action` too,
+// so the provider's origins are admitted, each once.
+const formActionSources = (identityProviderOrigins: readonly string[]): string =>
+  [...new Set([SELF, ...identityProviderOrigins])].join(' ')
 
 const connectSources = (isDevelopment: boolean): string => [SELF, ...(isDevelopment ? ['ws:', 'wss:'] : [])].join(' ')
 
@@ -47,14 +48,14 @@ const connectSources = (isDevelopment: boolean): string => [SELF, ...(isDevelopm
  * @param nonce - the per-response nonce the renderer stamps onto the scripts it injects.
  * @param isDevelopment - whether this is a development server rather than a production build.
  * @param framing - who may frame the page; nobody unless the page is the draft preview.
- * @param identityProviderOrigin - the origin of the identity provider a log-out is sent on to, when one is known.
+ * @param identityProviderOrigins - the origins of the identity provider a log-out is sent on to, none when unknown.
  * @returns the policy, as the header value.
  */
 export const contentSecurityPolicy = (
   nonce: string,
   isDevelopment: boolean,
   framing: Framing = 'none',
-  identityProviderOrigin?: string,
+  identityProviderOrigins: readonly string[] = [],
 ): string =>
   [
     `default-src ${SELF}`,
@@ -65,7 +66,7 @@ export const contentSecurityPolicy = (
     `connect-src ${connectSources(isDevelopment)}`,
     `object-src ${NONE}`,
     `base-uri ${SELF}`,
-    `form-action ${formActionSources(identityProviderOrigin)}`,
+    `form-action ${formActionSources(identityProviderOrigins)}`,
     `frame-ancestors ${framing === 'none' ? NONE : SELF}`,
   ].join('; ')
 

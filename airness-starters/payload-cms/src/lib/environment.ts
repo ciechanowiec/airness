@@ -41,20 +41,34 @@ export interface OidcEnvironment {
    * network. Unset, the server reaches the issuer where a browser does.
    */
   readonly internalOrigin: string | undefined
+  /** The ID-token claim that holds the roles: `roles` unless set, `cognito:groups` for Amazon Cognito. */
+  readonly rolesClaim: string
+  /**
+   * Where the provider signs a person out, for a provider whose discovery document names no end-session endpoint, as
+   * Amazon Cognito's does not. Unset, a sign-out ends at the provider only through its end-session endpoint.
+   */
+  readonly logoutUrl: string | undefined
 }
 
-/** The S3-compatible bucket uploads are stored in. */
-interface StorageEnvironment {
-  /** The S3 endpoint URL. Required. */
-  readonly endpoint: string
+/** The key pair storage requests are signed with. */
+interface StorageCredentials {
+  readonly accessKeyId: string
+  readonly secretAccessKey: string
+}
+
+/** The S3 bucket uploads are stored in, on Amazon S3 or on an S3-compatible service. */
+export interface StorageEnvironment {
+  /** The endpoint of an S3-compatible service, such as RustFS. Unset, the bucket is on Amazon S3. */
+  readonly endpoint: string | undefined
   /** The bucket uploads are written to. Required. */
   readonly bucket: string
   /** The region requests are signed for. Defaults to us-east-1, which RustFS accepts. */
   readonly region: string
-  /** The access key ID. Required; never has a default. */
-  readonly accessKeyId: string
-  /** The secret access key. Required; never has a default. */
-  readonly secretAccessKey: string
+  /**
+   * The key pair requests are signed with. Unset, the AWS SDK finds credentials of its own, such as the role of the
+   * ECS task the server runs in. Never has a default.
+   */
+  readonly credentials: StorageCredentials | undefined
 }
 
 // `NODE_ENV` is the framework's variable rather than this project's, so it is read with a dot: the bracketed
@@ -69,6 +83,7 @@ type EnvironmentResult =
 
 const DEFAULT_SERVER_URL: string = 'http://localhost:3000'
 const DEFAULT_S3_REGION: string = 'us-east-1'
+const DEFAULT_ROLES_CLAIM: string = 'roles'
 
 const isNonEmpty = (value: string | undefined): value is string => value !== undefined && value.trim().length > 0
 
@@ -95,6 +110,21 @@ const optionalUrl = (value: string | undefined, name: string, fallback: string):
   return URL.canParse(value) ? { value } : { issue: `${name} must be a valid URL when set.` }
 }
 
+const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['https:', 'http:'])
+
+// An optional address a browser is sent to: unset, or an http or https URL, never a scheme a browser would run.
+const optionalWebUrl = (value: string | undefined, name: string): FieldResult => {
+  if (!isNonEmpty(value)) {
+    return { value: '' }
+  }
+  return URL.canParse(value) && WEB_PROTOCOLS.has(new URL(value).protocol)
+    ? { value }
+    : { issue: `${name} must be an http or https URL when set.` }
+}
+
+// An optional variable: the default when unset or blank, the value otherwise.
+const optional = (value: string | undefined, fallback: string): string => (isNonEmpty(value) ? value : fallback)
+
 type StorageResult =
   | { readonly ok: true; readonly storage: StorageEnvironment }
   | { readonly ok: false; readonly issues: readonly string[] }
@@ -102,24 +132,40 @@ type StorageResult =
 const issuesOf = (results: readonly FieldResult[]): readonly string[] =>
   results.filter(hasIssue).map((result: { readonly issue: string }): string => result.issue)
 
-// The upload storage, validated the same way: every required variable present, the endpoint a URL.
-const readStorageEnvironment = (source: EnvironmentSource): StorageResult => {
-  const endpoint: FieldResult = requiredUrl(source['S3_ENDPOINT'], 'S3_ENDPOINT')
-  const bucket: FieldResult = required(source['S3_BUCKET'], 'S3_BUCKET')
-  const accessKey: FieldResult = required(source['S3_ACCESS_KEY_ID'], 'S3_ACCESS_KEY_ID')
-  const secretKey: FieldResult = required(source['S3_SECRET_ACCESS_KEY'], 'S3_SECRET_ACCESS_KEY')
-  if (hasIssue(endpoint) || hasIssue(bucket) || hasIssue(accessKey) || hasIssue(secretKey)) {
-    return { ok: false, issues: issuesOf([endpoint, bucket, accessKey, secretKey]) }
+type CredentialsResult =
+  | { readonly ok: true; readonly credentials: StorageCredentials | undefined }
+  | { readonly ok: false; readonly issues: readonly string[] }
+
+// The key pair is set whole or not at all: one key alone signs nothing, and leaving the other to the SDK's own search
+// would mix two sources of credentials.
+const readStorageCredentials = (source: EnvironmentSource): CredentialsResult => {
+  const accessKeyId: string | undefined = source['S3_ACCESS_KEY_ID']
+  const secretAccessKey: string | undefined = source['S3_SECRET_ACCESS_KEY']
+  if (isNonEmpty(accessKeyId) && isNonEmpty(secretAccessKey)) {
+    return { ok: true, credentials: { accessKeyId, secretAccessKey } }
   }
-  const region: string | undefined = source['S3_REGION']
+  if (isNonEmpty(accessKeyId) || isNonEmpty(secretAccessKey)) {
+    return { ok: false, issues: ['S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together or both left empty.'] }
+  }
+  return { ok: true, credentials: undefined }
+}
+
+// The upload storage, validated the same way: the bucket present, the optional endpoint a URL, and the key pair whole
+// or absent.
+const readStorageEnvironment = (source: EnvironmentSource): StorageResult => {
+  const endpoint: FieldResult = optionalUrl(source['S3_ENDPOINT'], 'S3_ENDPOINT', '')
+  const bucket: FieldResult = required(source['S3_BUCKET'], 'S3_BUCKET')
+  const credentials: CredentialsResult = readStorageCredentials(source)
+  if (hasIssue(endpoint) || hasIssue(bucket) || !credentials.ok) {
+    return { ok: false, issues: [...issuesOf([endpoint, bucket]), ...(credentials.ok ? [] : credentials.issues)] }
+  }
   return {
     ok: true,
     storage: {
-      endpoint: endpoint.value,
+      endpoint: endpoint.value === '' ? undefined : endpoint.value,
       bucket: bucket.value,
-      region: isNonEmpty(region) ? region : DEFAULT_S3_REGION,
-      accessKeyId: accessKey.value,
-      secretAccessKey: secretKey.value,
+      region: optional(source['S3_REGION'], DEFAULT_S3_REGION),
+      credentials: credentials.credentials,
     },
   }
 }
@@ -128,15 +174,23 @@ type OidcResult =
   | { readonly ok: true; readonly oidc: OidcEnvironment }
   | { readonly ok: false; readonly issues: readonly string[] }
 
-// The identity provider, validated the same way: the issuer, the client ID and the client secret present, the issuer
-// and the optional internal origin URLs.
+// The identity provider, validated the same way: the issuer, the client ID and the client secret present, the issuer,
+// the optional internal origin and the optional logout URL URLs.
 const readOidcEnvironment = (source: EnvironmentSource): OidcResult => {
   const issuer: FieldResult = requiredUrl(source['OIDC_ISSUER'], 'OIDC_ISSUER')
   const clientId: FieldResult = required(source['OIDC_CLIENT_ID'], 'OIDC_CLIENT_ID')
   const clientSecret: FieldResult = required(source['OIDC_CLIENT_SECRET'], 'OIDC_CLIENT_SECRET')
   const internalOrigin: FieldResult = optionalUrl(source['OIDC_INTERNAL_ORIGIN'], 'OIDC_INTERNAL_ORIGIN', '')
-  if (hasIssue(issuer) || hasIssue(clientId) || hasIssue(clientSecret) || hasIssue(internalOrigin)) {
-    return { ok: false, issues: issuesOf([issuer, clientId, clientSecret, internalOrigin]) }
+  const logoutUrl: FieldResult = optionalWebUrl(source['OIDC_LOGOUT_URL'], 'OIDC_LOGOUT_URL')
+  const fields: readonly FieldResult[] = [issuer, clientId, clientSecret, internalOrigin, logoutUrl]
+  if (
+    hasIssue(issuer) ||
+    hasIssue(clientId) ||
+    hasIssue(clientSecret) ||
+    hasIssue(internalOrigin) ||
+    hasIssue(logoutUrl)
+  ) {
+    return { ok: false, issues: issuesOf(fields) }
   }
   return {
     ok: true,
@@ -145,6 +199,8 @@ const readOidcEnvironment = (source: EnvironmentSource): OidcResult => {
       clientId: clientId.value,
       clientSecret: clientSecret.value,
       internalOrigin: internalOrigin.value === '' ? undefined : new URL(internalOrigin.value).origin,
+      rolesClaim: optional(source['OIDC_ROLES_CLAIM'], DEFAULT_ROLES_CLAIM).trim(),
+      logoutUrl: logoutUrl.value === '' ? undefined : logoutUrl.value,
     },
   }
 }

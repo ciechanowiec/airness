@@ -11,8 +11,10 @@ import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
 import { Sessions } from './collections/Sessions'
 import { Users } from './collections/Users'
+import { healthEndpoint } from './endpoints/health'
 import { SiteSettings } from './globals/SiteSettings'
 import { loadServerEnvironment, type ServerEnvironment } from './lib/environment'
+import { s3ClientConfig } from './lib/storage'
 import { migrations } from './migrations'
 
 const filename: string = fileURLToPath(import.meta.url)
@@ -41,6 +43,8 @@ export default buildConfig({
   },
   collections: [Posts, Categories, Media, Users, Sessions, AuditEvents],
   globals: [SiteSettings],
+  // The health check a load balancer and the container runtime ask, which answers whether the database does.
+  endpoints: [healthEndpoint],
   editor: lexicalEditor(),
   secret: environment.payloadSecret,
   // Explicit allowlist instead of the permissive default.
@@ -65,21 +69,13 @@ export default buildConfig({
     prodMigrations: migrations,
   }),
   sharp,
-  // The plugin turns local storage off for the collections it handles. Path-style addressing, because
-  // RustFS serves buckets under the endpoint's path rather than as subdomains.
+  // The plugin turns local storage off for the collections it handles. The client reaches RustFS or Amazon S3, as
+  // src/lib/storage.ts decides from the environment.
   plugins: [
     s3Storage({
       collections: { media: true },
       bucket: environment.storage.bucket,
-      config: {
-        endpoint: environment.storage.endpoint,
-        region: environment.storage.region,
-        forcePathStyle: true,
-        credentials: {
-          accessKeyId: environment.storage.accessKeyId,
-          secretAccessKey: environment.storage.secretAccessKey,
-        },
-      },
+      config: s3ClientConfig(environment.storage),
     }),
   ],
 })
