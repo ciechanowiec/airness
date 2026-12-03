@@ -2,32 +2,17 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expectSweptPage } from '@airness/node/a11y'
 import { type APIResponse, expect, type JSHandle, type Locator, type Page, test } from '@playwright/test'
-import { ADMINISTRATOR, CREDENTIAL, signIn } from './helpers/sign-in'
+import { ADMINISTRATOR, CREDENTIAL, READER, signIn } from './helpers/sign-in'
 
 // The sweep visits every page the administrator reaches, signed in through `sign-in.setup.ts`. What it cannot
 // reach is scanned here, with the same accessibility and layout checks: the pages as a user sees them, a task
 // that only exists once this run writes it, the delete dialog in its open state, and the sign-in page in
-// Polish. The user and the task are admitted through the pages themselves, on a database of the run's own.
+// Polish. The user is a user of the realm the run's own Keycloak holds, and the tasks are written through the
+// pages themselves, on a database of the run's own.
 
 const open = async (page: Page, address: string): Promise<Locator> => {
   await page.goto(address)
   return page.locator('main')
-}
-
-// A user of this run's own, admitted by the administrator and signed in with the password chosen here.
-const admitUser = async (page: Page): Promise<{ readonly email: string; readonly secret: string }> => {
-  const email: string = `reader-${randomUUID()}@starter.test`
-  const secret: string = `Reader-${randomUUID()}`
-  await signIn(page, ADMINISTRATOR, CREDENTIAL)
-  await page.goto('/users/new')
-  await page.locator('input[name="profile.fullName"]').fill('Sweep reader')
-  await page.locator('input[name="profile.email"]').fill(email)
-  await page.locator('select[name="role"]').selectOption('USER')
-  await page.locator('input[name="password"]').fill(secret)
-  await page.locator('main form button[type="submit"]').click()
-  await expect(page).toHaveURL(/\/users\?notice=CREATED$/u)
-  await page.context().clearCookies()
-  return { email, secret }
 }
 
 const writeTask = async (page: Page, title: string): Promise<void> => {
@@ -38,8 +23,7 @@ const writeTask = async (page: Page, title: string): Promise<void> => {
 }
 
 test('the pages a user works in pass the scans', async ({ page }) => {
-  const { email, secret } = await admitUser(page)
-  await signIn(page, email, secret)
+  await signIn(page, READER, CREDENTIAL)
   await writeTask(page, `Sweep task ${randomUUID()}`)
   for (const address of ['/', '/tasks', '/tasks/board', '/account']) {
     await expect(await open(page, address)).toBeVisible()
@@ -91,8 +75,7 @@ const PDF: string = [
 // Files attached to a task are drawn from the renditions of their pictures on the task's page, its list and its
 // board, so each is scanned with them, and the task's page again with a picture opened large in its dialog.
 test('a task with attached files passes the scans', async ({ page }) => {
-  const { email, secret } = await admitUser(page)
-  await signIn(page, email, secret)
+  await signIn(page, READER, CREDENTIAL)
   const title: string = `Attached task ${randomUUID()}`
   await writeTask(page, title)
   await page.goto(`/tasks?search=${encodeURIComponent(title)}`)
@@ -121,8 +104,7 @@ test('a task with attached files passes the scans', async ({ page }) => {
 // A portrait is drawn beside the reader's name in the navigation and large on their account page, each from
 // the rendition that fills it.
 test('a reader with a portrait passes the scans', async ({ page }) => {
-  const { email, secret } = await admitUser(page)
-  await signIn(page, email, secret)
+  await signIn(page, READER, CREDENTIAL)
   await page.goto('/account')
   await page.locator('#portrait-file').setInputFiles({
     name: 'me.webp',

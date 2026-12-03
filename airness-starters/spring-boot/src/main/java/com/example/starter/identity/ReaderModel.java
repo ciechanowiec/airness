@@ -55,8 +55,7 @@ public final class ReaderModel {
     }
 
     /**
-     * Answers the address the signed-in reader signs in with, by which the list of accounts knows the
-     * reader's own row and offers no control that would stop the reader themselves.
+     * Answers the address of the signed-in reader, which their account page shows.
      *
      * @return the address, or empty where nobody has signed in
      */
@@ -76,7 +75,7 @@ public final class ReaderModel {
     }
 
     /**
-     * Answers whether the reader manages the accounts of the application.
+     * Answers whether the reader is an administrator, who sees every task and the list of the accounts.
      *
      * @return whether the reader is an administrator
      */

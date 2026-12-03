@@ -15,12 +15,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public final class Reader {
 
     /**
-     * Answers the address the signed-in reader signs in with.
+     * Answers the address of the signed-in reader, which is the name the identity provider signed them in
+     * under, in its canonical spelling.
      *
      * @return that address, or nothing where nobody has signed in
      */
     public static Optional<String> email() {
-        return signedIn().map(Authentication::getName);
+        return signedIn().map(Authentication::getName).map(UserProfile::canonical);
     }
 
     /**

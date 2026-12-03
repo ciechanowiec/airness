@@ -1,6 +1,7 @@
 package com.example.starter;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +19,8 @@ import org.testcontainers.utility.DockerImageName;
  * The services the suite runs against. The database is the engine a deployment reads, started once for
  * the whole suite and handed to Spring as a service connection. The object store and the renderer are the
  * ones a deployment runs too, on a network of their own, so the renderer reads stored files from the store
- * by its name there, as it does under compose. Each image carries an exact tag, so an upstream release
+ * by its name there, as it does under compose. The identity provider is the Keycloak compose.yaml runs, which
+ * {@link Realm} gives the realm of the project. Each image carries an exact tag, so an upstream release
  * cannot change a verdict while this repository stays as it is, and every credential is drawn afresh for
  * each run.
  */
@@ -44,6 +46,9 @@ public final class Containers {
     @ServiceConnection
     static final PostgreSQLContainer DATABASE = new PostgreSQLContainer(DATABASE_IMAGE);
 
+    // Read by the realm rather than by this file, which is why it is not private.
+    static final GenericContainer<?> KEYCLOAK = keycloak();
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final String BUCKET = "starter";
@@ -53,6 +58,8 @@ public final class Containers {
     private static final int STORAGE_PORT = 9000;
 
     private static final int IMAGING_PORT = 8080;
+
+    private static final int HEALTH_PORT = 9000;
 
     private static final String SECRET = hex(16);
 
@@ -65,6 +72,10 @@ public final class Containers {
     private static final List<String> SETTINGS = List.of(
         "app.storage.endpoint", "app.storage.bucket", "app.storage.region", "app.storage.credentials.access-key",
         "app.storage.credentials.secret-key", "app.images.url", "app.images.key", "app.images.salt"
+    );
+
+    private static final List<String> PROVIDER_SETTINGS = List.of(
+        "app.oidc.issuer", "app.oidc.client-id", "app.oidc.client-secret"
     );
 
     // The image's own client creates the bucket, which also proves the store answers.
@@ -91,10 +102,24 @@ public final class Containers {
         );
     }
 
+    /**
+     * Answers the settings that point the application at the identity provider the suite runs, under the names
+     * the application reads them by.
+     *
+     * @return each setting under its name
+     */
+    public static Map<String, String> providerSettings() {
+        return Map.of(
+            "app.oidc.issuer", Realm.issuer(), "app.oidc.client-id", Realm.CLIENT, "app.oidc.client-secret",
+            Realm.CLIENT_SECRET
+        );
+    }
+
     // The settings are read once the containers have started, which is after the registry is asked for them.
     @DynamicPropertySource
     static void media(DynamicPropertyRegistry registry) {
         SETTINGS.forEach(name -> registry.add(name, () -> mediaSettings().get(name)));
+        PROVIDER_SETTINGS.forEach(name -> registry.add(name, () -> providerSettings().get(name)));
     }
 
     private static GenericContainer<?> objects() {
@@ -136,6 +161,24 @@ public final class Containers {
             .dependsOn(OBJECTS)
             .waitingFor(Wait.forHttp("/health"));
         return images;
+    }
+
+    // Development mode keeps the realm in memory and names its issuer after the address each request reaches it
+    // at, which is the same localhost origin for the application and for a caller. Its health endpoint, on a port
+    // of its own, answers once it accepts sign-ins.
+    private static GenericContainer<?> keycloak() {
+        GenericContainer<?> keycloak = new GenericContainer<>(DockerImageName.parse(Realm.IMAGE));
+        keycloak.withEnv(
+            Map.of(
+                "KC_BOOTSTRAP_ADMIN_USERNAME", Realm.ADMINISTRATOR, "KC_BOOTSTRAP_ADMIN_PASSWORD",
+                Realm.ADMINISTRATOR_SECRET, "KC_HEALTH_ENABLED", "true"
+            )
+        ).withCommand("start-dev")
+            .withExposedPorts(Realm.PORT, HEALTH_PORT)
+            .waitingFor(
+                Wait.forHttp("/health/ready").forPort(HEALTH_PORT).withStartupTimeout(Duration.ofMinutes(4))
+            );
+        return keycloak;
     }
 
     private static String hex(int bytes) {

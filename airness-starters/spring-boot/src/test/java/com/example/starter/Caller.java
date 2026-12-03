@@ -23,8 +23,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * A caller that reaches the running application over real HTTP and signs in the way a browser does. The
- * cookies of one caller are its own, so two callers of one test are two readers.
+ * A caller that reaches the running application over real HTTP and signs in the way a browser does: through the
+ * identity provider, whose sign-in form it posts. The cookies of one caller are its own, so two callers of one
+ * test are two readers, and each sign-in begins a session of its own at the provider too.
  *
  * <p>The token posted with a form is read out of a page the application drew, rather than arranged
  * around: a caller that could post without one would prove nothing about a chain that demands it.
@@ -32,16 +33,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public final class Caller {
 
     /**
-     * The address the first administrator of a test run signs in with, which application-test.yaml writes.
+     * The address of the administrator the realm of the suite holds.
      */
-    public static final String ADMINISTRATOR = "administrator@starter.test";
+    public static final String ADMINISTRATOR = "administrator@example.test";
 
     /**
-     * The password that administrator signs in with. It reaches only a server a test started.
+     * The password that administrator, and every other person of the realm file, signs in with. It reaches
+     * only a provider the suite started.
      */
-    public static final String SECRET = "starter-" + "fixture-not-a-secret";
-
-    private static final String LOGIN = "/login";
+    public static final String SECRET = Realm.DEMO_SECRET;
 
     // A multipart body separates its lines with a carriage return and a line feed whatever the platform.
     private static final String CRLF = "\r\n";
@@ -66,11 +66,11 @@ public final class Caller {
     }
 
     /**
-     * Answers a caller signed in under the given account.
+     * Answers a caller signed in under the given person of the realm.
      *
      * @param port   the port the application listens on
-     * @param email  the address to sign in under
-     * @param secret the password to sign in with
+     * @param email  the address the person signs in with at the provider
+     * @param secret the password the person signs in with at the provider
      * @return that caller, with the session the sign-in opened
      */
     public static Caller signedIn(int port, String email, String secret) {
@@ -80,7 +80,7 @@ public final class Caller {
     }
 
     /**
-     * Answers a caller signed in as the first administrator of the test run.
+     * Answers a caller signed in as the administrator of the realm.
      *
      * @param port the port the application listens on
      * @return that caller
@@ -117,14 +117,14 @@ public final class Caller {
     }
 
     /**
-     * Signs in, by reading the form the application draws and posting it back with its token.
+     * Signs in through the provider, the way a browser does, and hands its answer to the application.
      *
-     * @param email  the address to sign in under
-     * @param secret the password to sign in with
-     * @return what the application answered, which says where it sends the reader
+     * @param email  the address the person signs in with at the provider
+     * @param secret the password the person signs in with at the provider
+     * @return what the application answered the provider's answer, which says where it sends the reader
      */
     public HttpResponse<String> signIn(String email, String secret) {
-        return this.posting(LOGIN, LOGIN, "username=%s&password=%s".formatted(encoded(email), encoded(secret)));
+        return LoginForm.delivered(this, LoginForm.answered(this, email, secret));
     }
 
     /**
@@ -135,7 +135,7 @@ public final class Caller {
      * @return what the application answered
      */
     public HttpResponse<String> post(String path, String form) {
-        return this.posting(TOKENED, path, form);
+        return this.posting(path, form);
     }
 
     /**
@@ -146,7 +146,7 @@ public final class Caller {
      * @return what the application answered
      */
     public HttpResponse<String> partialPost(String path, String form) {
-        String body = "%s&_csrf=%s".formatted(form, encoded(this.token(TOKENED)));
+        String body = "%s&_csrf=%s".formatted(form, encoded(this.token()));
         return this.read(
             this.request(path)
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -226,7 +226,7 @@ public final class Caller {
         String boundary = "starter-" + UUID.randomUUID();
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         part(
-            body, boundary, "Content-Disposition: form-data; name=\"_csrf\"", this.token(TOKENED).getBytes(
+            body, boundary, "Content-Disposition: form-data; name=\"_csrf\"", this.token().getBytes(
                 StandardCharsets.UTF_8
             )
         );
@@ -267,8 +267,8 @@ public final class Caller {
         body.writeBytes(CRLF.getBytes(StandardCharsets.UTF_8));
     }
 
-    private HttpResponse<String> posting(String tokened, String path, String form) {
-        String body = "%s&_csrf=%s".formatted(form, encoded(this.token(tokened)));
+    private HttpResponse<String> posting(String path, String form) {
+        String body = "%s&_csrf=%s".formatted(form, encoded(this.token()));
         return this.read(
             this.request(path)
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_FORM_URLENCODED_VALUE)
@@ -278,10 +278,10 @@ public final class Caller {
         );
     }
 
-    private String token(String path) {
-        Matcher token = TOKEN.matcher(this.get(path).body());
+    private String token() {
+        Matcher token = TOKEN.matcher(this.get(TOKENED).body());
         if (!token.find()) {
-            throw new IllegalStateException("The page at %s carried no token to post back".formatted(path));
+            throw new IllegalStateException("The page at %s carried no token to post back".formatted(TOKENED));
         }
         return token.group(1);
     }

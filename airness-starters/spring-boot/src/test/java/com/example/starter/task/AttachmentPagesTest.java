@@ -9,7 +9,7 @@ import com.example.starter.DatabaseTest;
 import com.example.starter.audit.AuditAction;
 import com.example.starter.identity.Accounts;
 import com.example.starter.identity.Role;
-import com.example.starter.identity.Users;
+import com.example.starter.identity.SignIns;
 import com.example.starter.media.Pictures;
 import java.net.URI;
 import java.net.http.HttpResponse;
@@ -47,7 +47,7 @@ class AttachmentPagesTest {
 
     private static final Pattern ORIGINAL = Pattern.compile("/media/[0-9a-f-]{36}/original");
 
-    private final Users users;
+    private final SignIns signIns;
 
     private final Tasks tasks;
 
@@ -55,8 +55,8 @@ class AttachmentPagesTest {
 
     private final LocalDate today;
 
-    AttachmentPagesTest(Users users, Tasks tasks, JdbcTemplate database, Clock clock) {
-        this.users = users;
+    AttachmentPagesTest(SignIns signIns, Tasks tasks, JdbcTemplate database, Clock clock) {
+        this.signIns = signIns;
         this.tasks = tasks;
         this.database = database;
         this.today = LocalDate.now(clock);
@@ -92,7 +92,7 @@ class AttachmentPagesTest {
     }
 
     private String reader() {
-        return Accounts.admitted(this.users, "attaching", Role.USER);
+        return Accounts.admitted(this.signIns, "attaching", Role.USER);
     }
 
     private UUID task(String email) {

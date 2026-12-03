@@ -7,8 +7,10 @@ import lombok.experimental.UtilityClass;
 
 /**
  * The people of the demonstration data: a small company's operations lead, its engineer, designer, support
- * and marketing, and one person who has left. Each keeps tasks in every state, some due today, some past
- * their day and some well ahead, so every list, filter and mark the pages draw has something to show.
+ * and marketing, and one person who has left, whom the realm of the local identity provider no longer lets
+ * sign in. Each keeps tasks in every state, some due today, some past their day and some well ahead, so
+ * every list, filter and mark the pages draw has something to show. Every one of them is a user of that
+ * realm, at the address {@link DemoPerson#email()} answers.
  */
 @UtilityClass
 final class DemoCast {
@@ -18,7 +20,7 @@ final class DemoCast {
      */
     static final List<DemoPerson> PEOPLE = List.of(
         new DemoPerson(
-            "Maja Kowalska", "maja.kowalska", Role.ADMIN, false, List.of(
+            "Maja Kowalska", "maja.kowalska", Role.ADMIN, List.of(
                 new DemoTask(
                     "Prepare the Q4 budget review",
                     "Collect the department forecasts and reconcile them with the spending so far.",
@@ -52,7 +54,7 @@ final class DemoCast {
             )
         ),
         new DemoPerson(
-            "Tomasz Nowak", "tomasz.nowak", Role.USER, false, List.of(
+            "Tomasz Nowak", "tomasz.nowak", Role.USER, List.of(
                 new DemoTask(
                     "Move invoicing to the new payment provider",
                     "Run both providers side by side for a week, then make the new one the default.",
@@ -91,7 +93,7 @@ final class DemoCast {
             )
         ),
         new DemoPerson(
-            "Emily Carter", "emily.carter", Role.USER, false, List.of(
+            "Emily Carter", "emily.carter", Role.USER, List.of(
                 new DemoTask(
                     "Redesign the checkout page",
                     "Fewer fields, a clear total and the delivery date shown before payment.",
@@ -125,7 +127,7 @@ final class DemoCast {
             )
         ),
         new DemoPerson(
-            "Piotr Wiśniewski", "piotr.wisniewski", Role.USER, false, List.of(
+            "Piotr Wiśniewski", "piotr.wisniewski", Role.USER, List.of(
                 new DemoTask(
                     "Clear the backlog of support tickets",
                     "Forty tickets are older than three days. Answer the paying customers first.",
@@ -159,7 +161,7 @@ final class DemoCast {
             )
         ),
         new DemoPerson(
-            "Sophie Turner", "sophie.turner", Role.USER, false, List.of(
+            "Sophie Turner", "sophie.turner", Role.USER, List.of(
                 new DemoTask(
                     "Plan the December newsletter",
                     "Three stories, one product update and the opening hours over the holidays.",
@@ -188,7 +190,7 @@ final class DemoCast {
             )
         ),
         new DemoPerson(
-            "Jan Zieliński", "jan.zielinski", Role.USER, true, List.of(
+            "Jan Zieliński", "jan.zielinski", Role.USER, List.of(
                 new DemoTask(
                     "Hand over the reporting scripts",
                     "Write down where each script runs and who reads what it produces.",

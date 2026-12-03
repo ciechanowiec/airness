@@ -7,7 +7,8 @@
   "scripts": {
     "build": "tsx scripts/build.ts && tailwindcss --input src/main/frontend/styles/app.css --output target/frontend/css/app.css --minify",
     "serve": "\"$JAVA_HOME/bin/java\" -jar \"$AIRNESS_APPLICATION_ARTIFACT\" --server.port=$PORT",
-    "up": "tsx scripts/up.ts",
+    "up": "tsx scripts/local.ts",
+    "keycloak:import": "tsx scripts/keycloak-import.ts",
     "with:services": "tsx scripts/with-services.ts",
     "format": "airness-node format"
   },
@@ -43,9 +44,13 @@
     ],
     "coverageExclude": [
       {
-        "pattern": "scripts/{with-services,up}.ts",
-        "reason": "the scripts that start containers: the wrapper every test, build and browser gate runs inside, which starts and removes a disposable PostgreSQL, so each gate run exercises it, and the launcher a developer runs by hand, which chooses a free port and runs docker compose up; a unit run of either would need a Docker round trip of its own"
+        "pattern": "scripts/{with-services,local,keycloak,keycloak-import}.ts",
+        "reason": "the scripts that start containers: the wrapper every test, build and browser gate runs inside, which starts and removes disposable services and creates the Keycloak realm in one of them, so each gate run exercises it, and the launcher a developer runs by hand, which chooses free ports and runs docker compose up; a unit run of any of them would need a Docker round trip of its own"
       }
+    ],
+    "clock": "real",
+    "serverUrlVariables": [
+      "APP_ORIGIN"
     ],
     "productionEntries": [
       {

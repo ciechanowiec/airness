@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.example.starter.Caller;
 import com.example.starter.DatabaseTest;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -84,12 +83,19 @@ class MediaLibraryTest {
 
     private final long actor;
 
-    // Files are stored as the first administrator, whom every run writes.
+    // Files are stored as an account of the test's own, written as the first sign-in of its person would.
     MediaLibraryTest(MediaLibrary library, MediaStorage storage, JdbcTemplate database) {
         this.library = library;
         this.storage = storage;
         this.actor = Objects.requireNonNull(
-            database.queryForObject("SELECT id FROM app_user WHERE email = ?", Long.class, Caller.ADMINISTRATOR)
+            database.queryForObject(
+                """
+                    INSERT INTO app_user (reference, sub, email, full_name, role, created_at)
+                    VALUES (?, ?, ?, 'Library', 'USER', now()) RETURNING id""",
+                Long.class, UUID.randomUUID(), UUID.randomUUID().toString(), "library-%s@example.test".formatted(
+                    UUID.randomUUID()
+                )
+            )
         );
     }
 

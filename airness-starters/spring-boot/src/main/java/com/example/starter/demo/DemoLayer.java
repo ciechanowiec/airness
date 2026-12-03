@@ -1,16 +1,11 @@
 package com.example.starter.demo;
 
-import com.example.starter.identity.Roster;
-import com.example.starter.identity.UserForm;
-import com.example.starter.identity.UserView;
-import com.example.starter.identity.Users;
+import com.example.starter.identity.SignIns;
+import com.example.starter.identity.UserProfile;
 import com.example.starter.task.TaskContent;
 import com.example.starter.task.Tasks;
-import com.example.starter.web.Listing;
 import java.time.LocalDate;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,9 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public final class DemoLayer {
 
-    private final Users users;
-
-    private final Roster roster;
+    private final SignIns signIns;
 
     private final Tasks tasks;
 
@@ -31,44 +24,33 @@ public final class DemoLayer {
     /**
      * Reaches the application through the given services.
      *
-     * @param users  the accounts and what may be done to them
-     * @param roster the accounts as an administrator lists them
-     * @param tasks  the tasks the users keep
-     * @param seeds  the pictures of the demonstration, and the day it is written on
+     * @param signIns the accounts as the identity provider describes them
+     * @param tasks   the tasks the users keep
+     * @param seeds   the pictures of the demonstration, and the day it is written on
      */
-    public DemoLayer(Users users, Roster roster, Tasks tasks, DemoSeeds seeds) {
-        this.users = users;
-        this.roster = roster;
+    public DemoLayer(SignIns signIns, Tasks tasks, DemoSeeds seeds) {
+        this.signIns = signIns;
         this.tasks = tasks;
         this.seeds = seeds;
     }
 
     /**
-     * Answers whether an account already signs in under the given address, which an administrator asks.
+     * Answers whether an account has the given address.
      *
      * @param email the address
      * @return whether it is taken
      */
-    boolean taken(String email) {
-        return this.roster.taken(email);
+    boolean known(String email) {
+        return this.signIns.known(email);
     }
 
     /**
-     * Admits the account the given form states, which an administrator does.
+     * Writes the account of the given person, which their first sign-in through the identity provider binds.
      *
-     * @param form the account
+     * @param person the person
      */
-    void admit(UserForm form) {
-        this.users.register(form);
-    }
-
-    /**
-     * Stops the account under the given address, which an administrator does.
-     *
-     * @param email the address
-     */
-    void stop(String email) {
-        this.reference(email).ifPresent(reference -> this.users.enabling(reference, false));
+    void admit(DemoPerson person) {
+        this.signIns.awaiting(new UserProfile(person.email(), person.fullName()), person.role());
     }
 
     /**
@@ -107,16 +89,5 @@ public final class DemoLayer {
      */
     LocalDate today() {
         return this.seeds.today();
-    }
-
-    private Optional<UUID> reference(String email) {
-        int pages = this.roster.people(Listing.FIRST_PAGE).pages();
-        return IntStream.rangeClosed(Listing.FIRST_PAGE, pages)
-            .boxed()
-            .flatMap(page -> this.roster.people(page).items().stream())
-            .filter(view -> view.profile().email().equals(email))
-            .findFirst()
-            .map(UserView::reference)
-            .map(UUID::fromString);
     }
 }

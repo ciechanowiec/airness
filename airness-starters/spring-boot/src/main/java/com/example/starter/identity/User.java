@@ -5,6 +5,8 @@ import jakarta.persistence.AccessType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -14,16 +16,20 @@ import java.util.UUID;
 import lombok.Getter;
 
 /**
- * An account that signs in to the application.
+ * An account that signs in to the application through the identity provider.
  *
  * <p>The class is not final and neither are its fields, because Hibernate subclasses a persistent type
  * and writes its fields after the constructor has run. Nothing in this codebase writes one: a change of
  * any kind produces a new instance carrying the same identity, which the application layer saves.
  *
- * <p>An account is never removed. It is disabled, which stops it signing in and leaves every task it
- * kept and every audit entry naming it pointing at an account that still exists.
+ * <p>The provider owns the person: their password, whether they may sign in at all, and the role the
+ * application gives them. The account holds what the provider said at the last sign-in, under the subject
+ * the provider names the person with, which no change of address changes. An account written before
+ * anybody signed in under it, as the demonstration writes its people, holds an empty subject until the
+ * first sign-in binds it.
  *
- * <p>What is stored is the hash of a password and never the password.
+ * <p>An account is never removed, so every task it kept and every audit entry naming it points at an
+ * account that still exists.
  *
  * <p>Equality reads the reference rather than the generated identifier, so an account held in a set
  * before it is written is still found in that set afterwards.
@@ -34,7 +40,12 @@ import lombok.Getter;
 @Getter
 public class User {
 
-    private static final int HASH_LIMIT = 100;
+    /**
+     * The subject of an account no sign-in has bound yet.
+     */
+    static final String UNBOUND = "";
+
+    private static final int SUBJECT_LIMIT = 255;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,17 +55,15 @@ public class User {
     @Column(name = "reference", nullable = false, unique = true, updatable = false)
     private UUID reference;
 
+    @Column(name = "sub", nullable = false, length = SUBJECT_LIMIT)
+    private String subject;
+
     @Embedded
     private UserProfile profile;
 
-    @Embedded
-    private UserAccess access;
-
-    @Embedded
-    private Lockout lockout;
-
-    @Column(name = "password_hash", nullable = false, length = HASH_LIMIT)
-    private String passwordHash;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false)
+    private Role role;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -64,85 +73,51 @@ public class User {
      */
     protected User() {
         this.reference = UUID.randomUUID();
+        this.subject = UNBOUND;
         this.profile = UserProfile.unnamed();
-        this.access = new UserAccess(Role.USER, false);
-        this.lockout = Lockout.clear();
-        this.passwordHash = "";
+        this.role = Role.USER;
         this.createdAt = Instant.EPOCH;
     }
 
-    private User(User source, String passwordHash) {
+    // The one way an account is restated. The identity and the day it was admitted are taken from the
+    // account being changed, and everything else from the values given.
+    private User(User source, String subject, UserProfile profile, Role role) {
         this.id = source.id;
         this.reference = source.reference;
-        this.profile = source.profile;
-        this.access = source.access;
-        this.lockout = source.lockout;
-        this.passwordHash = passwordHash;
-        this.createdAt = source.createdAt;
-    }
-
-    // The one way an account is restated. The identity, the lockout and the day it was admitted are taken
-    // from the account being changed, and everything else from the values given.
-    private User(User source, UserProfile profile, UserAccess access) {
-        this.id = source.id;
-        this.reference = source.reference;
+        this.subject = subject;
         this.profile = profile;
-        this.access = access;
-        this.lockout = source.lockout;
-        this.passwordHash = source.passwordHash;
+        this.role = role;
         this.createdAt = source.createdAt;
     }
 
     /**
      * Admits an account to the application.
      *
-     * @param profile      how the account is named and reached
-     * @param access       what the account may do, and whether it may sign in
-     * @param passwordHash the hash of the password the account signs in with
-     * @param createdAt    when the account was admitted
+     * @param subject   the subject the provider names the person with, or {@link #UNBOUND}
+     * @param profile   how the account is named and reached
+     * @param role      what the account may do
+     * @param createdAt when the account was admitted
      */
-    public User(UserProfile profile, UserAccess access, String passwordHash, Instant createdAt) {
+    public User(String subject, UserProfile profile, Role role, Instant createdAt) {
         this.reference = UUID.randomUUID();
+        this.subject = subject;
         this.profile = profile;
-        this.access = access;
-        this.lockout = Lockout.clear();
-        this.passwordHash = passwordHash;
+        this.role = role;
         this.createdAt = createdAt;
     }
 
     /**
-     * Answers this account as somebody has now restated it, keeping whether it may sign in.
+     * Answers this account as the provider describes it now.
      *
-     * @param profile how the account is named and reached
-     * @param role    what the account may do
+     * @param claimed what the provider said at a sign-in
      * @return the restated account, which the application layer saves over this one
      */
-    public User describedBy(UserProfile profile, Role role) {
-        return new User(this, profile, new UserAccess(role, this.access.enabled()));
+    public User describedBy(Claimed claimed) {
+        return new User(this, claimed.subject(), claimed.profile(), claimed.role());
     }
 
     /**
-     * Answers this account allowed to sign in or stopped from signing in.
-     *
-     * @param allowed whether the account may sign in at all
-     * @return the account under that standing
-     */
-    public User enabled(boolean allowed) {
-        return new User(this, this.profile, new UserAccess(this.access.role(), allowed));
-    }
-
-    /**
-     * Answers this account signing in with the password the given hash was made from.
-     *
-     * @param hash the hash of the new password
-     * @return the account with its new password
-     */
-    public User withPassword(String hash) {
-        return new User(this, hash);
-    }
-
-    /**
-     * Answers whether the other object is the same account, which is decided by the reference.
+     * Answers whether the given object is the same account, which is decided by the reference.
      *
      * @param other the object to compare this account with
      * @return whether the two are the same account

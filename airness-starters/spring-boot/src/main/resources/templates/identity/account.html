@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--/*
-    The page a reader changes their own password and their own portrait on. It carries no reference and offers
-    no way to name anybody else. Neither password is ever drawn back into the page.
+    The page a reader sees their own account on and changes their portrait from. It carries no reference and
+    offers no way to name anybody else. The name, the address and the password are the identity provider's, so
+    the page shows the first two and changes none of them.
 */-->
 <html
     lang="en"
@@ -11,19 +12,10 @@
     <body>
         <div id="page-body" class="space-y-6">
             <div th:replace="~{components/header :: header(#{account.title}, #{account.lead}, ~{})}"></div>
-            <form class="panel max-w-2xl" th:action="@{/account/password}" method="post">
-                <div class="space-y-3 p-6">
-                    <div
-                        th:replace="~{components/field :: field(${controls.current}, '', ${refusals['current']})}"
-                    ></div>
-                    <div th:replace="~{components/field :: field(${controls.chosen}, '', ${refusals['chosen']})}"></div>
-                    <div class="flex flex-wrap items-center gap-3 border-t border-line pt-5">
-                        <button class="btn btn-primary press" type="submit" th:text="#{account.submit}">
-                            Change the password
-                        </button>
-                    </div>
-                </div>
-            </form>
+            <section class="panel max-w-2xl space-y-1 p-6" aria-labelledby="identity-title">
+                <h2 id="identity-title" class="text-lg font-bold" th:text="${readerName}">Maja Kowalska</h2>
+                <p class="text-sm text-muted" th:text="${readerEmail}">maja.kowalska@example.test</p>
+            </section>
             <section class="panel max-w-2xl space-y-4 p-6" aria-labelledby="portrait-title">
                 <div class="space-y-1">
                     <h2 id="portrait-title" class="text-lg font-bold" th:text="#{account.portrait.title}">Portrait</h2>

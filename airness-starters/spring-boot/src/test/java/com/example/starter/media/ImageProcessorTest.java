@@ -25,7 +25,7 @@ class ImageProcessorTest {
 
     private static ImageProcessor processor() {
         StorageSettings storage = new StorageSettings(
-            URI.create("http://objects:9000"), "files", "us-east-1",
+            "http://objects:9000", "files", "us-east-1",
             new StorageSettings.StorageCredentials("access", "secret")
         );
         return new ImageProcessor(new ImagingSettings(URI.create("http://images:8080"), "00", "00"), storage);

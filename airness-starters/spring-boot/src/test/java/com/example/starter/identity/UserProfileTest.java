@@ -20,4 +20,12 @@ class UserProfileTest {
     void trimsTheNameItIsShownUnder() {
         assertEquals("Ada Lovelace", new UserProfile("ada@starter.test", "  Ada Lovelace ").fullName());
     }
+
+    @Test
+    void cutsANameLongerThanItsColumnToTheColumn() {
+        assertEquals(
+            UserProfile.NAME_LIMIT, new UserProfile("ada@example.test", "A".repeat(UserProfile.NAME_LIMIT + 1))
+                .fullName().length()
+        );
+    }
 }

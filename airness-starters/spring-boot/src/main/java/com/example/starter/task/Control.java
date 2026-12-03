@@ -1,4 +1,4 @@
-package com.example.starter.web;
+package com.example.starter.task;
 
 /**
  * One labelled control of a form, as the page describes it. The four values describe one thing and are

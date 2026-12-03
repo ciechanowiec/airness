@@ -99,7 +99,9 @@
                                 >Administrator</span
                             >
                         </a>
-                        <form class="ml-auto" th:action="@{/logout}" method="post">
+                        <!--/* Signing out goes on to the identity provider, which a request htmx makes in the
+                             background cannot follow, so the browser posts the form as an ordinary one. */-->
+                        <form class="ml-auto" th:action="@{/logout}" method="post" hx-boost="false">
                             <button
                                 type="submit"
                                 class="btn btn-square btn-ghost btn-sm text-muted"

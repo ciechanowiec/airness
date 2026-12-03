@@ -1,11 +1,9 @@
 package com.example.starter.demo;
 
-import com.example.starter.identity.Role;
-import com.example.starter.identity.UserForm;
-import com.example.starter.identity.UserProfile;
+import com.example.starter.identity.Registrations;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.Map;
 import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,29 +11,29 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
+import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.stereotype.Component;
 
 /**
  * Writes the people and tasks of {@link DemoCast} when the application is asked to, so a local run opens
  * on a team in the middle of its work rather than on empty lists.
  *
- * <p>It is off unless {@code app.demo-data} is true, which a deployment never sets. It runs right after
- * {@link com.example.starter.identity.FirstAdministrator}, and writes nothing once any of its people
- * exists, so a restart neither repeats it nor touches an application whose data is its own, even where
- * one of its people was renamed since.
+ * <p>It is off unless {@code app.demo-data} is true, which a deployment never sets. It runs first among the
+ * runners, and writes nothing once any of its people has an account, so a restart neither repeats it nor
+ * touches an application whose data is its own.
  *
- * <p>Everything goes through the application layer, signed in as whoever would have done it: the first
- * administrator admits the people, which the password policy judges and the audit trail records, and each
- * person writes their own tasks, so every task has the owner the pages would have given it. Every person
- * signs in with the first administrator's password and an address in its domain, so the data asks for no
- * credential of its own.
+ * <p>Everything goes through the application layer. The accounts are written before anybody has signed in,
+ * and each is bound to its person at their first sign-in through the identity provider, whose realm gives
+ * them the same addresses. Each person then writes their own tasks, signed in the way the provider would have
+ * signed them in, so every task has the owner the pages would have given it.
  */
 @Slf4j
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 1)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public final class DemoData implements ApplicationRunner {
 
     private static final String WRITTEN = "Demonstration data was written: {} people and {} tasks";
@@ -44,28 +42,15 @@ public final class DemoData implements ApplicationRunner {
 
     private final boolean wanted;
 
-    private final String administrator;
-
-    private final String password;
-
     /**
      * Writes the demonstration data through the given application layer.
      *
-     * @param layer    the application layer the data is written through
-     * @param wanted   whether the application is asked for demonstration data
-     * @param email    the address the first administrator signs in with
-     * @param password the password the first administrator signs in with
+     * @param layer  the application layer the data is written through
+     * @param wanted whether the application is asked for demonstration data
      */
-    public DemoData(
-        DemoLayer layer,
-        @Value("${app.demo-data}") boolean wanted,
-        @Value("${app.administrator.email}") String email,
-        @Value("${app.administrator.password}") String password
-    ) {
+    public DemoData(DemoLayer layer, @Value("${app.demo-data}") boolean wanted) {
         this.layer = layer;
         this.wanted = wanted;
-        this.administrator = UserProfile.canonical(email);
-        this.password = password;
     }
 
     /**
@@ -75,27 +60,15 @@ public final class DemoData implements ApplicationRunner {
      */
     @Override
     public void run(ApplicationArguments arguments) {
-        if (this.wanted && this.answering(this.administrator, Role.ADMIN, this::absent)) {
+        if (this.wanted && DemoCast.PEOPLE.stream().noneMatch(person -> this.layer.known(person.email()))) {
             this.write();
         }
     }
 
-    private boolean absent() {
-        return DemoCast.PEOPLE.stream().noneMatch(person -> this.layer.taken(person.email(this.domain())));
-    }
-
     private void write() {
         LocalDate today = this.layer.today();
-        this.acting(this.administrator, Role.ADMIN, () -> DemoCast.PEOPLE.forEach(this::admit));
-        DemoCast.PEOPLE.forEach(
-            person -> this.acting(person.email(this.domain()), person.role(), () -> this.seeded(person, today))
-        );
-        this.acting(
-            this.administrator, Role.ADMIN,
-            () -> DemoCast.PEOPLE.stream()
-                .filter(DemoPerson::stopped)
-                .forEach(person -> this.layer.stop(person.email(this.domain())))
-        );
+        DemoCast.PEOPLE.forEach(this.layer::admit);
+        DemoCast.PEOPLE.forEach(person -> acting(person, () -> this.seeded(person, today)));
         int written = DemoCast.PEOPLE.stream().mapToInt(person -> person.tasks().size()).sum();
         log.atInfo().log(WRITTEN, DemoCast.PEOPLE.size(), written);
     }
@@ -112,32 +85,20 @@ public final class DemoData implements ApplicationRunner {
         );
     }
 
-    private void admit(DemoPerson person) {
-        UserProfile profile = new UserProfile(person.email(this.domain()), person.fullName());
-        this.layer.admit(new UserForm(profile, person.role(), this.password));
-    }
-
-    private String domain() {
-        return this.administrator.substring(this.administrator.indexOf('@') + 1);
-    }
-
-    private void acting(String email, Role role, Runnable work) {
-        this.answering(
-            email, role, () -> {
-                work.run();
-                return email;
-            }
+    // The services judge the reader the security context names, so the work runs with the person signed in
+    // as the identity provider signs them in, named by their address and holding their role, and the context
+    // is emptied afterwards, so nothing later on this thread acts as them.
+    private static void acting(DemoPerson person, Runnable work) {
+        DefaultOAuth2User signedIn = new DefaultOAuth2User(
+            List.of(person.role()), Map.of(StandardClaimNames.EMAIL, person.email()), StandardClaimNames.EMAIL
         );
-    }
-
-    // The services judge the reader the security context names, so the work runs with that reader signed
-    // in, and the context is emptied afterwards, so nothing later on this thread acts as them.
-    private <T> T answering(String email, Role role, Supplier<T> work) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(email, null, List.of(role)));
+        context.setAuthentication(
+            new OAuth2AuthenticationToken(signedIn, List.of(person.role()), Registrations.ID)
+        );
         SecurityContextHolder.setContext(context);
         try {
-            return work.get();
+            work.run();
         } finally {
             SecurityContextHolder.clearContext();
         }

@@ -1,9 +1,9 @@
 package com.example.starter.audit;
 
 /**
- * What was done that the audit trail records: every outcome of a sign-in and of a current password typed
- * to change it, every change to an account and to what it may do, the writing of the first administrator,
- * and every change an administrator makes to a task somebody else keeps.
+ * What was done that the audit trail records: every outcome of a sign-in and every sign-out, every account
+ * the identity provider created or restated and every session it refused to renew, and every change an
+ * administrator makes to a task somebody else keeps.
  */
 public enum AuditAction {
 
@@ -13,46 +13,31 @@ public enum AuditAction {
     SIGN_IN,
 
     /**
-     * Too many refused sign-ins in a row locked an account for a while.
+     * Somebody signed out.
      */
-    ACCOUNT_LOCKED,
+    SIGN_OUT,
 
     /**
-     * The first administrator was written into an application that had no account.
+     * The identity provider refused to renew a session, which ended it.
      */
-    ADMINISTRATOR_BOOTSTRAPPED,
+    SESSION_ENDED,
 
     /**
-     * An administrator admitted a new account.
+     * An account was written: at the first sign-in of somebody the provider describes, or by the
+     * demonstration.
      */
     ACCOUNT_CREATED,
 
     /**
-     * An administrator changed the name, the address or the role of an account.
+     * A sign-in brought the name, the address or the subject of an account up to what the provider says.
      */
     ACCOUNT_RESTATED,
 
     /**
-     * An administrator changed what an account may do, which is recorded beside the restatement that did
-     * it, so a change of what an account may do is never read as a change of its name.
+     * A sign-in brought the role of an account up to what the provider grants, which is recorded beside the
+     * restatement, so a change of what an account may do is never read as a change of its name.
      */
     ROLE_CHANGED,
-
-    /**
-     * An administrator let an account sign in again.
-     */
-    ACCOUNT_ENABLED,
-
-    /**
-     * An administrator stopped an account signing in.
-     */
-    ACCOUNT_DISABLED,
-
-    /**
-     * Somebody changed the password they sign in with, or was refused because the current password they
-     * typed was wrong or the account was locked.
-     */
-    PASSWORD_CHANGED,
 
     /**
      * An administrator changed what a task somebody else keeps says.

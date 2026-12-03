@@ -1,10 +1,13 @@
-// Starts the database and the application together, as compose.yaml describes them, on a loopback port free on
-// this machine, so another checkout of the project, or another project, runs beside it.
+// Starts the database, the object storage, the renderer, the identity provider and the application together, as
+// compose.yaml describes them, with the application and Keycloak each on a loopback port free on this machine, so
+// another checkout of the project, or another project, runs beside it.
 //
-// The port is chosen here rather than written into compose.yaml, which publishes the application on APP_PORT. The
-// script prints the address before compose starts, and compose then streams the logs until it is stopped.
+// The ports are chosen here rather than written into compose.yaml, and Keycloak is recreated on every start, so it
+// imports its realm again with the ports this run chose. The script prints both addresses before compose starts,
+// and compose then streams the logs until it is stopped.
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
 import { createServer, type Server } from 'node:net'
+import { REALM } from './keycloak'
 
 const LOOPBACK: string = '127.0.0.1'
 
@@ -37,11 +40,16 @@ const freePort = async (): Promise<number> =>
     })
   })
 
-const port: number = await freePort()
-process.stdout.write(`The application answers at http://localhost:${String(port)} once it has started.\n`)
+const [appPort, keycloakPort]: readonly number[] = [await freePort(), await freePort()]
+const keycloakOrigin: string = `http://localhost:${String(keycloakPort)}`
+process.stdout.write(
+  `Once it has started, the application answers at http://localhost:${String(appPort)}\n` +
+    `Sign in as administrator@example.test or a demonstration person with DEMO_USER_PASSWORD; ` +
+    `Keycloak's own console is at ${keycloakOrigin}/admin and the realm is ${REALM}\n`,
+)
 const [program = 'docker', ...prefix]: readonly string[] = composeCommand()
-const compose: SpawnSyncReturns<Buffer> = spawnSync(program, [...prefix, 'up', '--build'], {
-  env: { ...process.env, APP_PORT: String(port) },
+const compose: SpawnSyncReturns<Buffer> = spawnSync(program, [...prefix, 'up', '--build', '--force-recreate'], {
+  env: { ...process.env, APP_PORT: String(appPort), KEYCLOAK_PORT: String(keycloakPort) },
   stdio: 'inherit',
 })
 process.exitCode = compose.status ?? 1

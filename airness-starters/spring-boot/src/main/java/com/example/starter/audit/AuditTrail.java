@@ -12,14 +12,25 @@ import org.springframework.stereotype.Component;
 public final class AuditTrail {
 
     /**
-     * Who is recorded as the actor of what the application does on its own, such as writing the first
-     * administrator at startup or locking an account under the policy on refused sign-ins.
+     * Who is recorded as the actor of what the application does on its own, such as writing the accounts of
+     * the demonstration at startup.
      */
     public static final String APPLICATION = "application";
 
     /**
-     * How wide an actor and a target may be, which is the width of the address a sign-in is attempted
-     * under, the widest of the values either holds.
+     * Who is recorded as the actor of what the identity provider decided, such as the account a sign-in
+     * created or the session it refused to renew.
+     */
+    public static final String PROVIDER = "identity-provider";
+
+    /**
+     * Who is recorded as the actor of a sign-in that was refused before anybody was known.
+     */
+    public static final String ANONYMOUS = "anonymous";
+
+    /**
+     * How wide an actor and a target may be, which is the width of an address, the widest of the values
+     * either holds.
      */
     static final int WIDTH = 180;
 
@@ -42,15 +53,14 @@ public final class AuditTrail {
      * Records that somebody did something to an account or a task.
      *
      * <p>An account and a task are named by their reference, which never changes, so an entry still names
-     * the same account after its address has changed and the same task after it was removed. An attempt to
-     * sign in is named by the address it was attempted under instead, because that address may belong to no
-     * account at all, and the caller is not yet anybody.
+     * the same account after its address has changed and the same task after it was removed. A refused
+     * sign-in is named by why the provider or the application refused it instead, because the caller is not
+     * yet anybody.
      *
-     * @param actor   who did it: their account's reference, the address a sign-in was attempted under, or
-     *                {@link #APPLICATION}
+     * @param actor   who did it: their account's reference, {@link #APPLICATION}, {@link #PROVIDER} or
+     *                {@link #ANONYMOUS}
      * @param action  what was done
-     * @param target  the account or the task it was done to by its reference, or the address a sign-in was
-     *                attempted under
+     * @param target  the account or the task it was done to by its reference, or why a sign-in was refused
      * @param outcome how it turned out
      */
     public void write(String actor, AuditAction action, String target, AuditOutcome outcome) {
@@ -59,8 +69,8 @@ public final class AuditTrail {
         );
     }
 
-    // What somebody typed into the sign-in form is as long as they made it, and the trail keeps the part
-    // of it that fits the column rather than refusing to record the attempt at all.
+    // Why a sign-in was refused is as long as whoever answered made it, and the trail keeps the part of it
+    // that fits the column rather than refusing to record the attempt at all.
     private static String fitted(String value) {
         return value.length() > WIDTH ? value.substring(0, WIDTH) : value;
     }

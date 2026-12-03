@@ -1,11 +1,28 @@
-# Runtime settings of the application. Credentials and the first administrator are read from the
-# environment, and a deployment that does not supply them fails at startup rather than falling back.
+# Runtime settings of the application. Credentials and the identity provider are read from the environment,
+# and a deployment that does not supply them fails at startup rather than falling back.
+logging:
+  structured:
+    format:
+      # One JSON object per line, in the Elastic Common Schema, which a log service reads field by field.
+      console: ecs
 management:
+  endpoint:
+    health:
+      # The liveness and readiness groups a container platform asks before it sends an instance traffic.
+      probes:
+        enabled: true
   endpoints:
     web:
       exposure:
         include: health
 server:
+  # A deployment serves the application behind a proxy that terminates TLS. Tomcat reads the scheme, the
+  # host and the address of the client from the headers that proxy adds, and only from a proxy on a private
+  # network, so the addresses the sign-in sends the provider back to are the public ones.
+  request:
+    header:
+      forwarded:
+        strategy: web-server
   shutdown: graceful
   tomcat:
     # A request refused for its size is read to its end before the refusal is sent, up to this much, so the
@@ -13,7 +30,8 @@ server:
     max-swallow-size: 110MB
   servlet:
     session:
-      # A session lapses after half an hour without a request, and signing out ends it at once.
+      # A session lapses after half an hour without a request, and signing out ends it at once. The session
+      # policy of the application ends it 8 hours after its sign-in in any case.
       timeout: 30m
       cookie:
         http-only: true
@@ -57,6 +75,11 @@ spring:
   messages:
     encoding: UTF-8
     fallback-to-system-locale: false
+  # Sessions are kept in the database, so every instance reads the same ones and a restart signs nobody out.
+  # Flyway owns their tables, as it owns every other.
+  session:
+    jdbc:
+      initialize-schema: never
   threads:
     virtual:
       # Requests, scheduled tasks and the application task executor run on virtual threads, so a blocking
@@ -80,25 +103,31 @@ spring:
             paths: /**
 # The application's own settings, which no dependency declares and nothing else reads.
 app:
-  # The first administrator, written once on a start that finds no account at all. Both values come
-  # from the environment: an address is the deployment's decision, and a password written here would
-  # ship inside the artifact.
-  administrator:
-    email: ${APP_ADMINISTRATOR_EMAIL}
-    password: ${APP_ADMINISTRATOR_PASSWORD}
+  # The identity provider everybody signs in through with OpenID Connect, and this application's client
+  # there. The provider grants the roles admin and user in the claim named here, and signs people out at
+  # the end-session endpoint its configuration names, or at the logout address given here where it names
+  # none. The internal origin is where the server reaches the provider where a browser reaches it elsewhere.
+  oidc:
+    issuer: ${OIDC_ISSUER}
+    client-id: ${OIDC_CLIENT_ID}
+    client-secret: ${OIDC_CLIENT_SECRET}
+    roles-claim: ${OIDC_ROLES_CLAIM:roles}
+    logout-url: ${OIDC_LOGOUT_URL:}
+    internal-origin: ${OIDC_INTERNAL_ORIGIN:}
   # Whether a start writes the people and tasks of the demonstration, once, for a local run to open on
   # a team at work. Off unless the environment asks, so a deployment never writes them.
   demo-data: ${APP_DEMO_DATA:false}
   # The zone the application keeps, in which a task's due day is a day. Instants are stored in UTC.
   zone: UTC
-  # Where the bytes of every stored file live: an S3-compatible object store, RustFS on a machine of its own.
+  # Where the bytes of every stored file live: RustFS on a machine of its own, at its endpoint and with its
+  # key pair, or S3 itself, without an endpoint and signed with the credentials of the running task.
   storage:
-    endpoint: ${APP_STORAGE_ENDPOINT}
+    endpoint: ${APP_STORAGE_ENDPOINT:}
     bucket: ${APP_STORAGE_BUCKET}
     region: ${APP_STORAGE_REGION:us-east-1}
     credentials:
-      access-key: ${APP_STORAGE_ACCESS_KEY}
-      secret-key: ${APP_STORAGE_SECRET_KEY}
+      access-key: ${APP_STORAGE_ACCESS_KEY:}
+      secret-key: ${APP_STORAGE_SECRET_KEY:}
   # Where the renditions of a picture are made: an imgproxy server reading the object store, and the
   # hexadecimal key and salt every address the application asks it for is signed with.
   images:

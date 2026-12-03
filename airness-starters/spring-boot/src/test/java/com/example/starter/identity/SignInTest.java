@@ -1,35 +1,46 @@
 package com.example.starter.identity;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.starter.Caller;
 import com.example.starter.DatabaseTest;
+import com.example.starter.LoginForm;
+import com.example.starter.Realm;
+import com.example.starter.audit.AuditAction;
+import com.example.starter.audit.AuditTrail;
+import java.net.URI;
 import java.net.http.HttpResponse;
-import java.util.Locale;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.IntStream;
-import org.jspecify.annotations.Nullable;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
+import org.springframework.web.util.UriComponentsBuilder;
 
+// Signing in through the identity provider, and the session it opens, against the suite's own Keycloak.
 @DatabaseTest
 class SignInTest {
 
     private static final String REFUSED = "/login?failed=true";
 
-    private static final String WRONG = "not-the-password-at-all";
+    private static final String ENDED = "/login?ended=true";
 
-    private final Users users;
+    // The roles of the application's client at the provider, as the realm names them.
+    private static final String USER = "user";
+
+    private static final String ADMIN = "admin";
+
+    private static final String RECORDED = """
+        SELECT COUNT(*) FROM audit_event WHERE action = ? AND target = ? AND actor = ?""";
 
     private final SignIns signIns;
 
@@ -37,163 +48,197 @@ class SignInTest {
 
     private final JdbcTemplate database;
 
-    SignInTest(Users users, SignIns signIns, UserRepository repository, JdbcTemplate database) {
-        this.users = users;
+    private final StoredSessions sessions;
+
+    SignInTest(
+        SignIns signIns,
+        UserRepository repository,
+        JdbcTemplate database,
+        FindByIndexNameSessionRepository<? extends Session> sessions
+    ) {
         this.signIns = signIns;
         this.repository = repository;
         this.database = database;
-    }
-
-    private String reference(String email) {
-        return this.repository.findByProfileEmail(email).orElseThrow().getReference().toString();
+        this.sessions = new StoredSessions(sessions);
     }
 
     private static String landing(HttpResponse<String> response) {
         return response.headers().firstValue(HttpHeaders.LOCATION).orElse("");
     }
 
-    private long recorded(String target, String action, String outcome) {
+    // A person of the realm of the test's own, holding the given roles, who has not signed in yet.
+    private static Person person(String who, String... roles) {
+        String email = Accounts.fresh(who);
+        return new Person(email, Realm.person(email, "Spec %s".formatted(who), Accounts.SECRET, roles));
+    }
+
+    // The provider grants the person the administrator's role and gives them another address.
+    private static void promotedAndMoved(Person person, String moved) {
+        Realm.granted(person.subject(), ADMIN);
+        Realm.readdressed(person.subject(), moved);
+    }
+
+    private Optional<User> account(String email) {
+        return this.repository.findByProfileEmail(email);
+    }
+
+    private long recorded(AuditAction action, String target, String actor) {
         return Objects.requireNonNull(
-            this.database.queryForObject(
-                "SELECT COUNT(*) FROM audit_event WHERE target = ? AND action = ? AND outcome = ?",
-                Long.class, target, action, outcome
-            )
+            this.database.queryForObject(RECORDED, Long.class, action.name(), target, actor)
         );
     }
 
     @Test
-    void letsTheFirstAdministratorIn(@LocalServerPort int port) {
-        String landed = landing(new Caller(port).signIn(Caller.ADMINISTRATOR, Caller.SECRET));
-        assertTrue(landed.endsWith("/"), landed);
-    }
-
-    @Test
-    void refusesAWrongPassword(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "wrong", Role.USER);
-        assertTrue(landing(new Caller(port).signIn(email, WRONG)).endsWith(REFUSED));
-    }
-
-    @Test
-    void refusesAnAddressNobodySignsInUnderTheSameWay(@LocalServerPort int port) {
-        assertTrue(landing(new Caller(port).signIn(Accounts.fresh("nobody"), Accounts.SECRET)).endsWith(REFUSED));
-    }
-
-    @Test
-    void comparesThePasswordOfALockedAccountAndRefusesItAsAWrongOne(
-        @Autowired WebSecurity security, @Autowired PasswordEncoder encoder
-    ) {
-        String email = Accounts.admitted(this.users, "compared", Role.USER);
-        IntStream.range(0, Lockout.LIMIT).forEach(_ -> this.signIns.reserved(email));
-        Comparisons comparisons = new Comparisons(encoder);
-        AuthenticationProvider provider = security.signIn(this.repository, this.signIns, comparisons);
-        UsernamePasswordAuthenticationToken attempt = UsernamePasswordAuthenticationToken.unauthenticated(email, WRONG);
-        assertThrows(BadCredentialsException.class, () -> provider.authenticate(attempt));
-        assertEquals(1, comparisons.made());
-    }
-
-    @Test
-    void comparesThePasswordTypedUnderAnAddressNobodySignsInUnder(
-        @Autowired WebSecurity security, @Autowired PasswordEncoder encoder
-    ) {
-        Comparisons comparisons = new Comparisons(encoder);
-        AuthenticationProvider provider = security.signIn(this.repository, this.signIns, comparisons);
-        UsernamePasswordAuthenticationToken attempt = UsernamePasswordAuthenticationToken.unauthenticated(
-            Accounts.fresh("unknown"), Accounts.SECRET
+    void createsTheAccountTheProviderDescribesAndRecordsTheSignIn(@LocalServerPort int port) {
+        Person person = person("created", USER);
+        HttpResponse<String> answer = new Caller(port).signIn(person.email(), Accounts.SECRET);
+        User account = this.account(person.email()).orElseThrow();
+        String reference = account.getReference().toString();
+        assertAll(
+            () -> assertTrue(landing(answer).endsWith("/"), landing(answer)),
+            () -> assertEquals(person.subject(), account.getSubject()),
+            () -> assertEquals("Spec created", account.getProfile().fullName()),
+            () -> assertEquals(Role.USER, account.getRole()),
+            () -> assertEquals(1, this.recorded(AuditAction.ACCOUNT_CREATED, reference, AuditTrail.PROVIDER)),
+            () -> assertEquals(1, this.recorded(AuditAction.SIGN_IN, reference, reference))
         );
-        assertThrows(BadCredentialsException.class, () -> provider.authenticate(attempt));
-        assertEquals(1, comparisons.made());
     }
 
     @Test
-    void letsAnAccountInUnderAnyCaseOfItsAddress(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "case", Role.USER);
-        String landed = landing(new Caller(port).signIn(email.toUpperCase(Locale.ROOT), Accounts.SECRET));
-        assertTrue(landed.endsWith("/"), landed);
+    void bindsTheAccountWrittenForThePersonBeforeTheirFirstSignIn(@LocalServerPort int port) {
+        Person person = person("bound", ADMIN);
+        User written = this.signIns.awaiting(new UserProfile(person.email(), "Spec bound"), Role.USER);
+        Caller.signedIn(port, person.email(), Accounts.SECRET);
+        User bound = this.account(person.email()).orElseThrow();
+        assertAll(
+            () -> assertEquals(written.getReference(), bound.getReference()),
+            () -> assertEquals(person.subject(), bound.getSubject()),
+            () -> assertEquals(Role.ADMIN, bound.getRole())
+        );
     }
 
     @Test
-    void locksAnAccountAfterTooManyRefusedSignIns(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "guessed", Role.USER);
-        Caller guesser = new Caller(port);
-        IntStream.range(0, Lockout.LIMIT).forEach(_ -> guesser.signIn(email, WRONG));
-        assertTrue(landing(new Caller(port).signIn(email, Accounts.SECRET)).endsWith(REFUSED));
+    void sendsAReaderSignedInAlreadyHomeFromTheSignInPage(@LocalServerPort int port) {
+        Person person = person("returning", USER);
+        Caller caller = Caller.signedIn(port, person.email(), Accounts.SECRET);
+        assertTrue(landing(caller.get("/login")).endsWith("/"));
     }
 
     @Test
-    void refusesTheRightPasswordWhileEveryAttemptIsTakenByOthersStillBeingCompared(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "raced", Role.USER);
-        IntStream.range(0, Lockout.LIMIT).forEach(_ -> this.signIns.reserved(email));
-        assertTrue(landing(new Caller(port).signIn(email, Accounts.SECRET)).endsWith(REFUSED));
+    void refusesAPersonTheProviderGrantsNoRoleOfTheApplication(@LocalServerPort int port) {
+        Person person = person("roleless");
+        HttpResponse<String> answer = new Caller(port).signIn(person.email(), Accounts.SECRET);
+        assertAll(
+            () -> assertTrue(landing(answer).endsWith(REFUSED), landing(answer)),
+            () -> assertTrue(this.account(person.email()).isEmpty()),
+            () -> assertTrue(this.recorded(AuditAction.SIGN_IN, "access_denied", AuditTrail.ANONYMOUS) > 0)
+        );
     }
 
     @Test
-    void recordsThatAnAccountWasLocked(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "locked", Role.USER);
-        Caller guesser = new Caller(port);
-        IntStream.range(0, Lockout.LIMIT).forEach(_ -> guesser.signIn(email, WRONG));
-        assertEquals(1, this.recorded(this.reference(email), "ACCOUNT_LOCKED", "SUCCEEDED"));
+    void refusesAPersonWhoseAddressAnotherAccountHas(@LocalServerPort int port) {
+        Person person = person("taken", USER);
+        this.signIns.admitted(new Claimed("somebody-else", new UserProfile(person.email(), "Other"), true, Role.USER));
+        HttpResponse<String> answer = new Caller(port).signIn(person.email(), Accounts.SECRET);
+        assertAll(
+            () -> assertTrue(landing(answer).endsWith(REFUSED), landing(answer)),
+            () -> assertEquals("somebody-else", this.account(person.email()).orElseThrow().getSubject())
+        );
     }
 
     @Test
-    void refusesASessionReplayedAfterSigningOut(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "departed", Role.USER);
-        Caller reader = Caller.signedIn(port, email, Accounts.SECRET);
-        Caller replayer = reader.copied();
-        reader.post("/logout", "");
-        assertTrue(landing(replayer.get("/tasks")).endsWith("/login"));
-    }
-
-    @Test
-    void startsTheCountAgainOnceASignInIsLetIn(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "recovered", Role.USER);
+    void refusesAnAnswerWhoseStateIsNotTheOneTheSignInSent(@LocalServerPort int port) {
+        Person person = person("forged", USER);
         Caller caller = new Caller(port);
-        caller.signIn(email, WRONG);
-        caller.signIn(email, Accounts.SECRET);
-        assertEquals(
-            0,
-            this.database.queryForObject("SELECT failed_attempts FROM app_user WHERE email = ?", Integer.class, email)
+        URI answer = LoginForm.answered(caller, person.email(), Accounts.SECRET);
+        URI forged = UriComponentsBuilder.fromUri(answer).replaceQueryParam("state", "forged").build(true).toUri();
+        assertAll(
+            () -> assertTrue(landing(LoginForm.delivered(caller, forged)).endsWith(REFUSED)),
+            () -> assertTrue(this.account(person.email()).isEmpty())
         );
     }
 
     @Test
-    void recordsASignInThatWasLetIn(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "recorded", Role.USER);
-        new Caller(port).signIn(email, Accounts.SECRET);
-        assertEquals(1, this.recorded(email, "SIGN_IN", "SUCCEEDED"));
+    void refusesAnAnswerThatArrivesWithoutTheSessionThatAskedForIt(@LocalServerPort int port) {
+        Person person = person("stray", USER);
+        URI answer = LoginForm.answered(new Caller(port), person.email(), Accounts.SECRET);
+        assertAll(
+            () -> assertTrue(landing(LoginForm.delivered(new Caller(port), answer)).endsWith(REFUSED)),
+            () -> assertTrue(this.account(person.email()).isEmpty())
+        );
     }
 
     @Test
-    void recordsASignInThatWasRefused(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "refused", Role.USER);
-        new Caller(port).signIn(email, WRONG);
-        assertEquals(1, this.recorded(email, "SIGN_IN", "REFUSED"));
+    void renewsTheLapsedTokensAndBringsTheRoleAndTheAddressUpToDate(@LocalServerPort int port) {
+        Person person = person("renewed", USER);
+        String moved = Accounts.fresh("moved");
+        Caller caller = Caller.signedIn(port, person.email(), Accounts.SECRET);
+        promotedAndMoved(person, moved);
+        this.sessions.lapsed(person.email());
+        HttpResponse<String> people = caller.get("/users");
+        User account = this.repository.findBySubject(person.subject()).orElseThrow();
+        assertAll(
+            () -> assertEquals(HttpStatus.OK.value(), people.statusCode()),
+            () -> assertEquals(Role.ADMIN, account.getRole()),
+            () -> assertEquals(moved, account.getProfile().email()),
+            () -> assertTrue(this.sessions.kept(moved))
+        );
     }
 
-    // The application's encoder, counting the comparisons it makes, because a comparison is what a refusal costs.
-    private static final class Comparisons implements PasswordEncoder {
+    @Test
+    void endsEverySessionOfAPersonTheProviderDisabledAtTheNextRenewal(@LocalServerPort int port) {
+        Person person = person("disabled", USER);
+        Caller here = Caller.signedIn(port, person.email(), Accounts.SECRET);
+        Caller elsewhere = Caller.signedIn(port, person.email(), Accounts.SECRET);
+        Realm.disabled(person.subject());
+        this.sessions.lapsed(person.email());
+        String reference = this.account(person.email()).orElseThrow().getReference().toString();
+        assertAll(
+            () -> assertTrue(landing(here.get("/tasks")).endsWith(ENDED)),
+            () -> assertTrue(landing(elsewhere.get("/tasks")).endsWith(ENDED)),
+            () -> assertFalse(this.sessions.kept(person.email())),
+            () -> assertEquals(1, this.recorded(AuditAction.SESSION_ENDED, reference, AuditTrail.PROVIDER))
+        );
+    }
 
-        private final PasswordEncoder encoder;
+    @Test
+    void endsTheSessionOnceTheProviderWithdrawsEveryRoleOfTheApplication(@LocalServerPort int port) {
+        Person person = person("withdrawn", USER);
+        Caller caller = Caller.signedIn(port, person.email(), Accounts.SECRET);
+        Realm.withdrawn(person.subject(), USER);
+        this.sessions.lapsed(person.email());
+        assertTrue(landing(caller.get("/tasks")).endsWith(ENDED));
+    }
 
-        private final AtomicInteger count;
+    @Test
+    void endsTheSessionEightHoursAfterItsSignIn(@LocalServerPort int port) {
+        Person person = person("aged", USER);
+        Caller caller = Caller.signedIn(port, person.email(), Accounts.SECRET);
+        this.sessions.begun(person.email(), Instant.now().minus(Duration.ofHours(8)));
+        assertAll(
+            () -> assertTrue(landing(caller.get("/tasks")).endsWith(ENDED)),
+            () -> assertFalse(this.sessions.kept(person.email()))
+        );
+    }
 
-        Comparisons(PasswordEncoder encoder) {
-            this.encoder = encoder;
-            this.count = new AtomicInteger();
-        }
+    @Test
+    void signsOutHereAndGoesOnToSignOutAtTheProvider(@LocalServerPort int port) {
+        Person person = person("leaving", USER);
+        Caller caller = Caller.signedIn(port, person.email(), Accounts.SECRET);
+        HttpResponse<String> answer = caller.post("/logout", "");
+        URI provider = URI.create(landing(answer));
+        String reference = this.account(person.email()).orElseThrow().getReference().toString();
+        assertAll(
+            () -> assertTrue(provider.toString().startsWith(Realm.issuer() + "/protocol/openid-connect/logout")),
+            () -> assertTrue(provider.getQuery().contains("id_token_hint=")),
+            () -> assertTrue(
+                provider.getQuery().contains("post_logout_redirect_uri=http://localhost:%d/".formatted(port))
+            ),
+            () -> assertTrue(landing(caller.get("/tasks")).endsWith("/login")),
+            () -> assertEquals(1, this.recorded(AuditAction.SIGN_OUT, reference, reference))
+        );
+    }
 
-        int made() {
-            return this.count.get();
-        }
-
-        @Override
-        public @Nullable String encode(@Nullable CharSequence password) {
-            return this.encoder.encode(password);
-        }
-
-        @Override
-        public boolean matches(@Nullable CharSequence password, @Nullable String hash) {
-            this.count.incrementAndGet();
-            return this.encoder.matches(password, hash);
-        }
+    private record Person(String email, String subject) {
     }
 }

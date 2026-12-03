@@ -1,7 +1,9 @@
-# Starts the database and the application together on one machine. Build the archive first with
-# `mvn clean verify`, because the image unpacks what that produced rather than compiling the project.
-# Copy .env.example to .env and choose the values, then start it with `pnpm run up`, which publishes the
-# application on a free loopback port and prints it, so another checkout or project runs beside it.
+# Starts the database, the object storage, the renderer, the identity provider and the application together on one
+# machine. Build the archive first with `mvn clean verify`, because the image unpacks what that produced rather than
+# compiling the project. Copy .env.example to .env and choose the values, then start it with `pnpm run up`.
+#
+# The application and the identity provider are published on the loopback interface, on ports scripts/local.ts
+# chooses free on this machine, so another checkout of the project, or another project, runs beside it.
 services:
   db:
     image: postgres:18-alpine
@@ -64,6 +66,40 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  # The identity provider everyone signs in through, in development mode: it keeps the realm in memory and imports
+  # keycloak/realm.json at every start, which scripts/local.ts forces, so the realm always names the ports this run
+  # chose. A deployment signs in through a provider of its own instead, configured through the OIDC_ variables.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+      # The browser reaches Keycloak on the published port, and the tokens name that address as their issuer; the
+      # application inside the compose network reaches it as keycloak:8080 and is answered with the same issuer.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # The values keycloak/realm.json names.
+      APP_ORIGIN: http://localhost:${APP_PORT}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
+    volumes:
+      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    # The health endpoint answers UP once Keycloak accepts sign-ins. The image carries no HTTP client, so bash asks
+    # over a TCP socket of its own.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT}:8080"
   app:
     build: .
     depends_on:
@@ -73,15 +109,20 @@ services:
         condition: service_healthy
       images:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     environment:
-      # Whom the application writes as its first administrator when it starts against a database that
-      # holds no account. On every later start neither value is used.
-      APP_ADMINISTRATOR_EMAIL: ${APP_ADMINISTRATOR_EMAIL}
-      APP_ADMINISTRATOR_PASSWORD: ${APP_ADMINISTRATOR_PASSWORD}
+      # The provider the application signs people in through. The browser reaches it on the published port, and
+      # the application asks it inside the compose network, at the internal origin.
+      OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT}/realms/starter
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      OIDC_INTERNAL_ORIGIN: http://keycloak:8080
       APP_DATABASE_URL: jdbc:postgresql://db:5432/${APP_DATABASE_NAME}
       APP_DATABASE_USERNAME: ${APP_DATABASE_USERNAME}
       APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD}
-      # Whether the first start writes the people and tasks of the demonstration. Off unless .env asks.
+      # Whether the first start writes the people and tasks of the demonstration, whom the realm lets sign in.
+      # Off unless .env asks.
       APP_DEMO_DATA: ${APP_DEMO_DATA:-false}
       APP_STORAGE_ENDPOINT: http://objects:9000
       APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET}
@@ -91,7 +132,7 @@ services:
       APP_IMAGES_KEY: ${APP_IMAGES_KEY}
       APP_IMAGES_SALT: ${APP_IMAGES_SALT}
     # Published on the loopback interface alone, because this file runs the application for the machine it
-    # is on, and on the port `pnpm run up` chooses. A deployment that serves others puts its own proxy in front.
+    # is on, and on the port scripts/local.ts chooses. A deployment that serves others puts its own proxy in front.
     ports:
       - "127.0.0.1:${APP_PORT}:8080"
 volumes:

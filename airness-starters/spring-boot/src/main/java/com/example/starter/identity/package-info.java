@@ -1,5 +1,6 @@
 /**
- * Who may sign in, what each of them may do, and the pages that manage them.
+ * Who may sign in through the identity provider, what each of them may do, their sessions, and the pages
+ * that show the accounts.
  */
 @NullMarked
 package com.example.starter.identity;

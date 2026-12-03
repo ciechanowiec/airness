@@ -26,21 +26,6 @@ public enum Notice implements Named {
     DELETED("notice.deleted"),
 
     /**
-     * An account may sign in again.
-     */
-    ENABLED("notice.enabled"),
-
-    /**
-     * An account may no longer sign in.
-     */
-    DISABLED("notice.disabled"),
-
-    /**
-     * The reader's password was changed.
-     */
-    PASSWORD_CHANGED("notice.passwordChanged"),
-
-    /**
      * Files were attached to a task.
      */
     ATTACHED("notice.attached"),

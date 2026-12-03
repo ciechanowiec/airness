@@ -1,6 +1,5 @@
 package com.example.starter.task;
 
-import com.example.starter.web.Control;
 import com.example.starter.web.Htmx;
 import com.example.starter.web.Notice;
 import com.example.starter.web.PageModel;

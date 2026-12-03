@@ -25,6 +25,6 @@ class NoticeTest {
 
     @Test
     void namesTheKeyItsWordingIsWrittenUnder() {
-        assertEquals("notice.passwordChanged", Notice.PASSWORD_CHANGED.key());
+        assertEquals("notice.portraitChanged", Notice.PORTRAIT_CHANGED.key());
     }
 }

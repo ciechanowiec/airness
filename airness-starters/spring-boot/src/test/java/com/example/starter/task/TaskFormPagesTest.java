@@ -8,7 +8,7 @@ import com.example.starter.Caller;
 import com.example.starter.DatabaseTest;
 import com.example.starter.identity.Accounts;
 import com.example.starter.identity.Role;
-import com.example.starter.identity.Users;
+import com.example.starter.identity.SignIns;
 import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,15 +26,15 @@ class TaskFormPagesTest {
 
     private static final String TASKS = "/tasks";
 
-    private final Users users;
+    private final SignIns signIns;
 
     private final Tasks tasks;
 
     // A day still ahead by the clock the application reads, so no task written here is overdue.
     private final LocalDate soon;
 
-    TaskFormPagesTest(Users users, Tasks tasks, Clock clock) {
-        this.users = users;
+    TaskFormPagesTest(SignIns signIns, Tasks tasks, Clock clock) {
+        this.signIns = signIns;
         this.tasks = tasks;
         this.soon = LocalDate.now(clock).plusDays(DAYS_AHEAD);
     }
@@ -48,7 +48,7 @@ class TaskFormPagesTest {
     }
 
     private String reader() {
-        return Accounts.admitted(this.users, "tasks", Role.USER);
+        return Accounts.admitted(this.signIns, "tasks", Role.USER);
     }
 
     @Test

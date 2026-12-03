@@ -2,24 +2,28 @@ package com.example.starter.identity;
 
 import com.example.starter.language.LanguagePages;
 import com.example.starter.web.PageModel;
+import java.net.URI;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.session.SessionRegistryImpl;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
-import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
+import org.springframework.session.security.SpringSessionBackedSessionRegistry;
 
 /**
  * Who may reach the application, and what a caller may reach without saying who they are.
@@ -29,9 +33,11 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
  * decorative. Which role may do what is not decided here: it is stated on the application layer, where
  * the same rule covers a hidden button and a request that was made anyway.
  *
- * <p>Every sign-in is written into a session registry, which is what lets stopping an account end the
- * sessions it is signed in under at once. A session lapses after the idle time the configuration
- * declares, and signing out ends it.
+ * <p>Nobody signs in with a password here. The sign-in page sends the reader to the identity provider with
+ * OpenID Connect, the provider proves who they are and which role of this application it grants, and its
+ * answer opens a session. The session is kept in the database, so every instance of the application reads
+ * it, and {@link SessionPolicy} holds it to its limits and renews it with the provider. Signing out ends the
+ * session here and at the provider.
  *
  * <p>The application is reached over HTTPS alone. Every response tells the browser so for two years, and the
  * configuration marks the session cookie Secure, so neither a first request typed without a scheme nor a link
@@ -40,28 +46,20 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
+@EnableConfigurationProperties(SignInSettings.class)
 public final class WebSecurity {
-
-    // Everything the pages use is served by this application, so every kind of resource is held to this
-    // origin. A script or a style written inline is refused, which is why the templates carry no code.
-    // Forms post only here, and nothing may frame a page.
-    static final String CONTENT_POLICY
-        = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
-
-    private static final String REFUSED = LoginPages.LOGIN + "?failed=true";
-
-    private static final String ENDED = LoginPages.LOGIN + "?ended=true";
 
     // Where the container sends a request that ended in a failure, which is a dispatch of its own that
     // this chain covers too. It is open, so a reader who has not signed in is shown the failure rather
-    // than the sign-in form, and it discloses a status and nothing else.
+    // than the sign-in page, and it discloses a status and nothing else.
     private static final String FAILURE = "/error";
 
     private static final String HEALTH = "/actuator/health";
 
-    // BCrypt without an argument hashes at the work factor chosen for the hardware of 2011. Twelve is
-    // roughly a quarter of a second today: slow to attack, quick enough that the form answers at once.
-    private static final int WORK_FACTOR = 12;
+    // What a container platform asks before it sends the instance traffic, and whether it is still alive.
+    private static final String LIVENESS = HEALTH + "/liveness";
+
+    private static final String READINESS = HEALTH + "/readiness";
 
     private static final int UNLIMITED = -1;
 
@@ -75,36 +73,43 @@ public final class WebSecurity {
      * Answers the chain every request passes through.
      *
      * @param http     the chain under construction, which the container supplies
-     * @param registry the sessions of the application, by the account each is signed in under
+     * @param settings the identity provider and this application's client there
+     * @param outcomes what follows a sign-in, a refused one and a sign-out
+     * @param policy   the limits of a session and its renewal with the provider
      * @return the chain that leaves the public addresses open and needs a signed-in reader for the rest
      */
     @Bean
     @SneakyThrows
-    SecurityFilterChain chain(HttpSecurity http, SessionRegistry registry) {
+    SecurityFilterChain chain(
+        HttpSecurity http, SignInSettings settings, SignInOutcomes outcomes, SessionPolicy policy
+    ) {
+        // The reader the provider signed in is read by Identities, and the sessions are written into the
+        // registry below, both of which the chain finds among the beans of the application.
         return http.authorizeHttpRequests(
-                requests -> requests
-                    // The icon is linked under a name that carries the hash of its content, and a browser asks for
-                    // it before anybody signs in. Left closed, that request would be the page a sign-in returns to.
-                    .requestMatchers("/css/**", "/js/**", "/icons/**", "/images/**", "/favicon.svg", "/favicon-*.svg")
-                    .permitAll()
-                    .requestMatchers(HttpMethod.GET, PageModel.HOME).permitAll()
-                    .requestMatchers(HttpMethod.GET, LoginPages.LOGIN).permitAll()
-                    .requestMatchers(HttpMethod.POST, LanguagePages.LANGUAGE).permitAll()
-                    .requestMatchers(HttpMethod.GET, FAILURE).permitAll()
-                    .requestMatchers(HttpMethod.POST, FAILURE).permitAll()
-                    .requestMatchers(HttpMethod.GET, HEALTH).permitAll()
-                    .anyRequest().authenticated()
-            ).formLogin(
-                form -> form.loginPage(LoginPages.LOGIN)
-                    .failureUrl(REFUSED)
-                    .defaultSuccessUrl(PageModel.HOME)
-            ).logout(exit -> exit.logoutSuccessUrl(PageModel.HOME))
+            requests -> requests
+                // The icon is linked under a name that carries the hash of its content, and a browser asks for
+                // it before anybody signs in. Left closed, that request would be the page a sign-in returns to.
+                .requestMatchers("/css/**", "/js/**", "/icons/**", "/images/**", "/favicon.svg", "/favicon-*.svg")
+                .permitAll()
+                .requestMatchers(HttpMethod.GET, PageModel.HOME).permitAll()
+                .requestMatchers(HttpMethod.GET, LoginPages.LOGIN).permitAll()
+                .requestMatchers(HttpMethod.POST, LanguagePages.LANGUAGE).permitAll()
+                .requestMatchers(HttpMethod.GET, FAILURE).permitAll()
+                .requestMatchers(HttpMethod.POST, FAILURE).permitAll()
+                .requestMatchers(HttpMethod.GET, HEALTH).permitAll()
+                .requestMatchers(HttpMethod.GET, LIVENESS).permitAll()
+                .requestMatchers(HttpMethod.GET, READINESS).permitAll()
+                .anyRequest().authenticated()
+        ).oauth2Login(
+            login -> login.loginPage(LoginPages.LOGIN).successHandler(outcomes).failureHandler(outcomes)
+        ).logout(exit -> exit.logoutSuccessHandler(outcomes))
+            .addFilterBefore(policy::filter, AuthorizationFilter.class)
             .sessionManagement(
                 session -> session.sessionConcurrency(
-                    concurrency -> concurrency.maximumSessions(UNLIMITED).sessionRegistry(registry).expiredUrl(ENDED)
+                    concurrency -> concurrency.maximumSessions(UNLIMITED).expiredUrl(LoginPages.ENDED)
                 )
             ).headers(
-                headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(CONTENT_POLICY))
+                headers -> headers.contentSecurityPolicy(content -> content.policyDirectives(contentPolicy(settings)))
                     .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                     .httpStrictTransportSecurity(
                         transport -> transport.requestMatcher(AnyRequestMatcher.INSTANCE)
@@ -114,57 +119,56 @@ public final class WebSecurity {
     }
 
     /**
-     * Answers the registry every sign-in is written into.
+     * Answers this application's client at the identity provider, read from the provider's configuration
+     * the first time somebody signs in.
      *
-     * @return the sessions of the application, by the account each is signed in under
+     * @param settings the provider and this application's client there
+     * @return the client
      */
     @Bean
-    SessionRegistry sessionRegistry() {
-        return new SessionRegistryImpl();
+    ClientRegistrationRepository registrations(SignInSettings settings) {
+        return new Registrations(settings);
     }
 
     /**
-     * Answers what tells the registry that the container ended a session, so a session that lapsed or
-     * was signed out of is not held in it any longer.
+     * Answers where the tokens of a reader are kept: in their session, which the database holds, so every
+     * instance of the application renews them and none outlives the session.
      *
-     * @return the publisher of the container's session events
+     * @return the tokens of every reader, by session
      */
     @Bean
-    HttpSessionEventPublisher sessionEvents() {
-        return new HttpSessionEventPublisher();
+    OAuth2AuthorizedClientRepository authorizedClients() {
+        return new HttpSessionOAuth2AuthorizedClientRepository();
     }
 
     /**
-     * Answers what proves the password typed into the sign-in form. It compares the password before it asks
-     * whether the account is locked or disabled, where the framework would ask first and answer such an
-     * account sooner than a wrong password, so no refusal takes less time than another. An address nobody
-     * signs in under is compared against a stand-in hash for the same reason.
+     * Answers the registry of the sessions, which reads them from the database by the reader each is signed
+     * in under, so ending them ends them on every instance of the application.
      *
-     * @param repository the accounts as the database holds them
-     * @param signIns    every attempt to prove a password, as the policy counts it
-     * @param encoder    what compares the typed password with the stored hash
-     * @return the one way a password typed into the sign-in form is proved
+     * @param sessions the sessions as the database holds them
+     * @return the sessions of the application, by the reader each is signed in under
      */
     @Bean
-    AuthenticationProvider signIn(UserRepository repository, SignIns signIns, PasswordEncoder encoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(new Credentials(repository, signIns));
-        provider.setPasswordEncoder(encoder);
-        provider.setPreAuthenticationChecks(
-            _ -> {
-                // Nothing is asked of the account before its password is compared.
-            }
-        );
-        provider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
-        return provider;
+    SessionRegistry sessionRegistry(FindByIndexNameSessionRepository<? extends Session> sessions) {
+        return registryOf(sessions);
     }
 
-    /**
-     * Answers what turns a password into the hash stored in its place, and compares the two.
-     *
-     * @return the encoder every password of the application passes through
-     */
-    @Bean
-    PasswordEncoder encoder() {
-        return new BCryptPasswordEncoder(WORK_FACTOR);
+    private static <S extends Session> SessionRegistry registryOf(FindByIndexNameSessionRepository<S> sessions) {
+        return new SpringSessionBackedSessionRegistry<>(sessions);
+    }
+
+    // Everything the pages use is served by this application, so every kind of resource is held to this
+    // origin. A script or a style written inline is refused, which is why the templates carry no code.
+    // Forms post only here, and to the identity provider, which signing out is sent on to: the origin of its
+    // issuer, or of the address the settings give it to sign people out at. Nothing may frame a page.
+    private static String contentPolicy(SignInSettings settings) {
+        String provider = Stream.of(settings.issuer(), settings.logoutUrl())
+            .filter(address -> !address.isBlank())
+            .map(URI::create)
+            .map(address -> "%s://%s".formatted(address.getScheme(), address.getRawAuthority()))
+            .distinct()
+            .collect(Collectors.joining(" "));
+        return "default-src 'self'; base-uri 'self'; form-action 'self' %s; frame-ancestors 'none'; object-src 'none'"
+            .formatted(provider);
     }
 }

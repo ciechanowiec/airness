@@ -31,10 +31,10 @@ class PortraitPagesTest {
 
     private static final Pattern RENDITION = Pattern.compile("/media/[0-9a-f-]{36}/w\\d+\\.webp");
 
-    private final Users users;
+    private final SignIns signIns;
 
-    PortraitPagesTest(Users users) {
-        this.users = users;
+    PortraitPagesTest(SignIns signIns) {
+        this.signIns = signIns;
     }
 
     private static String landing(HttpResponse<String> response) {
@@ -47,7 +47,7 @@ class PortraitPagesTest {
     }
 
     private Caller reader(int port) {
-        return Caller.signedIn(port, Accounts.admitted(this.users, "portrait", Role.USER), Accounts.SECRET);
+        return Caller.signedIn(port, Accounts.admitted(this.signIns, "portrait", Role.USER), Accounts.SECRET);
     }
 
     @Test
@@ -119,7 +119,7 @@ class PortraitPagesTest {
 
     @Test
     void showsEveryAccountWithItsPortraitToAnAdministrator(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "portrait", Role.USER);
+        String email = Accounts.admitted(this.signIns, "portrait", Role.USER);
         Caller reader = Caller.signedIn(port, email, Accounts.SECRET);
         reader.upload(PORTRAIT, PICTURE, Map.of("me.png", Pictures.png(SIDE, SIDE)));
         String portrait = rendition(reader.get(ACCOUNT).body());

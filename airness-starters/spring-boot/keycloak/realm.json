@@ -1,0 +1,240 @@
+{
+  "realm": "starter",
+  "displayName": "Starter",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": false,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA256",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "clients": [
+    {
+      "clientId": "web",
+      "name": "Starter",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "${APP_ORIGIN}/login/oauth2/code/app"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${APP_ORIGIN}/",
+        "backchannel.logout.session.required": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "web",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "clientScopeMappings": {
+    "web": [
+      {
+        "client": "web",
+        "roles": [
+          "admin",
+          "user"
+        ]
+      }
+    ]
+  },
+  "roles": {
+    "client": {
+      "web": [
+        {
+          "name": "admin",
+          "description": "Sees every task and the accounts"
+        },
+        {
+          "name": "user",
+          "description": "Keeps tasks of their own"
+        }
+      ]
+    }
+  },
+  "users": [
+    {
+      "username": "administrator",
+      "email": "administrator@example.test",
+      "firstName": "Demo",
+      "lastName": "Administrator",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "username": "maja.kowalska",
+      "email": "maja.kowalska@example.test",
+      "firstName": "Maja",
+      "lastName": "Kowalska",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "username": "tomasz.nowak",
+      "email": "tomasz.nowak@example.test",
+      "firstName": "Tomasz",
+      "lastName": "Nowak",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "emily.carter",
+      "email": "emily.carter@example.test",
+      "firstName": "Emily",
+      "lastName": "Carter",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "piotr.wisniewski",
+      "email": "piotr.wisniewski@example.test",
+      "firstName": "Piotr",
+      "lastName": "Wiśniewski",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "sophie.turner",
+      "email": "sophie.turner@example.test",
+      "firstName": "Sophie",
+      "lastName": "Turner",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "user"
+        ]
+      }
+    },
+    {
+      "username": "jan.zielinski",
+      "email": "jan.zielinski@example.test",
+      "firstName": "Jan",
+      "lastName": "Zieliński",
+      "enabled": false,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "user"
+        ]
+      }
+    }
+  ]
+}

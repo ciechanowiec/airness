@@ -7,7 +7,7 @@ import com.example.starter.Caller;
 import com.example.starter.DatabaseTest;
 import com.example.starter.identity.Accounts;
 import com.example.starter.identity.Role;
-import com.example.starter.identity.Users;
+import com.example.starter.identity.SignIns;
 import com.example.starter.task.Notes;
 import com.example.starter.task.Tasks;
 import java.time.Clock;
@@ -21,14 +21,14 @@ class HomePagesTest {
     // A due day older than any other test writes, so the task leads the list of what needs attention.
     private static final int LONG_AGO = 3650;
 
-    private final Users users;
+    private final SignIns signIns;
 
     private final Tasks tasks;
 
     private final Clock clock;
 
-    HomePagesTest(Users users, Tasks tasks, Clock clock) {
-        this.users = users;
+    HomePagesTest(SignIns signIns, Tasks tasks, Clock clock) {
+        this.signIns = signIns;
         this.tasks = tasks;
         this.clock = clock;
     }
@@ -40,13 +40,13 @@ class HomePagesTest {
 
     @Test
     void showsASignedInReaderHowTheirTasksStand(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "home", Role.USER);
+        String email = Accounts.admitted(this.signIns, "home", Role.USER);
         assertTrue(Caller.signedIn(port, email, Accounts.SECRET).get("/").body().contains("/tasks?status=OPEN"));
     }
 
     @Test
     void showsAnAdministratorWhatNeedsAttentionTheWeekAndWhatEachPersonKeeps(@LocalServerPort int port) {
-        String email = Accounts.admitted(this.users, "load", Role.USER);
+        String email = Accounts.admitted(this.signIns, "load", Role.USER);
         String title = Notes.title("Forgotten");
         Notes.written(this.tasks, email, Notes.open(title, LocalDate.now(this.clock).minusDays(LONG_AGO)));
         String page = Caller.administrator(port).get("/").body();

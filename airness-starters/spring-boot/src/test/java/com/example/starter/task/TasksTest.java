@@ -7,7 +7,7 @@ import com.example.starter.Caller;
 import com.example.starter.DatabaseTest;
 import com.example.starter.identity.Accounts;
 import com.example.starter.identity.Role;
-import com.example.starter.identity.Users;
+import com.example.starter.identity.SignIns;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,7 +26,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 @DatabaseTest
 class TasksTest {
 
-    private final Users users;
+    private final SignIns signIns;
 
     private final Tasks tasks;
 
@@ -35,8 +35,8 @@ class TasksTest {
     // The day by the clock the application reads, which is what decides whether a task is overdue.
     private final LocalDate today;
 
-    TasksTest(Users users, Tasks tasks, Clock clock, JdbcTemplate database) {
-        this.users = users;
+    TasksTest(SignIns signIns, Tasks tasks, Clock clock, JdbcTemplate database) {
+        this.signIns = signIns;
         this.tasks = tasks;
         this.database = database;
         this.today = LocalDate.now(clock);
@@ -65,7 +65,14 @@ class TasksTest {
     }
 
     private String reader() {
-        return Accounts.admitted(this.users, "rules", Role.USER);
+        return Accounts.admitted(this.signIns, "rules", Role.USER);
+    }
+
+    // An administrator of the test's own, acting from here on.
+    private String administrator() {
+        String email = Accounts.admitted(this.signIns, "overseer", Role.ADMIN);
+        Caller.acting(email, Role.ADMIN.getAuthority());
+        return email;
     }
 
     @Test
@@ -115,25 +122,25 @@ class TasksTest {
     @Test
     void recordsAnAdministratorRevisingATaskSomebodyElseKeeps() {
         UUID task = this.someoneElses();
-        Caller.acting(Caller.ADMINISTRATOR, Role.ADMIN.getAuthority());
+        String administrator = this.administrator();
         this.tasks.revise(task, Notes.open("Revised by the administrator", this.today), 0);
-        assertEquals(1, this.recorded(Caller.ADMINISTRATOR, task, "TASK_REVISED"));
+        assertEquals(1, this.recorded(administrator, task, "TASK_REVISED"));
     }
 
     @Test
     void recordsAnAdministratorMovingATaskSomebodyElseKeeps() {
         UUID task = this.someoneElses();
-        Caller.acting(Caller.ADMINISTRATOR, Role.ADMIN.getAuthority());
+        String administrator = this.administrator();
         this.tasks.move(task, TaskStatus.DONE);
-        assertEquals(1, this.recorded(Caller.ADMINISTRATOR, task, "TASK_MOVED"));
+        assertEquals(1, this.recorded(administrator, task, "TASK_MOVED"));
     }
 
     @Test
     void recordsAnAdministratorRemovingATaskSomebodyElseKeeps() {
         UUID task = this.someoneElses();
-        Caller.acting(Caller.ADMINISTRATOR, Role.ADMIN.getAuthority());
+        String administrator = this.administrator();
         this.tasks.remove(task);
-        assertEquals(1, this.recorded(Caller.ADMINISTRATOR, task, "TASK_REMOVED"));
+        assertEquals(1, this.recorded(administrator, task, "TASK_REMOVED"));
     }
 
     @Test

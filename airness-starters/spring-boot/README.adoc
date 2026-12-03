@@ -69,6 +69,9 @@ endif::[]
 :l-lucide: https://lucide.dev/[Lucide^]
 :l-fontsource: https://fontsource.org/[Fontsource^]
 :l-git: https://git-scm.com/[Git^]
+:l-keycloak: https://www.keycloak.org/[Keycloak^]
+:l-openid-connect: https://openid.net/connect/[OpenID Connect^]
+:l-spring-session: https://spring.io/projects/spring-session[Spring Session^]
 
 [[abstract]]
 == Abstract
@@ -78,7 +81,7 @@ This repository holds Starter, a project template for new web applications and a
 [[template-and-purpose]]
 == Purpose and Technologies
 
-. Starter is a web application in which users sign in, keep tasks with a status and a due date, and see the tasks as a list or as a board with one column per status. Users also attach pictures and PDFs to the tasks and give their account a portrait. An [[administrator]]_administrator_ is a user with the role `ADMIN`, who manages the accounts. The pages are available in English and in Polish.
+. Starter is a web application in which users sign in, keep tasks with a status and a due date, and see the tasks as a list or as a board with one column per status. Users also attach pictures and PDFs to the tasks and give their account a portrait. An [[administrator]]_administrator_ is a user with the role `ADMIN`, who sees every task and the list of the accounts. The pages are available in English and in Polish.
 . A _project template_ is a repository that new projects start from as copies. Starter is a project template. A [[generated-project]]_generated project_ is a copy of Starter under its own group, artifact, and package names. A generated project passes every check of the build from the start, so the first change of the generated project is made on a working base.
 . The application combines, among others, the technologies in the following table.
 +
@@ -95,8 +98,10 @@ This repository holds Starter, a project template for new web applications and a
 |{l-rustfs} |keeps the xref:#stored-file[stored files] and their xref:#rendition[renditions]
 |{l-imgproxy} |makes the xref:#clean-copy[clean copies] and xref:#rendition[renditions] of pictures
 |{l-pdfbox} |renders the first page of an attached PDF as a picture
+|{l-keycloak} |signs users in with {l-openid-connect} in development and in the tests
+|{l-spring-session} |keeps the sessions in {l-postgresql}
 |{l-maven} and {l-airness} |build the application and verify every change
-|{l-docker} |runs the database, {l-rustfs}, and {l-imgproxy} for tests and packages the application as an image
+|{l-docker} |runs the database, {l-rustfs}, {l-imgproxy}, and {l-keycloak} for tests and packages the application as an image
 |===
 
 [[airness-governance]]
@@ -194,16 +199,19 @@ image::.adocent/resources/visuals/page-rendering.drawio.png["Opening the task li
 
 . *Accounts and roles*
 +
-A user signs in with an email address and a password. The [[first-administrator]]_first administrator_ is the xref:#administrator[administrator] account that the application creates from two environment variables at the first start against an empty database, so no password is built into the JAR. An administrator adds every other account with the role `USER` or `ADMIN`. A user with the role `USER` keeps their own tasks, and an administrator also sees every task.
+Users sign in through an [[identity-provider]]_identity provider_, a service that manages the people, their passwords, and their roles `admin` and `user`, and signs them in to applications with {l-openid-connect}. In development and in the tests, the identity provider is {l-keycloak}, configured in `keycloak/realm.json`. The application holds no password. Each sign-in creates the account from the data of the identity provider or brings the account up to date, and a user whom the identity provider grants neither role can't sign in. A user with the role `USER` keeps their own tasks, and an xref:#administrator[administrator] also sees every task and the list of the accounts.
+. *Sessions*
++
+A session ends after 8 hours, after 30 minutes without a request, or at sign-out, which also signs the user out of the xref:#identity-provider[identity provider]. Whenever the access token of the identity provider expires, every 5 minutes with {l-keycloak}, the session renews its tokens with the identity provider and brings the role of the user up to date. When the identity provider refuses the renewal, every session of the user ends, so a disabled user loses access within 5 minutes. The identity provider limits failed sign-ins. {l-spring-session} keeps the sessions in {l-postgresql}, so every instance of the application sees the same sessions.
 . *Role checks*
 +
-Before every action, the xref:#application-logic[application logic] checks that the role of the user allows the action. For example, only a user with the role `ADMIN` can add an account. The application serves a file attached to a task only to a user who may see the task.
+Before every action, the xref:#application-logic[application logic] checks that the role of the user allows the action. For example, only a user with the role `ADMIN` can open the list of the accounts. The application serves a file attached to a task only to a user who may see the task.
 . *Audit trail*
 +
-The application writes to an audit trail every attempt to sign in or to prove a password, every change to an account, and every change an xref:#administrator[administrator] makes to somebody else's task. The database itself refuses to change or delete the entries of the audit trail.
+The application writes to an audit trail every sign-in, refused sign-in, and sign-out, every account that a sign-in creates or changes, every session that the identity provider ends, and every change an xref:#administrator[administrator] makes to somebody else's task. The database itself refuses to change or delete the entries of the audit trail.
 . *Demonstration data*
 +
-[[demonstration-data-definition]]_Demonstration data_ is a set of demonstration accounts and their tasks that the application writes at its first start when the environment variable `APP_DEMO_DATA` is `true`. Without demonstration data, the application starts with only the xref:#first-administrator[first administrator].
+[[demonstration-data-definition]]_Demonstration data_ is a set of demonstration accounts and their tasks that the application writes at its first start when the environment variable `APP_DEMO_DATA` is `true`. The realm of the local {l-keycloak} holds the same people and an administrator, so each of them can sign in, and the first sign-in of each person connects the person to the demonstration account. Without demonstration data, the application starts without accounts.
 
 [[repository-architecture]]
 == Repository Architecture
@@ -236,6 +244,7 @@ starter/
 │       └── java/                          <10>
 ├── scripts/                               <11>
 ├── tests/                                 <12>
+├── keycloak/                              <13>
 ├── Dockerfile                             <13>
 ├── compose.yaml                           <13>
 ├── .env.example                           <13>
@@ -259,7 +268,7 @@ starter/
 <10> The {l-java} tests.
 <11> The scripts of the frontend build, of the services that the tests run against, and of the local start.
 <12> The tests of the xref:#page-script[page script] and the frontend build, and the end-to-end tests.
-<13> The container image and the local start.
+<13> The container image, the local start, and the realm of the local {l-keycloak}.
 <14> The workflow that runs xref:#extended-verification[extended verification] every week and on demand.
 <15> The files of {l-airness}.
 <16> The instructions for AI agents.
@@ -273,7 +282,7 @@ starter/
 . xref:#default-verification[Default verification] checks the tool versions, installs the {l-npm} packages, and runs the xref:#frontend-build[frontend build]. Default verification then compiles, checks, and tests the {l-java} code and packages the executable JAR, which holds every dependency and starts with `java -jar`.
 . xref:#extended-verification[Extended verification] adds three steps to the build: the scans for vulnerabilities and secrets after packaging, the xref:#browser-checks[browser checks] against the executable JAR, and the xref:#compliance-report[compliance report] at the end.
 . The build doesn't use a {l-nodejs} installed on the machine. On the first run, {l-airness} downloads the official {l-nodejs} and {l-pnpm} programs of the versions that {l-airness} pins, checks their checksums, and keeps the programs in the local {l-maven} repository. Every later run of the xref:#node-project[Node project] uses those copies, so every machine builds with the same versions.
-. The `Dockerfile` builds the container image from the executable JAR, and the file `compose.yaml` starts the image beside a {l-postgresql} container, a {l-rustfs} container, and an {l-imgproxy} container with the settings from `.env`.
+. The `Dockerfile` builds the container image from the executable JAR, and the file `compose.yaml` starts the image beside a {l-postgresql} container, a {l-rustfs} container, an {l-imgproxy} container, and a {l-keycloak} container with the settings from `.env`.
 
 [[frontend-build]]
 === Frontend Build
