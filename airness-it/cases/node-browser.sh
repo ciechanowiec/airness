@@ -6,6 +6,7 @@ prepare_browser_fixture() {
     browser_fixture="${scratch}/$1"
     mkdir -p "${browser_fixture}"
     cp -R "${repository}/airness-it/fixtures/node-next/." "${browser_fixture}/"
+    version_fixture "${browser_fixture}/package.json"
     install_airness_node "${browser_fixture}"
     cat > "${browser_fixture}/pom.xml" <<POM
 <project xmlns="http://maven.apache.org/POM/4.0.0">

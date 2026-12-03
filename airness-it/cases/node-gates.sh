@@ -11,8 +11,9 @@ run_node_gate_cases() {
     node_library="${scratch}/node-library"
     mkdir -p "${node_library}"
     cp -R "${repository}/airness-it/fixtures/node-library/." "${node_library}/"
+    version_fixture "${node_library}/package.json"
     install_airness_node "${node_library}"
-    cat > "${node_library}/pom.xml" <<'POM'
+    versioned "${node_library}/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -20,7 +21,7 @@ run_node_gate_cases() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-node</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
     </parent>
 
     <groupId>org.sample</groupId>
@@ -667,8 +668,9 @@ run_node_next_cases() {
     node_next="${scratch}/node-next"
     mkdir -p "${node_next}"
     cp -R "${repository}/airness-it/fixtures/node-next/." "${node_next}/"
+    version_fixture "${node_next}/package.json"
     install_airness_node "${node_next}"
-    cat > "${node_next}/pom.xml" <<'POM'
+    versioned "${node_next}/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -676,7 +678,7 @@ run_node_next_cases() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-node</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
     </parent>
 
     <groupId>org.sample</groupId>

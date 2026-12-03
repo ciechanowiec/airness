@@ -4,14 +4,14 @@ run_template_message_cases() {
     message_app="${scratch}/template-message-app"
     mkdir -p "${message_app}/src/main/java/org/sample" "${message_app}/src/test/java/org/sample" \
         "${message_app}/src/main/resources/templates"
-    cat > "${message_app}/pom.xml" <<'POM'
+    versioned "${message_app}/pom.xml" <<'POM'
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-spring-boot</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
     </parent>
 
     <groupId>org.sample</groupId>

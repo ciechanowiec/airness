@@ -2,6 +2,18 @@
 
 # Shared physical execution, logical assertion, fixture, timing, and cleanup support.
 
+# Writes standard input to the named file with each @AIRNESS_VERSION@ replaced by the harness under test, for a
+# fixture written through a quoted here-document, which keeps the ${...} expressions of Maven as they are.
+versioned() {
+    sed "s/@AIRNESS_VERSION@/${harness_version}/g" > "$1"
+}
+
+# Replaces each @AIRNESS_VERSION@ in a copied fixture file with the harness under test.
+version_fixture() {
+    versioned "$1.versioned" < "$1"
+    mv "$1.versioned" "$1"
+}
+
 enter() {
     case "$1" in
         *': '*)
@@ -467,7 +479,7 @@ own_metadata() {
 build_consumer() {
     fixture_directory="$1"
     mkdir -p "${fixture_directory}/src/main/java/org/sample" "${fixture_directory}/src/test/java/org/sample"
-    cat > "${fixture_directory}/pom.xml" <<'POM'
+    versioned "${fixture_directory}/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -475,7 +487,7 @@ build_consumer() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-java</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
     </parent>
 
     <groupId>org.sample</groupId>

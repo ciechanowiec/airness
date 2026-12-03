@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/total.ts",
   "devDependencies": {
-    "@airness/node": "1.0.15-SNAPSHOT",
+    "@airness/node": "@AIRNESS_VERSION@",
     "@vitest/coverage-v8": "5.1.2",
     "vitest": "5.1.2"
   }

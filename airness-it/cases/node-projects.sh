@@ -157,6 +157,7 @@ PY
 # Copies the node-project fixture, writing in the Node version the harness pins, which its member's spec asserts.
 copy_node_fixture() {
     cp -R "${repository}/airness-it/fixtures/node-project" "$1"
+    version_fixture "$1/package.json"
     pinned_node="$(sed -n 's/^node[.]version=//p' \
         "${repository}/airness-maven-plugin/src/main/resources/eu/ciechanowiec/airness/node/toolchain.properties")"
     sed "s/@NODE_VERSION@/${pinned_node}/" "$1/member/tests/total.spec.ts" > "$1/member/tests/total.spec.ts.pinned"
@@ -173,7 +174,7 @@ write_node_consumer() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-java</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>${harness_version}</version>
     </parent>
 
     <groupId>org.sample</groupId>

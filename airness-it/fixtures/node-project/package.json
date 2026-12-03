@@ -12,7 +12,7 @@
   "devDependencies": {
     "@airness/fixture-approved": "1.0.0",
     "@airness/fixture-denied": "1.0.0",
-    "@airness/node": "1.0.15-SNAPSHOT",
+    "@airness/node": "@AIRNESS_VERSION@",
     "@vitest/coverage-v8": "5.1.2",
     "vitest": "5.1.2"
   },

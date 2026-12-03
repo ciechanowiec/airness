@@ -11,7 +11,7 @@ run_managed_file_cases() {
     rm -rf "${platform}"
     mkdir -p "${platform}/shop/src/main/frontend" "${platform}/web"
     cp -R "${consumer_template}/.mvn" "${platform}/.mvn"
-    cat > "${platform}/pom.xml" <<'POM'
+    versioned "${platform}/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -19,7 +19,7 @@ run_managed_file_cases() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
         <relativePath/>
     </parent>
 
@@ -39,7 +39,7 @@ run_managed_file_cases() {
 </project>
 POM
     own_metadata "${platform}/pom.xml" platform
-    cat > "${platform}/shop/pom.xml" <<'POM'
+    versioned "${platform}/shop/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -47,7 +47,7 @@ POM
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-java</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
         <relativePath/>
     </parent>
 
@@ -62,7 +62,7 @@ POM
 </project>
 POM
     own_metadata "${platform}/shop/pom.xml" shop
-    cat > "${platform}/web/pom.xml" <<'POM'
+    versioned "${platform}/web/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -70,7 +70,7 @@ POM
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
         <relativePath/>
     </parent>
 

@@ -3,14 +3,14 @@
 run_web_accessibility_cases() {
     audit_app="${scratch}/web-accessibility-app"
     mkdir -p "${audit_app}/src/main/java/org/sample" "${audit_app}/src/test/java/org/sample"
-    cat > "${audit_app}/pom.xml" <<'POM'
+    versioned "${audit_app}/pom.xml" <<'POM'
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-spring-boot</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
     </parent>
 
     <groupId>org.sample</groupId>

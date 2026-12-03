@@ -124,6 +124,7 @@ prepare_image_fixture() {
     image_fixture="${scratch}/node-image"
     mkdir -p "${image_fixture}"
     cp -R "${repository}/airness-it/fixtures/node-image/." "${image_fixture}/"
+    version_fixture "${image_fixture}/package.json"
     install_airness_node "${image_fixture}"
     cat > "${image_fixture}/pom.xml" <<POM
 <project xmlns="http://maven.apache.org/POM/4.0.0">

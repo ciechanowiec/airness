@@ -3,11 +3,13 @@
 set -eu
 
 repository="$(cd "$(dirname "$0")/.." && pwd)"
-harness_version='1.0.15-SNAPSHOT'
-declared="$(sed -n 's|^ *<version>\(.*\)</version> *$|\1|p' "${repository}/pom.xml" | head -n 1)"
-if [ "${declared}" != "${harness_version}" ]; then
-    printf '%s declares %s, and this suite is written for %s\n' \
-        "${repository}/pom.xml" "${declared}" "${harness_version}" >&2
+# The harness under test is the version the reactor declares. Every fixture names it through @AIRNESS_VERSION@ or
+# ${harness_version}, apart from this module's own parent, which Maven reads before any script runs.
+harness_version="$(sed -n 's|^ *<version>\(.*\)</version> *$|\1|p' "${repository}/pom.xml" | head -n 1)"
+integration_parent="$(sed -n 's|^ *<version>\(.*\)</version> *$|\1|p' "${repository}/airness-it/pom.xml" | head -n 1)"
+if [ "${integration_parent}" != "${harness_version}" ]; then
+    printf '%s names the parent %s, and the reactor builds %s\n' \
+        "${repository}/airness-it/pom.xml" "${integration_parent}" "${harness_version}" >&2
     exit 1
 fi
 

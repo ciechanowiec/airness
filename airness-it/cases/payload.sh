@@ -62,7 +62,7 @@ prepare_payload_site() {
     mkdir -p "${payload_site}"
     cp -R "${repository}/airness-it/fixtures/payload/site/." "${payload_site}/"
     for stored in package.json pom.xml; do
-        sed "s/@AIRNESS_VERSION@/${harness_version}/g" "${payload_site}/${stored}.fixture" > "${payload_site}/${stored}"
+        versioned "${payload_site}/${stored}" < "${payload_site}/${stored}.fixture"
         rm "${payload_site}/${stored}.fixture"
     done
     install_airness_node "${payload_site}"

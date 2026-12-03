@@ -15,7 +15,7 @@ run_compliance_report_cases() {
     else
         fail 'compliance: the report embeds the evaluated tool inventory and source identity'
     fi
-    if python3 "${repository}/airness-it/compliance-report-check.py" "${vulnerability_consumer}" mixed; then
+    if python3 "${repository}/airness-it/compliance-report-check.py" "${vulnerability_consumer}" mixed "${harness_version}"; then
         pass 'compliance: the mixed monorepo gets one SBOM of its Maven and npm packages and the pinned Node'
     else
         fail 'compliance: the mixed monorepo gets one SBOM of its Maven and npm packages and the pinned Node'
@@ -59,9 +59,10 @@ prepare_compliance_frontend() {
     compliance_web="${vulnerability_consumer}/report-web"
     mkdir -p "${compliance_web}"
     cp -R "${repository}/airness-it/fixtures/node-library/." "${compliance_web}/"
+    version_fixture "${compliance_web}/package.json"
     install_airness_node "${compliance_web}"
     printf 'node_modules/\n' >> "${vulnerability_consumer}/.gitignore"
-    cat > "${compliance_web}/pom.xml" <<'POM'
+    versioned "${compliance_web}/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -69,7 +70,7 @@ prepare_compliance_frontend() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-node</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
         <relativePath/>
     </parent>
 

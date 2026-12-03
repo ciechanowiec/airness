@@ -6,7 +6,7 @@
 build_spring_application() {
 spring_fixture="$1"
 mkdir -p "${spring_fixture}/src/main/java/org/sample" "${spring_fixture}/src/test/java/org/sample"
-cat > "${spring_fixture}/pom.xml" <<'POM'
+versioned "${spring_fixture}/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -14,7 +14,7 @@ cat > "${spring_fixture}/pom.xml" <<'POM'
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-spring-boot</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
     </parent>
 
     <groupId>org.sample</groupId>

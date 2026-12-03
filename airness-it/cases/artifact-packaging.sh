@@ -53,7 +53,7 @@ prepare_packaged_consumer() {
     new_consumer boot-artifact-content
     packaged_consumer="${consumer_directory}"
     packaged_archive="${packaged_consumer}/target/consumer-9.4.2.jar"
-    cat > "${packaged_consumer}/pom.xml" <<'POM'
+    versioned "${packaged_consumer}/pom.xml" <<'POM'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
@@ -61,7 +61,7 @@ prepare_packaged_consumer() {
     <parent>
         <groupId>eu.ciechanowiec</groupId>
         <artifactId>airness-parent-spring-boot</artifactId>
-        <version>1.0.15-SNAPSHOT</version>
+        <version>@AIRNESS_VERSION@</version>
     </parent>
 
     <groupId>org.sample</groupId>

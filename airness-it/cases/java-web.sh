@@ -391,7 +391,7 @@ CSS
     "serve": "\"\$JAVA_HOME/bin/java\" -jar \"\$AIRNESS_APPLICATION_ARTIFACT\" --server.port=\$PORT"
   },
   "devDependencies": {
-    "@airness/node": "1.0.15-SNAPSHOT",
+    "@airness/node": "${harness_version}",
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.11"
   },

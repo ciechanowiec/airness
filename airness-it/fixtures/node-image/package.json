@@ -8,7 +8,7 @@
     "with:services": "node scripts/with-services.ts"
   },
   "devDependencies": {
-    "@airness/node": "1.0.15-SNAPSHOT",
+    "@airness/node": "@AIRNESS_VERSION@",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "6.0.3",

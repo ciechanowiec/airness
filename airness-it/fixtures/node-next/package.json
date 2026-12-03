@@ -9,7 +9,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@airness/node": "1.0.15-SNAPSHOT",
+    "@airness/node": "@AIRNESS_VERSION@",
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
