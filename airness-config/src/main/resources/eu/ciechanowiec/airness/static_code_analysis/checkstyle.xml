@@ -225,7 +225,7 @@
             <property name="query" value="(//VARIABLE_DEF[parent::OBJBLOCK][ancestor::*[self::CLASS_DEF or self::INTERFACE_DEF][MODIFIERS/ANNOTATION[(IDENT|DOT/IDENT)[last()][@text=('Entity','Embeddable','MappedSuperclass')]]]] | //RECORD_COMPONENT_DEF[ancestor::RECORD_DEF[MODIFIERS/ANNOTATION[(IDENT|DOT/IDENT)[last()][@text=('Entity','Embeddable','MappedSuperclass')]]]])[.//ANNOTATION[(IDENT|DOT/IDENT)[last()][@text='Nullable']]]"/>
             <message key="matchxpath.match" value="A nullable persistent value needs a justified suppression explaining why absence belongs to the data."/>
         </module>
-        <module name="eu.ciechanowiec.airness.governance.PairedConditionCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.PairedConditionCheck">
             <property name="id" value="PMD.PairedConditionParentheses"/>
         </module>
         <module name="MatchXpath">
@@ -263,11 +263,11 @@
             <property name="query" value="//LITERAL_FOR[FOR_INIT[not(*)] and FOR_ITERATOR[not(*)] and FOR_CONDITION/EXPR]"/>
             <message key="matchxpath.match" value="Use while when a for loop has neither initialization nor update."/>
         </module>
-        <module name="eu.ciechanowiec.airness.governance.EnclosingTypeNameCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.EnclosingTypeNameCheck">
             <property name="id" value="PMD.MethodWithSameNameAsEnclosingClass"/>
             <property name="tokens" value="METHOD_DEF"/>
         </module>
-        <module name="eu.ciechanowiec.airness.governance.EnclosingTypeNameCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.EnclosingTypeNameCheck">
             <property name="id" value="PMD.AvoidFieldNameMatchingTypeName"/>
             <property name="tokens" value="VARIABLE_DEF"/>
         </module>
@@ -478,7 +478,7 @@
             <property name="allowSamelineParameterizedAnnotation" value="false"/>
             <property name="allowSamelineSingleParameterlessAnnotation" value="false"/>
         </module>
-        <module name="eu.ciechanowiec.airness.governance.ParameterAnnotationLocationCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.ParameterAnnotationLocationCheck">
             <property name="id" value="AirnessParameterDeclarationStartsAfterAnnotations"/>
         </module>
         <module name="AnnotationUseStyle"/>
@@ -982,14 +982,14 @@
             <message key="matchxpath.match"
                      value="A static method cannot be overridden, so final adds nothing to it; remove the final modifier."/>
         </module>
-        <module name="eu.ciechanowiec.airness.governance.LoopStepInHeaderCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.LoopStepInHeaderCheck">
             <!--
                 A counter the loop declares and steps as the last statement of its body belongs in the update
                 clause, where a reader of the header sees the whole iteration and a continue cannot skip it.
             -->
             <property name="id" value="AirnessLoopStepsInItsHeader"/>
         </module>
-        <module name="eu.ciechanowiec.airness.governance.LoopBoundOrderingCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.LoopBoundOrderingCheck">
             <!--
                 A counter stepped by one and compared for inequality runs forever as soon as a step skips the
                 bound, while an ordering comparison stops however the bound is passed.
@@ -1567,10 +1567,10 @@
                       value="COLON, EQUAL, NOT_EQUAL, DIV, PLUS, MINUS, STAR, MOD, SR, BSR, GE, GT, SL, LE, LT, BXOR, BOR, LOR, BAND, LAND, TYPE_EXTENSION_AND, LITERAL_INSTANCEOF"/>
         </module>
         <module name="ParenPad"/>
-        <module name="eu.ciechanowiec.airness.governance.DetachedChainDotCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.DetachedChainDotCheck">
             <property name="id" value="AirnessDetachedChainDot"/>
         </module>
-        <module name="eu.ciechanowiec.airness.governance.LoneChainReceiverCheck">
+        <module name="eu.ciechanowiec.airness.governance.checkstyle.LoneChainReceiverCheck">
             <property name="id" value="AirnessLoneChainReceiver"/>
         </module>
         <module name="SeparatorWrap">

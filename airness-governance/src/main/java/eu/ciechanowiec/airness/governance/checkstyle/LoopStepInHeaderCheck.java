@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.governance;
+package eu.ciechanowiec.airness.governance.checkstyle;
 
 import com.puppycrawl.tools.checkstyle.api.AbstractCheck;
 import com.puppycrawl.tools.checkstyle.api.DetailAST;
