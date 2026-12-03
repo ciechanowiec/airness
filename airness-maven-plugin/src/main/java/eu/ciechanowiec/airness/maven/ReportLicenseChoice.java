@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
+import eu.ciechanowiec.airness.governance.LicenseExpression;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +24,7 @@ final class ReportLicenseChoice {
     private static Map<String, Object> choice(String declared, boolean expressionAllowed) {
         Optional<LicenseChoice> resolved = Optional.ofNullable(LicenseResolver.resolve(declared, false));
         List<LicenseItem> items = resolved.map(LicenseChoice::getItems).orElseGet(List::of);
-        if (expressionAllowed && ReportSpdxSyntax.expression(declared)) {
+        if (expressionAllowed && LicenseExpression.compound(declared)) {
             return Map.of("expression", declared);
         }
         List<License> licenses = items.stream().map(LicenseItem::getLicense)

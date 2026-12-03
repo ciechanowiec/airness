@@ -2,7 +2,6 @@ package eu.ciechanowiec.airness.governance;
 
 import java.util.Optional;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -15,15 +14,11 @@ record DockerReference(
     String property, String name, String namespace, String repository, String tag, String digest
 ) {
 
-    private static final Pattern PINNED = Pattern.compile(
-        "^(?<name>[a-z0-9][a-z0-9._/-]*):(?<tag>[A-Za-z0-9][A-Za-z0-9._-]*)"
-            + "@(?<digest>sha256:[0-9a-f]{64})$"
-    );
     private static final String DOCKER = "docker.io/";
     private static final String REGISTRY = "registry-1.docker.io/";
 
     static DockerReference from(DeclaredContainerImage declared) {
-        Matcher matched = PINNED.matcher(declared.reference());
+        Matcher matched = DigestPin.PATTERN.matcher(declared.reference());
         if (!matched.matches()) {
             throw new IllegalArgumentException("Invalid digest-pinned container image: " + declared.reference());
         }

@@ -67,8 +67,7 @@ record NodeMember(Path root, List<String> roots, List<PathMatcher> generated) {
             member,
             Stream.concat(DEFAULT_ROOTS.stream(), settings.path("sourceRoots").valueStream().map(JsonNode::asText))
                 .toList(),
-            settings.path("generatedArtefacts").valueStream().map(entry -> entry.path("pattern").asText())
-                .filter(pattern -> !pattern.isBlank())
+            NodeGeneratedArtefacts.honoured(settings.path("generatedArtefacts"))
                 .map(pattern -> FileSystems.getDefault().getPathMatcher("glob:" + pattern))
                 .toList()
         );

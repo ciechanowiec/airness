@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
+import eu.ciechanowiec.airness.governance.DigestPin;
 import eu.ciechanowiec.airness.governance.Repository;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -8,7 +9,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.maven.execution.MavenSession;
@@ -30,14 +30,6 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
     private static final Duration DAEMON_ANSWER = Duration.ofMinutes(1);
     // A probe starts the check's own image, which the first run on a machine pulls before the probe reads.
     private static final Duration PROBE_RUN = Duration.ofMinutes(20);
-    /**
-     * A repository, an optional tag, and a digest. The digest is what makes this a pin: a tag can be
-     * republished against different bytes, so an image named by tag alone lets an upstream release change
-     * a verdict here while nothing in the repository changed.
-     */
-    private static final Pattern PINNED = Pattern.compile(
-        "^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9][A-Za-z0-9._-]*)?@sha256:[0-9a-f]{64}$"
-    );
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject project;
@@ -178,7 +170,7 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
      */
     private void requirePinnedImage() throws MojoExecutionException {
         String reference = this.image();
-        if (!PINNED.matcher(reference).matches()) {
+        if (!DigestPin.pins(reference)) {
             throw new MojoExecutionException(
                 "Pin the image by digest (repository:tag@sha256:...) rather than by tag, because a tag is "
                     + "republishable and a verdict would change while this repository did not: " + reference

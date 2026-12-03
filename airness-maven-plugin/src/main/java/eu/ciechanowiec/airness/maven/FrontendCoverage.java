@@ -1,9 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.maven.NodeProjects.NodeProject;
 import java.nio.file.FileSystems;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.Collection;
@@ -13,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -187,32 +186,19 @@ final class FrontendCoverage {
     private static final class Owners {
 
         private final Path module;
-        private final List<Path> projects;
-        private final List<PnpmWorkspace> workspaces;
+        private final Predicate<Path> owned;
 
         Owners(Path module, NodeProjects declared) {
-            List<NodeProject> inside = declared.projects().stream()
-                .filter(project -> !project.outside() && project.hasManifest())
-                .toList();
             this.module = module;
-            this.projects = inside.stream().map(NodeProject::directory).toList();
-            this.workspaces = inside.stream()
-                .flatMap(project -> PnpmWorkspace.at(project.directory()).stream())
-                .toList();
+            this.owned = declared.owns();
         }
 
         Optional<NodeMember> owner(Path file) {
             return Stream.iterate(file.getParent(), Objects::nonNull, Path::getParent)
                 .takeWhile(directory -> directory.startsWith(this.module))
-                .filter(this::owns)
+                .filter(this.owned)
                 .findFirst()
                 .map(NodeMember::at);
-        }
-
-        private boolean owns(Path directory) {
-            boolean member = Files.isRegularFile(directory.resolve(NodeManifests.MANIFEST))
-                && this.workspaces.stream().anyMatch(workspace -> workspace.covers(directory));
-            return member || this.projects.contains(directory);
         }
     }
 }

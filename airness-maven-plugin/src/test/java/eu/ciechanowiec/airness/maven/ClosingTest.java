@@ -121,7 +121,8 @@ class ClosingTest {
         Files.writeString(
             web.resolve("package.json"),
             "{\"airness\": {\"sourceRoots\": [\"tools\"],"
-                + " \"generatedArtefacts\": [{\"pattern\": \"src/generated/**\"}]}}"
+                + " \"generatedArtefacts\": [{\"pattern\": \"src/generated/**\","
+                + " \"reason\": \"a generator writes it\"}]}}"
         );
         Files.writeString(web.resolve("src/view.ts"), "// eslint-disable-next-line no-console\nconsole.log(1)\n");
         Files.writeString(web.resolve("src/pinned.ts"), "export {}\n");

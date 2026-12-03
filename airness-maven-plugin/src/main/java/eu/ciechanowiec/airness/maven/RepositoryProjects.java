@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 import org.apache.maven.project.MavenProject;
+import org.eclipse.aether.SessionData;
 
 /**
  * Selects the project that owns repository-wide work in an ordinary consumer and in Airness itself.
@@ -27,6 +28,20 @@ final class RepositoryProjects {
 
     static boolean owns(MavenProject topLevel, MavenProject current) {
         return topLevel.equals(current) || selfBuild(topLevel, current);
+    }
+
+    /**
+     * Whether a goal that reads the repository rather than the module runs here: in a project whose
+     * repository checks this build owns, and only the first time the session reaches that goal.
+     *
+     * @param topLevel the project the build was started in
+     * @param current  the module being built
+     * @param data     the session data that remembers which goals ran
+     * @param goal     the goal's class, which names it once per session
+     * @return whether the goal runs
+     */
+    static boolean firstRepositoryRun(MavenProject topLevel, MavenProject current, SessionData data, Class<?> goal) {
+        return owns(topLevel, current) && OncePerSession.firstRun(data, goal);
     }
 
     static boolean selfBuild(MavenProject topLevel, MavenProject current) {

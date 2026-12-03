@@ -15,7 +15,7 @@ final class CheckovScan {
     static List<String> arguments(String framework) throws IOException {
         List<String> arguments = new ArrayList<>(
             List.of(
-                "--directory", "/input/workspace/airness/project", "--config-file", "/output/empty.yaml",
+                "--directory", MountProbe.INPUT + "/workspace/airness/project", "--config-file", "/output/empty.yaml",
                 "--skip-download",
                 "--skip-results-upload", "--download-external-modules", "false", "--evaluate-variables", "true",
                 "--compact", "--output", "json", "--skip-check", CheckovPolicy.exclusions(), "--framework", framework

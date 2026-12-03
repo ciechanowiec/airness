@@ -630,10 +630,11 @@
                 <artifactId>maven-dependency-plugin</artifactId>
                 <configuration>
                     <!--
-                        Three artifacts this module resolves for something other than a class. airness-assets
-                        and airness-config carry files that are read off the plugin classloader, and
+                        Four artifacts this module resolves for something other than a class. airness-assets,
+                        airness-config and airness-starters carry files that are read off the plugin
+                        classloader, the starters being the applications airness:new writes, and
                         airness-annotations has SOURCE retention and leaves no bytecode at all. Analysis
-                        reads bytecode, so all three report as unused and none of them is.
+                        reads bytecode, so all four report as unused and none of them is.
 
                         This list replaces the one the root pluginManagement declares rather than adding to
                         it, so airness-annotations is repeated here on purpose. Each artifact is named

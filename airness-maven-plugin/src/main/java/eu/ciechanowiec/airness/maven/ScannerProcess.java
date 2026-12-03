@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
+import eu.ciechanowiec.airness.governance.DigestPin;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -14,16 +14,22 @@ import java.util.stream.Stream;
  */
 record ScannerProcess(String image, ScannerTree tree) {
 
-    private static final Pattern PIN = Pattern.compile("^[a-z0-9][a-z0-9./_-]*:[^@]+@sha256:[a-f0-9]{64}$");
+    /**
+     * The start of every scanner container's command: removed when it ends, with an init process to reap what
+     * the tool leaves behind, no capability and no privilege escalation.
+     */
+    static final List<String> HARDENED_RUN = List.of(
+        "docker", "run", "--rm", "--init", "--cap-drop=ALL", "--security-opt=no-new-privileges"
+    );
 
     List<String> command(String executable, List<String> arguments) {
         this.validate(executable);
-        List<String> command = new ArrayList<>(
+        List<String> command = new ArrayList<>(HARDENED_RUN);
+        command.addAll(
             List.of(
-                "docker", "run", "--rm", "--init", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-                "--mount", "type=bind,source=" + this.tree.input() + ",target=/input,readonly",
+                "--mount", "type=bind,source=" + this.tree.input() + ",target=" + MountProbe.INPUT + ",readonly",
                 "--mount", "type=bind,source=" + this.tree.directory() + ",target=/output,readonly",
-                "--workdir", "/input", "--entrypoint", executable
+                "--workdir", MountProbe.INPUT, "--entrypoint", executable
             )
         );
         command.addAll(List.of("--network", "none"));
@@ -44,12 +50,8 @@ record ScannerProcess(String image, ScannerTree tree) {
      */
     List<String> standardInputCommand(String executable, List<String> arguments) {
         this.validate(executable);
-        List<String> command = new ArrayList<>(
-            List.of(
-                "docker", "run", "--rm", "--interactive", "--init", "--cap-drop=ALL",
-                "--security-opt=no-new-privileges", "--network", "none", "--entrypoint", executable, this.image
-            )
-        );
+        List<String> command = new ArrayList<>(HARDENED_RUN);
+        command.addAll(List.of("--interactive", "--network", "none", "--entrypoint", executable, this.image));
         command.addAll(arguments);
         return List.copyOf(command);
     }
@@ -58,13 +60,14 @@ record ScannerProcess(String image, ScannerTree tree) {
         return this.command(
             "/bin/sh", List.of(
                 "-c",
-                "set -eu; test -f /input/.airness-scanner-input; find /input -type f -exec cat {} + > /dev/null"
+                "set -eu; test -f " + MountProbe.INPUT + "/.airness-scanner-input; find " + MountProbe.INPUT
+                    + " -type f -exec cat {} + > /dev/null"
             )
         );
     }
 
     void validate(String executable) {
-        if (!PIN.matcher(this.image).matches()) {
+        if (!DigestPin.pins(this.image)) {
             throw new IllegalArgumentException("Scanner image must have a version and immutable digest: " + this.image);
         }
         String tool = "python".equals(executable) ? "checkov" : executable;

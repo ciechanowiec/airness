@@ -92,6 +92,17 @@ record PnpmWorkspace(Path root, List<PathMatcher> included, List<PathMatcher> ex
     }
 
     /**
+     * Whether a directory is a member of this workspace: it holds a {@code package.json} and a pattern of the
+     * workspace covers it.
+     *
+     * @param directory the directory to judge
+     * @return whether the directory is a member
+     */
+    boolean holdsMember(Path directory) {
+        return Files.isRegularFile(directory.resolve(NodeManifests.MANIFEST)) && this.covers(directory);
+    }
+
+    /**
      * Whether a directory is a member of this workspace.
      *
      * @param directory the directory holding a {@code package.json}

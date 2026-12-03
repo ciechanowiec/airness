@@ -1,7 +1,9 @@
 package eu.ciechanowiec.airness.governance;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.regex.MatchResult;
@@ -30,6 +32,7 @@ public final class LicenseExpression {
 
     private static final Pattern TOKENS = Pattern.compile("[()]|[^\\s()]+");
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9][A-Za-z0-9.+-]*");
+    private static final Set<String> PLACEHOLDERS = Set.of("UNLICENSED", "UNKNOWN", "NONE", "NOASSERTION");
     private static final String OR = "OR";
     private static final String AND = "AND";
     private static final String WITH = "WITH";
@@ -74,6 +77,23 @@ public final class LicenseExpression {
     ) {
         String text = declared.strip();
         return text.isEmpty() ? List.of() : parsed(text, spelling, exception);
+    }
+
+    /**
+     * Whether a declaration is a compound SPDX expression: more than one token, every one of them taken by
+     * the grammar, and no placeholder such as {@code UNKNOWN} or {@code NOASSERTION} standing in for a
+     * license. A free-text license name is not one, though its words may look like identifiers.
+     *
+     * @param declared the license as a package declares it
+     * @return whether the declaration is a compound expression
+     */
+    public static boolean compound(String declared) {
+        List<String> tokens = TOKENS.matcher(declared).results().map(MatchResult::group).toList();
+        boolean placeholder = tokens.stream()
+            .map(token -> token.toUpperCase(Locale.ROOT))
+            .anyMatch(PLACEHOLDERS::contains);
+        return tokens.size() > 1 && !placeholder
+            && disjunction(tokens, 0).filter(parsed -> parsed.next() == tokens.size()).isPresent();
     }
 
     private static List<String> parsed(String text, UnaryOperator<String> spelling, Predicate<String> exception) {

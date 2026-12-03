@@ -22,7 +22,7 @@ final class ShellcheckScan {
     static List<String> options() {
         return List.of(
             "--norc", "--format=json1", "--severity=style", "--external-sources", "--check-sourced",
-            "--source-path=/input", "--source-path=SCRIPTDIR",
+            "--source-path=" + MountProbe.INPUT, "--source-path=SCRIPTDIR",
             "--enable=" + String.join(",", OPTIONAL), "--"
         );
     }

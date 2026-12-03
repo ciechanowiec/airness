@@ -55,9 +55,9 @@ final class OpentofuCommands {
     private static List<String> start(ScannerProcess process, OpentofuWorkspace workspace, Path module) {
         process.validate(EXECUTABLE);
         String directory = module.toString().isEmpty() ? MountProbe.INPUT : MountProbe.INPUT + '/' + module;
-        List<String> command = new ArrayList<>(
+        List<String> command = new ArrayList<>(ScannerProcess.HARDENED_RUN);
+        command.addAll(
             List.of(
-                "docker", "run", "--rm", "--init", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                 "--mount", "type=bind,source=" + process.tree().input() + ",target=" + MountProbe.INPUT,
                 "--workdir", directory, "--entrypoint", EXECUTABLE,
                 "--env", "HOME=/tmp", "--env", "TF_IN_AUTOMATION=1", "--env", "TF_PLUGIN_CACHE_DIR=" + PROVIDERS

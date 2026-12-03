@@ -63,11 +63,6 @@
         -->
         <airness.lock.refresh.skip>false</airness.lock.refresh.skip>
         <!--
-            Where the harness unpacks what it supplies. Under the build directory rather than in the
-            tree, because a copy in the tree is a copy that gets edited and then ignored, and because
-            the build directory is already ignored by git and so is invisible to the tree-mutation net.
-        -->
-        <!--
             The field annotations NullAway treats as initializing a field it would otherwise call
             uninitialized: a value Maven, JUnit, picocli, or an injector writes rather than a
             constructor. Named once because the report-only profile below has to restate the whole

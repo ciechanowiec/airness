@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.apache.maven.model.Plugin;
 import org.jspecify.annotations.Nullable;
 
@@ -54,6 +55,27 @@ record NodeProjects(List<NodeProject> projects) {
                 .distinct()
                 .toList()
         );
+    }
+
+    /**
+     * Which directories a declared node project owns: the directory of a declared project inside the module
+     * that holds a {@code package.json}, and each member of the pnpm workspace such a project declares.
+     *
+     * <p>The workspace files are read once, when this is called, so a caller asks the answer about as many
+     * directories as it needs.
+     *
+     * @return whether a directory is a declared project or a member of a declared workspace
+     */
+    Predicate<Path> owns() {
+        List<NodeProject> inside = this.projects.stream()
+            .filter(project -> !project.outside() && project.hasManifest())
+            .toList();
+        List<Path> directories = inside.stream().map(NodeProject::directory).toList();
+        List<PnpmWorkspace> workspaces = inside.stream()
+            .flatMap(project -> PnpmWorkspace.at(project.directory()).stream())
+            .toList();
+        return directory -> directories.contains(directory)
+            || workspaces.stream().anyMatch(workspace -> workspace.holdsMember(directory));
     }
 
     /**

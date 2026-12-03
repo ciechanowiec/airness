@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
 import org.apache.maven.project.MavenProject;
+import org.eclipse.aether.DefaultSessionData;
+import org.eclipse.aether.SessionData;
 import org.junit.jupiter.api.Test;
 
 class RepositoryProjectsTest {
@@ -23,6 +25,17 @@ class RepositoryProjectsTest {
         MavenProject project = project(SAMPLE, APPLICATION);
 
         assertTrue(RepositoryProjects.owns(project, project));
+    }
+
+    @Test
+    void runsARepositoryGoalOnceAndOnlyInTheProjectThatOwnsTheRepositoryChecks() {
+        MavenProject project = project(SAMPLE, APPLICATION);
+        MavenProject module = project(SAMPLE, "module");
+        SessionData data = new DefaultSessionData();
+
+        assertFalse(RepositoryProjects.firstRepositoryRun(project, module, data, RepositoryProjectsTest.class));
+        assertTrue(RepositoryProjects.firstRepositoryRun(project, project, data, RepositoryProjectsTest.class));
+        assertFalse(RepositoryProjects.firstRepositoryRun(project, project, data, RepositoryProjectsTest.class));
     }
 
     @Test

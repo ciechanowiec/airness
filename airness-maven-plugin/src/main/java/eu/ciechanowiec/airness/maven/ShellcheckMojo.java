@@ -47,7 +47,9 @@ public final class ShellcheckMojo extends AbstractRepositoryMojo {
             return List.of();
         }
         List<String> arguments = new ArrayList<>(ShellcheckScan.options());
-        scripts.stream().map(inventory.root()::relativize).map(path -> "/input/" + path).forEach(arguments::add);
+        scripts.stream().map(inventory.root()::relativize).map(path -> MountProbe.INPUT + "/" + path).forEach(
+            arguments::add
+        );
         int exit = AbstractDockerCheckMojo.executeScanner(process, "shellcheck", arguments);
         Path report = process.tree().directory().resolve("report.json");
         List<String> findings = ShellcheckScan.read(report);

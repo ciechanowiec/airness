@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 
 /**
@@ -83,10 +84,12 @@ record DockerImages(String scanner, HostDocker docker) {
         try {
             this.docker.run(List.of(DOCKER, "save", "--output", archive.toString(), reference), Optional.empty());
             String listed = this.docker.run(
-                List.of(
-                    DOCKER, "run", "--rm", "--interactive", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-                    "--network", "none", "--entrypoint", "sh", this.scanner, "-c", TRIVY_SCRIPT
-                ), Optional.of(archive)
+                Stream.concat(
+                    ScannerProcess.HARDENED_RUN.stream(),
+                    Stream.of(
+                        "--interactive", "--network", "none", "--entrypoint", "sh", this.scanner, "-c", TRIVY_SCRIPT
+                    )
+                ).toList(), Optional.of(archive)
             );
             JsonNode document = ReportJson.parse(listed);
             if (!NpmEvidence.CYCLONEDX.equals(document.path(NpmEvidence.FORMAT).asText())) {

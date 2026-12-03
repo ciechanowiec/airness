@@ -80,20 +80,30 @@ final class NodeGeneratedArtefacts {
 
     private static Stream<String> declared(Path project) {
         Path manifest = project.resolve(NodeManifests.MANIFEST);
-        return Files.isRegularFile(manifest) ? read(manifest).flatMap(NodeGeneratedArtefacts::honoured) : Stream
-            .empty();
+        return Files.isRegularFile(manifest) ? honoured(read(manifest)) : Stream.empty();
     }
 
-    private static Stream<JsonNode> read(Path manifest) {
+    /**
+     * The patterns of a member's {@code generatedArtefacts} the node gates honour: each with a reason and
+     * inside the member, stripped of the blank space around it.
+     *
+     * @param declared the {@code generatedArtefacts} array of a member's {@code airness} settings
+     * @return the honoured patterns, relative to the member
+     */
+    static Stream<String> honoured(JsonNode declared) {
+        return declared.valueStream().flatMap(NodeGeneratedArtefacts::honouredEntry);
+    }
+
+    private static JsonNode read(Path manifest) {
         try {
-            return JSON.readTree(manifest.toFile()).path("airness").path("generatedArtefacts").valueStream();
+            return JSON.readTree(manifest.toFile()).path("airness").path("generatedArtefacts");
         } catch (IOException _) {
-            return Stream.empty();
+            return JSON.missingNode();
         }
     }
 
     // A pattern with a reason, inside the project, as the node gates honour an entry.
-    private static Stream<String> honoured(JsonNode entry) {
+    private static Stream<String> honouredEntry(JsonNode entry) {
         String pattern = entry.path(PATTERN).asText("").strip();
         boolean reasoned = !entry.path("reason").asText("").isBlank();
         return reasoned && inside(pattern) ? Stream.of(pattern) : Stream.empty();
@@ -164,7 +174,7 @@ final class NodeGeneratedArtefacts {
         }
 
         private boolean member(Path directory) {
-            return Files.isRegularFile(directory.resolve(NodeManifests.MANIFEST)) && this.workspace.covers(directory);
+            return this.workspace.holdsMember(directory);
         }
     }
 }

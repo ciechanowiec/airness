@@ -1,9 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -21,20 +19,6 @@ class ReportLicenseChoiceTest {
             ),
             ReportLicenseChoice.from(List.of("MIT OR Apache-2.0", "MPL-2.0"))
         );
-    }
-
-    @Test
-    void recognizesGroupedExpressionsWithoutAcceptingUnbalancedOrEmptyGroups() {
-        assertTrue(ReportSpdxSyntax.expression("(MIT OR Apache-2.0) AND MPL-2.0"));
-        assertTrue(ReportSpdxSyntax.expression("GPL-2.0-only WITH Classpath-exception-2.0"));
-        for (
-            String invalid : List.of(
-                "", "MIT", "AND MIT", "MIT OR", "(MIT", "MIT)", "()", "MIT (MIT)",
-                "MIT OR ()", "UNKNOWN OR MIT", "SEE LICENSE IN LICENSE.txt", "MIT OR !invalid", ") AND MIT"
-            )
-        ) {
-            assertFalse(ReportSpdxSyntax.expression(invalid), invalid);
-        }
     }
 
     @Test

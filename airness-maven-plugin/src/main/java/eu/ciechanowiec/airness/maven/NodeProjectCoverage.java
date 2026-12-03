@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -41,15 +42,12 @@ final class NodeProjectCoverage {
         List<Path> manifests = NodeManifests.in(
             module, skipped.stream().map(path -> path.toAbsolutePath().normalize()).toList()
         );
-        List<PnpmWorkspace> workspaces = declared.projects().stream()
-            .filter(project -> !project.outside())
-            .flatMap(project -> PnpmWorkspace.at(project.directory()).stream())
-            .toList();
+        Predicate<Path> owned = declared.owns();
         this.found = manifests.size();
         this.offences = Stream.of(
             declared.projects().stream().flatMap(project -> declarationProblem(project).stream()),
             manifests.stream()
-                .filter(manifest -> !covered(manifest.resolveSibling(""), declared, workspaces))
+                .filter(manifest -> !owned.test(manifest.resolveSibling("")))
                 .map(manifest -> module.relativize(manifest).toString().replace('\\', '/'))
                 .map(
                     manifest -> manifest + " is a node project that no gate checks; add it to "
@@ -87,10 +85,5 @@ final class NodeProjectCoverage {
         }
         return Optional.of(project.key() + " has no package.json; fix " + NodeProjects.PROPERTY)
             .filter(_ -> !project.hasManifest());
-    }
-
-    private static boolean covered(Path directory, NodeProjects declared, Collection<PnpmWorkspace> workspaces) {
-        return declared.projects().stream().anyMatch(project -> project.directory().equals(directory))
-            || workspaces.stream().anyMatch(workspace -> workspace.covers(directory));
     }
 }

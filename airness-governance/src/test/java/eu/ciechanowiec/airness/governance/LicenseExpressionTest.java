@@ -1,6 +1,8 @@
 package eu.ciechanowiec.airness.governance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Locale;
@@ -69,5 +71,19 @@ class LicenseExpressionTest {
             List.of("Apache-2.0 WITH Other-exception"),
             LicenseExpression.alternatives("Apache-2.0 WITH Other-exception", text -> text, "LLVM-exception"::equals)
         );
+    }
+
+    @Test
+    void recognizesGroupedExpressionsWithoutAcceptingUnbalancedOrEmptyGroups() {
+        assertTrue(LicenseExpression.compound("(MIT OR Apache-2.0) AND MPL-2.0"));
+        assertTrue(LicenseExpression.compound("GPL-2.0-only WITH Classpath-exception-2.0"));
+        for (
+            String invalid : List.of(
+                "", "MIT", "AND MIT", "MIT OR", "(MIT", "MIT)", "()", "MIT (MIT)",
+                "MIT OR ()", "UNKNOWN OR MIT", "SEE LICENSE IN LICENSE.txt", "MIT OR !invalid", ") AND MIT"
+            )
+        ) {
+            assertFalse(LicenseExpression.compound(invalid), invalid);
+        }
     }
 }
