@@ -23,8 +23,8 @@ class EncodingCheckTest {
             .write(
                 "src/main/resources/messages_de.properties", "greeting=Grüße\n".getBytes(StandardCharsets.ISO_8859_1)
             )
-            .write("docs/notes.md", "# Notes\n\nIt’s here.\n".getBytes(Charset.forName("windows-1252")))
-            .write("README.md", "# Readme\n\nGrüße, “quoted”.\n")
+            .write("docs/notes.md", "# Notes\n\nIt\u2019s here.\n".getBytes(Charset.forName("windows-1252")))
+            .write("README.md", "# Readme\n\nGrüße, \u201Cquoted\u201D.\n")
             .root();
         assertEquals(
             List.of(
