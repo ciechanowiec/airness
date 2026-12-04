@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.SpringSourceCheck;
+import eu.ciechanowiec.airness.governance.spring.source.SpringSourceCheck;
 import java.util.List;
 import java.util.Objects;
 import org.apache.maven.plugins.annotations.LifecyclePhase;

@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.SpringContextCheck;
+import eu.ciechanowiec.airness.governance.spring.SpringContextCheck;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;

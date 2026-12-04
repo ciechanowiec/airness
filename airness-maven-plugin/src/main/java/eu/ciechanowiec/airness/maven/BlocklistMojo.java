@@ -1,11 +1,11 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.BlocklistCheck;
-import eu.ciechanowiec.airness.governance.DeclaredCoordinate;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.ModuleCoordinates;
-import eu.ciechanowiec.airness.governance.NodeExecutionCheck;
-import eu.ciechanowiec.airness.governance.RepositoryBlocklistCheck;
+import eu.ciechanowiec.airness.governance.blocklist.BlocklistCheck;
+import eu.ciechanowiec.airness.governance.blocklist.RepositoryBlocklistCheck;
+import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
+import eu.ciechanowiec.airness.governance.maven.ModuleCoordinates;
+import eu.ciechanowiec.airness.governance.node.NodeExecutionCheck;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;

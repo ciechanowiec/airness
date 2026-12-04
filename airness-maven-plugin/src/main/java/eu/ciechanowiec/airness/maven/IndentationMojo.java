@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.IndentationCheck;
+import eu.ciechanowiec.airness.governance.indentation.IndentationCheck;
 import java.nio.file.Path;
 import java.util.List;
 import javax.inject.Inject;

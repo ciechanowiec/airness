@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.ReportPackage;
-import eu.ciechanowiec.airness.governance.ReportUse;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportUse;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.aether.DefaultSessionData;

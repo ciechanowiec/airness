@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.SuppressionNotes;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.SuppressionNotes;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;

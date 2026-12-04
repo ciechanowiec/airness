@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.IgnorePatternCheck;
+import eu.ciechanowiec.airness.governance.ignore.IgnorePatternCheck;
 import java.util.List;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;

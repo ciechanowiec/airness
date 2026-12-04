@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.TemplateMessageInputs;
-import eu.ciechanowiec.airness.governance.TemplateMessagesCheck;
+import eu.ciechanowiec.airness.governance.template.TemplateMessageInputs;
+import eu.ciechanowiec.airness.governance.template.TemplateMessagesCheck;
 import java.util.List;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;

@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.CoverageExclusions;
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.maven.CoverageExclusions;
 import java.util.List;
 import java.util.Objects;
 import org.apache.maven.plugins.annotations.LifecyclePhase;

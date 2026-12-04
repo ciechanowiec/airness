@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportMitigation;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;

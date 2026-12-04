@@ -1,9 +1,9 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.AssetCatalogue;
-import eu.ciechanowiec.airness.governance.AssetCheck;
-import eu.ciechanowiec.airness.governance.AssetPolicy;
-import eu.ciechanowiec.airness.governance.ManagedAsset;
+import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
+import eu.ciechanowiec.airness.governance.asset.AssetCheck;
+import eu.ciechanowiec.airness.governance.asset.AssetPolicy;
+import eu.ciechanowiec.airness.governance.asset.ManagedAsset;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;

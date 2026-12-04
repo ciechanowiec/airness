@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportImagePackage;
-import eu.ciechanowiec.airness.governance.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import java.util.List;
 import java.util.Map;
 

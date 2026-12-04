@@ -1,9 +1,9 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.NpmBlocklist;
-import eu.ciechanowiec.airness.governance.ReportLicensePolicy;
-import eu.ciechanowiec.airness.governance.ReportPackage;
+import eu.ciechanowiec.airness.governance.blocklist.NpmBlocklist;
+import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;

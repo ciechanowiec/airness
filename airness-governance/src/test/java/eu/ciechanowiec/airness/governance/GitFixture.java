@@ -31,8 +31,10 @@ import lombok.SneakyThrows;
  * reached through a symbolic link. {@link GitFixtureCleanup} removes the directory whenever a launcher
  * execution ends, unless a failure has been recorded in it. A recorded failure stays for the rest of the
  * JVM, so the repositories of a failure are kept, named, and never removed by a later passing execution.
+ *
+ * @param root the working tree of the fixture repository
  */
-record GitFixture(Path root) {
+public record GitFixture(Path root) {
 
     private static final Path SCRATCH = Path.of(
         System.getProperty("java.io.tmpdir"), "airness-git-fixtures-" + UUID.randomUUID()
@@ -40,7 +42,7 @@ record GitFixture(Path root) {
     private static final Path FAILED = SCRATCH.resolve(".failed");
 
     @SneakyThrows
-    GitFixture(String name) {
+    public GitFixture(String name) {
         this(location(name));
         run(List.of("git", "init", "--quiet", this.root.toString()));
         this.git("config", "user.name", "Fixture");
@@ -54,7 +56,7 @@ record GitFixture(Path root) {
      * @return this fixture, so writes chain
      */
     @SneakyThrows
-    GitFixture write(String relative, CharSequence content) {
+    public GitFixture write(String relative, CharSequence content) {
         Path file = this.root.resolve(relative);
         Files.createDirectories(file.getParent());
         Files.writeString(file, content);
@@ -67,7 +69,7 @@ record GitFixture(Path root) {
      * @return this fixture, so writes chain
      */
     @SneakyThrows
-    GitFixture write(String relative, byte[] content) {
+    public GitFixture write(String relative, byte[] content) {
         Path file = this.root.resolve(relative);
         Files.createDirectories(file.getParent());
         Files.write(file, content);
@@ -82,7 +84,7 @@ record GitFixture(Path root) {
      *
      * @return this fixture, so calls chain
      */
-    GitFixture stage() {
+    public GitFixture stage() {
         this.git("add", "--all");
         return this;
     }
@@ -92,7 +94,7 @@ record GitFixture(Path root) {
      *
      * @return this fixture, so commits chain
      */
-    GitFixture commit(String message) {
+    public GitFixture commit(String message) {
         this.stage();
         this.git("commit", "--quiet", "--no-verify", "--message", message);
         return this;
@@ -107,7 +109,7 @@ record GitFixture(Path root) {
      *
      * @return this fixture, so calls chain
      */
-    GitFixture mergeASideBranch() {
+    public GitFixture mergeASideBranch() {
         this.git("checkout", "-b", "side");
         this.write("side.txt", "Side.\n").commit("feat(core): add the side fixture file");
         this.git("checkout", "-");
@@ -116,7 +118,7 @@ record GitFixture(Path root) {
         return this;
     }
 
-    void git(String... arguments) {
+    public void git(String... arguments) {
         List<String> command = Stream.concat(
             Stream.of(
                 "git",

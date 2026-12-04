@@ -2,8 +2,8 @@ package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.governance.AssetLocation;
-import eu.ciechanowiec.airness.governance.AssetSite;
+import eu.ciechanowiec.airness.governance.asset.AssetLocation;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.FileVisitResult;

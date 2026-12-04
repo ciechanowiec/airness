@@ -15,7 +15,7 @@ import lombok.experimental.UtilityClass;
  * test names the one part it damages and the rest stays intact by construction.
  */
 @UtilityClass
-final class ImageFixtures {
+public final class ImageFixtures {
 
     private static final int HIGH_BIT = 0x89;
     private static final int END_OF_FILE = 0x1A;
@@ -43,11 +43,11 @@ final class ImageFixtures {
     private static final int ICO_HEADER = 6;
     private static final int PIXEL_ROW = 4;
 
-    static byte[] png() {
+    public static byte[] png() {
         return png(deflated(new byte[PIXEL_ROW]));
     }
 
-    static byte[] png(byte[] imageData) {
+    public static byte[] png(byte[] imageData) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.writeBytes(PNG_SIGNATURE);
         out.writeBytes(chunk("IHDR", new byte[HEADER_LENGTH]));
@@ -56,7 +56,7 @@ final class ImageFixtures {
         return out.toByteArray();
     }
 
-    static byte[] pngWithoutImageData() {
+    public static byte[] pngWithoutImageData() {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.writeBytes(PNG_SIGNATURE);
         out.writeBytes(chunk("IHDR", new byte[HEADER_LENGTH]));
@@ -64,15 +64,15 @@ final class ImageFixtures {
         return out.toByteArray();
     }
 
-    static byte[] jpeg() {
+    public static byte[] jpeg() {
         return joined(jpegStart(), jpegComment(), jpegScan(), jpegEnd());
     }
 
-    static byte[] jpegStart() {
+    public static byte[] jpegStart() {
         return new byte[] {(byte) MARKER, (byte) JPEG_START};
     }
 
-    static byte[] jpegEnd() {
+    public static byte[] jpegEnd() {
         return new byte[] {(byte) MARKER, (byte) JPEG_END};
     }
 
@@ -81,13 +81,13 @@ final class ImageFixtures {
     }
 
     // A segment's length counts its own two bytes and the body, never the marker.
-    static byte[] jpegSegment(int marker, byte[] body) {
+    public static byte[] jpegSegment(int marker, byte[] body) {
         int length = body.length + 2;
         return joined(new byte[] {(byte) MARKER, (byte) marker, (byte) (length >> BYTE), (byte) length}, body);
     }
 
     // A scan header, then entropy-coded data holding an escaped 0xFF and a restart marker, then fill bytes.
-    static byte[] jpegScan() {
+    public static byte[] jpegScan() {
         byte[] data = {
             ENTROPY_CODED, (byte) MARKER, 0x00, ENTROPY_CODED, (byte) MARKER, (byte) JPEG_RESTART, ENTROPY_CODED,
             (byte) MARKER
@@ -95,20 +95,20 @@ final class ImageFixtures {
         return joined(jpegSegment(JPEG_SCAN, new byte[] {0x01, 0x01, 0x00, 0x00, LAST_COEFFICIENT, 0x00}), data);
     }
 
-    static byte[] joined(byte[]... parts) {
+    public static byte[] joined(byte[]... parts) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Arrays.stream(parts).forEach(out::writeBytes);
         return out.toByteArray();
     }
 
-    static byte[] gif() {
+    public static byte[] gif() {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.writeBytes("GIF89a".getBytes(StandardCharsets.ISO_8859_1));
         out.writeBytes(new byte[] {0x01, 0x00, GIF_TRAILER});
         return out.toByteArray();
     }
 
-    static byte[] webp() {
+    public static byte[] webp() {
         byte[] body = "WEBPVP8 ".getBytes(StandardCharsets.ISO_8859_1);
         ByteBuffer buffer = ByteBuffer.allocate(WORD + WORD + body.length).order(ByteOrder.LITTLE_ENDIAN);
         buffer.put("RIFF".getBytes(StandardCharsets.ISO_8859_1));
@@ -117,7 +117,7 @@ final class ImageFixtures {
         return buffer.array();
     }
 
-    static byte[] ico() {
+    public static byte[] ico() {
         byte[] image = {0x01, 0x02, 0x03, 0x04};
         ByteBuffer buffer = ByteBuffer.allocate(ICO_HEADER + ICO_ENTRY + image.length).order(ByteOrder.LITTLE_ENDIAN);
         buffer.putShort((short) 0).putShort((short) 1).putShort((short) 1);
@@ -127,22 +127,22 @@ final class ImageFixtures {
         return buffer.array();
     }
 
-    static byte[] icoWithoutEntries() {
+    public static byte[] icoWithoutEntries() {
         return ByteBuffer.allocate(ICO_HEADER).order(ByteOrder.LITTLE_ENDIAN)
             .putShort((short) 0).putShort((short) 1).putShort((short) 0).array();
     }
 
-    static byte[] withoutLast(byte[] bytes, int count) {
+    public static byte[] withoutLast(byte[] bytes, int count) {
         return Arrays.copyOf(bytes, bytes.length - count);
     }
 
-    static byte[] withByte(byte[] bytes, int index, int value) {
+    public static byte[] withByte(byte[] bytes, int index, int value) {
         byte[] copy = bytes.clone();
         copy[index] = (byte) value;
         return copy;
     }
 
-    static byte[] deflated(byte[] raw) {
+    public static byte[] deflated(byte[] raw) {
         try (Deflater deflater = new Deflater()) {
             deflater.setInput(raw);
             deflater.finish();

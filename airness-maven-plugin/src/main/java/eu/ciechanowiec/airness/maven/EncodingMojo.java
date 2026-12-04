@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.EncodingCheck;
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.content.EncodingCheck;
 import java.util.List;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;

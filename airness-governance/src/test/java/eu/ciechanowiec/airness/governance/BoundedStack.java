@@ -22,7 +22,7 @@ import lombok.experimental.UtilityClass;
  * a test rather than by the next long file someone writes.
  */
 @UtilityClass
-final class BoundedStack {
+public final class BoundedStack {
 
     private static final int BYTES = 512 * 1024;
 
@@ -33,7 +33,7 @@ final class BoundedStack {
      * @param reader the reader to run
      * @return what it answered, or empty when the stack it was given ran out
      */
-    static <T> Optional<T> read(Supplier<T> reader) {
+    public static <T> Optional<T> read(Supplier<T> reader) {
         List<T> answered = new ArrayList<>();
         Thread thread = new Thread(null, () -> answered.add(reader.get()), "bounded-stack", BYTES);
         thread.start();

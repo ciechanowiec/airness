@@ -22,7 +22,7 @@ public record ModuleOutput(Path main, Path test) {
     /**
      * The suffix of a compiled class file, which every check of a module's output reads by.
      */
-    static final String CLASS_SUFFIX = ".class";
+    public static final String CLASS_SUFFIX = ".class";
 
     /**
      * Every file under a directory of a module's sources or output whose name ends with a suffix, sorted.
@@ -32,7 +32,7 @@ public record ModuleOutput(Path main, Path test) {
      * @return the files, none when the directory is absent
      */
     @SneakyThrows
-    static List<Path> files(Path root, String suffix) {
+    public static List<Path> files(Path root, String suffix) {
         if (!Files.isDirectory(root)) {
             return List.of();
         }

@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportMitigation;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;

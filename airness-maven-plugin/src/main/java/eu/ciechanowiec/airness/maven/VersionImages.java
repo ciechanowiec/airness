@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.DeclaredContainerImage;
-import eu.ciechanowiec.airness.governance.ManagedVersions;
+import eu.ciechanowiec.airness.governance.container.DeclaredContainerImage;
+import eu.ciechanowiec.airness.governance.maven.ManagedVersions;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;

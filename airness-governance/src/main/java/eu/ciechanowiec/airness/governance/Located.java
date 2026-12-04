@@ -10,5 +10,5 @@ package eu.ciechanowiec.airness.governance;
  * @param line  the one-based line the value was read from
  * @param value what was read there
  */
-record Located<T>(int line, T value) {
+public record Located<T>(int line, T value) {
 }

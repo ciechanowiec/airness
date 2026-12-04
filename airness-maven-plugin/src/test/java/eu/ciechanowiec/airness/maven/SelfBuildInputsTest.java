@@ -3,7 +3,7 @@ package eu.ciechanowiec.airness.maven;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.IgnoredBuildInputs;
+import eu.ciechanowiec.airness.governance.maven.IgnoredBuildInputs;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;

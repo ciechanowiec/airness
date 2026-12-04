@@ -1,9 +1,9 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.StreamingInput;
-import eu.ciechanowiec.airness.governance.StreamingJavaIndex;
-import eu.ciechanowiec.airness.governance.StreamingResourceIndex;
-import eu.ciechanowiec.airness.governance.StreamingTimeoutInputs;
+import eu.ciechanowiec.airness.governance.streaming.StreamingInput;
+import eu.ciechanowiec.airness.governance.streaming.StreamingJavaIndex;
+import eu.ciechanowiec.airness.governance.streaming.StreamingResourceIndex;
+import eu.ciechanowiec.airness.governance.streaming.StreamingTimeoutInputs;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.DeclaredCoordinate;
+import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;

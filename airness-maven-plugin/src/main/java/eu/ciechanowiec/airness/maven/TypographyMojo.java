@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.TypographyScanCheck;
+import eu.ciechanowiec.airness.governance.content.TypographyScanCheck;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;

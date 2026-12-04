@@ -9,7 +9,7 @@ import lombok.experimental.UtilityClass;
  * value and not its spelling.
  */
 @UtilityClass
-final class Quotes {
+public final class Quotes {
 
     private static final Pattern QUOTED = Pattern.compile("^([\"'])(?<inner>.*)\\1$");
 
@@ -19,7 +19,7 @@ final class Quotes {
      * @param value the value as written
      * @return the value as meant
      */
-    static String stripped(String value) {
+    public static String stripped(String value) {
         String text = value.strip();
         Matcher matched = QUOTED.matcher(text);
         return matched.matches() ? matched.group("inner") : text;

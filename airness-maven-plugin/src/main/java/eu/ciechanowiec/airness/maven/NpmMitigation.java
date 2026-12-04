@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportMitigation;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;

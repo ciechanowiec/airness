@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.StreamingTimeoutCheck;
-import eu.ciechanowiec.airness.governance.StreamingTimeoutInputs;
+import eu.ciechanowiec.airness.governance.streaming.StreamingTimeoutCheck;
+import eu.ciechanowiec.airness.governance.streaming.StreamingTimeoutInputs;
 import java.util.List;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;

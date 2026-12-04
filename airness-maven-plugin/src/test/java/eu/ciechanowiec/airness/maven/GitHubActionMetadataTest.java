@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.ActionReference;
+import eu.ciechanowiec.airness.governance.action.ActionReference;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.http.HttpClient;

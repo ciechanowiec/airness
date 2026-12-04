@@ -1,10 +1,10 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.DeclaredCoordinate;
-import eu.ciechanowiec.airness.governance.DependencyFreshnessCheck;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.OwnedCoordinate;
-import eu.ciechanowiec.airness.governance.VersionUpdate;
+import eu.ciechanowiec.airness.governance.dependency.DependencyFreshnessCheck;
+import eu.ciechanowiec.airness.governance.dependency.OwnedCoordinate;
+import eu.ciechanowiec.airness.governance.dependency.VersionUpdate;
+import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;

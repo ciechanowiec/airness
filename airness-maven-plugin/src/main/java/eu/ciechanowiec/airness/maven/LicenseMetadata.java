@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.governance.ReportLicenseEvidence;
-import eu.ciechanowiec.airness.governance.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportLicenseEvidence;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;

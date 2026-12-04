@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.Justification;
-import eu.ciechanowiec.airness.governance.EditorconfigExcludes;
+import eu.ciechanowiec.airness.governance.indentation.EditorconfigExcludes;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;

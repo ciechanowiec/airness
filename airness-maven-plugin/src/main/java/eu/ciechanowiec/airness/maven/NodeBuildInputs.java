@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.BuildInput;
+import eu.ciechanowiec.airness.governance.maven.BuildInput;
 import eu.ciechanowiec.airness.maven.NodeProjects.NodeProject;
 import java.io.IOException;
 import java.io.UncheckedIOException;

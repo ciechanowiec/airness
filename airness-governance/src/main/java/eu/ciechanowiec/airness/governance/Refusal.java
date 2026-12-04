@@ -10,7 +10,7 @@ package eu.ciechanowiec.airness.governance;
  * @param reason      why it is refused
  * @param replacement what to use instead
  */
-record Refusal(String subject, String reason, String replacement) {
+public record Refusal(String subject, String reason, String replacement) {
 
     /**
      * The refusal as one offence line.
@@ -18,7 +18,7 @@ record Refusal(String subject, String reason, String replacement) {
      * @param location the file, the inventory, or the environment that carries the subject
      * @return the offence
      */
-    String at(String location) {
+    public String at(String location) {
         return "%s: %s - %s; use %s".formatted(location, this.subject, this.reason, this.replacement);
     }
 }

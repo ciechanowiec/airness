@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.LicenseCatalogue;
-import eu.ciechanowiec.airness.governance.ProjectLicenses;
+import eu.ciechanowiec.airness.governance.metadata.LicenseCatalogue;
+import eu.ciechanowiec.airness.governance.metadata.ProjectLicenses;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;

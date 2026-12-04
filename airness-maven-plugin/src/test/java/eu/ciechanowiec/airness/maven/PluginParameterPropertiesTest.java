@@ -3,8 +3,8 @@ package eu.ciechanowiec.airness.maven;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import eu.ciechanowiec.airness.governance.ManagedVersions;
-import eu.ciechanowiec.airness.governance.ProjectProperties;
+import eu.ciechanowiec.airness.governance.maven.ManagedVersions;
+import eu.ciechanowiec.airness.governance.maven.ProjectProperties;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;

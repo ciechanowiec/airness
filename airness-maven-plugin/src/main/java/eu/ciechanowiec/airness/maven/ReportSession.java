@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ReportSource;
+import eu.ciechanowiec.airness.governance.report.ReportSource;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;

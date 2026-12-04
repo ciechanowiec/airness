@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.governance.CoverageExclusions;
+import eu.ciechanowiec.airness.governance.maven.CoverageExclusions;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collection;

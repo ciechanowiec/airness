@@ -1,10 +1,10 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.AssetSite;
-import eu.ciechanowiec.airness.governance.ComplianceReport;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.JavaSuppressionCeilingCheck;
-import eu.ciechanowiec.airness.governance.NodeSuppressionCeilingCheck;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
+import eu.ciechanowiec.airness.governance.java.JavaSuppressionCeilingCheck;
+import eu.ciechanowiec.airness.governance.node.NodeSuppressionCeilingCheck;
+import eu.ciechanowiec.airness.governance.report.ComplianceReport;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;

@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.Justification;
-import eu.ciechanowiec.airness.governance.TreeFingerprint;
+import eu.ciechanowiec.airness.governance.report.TreeFingerprint;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;

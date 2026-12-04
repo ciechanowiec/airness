@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Repository;
-import eu.ciechanowiec.airness.governance.SuppressionDocument;
+import eu.ciechanowiec.airness.governance.report.SuppressionDocument;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;

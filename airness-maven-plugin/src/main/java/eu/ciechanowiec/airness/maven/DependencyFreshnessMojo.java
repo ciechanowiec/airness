@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ContainerFreshnessCheck;
-import eu.ciechanowiec.airness.governance.DependencyFreshnessCheck;
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.container.ContainerFreshnessCheck;
+import eu.ciechanowiec.airness.governance.dependency.DependencyFreshnessCheck;
 import java.util.List;
 import java.util.stream.Stream;
 import org.apache.maven.plugins.annotations.LifecyclePhase;

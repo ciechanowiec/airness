@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.AssetSite;
-import eu.ciechanowiec.airness.governance.AssetSync;
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
+import eu.ciechanowiec.airness.governance.asset.AssetSync;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;

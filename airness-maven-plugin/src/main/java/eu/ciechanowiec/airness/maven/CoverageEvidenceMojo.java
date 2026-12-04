@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.CoverageExclusions;
-import eu.ciechanowiec.airness.governance.CoverageReport;
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.maven.CoverageExclusions;
+import eu.ciechanowiec.airness.governance.maven.CoverageReport;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;

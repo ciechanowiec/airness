@@ -1,10 +1,10 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.AssetCheck;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.RootLicenseCheck;
-import eu.ciechanowiec.airness.governance.SecretScanConfiguration;
-import eu.ciechanowiec.airness.governance.ToolConfigurationFiles;
+import eu.ciechanowiec.airness.governance.asset.AssetCheck;
+import eu.ciechanowiec.airness.governance.metadata.RootLicenseCheck;
+import eu.ciechanowiec.airness.governance.scanner.SecretScanConfiguration;
+import eu.ciechanowiec.airness.governance.scanner.ToolConfigurationFiles;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;

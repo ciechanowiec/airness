@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.StreamingTimeoutInputs;
+import eu.ciechanowiec.airness.governance.streaming.StreamingTimeoutInputs;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

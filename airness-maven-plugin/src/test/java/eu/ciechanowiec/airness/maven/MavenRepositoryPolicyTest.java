@@ -3,9 +3,9 @@ package eu.ciechanowiec.airness.maven;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.AssetCatalogue;
-import eu.ciechanowiec.airness.governance.AssetSite;
-import eu.ciechanowiec.airness.governance.AssetSync;
+import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
+import eu.ciechanowiec.airness.governance.asset.AssetSync;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

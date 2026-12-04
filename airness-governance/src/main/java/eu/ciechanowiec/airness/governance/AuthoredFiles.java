@@ -19,7 +19,7 @@ import java.util.List;
  * @param tracked  every committable file
  * @param authored the committable files no generated glob matches
  */
-record AuthoredFiles(List<Path> tracked, List<Path> authored) {
+public record AuthoredFiles(List<Path> tracked, List<Path> authored) {
 
     /**
      * Copies both lists, so a caller holding its own cannot change a selection already made.
@@ -27,7 +27,7 @@ record AuthoredFiles(List<Path> tracked, List<Path> authored) {
      * @param tracked  every committable file
      * @param authored the committable files no generated glob matches
      */
-    AuthoredFiles {
+    public AuthoredFiles {
         tracked = List.copyOf(tracked);
         authored = List.copyOf(authored);
     }
@@ -39,7 +39,7 @@ record AuthoredFiles(List<Path> tracked, List<Path> authored) {
      * @param generated repository-relative globs of the files a generator owns
      * @return the selection
      */
-    static AuthoredFiles of(Path root, Collection<String> generated) {
+    public static AuthoredFiles of(Path root, Collection<String> generated) {
         List<PathMatcher> owned = generated.stream()
             .map(glob -> FileSystems.getDefault().getPathMatcher("glob:" + glob))
             .toList();
@@ -55,7 +55,7 @@ record AuthoredFiles(List<Path> tracked, List<Path> authored) {
      *
      * @return the count the selection left out
      */
-    long generated() {
+    public long generated() {
         return (long) this.tracked.size() - this.authored.size();
     }
 }

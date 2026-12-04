@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ArtifactContentCheck;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
+import eu.ciechanowiec.airness.governance.artifact.ArtifactContentCheck;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.ReportLicenseEvidence;
-import eu.ciechanowiec.airness.governance.ReportLicensePolicy;
-import eu.ciechanowiec.airness.governance.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportLicenseEvidence;
+import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

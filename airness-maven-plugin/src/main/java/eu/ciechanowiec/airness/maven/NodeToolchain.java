@@ -1,9 +1,9 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.DeclaredCoordinate;
-import eu.ciechanowiec.airness.governance.OwnedCoordinate;
-import eu.ciechanowiec.airness.governance.ReportPackage;
-import eu.ciechanowiec.airness.governance.VersionUpdate;
+import eu.ciechanowiec.airness.governance.dependency.OwnedCoordinate;
+import eu.ciechanowiec.airness.governance.dependency.VersionUpdate;
+import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

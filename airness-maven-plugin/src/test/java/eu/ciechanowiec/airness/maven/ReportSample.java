@@ -1,15 +1,15 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ComplianceReport;
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportEvidence;
-import eu.ciechanowiec.airness.governance.ReportImagePackage;
-import eu.ciechanowiec.airness.governance.ReportInventory;
-import eu.ciechanowiec.airness.governance.ReportLicensePolicy;
-import eu.ciechanowiec.airness.governance.ReportMitigation;
-import eu.ciechanowiec.airness.governance.ReportPackage;
-import eu.ciechanowiec.airness.governance.ReportSource;
-import eu.ciechanowiec.airness.governance.ReportUse;
+import eu.ciechanowiec.airness.governance.report.ComplianceReport;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportEvidence;
+import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
+import eu.ciechanowiec.airness.governance.report.ReportInventory;
+import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
+import eu.ciechanowiec.airness.governance.report.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportSource;
+import eu.ciechanowiec.airness.governance.report.ReportUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

@@ -1,10 +1,10 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.MetadataSource;
-import eu.ciechanowiec.airness.governance.ModuleIdentity;
-import eu.ciechanowiec.airness.governance.ProjectMetadata;
-import eu.ciechanowiec.airness.governance.ProjectOwnership;
-import eu.ciechanowiec.airness.governance.ScmCoordinates;
+import eu.ciechanowiec.airness.governance.maven.ModuleIdentity;
+import eu.ciechanowiec.airness.governance.metadata.MetadataSource;
+import eu.ciechanowiec.airness.governance.metadata.ProjectMetadata;
+import eu.ciechanowiec.airness.governance.metadata.ProjectOwnership;
+import eu.ciechanowiec.airness.governance.metadata.ScmCoordinates;
 import java.io.File;
 import java.util.List;
 import java.util.Map;

@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ReportPackage;
-import eu.ciechanowiec.airness.governance.ReportUse;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportUse;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;

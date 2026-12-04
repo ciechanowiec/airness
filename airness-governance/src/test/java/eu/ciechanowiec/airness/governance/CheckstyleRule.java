@@ -11,21 +11,21 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 @UtilityClass
-final class CheckstyleRule {
+public final class CheckstyleRule {
 
     private static final String CONFIGURATION
         = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/checkstyle.xml";
     private static final String DOCTYPE = "<!DOCTYPE";
 
     @SneakyThrows
-    static int findings(Path directory, String source, String rule, String queryMarker) {
+    public static int findings(Path directory, String source, String rule, String queryMarker) {
         DefaultConfiguration ruleConfiguration = new DefaultConfiguration("MatchXpath");
         ruleConfiguration.addProperty("id", rule);
         ruleConfiguration.addProperty("query", query(rule, queryMarker));
         return findings(directory, source, ruleConfiguration);
     }
 
-    static int findings(Path directory, String source, String rule) {
+    public static int findings(Path directory, String source, String rule) {
         Element module = ProjectFiles.descendants(configuration(), "module")
             .filter(candidate -> !candidate.getAttribute("name").startsWith("Suppression"))
             .filter(candidate -> rule.equals(property(candidate, "id")) || unnamedModule(candidate, rule))

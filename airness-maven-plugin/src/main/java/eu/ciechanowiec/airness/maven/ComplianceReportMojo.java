@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ComplianceReport;
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.report.ComplianceReport;
 import java.util.List;
 import java.util.Optional;
 import org.apache.maven.plugins.annotations.Execute;

@@ -20,7 +20,7 @@ import lombok.SneakyThrows;
  *
  * @param directory the temporary directory the archives and the output trees are written under
  */
-record ArchiveFixture(Path directory) {
+public record ArchiveFixture(Path directory) {
 
     private static final String ARCHIVE = "artifact-";
 
@@ -33,7 +33,7 @@ record ArchiveFixture(Path directory) {
      * @return the archive
      */
     @SneakyThrows
-    Path jar(Map<String, String> entries) {
+    public Path jar(Map<String, String> entries) {
         Path jar = this.directory().resolve(ARCHIVE + this.written() + SUFFIX);
         try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(jar))) {
             entries.forEach((name, content) -> writeEntry(output, name, content));
@@ -50,7 +50,7 @@ record ArchiveFixture(Path directory) {
      * @return the root of the output tree
      */
     @SneakyThrows
-    Path output(String tree, String entry, String content) {
+    public Path output(String tree, String entry, String content) {
         Path file = this.directory().resolve(tree).resolve(entry);
         Files.createDirectories(file.getParent());
         Files.writeString(file, content);
@@ -64,7 +64,7 @@ record ArchiveFixture(Path directory) {
      * @param headline the headline naming the rule to read
      * @return what that rule reported
      */
-    static List<String> offences(Collection<Findings> findings, String headline) {
+    public static List<String> offences(Collection<Findings> findings, String headline) {
         return findings.stream()
             .filter(finding -> headline.equals(finding.headline()))
             .findFirst()

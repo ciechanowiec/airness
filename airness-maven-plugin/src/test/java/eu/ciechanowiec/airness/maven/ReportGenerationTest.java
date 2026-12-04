@@ -7,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.governance.ComplianceReport;
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportLicensePolicy;
-import eu.ciechanowiec.airness.governance.ReportMitigation;
-import eu.ciechanowiec.airness.governance.ReportSource;
-import eu.ciechanowiec.airness.governance.TreeFingerprint;
+import eu.ciechanowiec.airness.governance.report.ComplianceReport;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
+import eu.ciechanowiec.airness.governance.report.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.ReportSource;
+import eu.ciechanowiec.airness.governance.report.TreeFingerprint;
 import java.lang.reflect.Method;
 import java.net.URLClassLoader;
 import java.nio.file.Files;

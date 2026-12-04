@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ActionMetadataSource;
-import eu.ciechanowiec.airness.governance.ActionReference;
 import eu.ciechanowiec.airness.governance.TransientRetry;
+import eu.ciechanowiec.airness.governance.action.ActionMetadataSource;
+import eu.ciechanowiec.airness.governance.action.ActionReference;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;

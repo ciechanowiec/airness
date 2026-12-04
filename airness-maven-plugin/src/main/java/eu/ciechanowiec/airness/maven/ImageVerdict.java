@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import java.util.List;
 
 /**

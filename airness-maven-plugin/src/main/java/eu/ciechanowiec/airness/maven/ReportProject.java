@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
 import com.microsoft.playwright.Playwright;
-import eu.ciechanowiec.airness.governance.ReportLicensePolicy;
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;

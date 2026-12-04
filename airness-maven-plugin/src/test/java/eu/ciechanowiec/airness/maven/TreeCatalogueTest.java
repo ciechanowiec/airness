@@ -2,9 +2,9 @@ package eu.ciechanowiec.airness.maven;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.AssetCatalogue;
-import eu.ciechanowiec.airness.governance.AssetSite;
-import eu.ciechanowiec.airness.governance.AssetSync;
+import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
+import eu.ciechanowiec.airness.governance.asset.AssetSync;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;

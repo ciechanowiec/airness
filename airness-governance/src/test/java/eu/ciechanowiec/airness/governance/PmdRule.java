@@ -13,13 +13,13 @@ import net.sourceforge.pmd.lang.rule.RuleSet;
 import net.sourceforge.pmd.reporting.Report;
 
 @UtilityClass
-final class PmdRule {
+public final class PmdRule {
 
     private static final String CONFIGURATION
         = "airness-config/src/main/resources/eu/ciechanowiec/airness/static_code_analysis/pmd.xml";
 
     @SneakyThrows
-    static Report inspect(Path directory, String name, String source) {
+    public static Report inspect(Path directory, String name, String source) {
         PMDConfiguration configuration = new PMDConfiguration();
         configuration.setDefaultLanguageVersion(JavaLanguageModule.getInstance().getVersion("25"));
         configuration.setIgnoreIncrementalAnalysis(true);

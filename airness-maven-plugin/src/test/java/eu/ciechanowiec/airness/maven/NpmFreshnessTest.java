@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.OwnedCoordinate;
-import eu.ciechanowiec.airness.governance.VersionUpdate;
+import eu.ciechanowiec.airness.governance.dependency.OwnedCoordinate;
+import eu.ciechanowiec.airness.governance.dependency.VersionUpdate;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

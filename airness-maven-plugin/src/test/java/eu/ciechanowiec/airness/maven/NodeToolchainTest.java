@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.DeclaredCoordinate;
-import eu.ciechanowiec.airness.governance.OwnedCoordinate;
-import eu.ciechanowiec.airness.governance.ReportPackage;
-import eu.ciechanowiec.airness.governance.VersionUpdate;
+import eu.ciechanowiec.airness.governance.dependency.OwnedCoordinate;
+import eu.ciechanowiec.airness.governance.dependency.VersionUpdate;
+import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.maven.ArchiveServer.Entry;
 import java.net.http.HttpClient;
 import java.nio.file.Files;

@@ -1,9 +1,9 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.AssetLocation;
-import eu.ciechanowiec.airness.governance.AssetSite;
-import eu.ciechanowiec.airness.governance.Layer;
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.asset.AssetLocation;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
+import eu.ciechanowiec.airness.governance.asset.Layer;
 import eu.ciechanowiec.airness.maven.NodeProjects.NodeProject;
 import java.io.File;
 import java.nio.file.Files;

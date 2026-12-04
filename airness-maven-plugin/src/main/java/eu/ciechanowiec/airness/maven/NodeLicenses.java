@@ -3,7 +3,7 @@ package eu.ciechanowiec.airness.maven;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.ProjectLicenses;
+import eu.ciechanowiec.airness.governance.metadata.ProjectLicenses;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;

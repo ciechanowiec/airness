@@ -2,7 +2,7 @@ package eu.ciechanowiec.airness.maven;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.RunnerImageCheck;
+import eu.ciechanowiec.airness.governance.action.RunnerImageCheck;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import lombok.SneakyThrows;

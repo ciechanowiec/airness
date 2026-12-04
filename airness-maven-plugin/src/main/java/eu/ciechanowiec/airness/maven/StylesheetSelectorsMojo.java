@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.StylesheetSelectorCheck;
+import eu.ciechanowiec.airness.governance.frontend.StylesheetSelectorCheck;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;

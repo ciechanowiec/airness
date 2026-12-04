@@ -1,11 +1,11 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.AssetCatalogue;
-import eu.ciechanowiec.airness.governance.AssetSite;
-import eu.ciechanowiec.airness.governance.AssetSync;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.GeneratedDenial;
-import eu.ciechanowiec.airness.governance.GeneratedFiles;
+import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
+import eu.ciechanowiec.airness.governance.asset.AssetSync;
+import eu.ciechanowiec.airness.governance.asset.GeneratedDenial;
+import eu.ciechanowiec.airness.governance.asset.GeneratedFiles;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;

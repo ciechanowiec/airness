@@ -16,12 +16,12 @@ import lombok.experimental.UtilityClass;
  * {@code it's}, is an ordinary character. Every offset of the blanked text is an offset of the line.
  */
 @UtilityClass
-final class YamlText {
+public final class YamlText {
 
     /**
      * Where a comment opens: a {@code #} at the start or after blank space, which is what YAML says.
      */
-    static final Pattern COMMENT = Pattern.compile("(?:^|\\s)#");
+    public static final Pattern COMMENT = Pattern.compile("(?:^|\\s)#");
 
     private static final Pattern QUOTED = Pattern.compile(
         "(?<![^\\s\\[{,])(?:\"(?:[^\"\\\\]|\\\\.)*+\"|'(?:[^']|'')*+')"
@@ -42,7 +42,7 @@ final class YamlText {
      * @param line the line as written
      * @return its indentation in columns
      */
-    static int indent(String line) {
+    public static int indent(String line) {
         return line.length() - line.stripLeading().length();
     }
 
@@ -52,7 +52,7 @@ final class YamlText {
      * @param line the line as written
      * @return whether the line can be passed over
      */
-    static boolean insignificant(String line) {
+    public static boolean insignificant(String line) {
         String text = line.strip();
         return text.isEmpty() || text.charAt(0) == COMMENT_START;
     }
@@ -63,7 +63,7 @@ final class YamlText {
      * @param line the line as written
      * @return whether the line is a document marker or a directive
      */
-    static boolean marker(CharSequence line) {
+    public static boolean marker(CharSequence line) {
         return MARKER.matcher(line).matches();
     }
 
@@ -75,7 +75,7 @@ final class YamlText {
      * @param text the text as written
      * @return the text up to its comment
      */
-    static String beforeComment(String text) {
+    public static String beforeComment(String text) {
         Matcher comment = COMMENT.matcher(text);
         return (comment.find() ? text.substring(0, comment.start()) : text).stripTrailing();
     }
@@ -86,7 +86,7 @@ final class YamlText {
      * @param line the line as written
      * @return the line as the structure reads it, quotation marks intact
      */
-    static String uncommented(String line) {
+    public static String uncommented(String line) {
         Matcher comment = COMMENT.matcher(blanked(line));
         String kept = comment.find() ? line.substring(0, comment.start()) : line;
         return kept.stripTrailing();
@@ -99,7 +99,7 @@ final class YamlText {
      * @param from the column to start from, which is the line's indentation
      * @return the column of the first character that is not a sequence entry, or the line's length
      */
-    static int nodeStart(String text, int from) {
+    public static int nodeStart(String text, int from) {
         Matcher entry = SEQUENCE_ENTRY.matcher(text).region(from, text.length());
         return entry.lookingAt() ? nodeStart(text, entry.end()) : from;
     }
@@ -110,7 +110,7 @@ final class YamlText {
      * @param node the node of a line, from where it starts
      * @return the offset of that colon, or nothing when the node is no mapping entry
      */
-    static OptionalInt mappingIndicator(CharSequence node) {
+    public static OptionalInt mappingIndicator(CharSequence node) {
         Matcher indicator = MAPPING.matcher(blanked(node));
         return indicator.find() ? OptionalInt.of(indicator.start()) : OptionalInt.empty();
     }
@@ -121,7 +121,7 @@ final class YamlText {
      * @param value a value as written after its key or its sequence entry
      * @return the content of the value
      */
-    static String withoutProperties(String value) {
+    public static String withoutProperties(String value) {
         return PROPERTIES.matcher(value.strip()).replaceFirst("").strip();
     }
 
@@ -131,7 +131,7 @@ final class YamlText {
      * @param value the content of a value
      * @return whether the lines below it are the scalar's text
      */
-    static boolean blockScalar(CharSequence value) {
+    public static boolean blockScalar(CharSequence value) {
         return BLOCK_SCALAR.matcher(value).matches();
     }
 
@@ -141,7 +141,7 @@ final class YamlText {
      * @param value the content of a value
      * @return whether it opens with a bracket or a brace
      */
-    static boolean flow(CharSequence value) {
+    public static boolean flow(CharSequence value) {
         return !value.isEmpty() && FLOW_OPENINGS.indexOf(value.charAt(0)) >= 0;
     }
 
@@ -151,7 +151,7 @@ final class YamlText {
      * @param text a line, or the part of one
      * @return the openings less the closings, negative when the text closes more than it opens
      */
-    static int balance(String text) {
+    public static int balance(String text) {
         String read = blanked(uncommented(text));
         return (int) (read.chars().filter(character -> FLOW_OPENINGS.indexOf(character) >= 0).count()
             - read.chars().filter(character -> FLOW_CLOSINGS.indexOf(character) >= 0).count());

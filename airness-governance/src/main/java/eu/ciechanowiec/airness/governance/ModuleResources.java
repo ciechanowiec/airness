@@ -19,7 +19,7 @@ import lombok.experimental.UtilityClass;
  * states.
  */
 @UtilityClass
-final class ModuleResources {
+public final class ModuleResources {
 
     /**
      * Every resource of the given kind that a commit from this tree would carry, under the given
@@ -30,7 +30,7 @@ final class ModuleResources {
      * @param suffix        what the name of a resource of this kind ends with
      * @return the files, in the order git reports them
      */
-    static List<Path> of(Path root, Collection<Path> resourceRoots, String suffix) {
+    public static List<Path> of(Path root, Collection<Path> resourceRoots, String suffix) {
         List<Path> resolved = resourceRoots.stream().map(root::resolve).map(Path::normalize).toList();
         return Repository.trackedFiles(root).stream()
             .filter(file -> file.getFileName().toString().endsWith(suffix))

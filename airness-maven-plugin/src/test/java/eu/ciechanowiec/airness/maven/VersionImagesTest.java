@@ -3,7 +3,7 @@ package eu.ciechanowiec.airness.maven;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import eu.ciechanowiec.airness.governance.DeclaredContainerImage;
+import eu.ciechanowiec.airness.governance.container.DeclaredContainerImage;
 import java.util.List;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;

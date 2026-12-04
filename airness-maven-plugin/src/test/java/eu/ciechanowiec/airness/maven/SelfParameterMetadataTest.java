@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
-import eu.ciechanowiec.airness.governance.ParameterMetadataCheck;
+import eu.ciechanowiec.airness.governance.java.ParameterMetadataCheck;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

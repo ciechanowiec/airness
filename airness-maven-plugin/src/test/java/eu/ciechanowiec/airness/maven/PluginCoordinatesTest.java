@@ -2,7 +2,7 @@ package eu.ciechanowiec.airness.maven;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.DeclaredCoordinate;
+import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
 import java.util.List;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Plugin;

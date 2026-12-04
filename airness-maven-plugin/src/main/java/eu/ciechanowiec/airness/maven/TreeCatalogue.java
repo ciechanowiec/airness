@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.AssetCatalogue;
+import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
 import java.nio.file.Path;
 import lombok.experimental.UtilityClass;
 import org.apache.maven.project.MavenProject;

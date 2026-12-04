@@ -2,9 +2,9 @@ package eu.ciechanowiec.airness.maven;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.ArtifactContentCheck;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
+import eu.ciechanowiec.airness.governance.artifact.ArtifactContentCheck;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;

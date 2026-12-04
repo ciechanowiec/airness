@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.OwnedCoordinate;
+import eu.ciechanowiec.airness.governance.dependency.OwnedCoordinate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

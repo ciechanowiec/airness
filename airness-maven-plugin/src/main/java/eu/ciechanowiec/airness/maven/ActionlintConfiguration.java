@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.RunnerImageCheck;
+import eu.ciechanowiec.airness.governance.action.RunnerImageCheck;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

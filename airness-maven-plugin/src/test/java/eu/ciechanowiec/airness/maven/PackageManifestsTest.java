@@ -3,7 +3,7 @@ package eu.ciechanowiec.airness.maven;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import eu.ciechanowiec.airness.governance.PackageManifest;
+import eu.ciechanowiec.airness.governance.node.PackageManifest;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -2,8 +2,8 @@ package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.governance.LicenseCatalogue;
-import eu.ciechanowiec.airness.governance.LicenseExpression;
+import eu.ciechanowiec.airness.governance.metadata.LicenseCatalogue;
+import eu.ciechanowiec.airness.governance.report.LicenseExpression;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

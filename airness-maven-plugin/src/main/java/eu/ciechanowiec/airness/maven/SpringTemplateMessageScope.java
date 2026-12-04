@@ -1,9 +1,9 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.SpringContextCheck;
-import eu.ciechanowiec.airness.governance.TemplateMessageIndex;
-import eu.ciechanowiec.airness.governance.TemplateMessageInputs;
-import eu.ciechanowiec.airness.governance.TemplateMessageReference;
+import eu.ciechanowiec.airness.governance.spring.SpringContextCheck;
+import eu.ciechanowiec.airness.governance.template.TemplateMessageIndex;
+import eu.ciechanowiec.airness.governance.template.TemplateMessageInputs;
+import eu.ciechanowiec.airness.governance.template.TemplateMessageReference;
 import java.nio.file.Path;
 import java.util.List;
 import org.apache.maven.model.Resource;

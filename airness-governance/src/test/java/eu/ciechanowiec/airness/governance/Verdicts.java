@@ -13,7 +13,7 @@ import lombok.experimental.UtilityClass;
  * the reminder that a message a build prints has just changed.
  */
 @UtilityClass
-final class Verdicts {
+public final class Verdicts {
 
     /**
      * Whether every rule the check answered found nothing.
@@ -21,7 +21,7 @@ final class Verdicts {
      * @param findings the check's verdicts
      * @return whether all of them are clean
      */
-    static boolean clean(Collection<Findings> findings) {
+    public static boolean clean(Collection<Findings> findings) {
         return findings.stream().allMatch(Findings::clean);
     }
 
@@ -32,7 +32,7 @@ final class Verdicts {
      * @param fragment a distinguishing part of the headline of the rule asked about
      * @return that rule's offences
      */
-    static List<String> offences(Collection<Findings> findings, CharSequence fragment) {
+    public static List<String> offences(Collection<Findings> findings, CharSequence fragment) {
         return findings.stream()
             .filter(verdict -> verdict.headline().contains(fragment))
             .map(Findings::offences)

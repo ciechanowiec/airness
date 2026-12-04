@@ -1,13 +1,13 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ComplianceReport;
-import eu.ciechanowiec.airness.governance.ComplianceReportHtml;
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportEvidence;
-import eu.ciechanowiec.airness.governance.ReportInventory;
-import eu.ciechanowiec.airness.governance.ReportPackage;
-import eu.ciechanowiec.airness.governance.ReportSource;
-import eu.ciechanowiec.airness.governance.TreeFingerprint;
+import eu.ciechanowiec.airness.governance.report.ComplianceReport;
+import eu.ciechanowiec.airness.governance.report.ComplianceReportHtml;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportEvidence;
+import eu.ciechanowiec.airness.governance.report.ReportInventory;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportSource;
+import eu.ciechanowiec.airness.governance.report.TreeFingerprint;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;

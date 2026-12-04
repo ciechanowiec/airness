@@ -2,7 +2,7 @@ package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.governance.ConfigurationProperty;
+import eu.ciechanowiec.airness.governance.spring.configuration.ConfigurationProperty;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;

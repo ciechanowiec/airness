@@ -1,14 +1,14 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.BuildPracticesCheck;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.FirstCommit;
-import eu.ciechanowiec.airness.governance.InheritedMetadataCheck;
-import eu.ciechanowiec.airness.governance.MetadataBounds;
-import eu.ciechanowiec.airness.governance.ModuleIdentityCheck;
-import eu.ciechanowiec.airness.governance.PomLayoutCheck;
-import eu.ciechanowiec.airness.governance.PomPortabilityCheck;
-import eu.ciechanowiec.airness.governance.RootMetadataCheck;
+import eu.ciechanowiec.airness.governance.commit.FirstCommit;
+import eu.ciechanowiec.airness.governance.maven.BuildPracticesCheck;
+import eu.ciechanowiec.airness.governance.maven.ModuleIdentityCheck;
+import eu.ciechanowiec.airness.governance.maven.PomLayoutCheck;
+import eu.ciechanowiec.airness.governance.maven.PomPortabilityCheck;
+import eu.ciechanowiec.airness.governance.metadata.InheritedMetadataCheck;
+import eu.ciechanowiec.airness.governance.metadata.MetadataBounds;
+import eu.ciechanowiec.airness.governance.metadata.RootMetadataCheck;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;

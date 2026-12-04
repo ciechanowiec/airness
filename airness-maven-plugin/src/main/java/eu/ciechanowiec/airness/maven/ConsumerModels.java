@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ManagedVersions;
-import eu.ciechanowiec.airness.governance.MavenModelPolicy;
+import eu.ciechanowiec.airness.governance.maven.ManagedVersions;
+import eu.ciechanowiec.airness.governance.maven.MavenModelPolicy;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;

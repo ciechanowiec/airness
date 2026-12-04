@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.LinkedWorktree;
-import eu.ciechanowiec.airness.governance.ScannerInventory;
+import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;

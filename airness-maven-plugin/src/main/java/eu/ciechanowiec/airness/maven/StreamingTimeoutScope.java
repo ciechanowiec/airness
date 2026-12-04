@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.SpringContextCheck;
-import eu.ciechanowiec.airness.governance.StreamingInput;
-import eu.ciechanowiec.airness.governance.StreamingTimeoutInputs;
+import eu.ciechanowiec.airness.governance.spring.SpringContextCheck;
+import eu.ciechanowiec.airness.governance.streaming.StreamingInput;
+import eu.ciechanowiec.airness.governance.streaming.StreamingTimeoutInputs;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;

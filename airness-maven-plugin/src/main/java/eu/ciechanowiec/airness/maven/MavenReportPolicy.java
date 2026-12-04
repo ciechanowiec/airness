@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ReportLicensePolicy;
+import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;

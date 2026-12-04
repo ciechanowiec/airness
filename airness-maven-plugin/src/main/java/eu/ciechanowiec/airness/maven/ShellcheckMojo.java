@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.ScannerInventory;
-import eu.ciechanowiec.airness.governance.ShellSources;
+import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
+import eu.ciechanowiec.airness.governance.scanner.ShellSources;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;

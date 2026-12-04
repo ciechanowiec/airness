@@ -28,13 +28,20 @@ import org.xml.sax.SAXException;
  * neither the line a node stands on nor, reliably, the whitespace between nodes.
  */
 @UtilityClass
-final class Xml {
+public final class Xml {
 
     private static final String DISALLOW_DOCTYPE = "http://apache.org/xml/features/disallow-doctype-decl";
     private static final String EXTERNAL_GENERAL = "http://xml.org/sax/features/external-general-entities";
     private static final String EXTERNAL_PARAMETER = "http://xml.org/sax/features/external-parameter-entities";
 
-    static XMLStreamReader events(String content) {
+    /**
+     * Reads a document as a stream of events, with document type declarations and external entities refused.
+     *
+     * @param content the document text
+     * @return a reader positioned before the first event
+     * @throws IllegalStateException when the document cannot be read
+     */
+    public static XMLStreamReader events(String content) {
         XMLInputFactory factory = XMLInputFactory.newFactory();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
@@ -46,7 +53,14 @@ final class Xml {
         }
     }
 
-    static Document parse(String content) {
+    /**
+     * Parses a document into a tree, with document type declarations and external entities refused.
+     *
+     * @param content the document text
+     * @return the parsed document
+     * @throws IllegalStateException when the document cannot be parsed
+     */
+    public static Document parse(String content) {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         try {
             factory.setFeature(DISALLOW_DOCTYPE, true);
@@ -61,7 +75,14 @@ final class Xml {
         }
     }
 
-    static List<Element> children(Node parent, String tag) {
+    /**
+     * The direct child elements of a node that carry a tag, in document order.
+     *
+     * @param parent the node whose children are read
+     * @param tag    the tag the children carry
+     * @return the matching children, none when no child carries the tag
+     */
+    public static List<Element> children(Node parent, String tag) {
         NodeList nodes = parent.getChildNodes();
         return IntStream.range(0, nodes.getLength())
             .mapToObj(nodes::item)
@@ -71,16 +92,36 @@ final class Xml {
             .toList();
     }
 
-    static Optional<Element> firstChild(Node parent, String tag) {
+    /**
+     * The first direct child element of a node that carries a tag.
+     *
+     * @param parent the node whose children are read
+     * @param tag    the tag the child carries
+     * @return the first matching child, empty when no child carries the tag
+     */
+    public static Optional<Element> firstChild(Node parent, String tag) {
         return children(parent, tag).stream().findFirst();
     }
 
-    static Optional<String> text(Node parent, String tag) {
+    /**
+     * The stripped text of the first direct child element of a node that carries a tag.
+     *
+     * @param parent the node whose children are read
+     * @param tag    the tag the child carries
+     * @return the text, empty when no child carries the tag
+     */
+    public static Optional<String> text(Node parent, String tag) {
         return firstChild(parent, tag)
             .map(element -> Objects.requireNonNull(element.getTextContent()).strip());
     }
 
-    static String idTextOrEmpty(Node parent) {
+    /**
+     * The stripped text of the {@code id} child of a node, such as the id of a plugin execution.
+     *
+     * @param parent the node whose {@code id} child is read
+     * @return the id, empty when the node has none
+     */
+    public static String idTextOrEmpty(Node parent) {
         List<Element> found = children(parent, "id");
         return found.isEmpty()
             ? ""

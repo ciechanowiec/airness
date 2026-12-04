@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.DigestPin;
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.container.DigestPin;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

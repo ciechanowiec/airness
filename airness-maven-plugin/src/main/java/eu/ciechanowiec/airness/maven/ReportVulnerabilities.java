@@ -1,10 +1,10 @@
 package eu.ciechanowiec.airness.maven;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import eu.ciechanowiec.airness.governance.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.ReportMitigation;
-import eu.ciechanowiec.airness.governance.SuppressionDocument;
-import eu.ciechanowiec.airness.governance.SuppressionNotes;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.SuppressionDocument;
+import eu.ciechanowiec.airness.governance.report.SuppressionNotes;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;

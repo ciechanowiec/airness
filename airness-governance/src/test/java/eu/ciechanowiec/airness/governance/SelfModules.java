@@ -18,7 +18,7 @@ import org.w3c.dom.Element;
  * modules from the same place Maven reads them means a new module is scanned the moment it exists.
  */
 @UtilityClass
-final class SelfModules {
+public final class SelfModules {
 
     private static final String MAIN = "src/main/java";
     private static final String TEST = "src/test/java";
@@ -30,7 +30,7 @@ final class SelfModules {
      *
      * @return the absolute path of the repository root
      */
-    static Path repository() {
+    public static Path repository() {
         Path current = Path.of("").toAbsolutePath();
         return Stream.of(current, current.getParent())
             .filter(path -> Files.exists(path.resolve("airness-parent/pom.xml")))
@@ -43,7 +43,7 @@ final class SelfModules {
      *
      * @return the module directories, in the order the root project file declares them
      */
-    static List<Path> withProductionJava() {
+    public static List<Path> withProductionJava() {
         Path root = repository();
         return declared().stream()
             .map(root::resolve)
@@ -56,7 +56,7 @@ final class SelfModules {
      *
      * @return the module directories, in the order the root project file declares them
      */
-    static List<Path> withNpmSources() {
+    public static List<Path> withNpmSources() {
         Path root = repository();
         return declared().stream()
             .map(root::resolve)
@@ -71,7 +71,7 @@ final class SelfModules {
      * @param module a module directory
      * @return the production and test source roots present under it
      */
-    static List<Path> sourceRoots(Path module) {
+    public static List<Path> sourceRoots(Path module) {
         return Stream.of(MAIN, TEST)
             .map(module::resolve)
             .filter(Files::isDirectory)
@@ -84,7 +84,7 @@ final class SelfModules {
      * @param module a module directory
      * @return the test source root, or nothing when the module has none
      */
-    static List<Path> testRoots(Path module) {
+    public static List<Path> testRoots(Path module) {
         return Stream.of(module.resolve(TEST)).filter(Files::isDirectory).toList();
     }
 

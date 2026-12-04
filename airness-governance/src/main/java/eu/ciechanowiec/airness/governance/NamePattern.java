@@ -12,7 +12,7 @@ import lombok.experimental.UtilityClass;
  * an artifact family ({@code spring-cloud-starter-consul}), and an image namespace ({@code bitnami/}).
  */
 @UtilityClass
-final class NamePattern {
+public final class NamePattern {
 
     private static final String WILDCARD = "*";
 
@@ -23,7 +23,7 @@ final class NamePattern {
      * @param name    the name to place against it
      * @return whether the pattern covers the name
      */
-    static boolean matches(String pattern, String name) {
+    public static boolean matches(String pattern, String name) {
         return pattern.endsWith(WILDCARD)
             ? name.startsWith(pattern.substring(0, pattern.length() - WILDCARD.length()))
             : name.equals(pattern);

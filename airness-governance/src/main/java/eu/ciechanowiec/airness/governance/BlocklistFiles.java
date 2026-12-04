@@ -17,16 +17,16 @@ import lombok.experimental.UtilityClass;
  * composite action by the directories GitHub reads them from.
  */
 @UtilityClass
-final class BlocklistFiles {
+public final class BlocklistFiles {
 
     /**
      * The version manager file that selects a JDK by vendor.
      */
-    static final String SDKMANRC = ".sdkmanrc";
+    public static final String SDKMANRC = ".sdkmanrc";
     /**
      * The core extensions file Maven loads before the build.
      */
-    static final Path EXTENSIONS = Path.of(".mvn", "extensions.xml");
+    public static final Path EXTENSIONS = Path.of(".mvn", "extensions.xml");
 
     private static final Pattern DOCKERFILE = Pattern.compile("^(?:Dockerfile(?:\\..+)?|.+\\.[Dd]ockerfile)$");
     private static final Pattern COMPOSE = Pattern.compile("^(?:docker-)?compose(?:\\.[\\w.-]+)?\\.ya?ml$");
@@ -42,7 +42,7 @@ final class BlocklistFiles {
      * @param tracked the committable files
      * @return the Dockerfiles, in the order git reports them
      */
-    static List<Path> dockerfiles(Collection<Path> tracked) {
+    public static List<Path> dockerfiles(Collection<Path> tracked) {
         return tracked.stream().filter(file -> DOCKERFILE.matcher(name(file)).matches()).toList();
     }
 
@@ -52,7 +52,7 @@ final class BlocklistFiles {
      * @param tracked the committable files
      * @return the compose files, in the order git reports them
      */
-    static List<Path> composeFiles(Collection<Path> tracked) {
+    public static List<Path> composeFiles(Collection<Path> tracked) {
         return tracked.stream().filter(file -> COMPOSE.matcher(name(file)).matches()).toList();
     }
 
@@ -63,7 +63,7 @@ final class BlocklistFiles {
      * @param tracked the committable files
      * @return the workflow files, in the order git reports them
      */
-    static List<Path> workflows(Path root, Collection<Path> tracked) {
+    public static List<Path> workflows(Path root, Collection<Path> tracked) {
         return tracked.stream()
             .filter(file -> isWorkflow(root.relativize(file)) || isAction(root.relativize(file)))
             .toList();

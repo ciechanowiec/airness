@@ -19,11 +19,4 @@ class FindingsTest {
         assertEquals(List.of("first", "second"), findings.offences());
         assertEquals("Broken rule (2):%n  first%n  second".formatted(), findings.report());
     }
-
-    @Test
-    void rendersAnOwnedVersionUpdate() {
-        DeclaredCoordinate coordinate = new DeclaredCoordinate("sample", "library", "1.0.0");
-        VersionUpdate update = new VersionUpdate(new OwnedCoordinate("sample:app", coordinate), "2.0.0");
-        assertEquals("[sample:app] sample:library 1.0.0 -> 2.0.0", update.report());
-    }
 }

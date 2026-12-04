@@ -63,10 +63,14 @@ class RepositoryWalkTest {
         Map.entry(PLUGIN + "StarterDestination.java", "the directory a failed new application was written into"),
         Map.entry(PLUGIN + "WebInterface.java", "a module's static web locations"),
         Map.entry(PLUGIN + "WebSweepLaunch.java", "the static location of a web module"),
-        Map.entry(GOVERNANCE + "ArtifactContentCheck.java", "a module's build output, compared with its archive"),
+        Map.entry(
+            GOVERNANCE + "artifact/ArtifactContentCheck.java", "a module's build output, compared with its archive"
+        ),
         Map.entry(GOVERNANCE + "ModuleOutput.java", "a module's Java source and class directories"),
-        Map.entry(GOVERNANCE + "ReportDestination.java", "the compliance report directory"),
-        Map.entry(GOVERNANCE + "RootLicenseCheck.java", "the top of the root, for its license file, never below it")
+        Map.entry(GOVERNANCE + "report/ReportDestination.java", "the compliance report directory"),
+        Map.entry(
+            GOVERNANCE + "metadata/RootLicenseCheck.java", "the top of the root, for its license file, never below it"
+        )
     );
 
     @Test

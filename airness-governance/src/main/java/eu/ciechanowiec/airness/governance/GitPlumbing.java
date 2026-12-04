@@ -19,9 +19,17 @@ import lombok.experimental.UtilityClass;
  * reason, such as a repository owned by another user or a stale index lock, is what the reader can act on.
  */
 @UtilityClass
-final class GitPlumbing {
+public final class GitPlumbing {
 
-    static String run(Path repository, List<String> arguments) {
+    /**
+     * Runs a git command against a repository and returns what it printed.
+     *
+     * @param repository the repository the command reads
+     * @param arguments  the arguments that follow {@code git}
+     * @return the standard output of the command
+     * @throws IllegalStateException when the command exits with a code other than zero, naming git's own reason
+     */
+    public static String run(Path repository, List<String> arguments) {
         GitOutcome outcome = outcome(repository, arguments);
         if (outcome.exit() != 0) {
             throw new IllegalStateException(
@@ -43,7 +51,7 @@ final class GitPlumbing {
      * @param arguments  the git arguments, without the command name
      * @return the standard output, or nothing when git exited non-zero
      */
-    static Optional<String> attempt(Path repository, Collection<String> arguments) {
+    public static Optional<String> attempt(Path repository, Collection<String> arguments) {
         GitOutcome outcome = outcome(repository, arguments);
         return outcome.exit() == 0 ? Optional.of(outcome.output()) : Optional.empty();
     }

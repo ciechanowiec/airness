@@ -16,12 +16,12 @@ import org.w3c.dom.NodeList;
 /**
  * Reading the project files of this repository the way Maven reads them.
  *
- * <p>Separate from {@link SelfHarnessMirrorTest} because navigating a project file and comparing two of
- * them are different jobs, and holding both in one class made it a class with more methods than the rule
- * set allows. The navigation is the half a later self-test will want as well.
+ * <p>Separate from {@link eu.ciechanowiec.airness.governance.self.SelfHarnessMirrorTest} because navigating a project
+ * file and comparing two of them are different jobs, and holding both in one class made it a class with more methods
+ * than the rule set allows. The navigation is the half a later self-test will want as well.
  */
 @UtilityClass
-final class ProjectFiles {
+public final class ProjectFiles {
 
     private static final String PARENT = "airness-parent";
     private static final String JAVA_PARENT = "airness-parent-java";
@@ -42,7 +42,7 @@ final class ProjectFiles {
      *
      * @return its path
      */
-    static Path rootPom() {
+    public static Path rootPom() {
         return SelfModules.repository().resolve(POM);
     }
 
@@ -51,7 +51,7 @@ final class ProjectFiles {
      *
      * @return its path
      */
-    static Path parentPom() {
+    public static Path parentPom() {
         return SelfModules.repository().resolve(PARENT).resolve(POM);
     }
 
@@ -60,7 +60,7 @@ final class ProjectFiles {
      *
      * @return its path
      */
-    static Path javaParentPom() {
+    public static Path javaParentPom() {
         return SelfModules.repository().resolve(JAVA_PARENT).resolve(POM);
     }
 
@@ -69,7 +69,7 @@ final class ProjectFiles {
      *
      * @return its path
      */
-    static Path nodeParentPom() {
+    public static Path nodeParentPom() {
         return SelfModules.repository().resolve(NODE_PARENT).resolve(POM);
     }
 
@@ -79,7 +79,7 @@ final class ProjectFiles {
      * @param id the execution identifier
      * @return the execution element
      */
-    static Element parentExecution(String id) {
+    public static Element parentExecution(String id) {
         return Stream.of(parentPom(), javaParentPom())
             .flatMap(pom -> descendants(document(pom), "execution"))
             .filter(execution -> id.equals(Xml.text(execution, "id").orElse("")))
@@ -92,7 +92,7 @@ final class ProjectFiles {
      *
      * @return the module names
      */
-    static List<String> modules() {
+    public static List<String> modules() {
         Element declaration = child(document(rootPom()), "modules");
         return Xml.children(declaration, "module").stream()
             .map(Element::getTextContent)
@@ -108,7 +108,7 @@ final class ProjectFiles {
      *
      * @return their paths
      */
-    static List<Path> moduleFiles() {
+    public static List<Path> moduleFiles() {
         Path root = SelfModules.repository();
         return modules().stream()
             .filter(module -> !PARENTS.contains(module))
@@ -122,7 +122,7 @@ final class ProjectFiles {
      *
      * @return their paths, in the order the root project file declares the modules
      */
-    static List<Path> parentFiles() {
+    public static List<Path> parentFiles() {
         Path root = SelfModules.repository();
         return modules().stream()
             .filter(PARENTS::contains)
@@ -135,7 +135,7 @@ final class ProjectFiles {
      *
      * @return their paths
      */
-    static List<Path> withProductionJava() {
+    public static List<Path> withProductionJava() {
         return moduleFiles().stream().filter(pom -> Files.isDirectory(pom.resolveSibling(MAIN))).toList();
     }
 
@@ -145,7 +145,7 @@ final class ProjectFiles {
      * @param pom a module project file
      * @return the module name
      */
-    static String moduleName(Path pom) {
+    public static String moduleName(Path pom) {
         return pom.resolveSibling("").getFileName().toString();
     }
 
@@ -156,7 +156,7 @@ final class ProjectFiles {
      * @param artifact the plugin artifact identifier
      * @return the plugin element under pluginManagement
      */
-    static Element managed(Path pom, String artifact) {
+    public static Element managed(Path pom, String artifact) {
         Element plugins = child(document(pom), "build", "pluginManagement", "plugins");
         return Xml.children(plugins, "plugin").stream()
             .filter(plugin -> artifact.equals(Xml.text(plugin, "artifactId").orElse("")))
@@ -171,7 +171,7 @@ final class ProjectFiles {
      * @param artifact the plugin artifact identifier
      * @return the plugin element under build/plugins
      */
-    static Element bound(Path pom, String artifact) {
+    public static Element bound(Path pom, String artifact) {
         Element plugins = child(document(pom), "build", "plugins");
         return Xml.children(plugins, "plugin").stream()
             .filter(plugin -> artifact.equals(Xml.text(plugin, "artifactId").orElse("")))
@@ -186,7 +186,7 @@ final class ProjectFiles {
      * @param name the property name
      * @return the value as written, stripped
      */
-    static String property(Path pom, String name) {
+    public static String property(Path pom, String name) {
         return Xml.text(child(document(pom), "properties"), name)
             .map(String::strip)
             .orElseThrow(() -> new IllegalStateException(pom + " declares no " + name));
@@ -199,7 +199,7 @@ final class ProjectFiles {
      * @param id  the execution identifier
      * @return the execution element
      */
-    static Element execution(Path pom, String id) {
+    public static Element execution(Path pom, String id) {
         return descendants(document(pom), "execution")
             .filter(execution -> id.equals(Xml.text(execution, "id").orElse("")))
             .findFirst()
@@ -213,7 +213,7 @@ final class ProjectFiles {
      * @param path the tag names to follow, outermost first
      * @return the element the path names
      */
-    static Element child(Element from, String... path) {
+    public static Element child(Element from, String... path) {
         return Stream.of(path)
             .reduce(
                 Optional.of(from),
@@ -229,7 +229,7 @@ final class ProjectFiles {
      * @param tag  the tag name to collect
      * @return the matching elements
      */
-    static Stream<Element> descendants(Node root, String tag) {
+    public static Stream<Element> descendants(Node root, String tag) {
         return Stream.concat(
             Xml.children(root, tag).stream(),
             elementChildren(root).flatMap(node -> descendants(node, tag))
@@ -243,7 +243,7 @@ final class ProjectFiles {
      * @param parent the node to read
      * @return its element children
      */
-    static Stream<Element> elementChildren(Node parent) {
+    public static Stream<Element> elementChildren(Node parent) {
         NodeList nodes = parent.getChildNodes();
         return IntStream.range(0, nodes.getLength())
             .mapToObj(nodes::item)
@@ -258,7 +258,7 @@ final class ProjectFiles {
      * @return its document element
      */
     @SneakyThrows
-    static Element document(Path pom) {
+    public static Element document(Path pom) {
         return Xml.parse(Files.readString(pom)).getDocumentElement();
     }
 }

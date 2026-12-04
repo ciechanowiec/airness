@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.BuildInput;
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.maven.BuildInput;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;

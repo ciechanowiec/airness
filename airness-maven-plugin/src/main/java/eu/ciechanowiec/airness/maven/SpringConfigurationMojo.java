@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven;
 
-import eu.ciechanowiec.airness.governance.ConfigurationProperty;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.SpringConfigurationCheck;
+import eu.ciechanowiec.airness.governance.spring.configuration.ConfigurationProperty;
+import eu.ciechanowiec.airness.governance.spring.configuration.SpringConfigurationCheck;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;

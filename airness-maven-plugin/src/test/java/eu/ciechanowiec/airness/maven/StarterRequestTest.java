@@ -3,7 +3,7 @@ package eu.ciechanowiec.airness.maven;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.LicenseCatalogue;
+import eu.ciechanowiec.airness.governance.metadata.LicenseCatalogue;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;

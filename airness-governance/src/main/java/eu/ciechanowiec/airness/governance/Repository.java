@@ -135,7 +135,7 @@ public final class Repository {
      * @param root the working tree root
      * @return the committable files present in the working tree
      */
-    static List<Path> trackedFiles(Path root) {
+    public static List<Path> trackedFiles(Path root) {
         return listed(root).stream().filter(Repository::committableEntry).toList();
     }
 
@@ -145,7 +145,7 @@ public final class Repository {
      * @param directory the directory to list
      * @return the listed paths, resolved against the directory
      */
-    static List<Path> listed(Path directory) {
+    public static List<Path> listed(Path directory) {
         return named(directory, GitPlumbing.run(directory, COMMITTABLE));
     }
 
@@ -186,7 +186,7 @@ public final class Repository {
      * @param file the path to read
      * @return the decoded text, or nothing when the path is absent, binary, or not valid UTF-8
      */
-    static Optional<String> readText(Path file) {
+    public static Optional<String> readText(Path file) {
         if (Files.isSymbolicLink(file)) {
             return Optional.of(readLink(file));
         }
@@ -205,7 +205,7 @@ public final class Repository {
      * @return the file's text
      * @throws UncheckedIOException when the file cannot be read
      */
-    static String read(Path file) {
+    public static String read(Path file) {
         try {
             return Files.readString(file);
         } catch (IOException exception) {
@@ -238,7 +238,7 @@ public final class Repository {
      * @return the file's bytes
      * @throws UncheckedIOException when the file cannot be read
      */
-    static byte[] readBytes(Path file) {
+    public static byte[] readBytes(Path file) {
         try {
             return Files.readAllBytes(file);
         } catch (IOException exception) {

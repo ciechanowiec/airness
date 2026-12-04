@@ -2,7 +2,7 @@ package eu.ciechanowiec.airness.maven;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
-import eu.ciechanowiec.airness.governance.ParameterMetadataCheck;
+import eu.ciechanowiec.airness.governance.java.ParameterMetadataCheck;
 import java.nio.file.Path;
 import java.util.Objects;
 import org.apache.maven.plugin.AbstractMojo;
