@@ -24,7 +24,7 @@ class NodeSettingsDocumentationTest {
 
     private static final Path SOURCES = Path.of("airness-node", "src");
     private static final List<String> READERS = List.of(
-        "settings.ts", "browser-settings.ts", "invocation-settings.ts", "gate-wiring.ts"
+        "settings.ts", "browser/browser-settings.ts", "invocation-settings.ts", "install/gate-wiring.ts"
     );
     private static final Pattern KEY = Pattern.compile(
         "raw\\['([A-Za-z]+)']"

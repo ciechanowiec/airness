@@ -15,16 +15,16 @@
   },
   "exports": {
     "./eslint": {
-      "types": "./dist/eslint.d.ts",
-      "default": "./dist/eslint.js"
+      "types": "./dist/eslint/eslint.d.ts",
+      "default": "./dist/eslint/eslint.js"
     },
     "./eslint-layered": {
-      "types": "./dist/eslint-layered.d.ts",
-      "default": "./dist/eslint-layered.js"
+      "types": "./dist/eslint/eslint-layered.d.ts",
+      "default": "./dist/eslint/eslint-layered.js"
     },
     "./eslint-core": {
-      "types": "./dist/eslint-core.d.ts",
-      "default": "./dist/eslint-core.js"
+      "types": "./dist/eslint/eslint-core.d.ts",
+      "default": "./dist/eslint/eslint-core.js"
     },
     "./settings": {
       "types": "./dist/settings.d.ts",
@@ -55,8 +55,8 @@
       "default": "./dist/json-shapes.js"
     },
     "./axe-coverage": {
-      "types": "./dist/axe-coverage.d.ts",
-      "default": "./dist/axe-coverage.js"
+      "types": "./dist/browser/scan/axe-coverage.d.ts",
+      "default": "./dist/browser/scan/axe-coverage.js"
     },
     "./text-escapes": {
       "types": "./dist/text-escapes.d.ts",
@@ -83,47 +83,47 @@
       "default": "./dist/file-roles.js"
     },
     "./member-tools": {
-      "types": "./dist/member-tools.d.ts",
-      "default": "./dist/member-tools.js"
+      "types": "./dist/run/member-tools.d.ts",
+      "default": "./dist/run/member-tools.js"
     },
     "./lockfile": {
-      "types": "./dist/lockfile.d.ts",
-      "default": "./dist/lockfile.js"
+      "types": "./dist/install/lockfile.d.ts",
+      "default": "./dist/install/lockfile.js"
     },
     "./vitest": {
-      "types": "./dist/vitest.d.ts",
-      "default": "./dist/vitest.js"
+      "types": "./dist/vitest/vitest.d.ts",
+      "default": "./dist/vitest/vitest.js"
     },
     "./a11y": {
-      "types": "./dist/a11y.d.ts",
-      "default": "./dist/a11y.js"
+      "types": "./dist/browser/scan/a11y.d.ts",
+      "default": "./dist/browser/scan/a11y.js"
     },
     "./security": {
-      "types": "./dist/security.d.ts",
-      "default": "./dist/security.js"
+      "types": "./dist/browser/security.d.ts",
+      "default": "./dist/browser/security.js"
     },
     "./playwright": {
-      "types": "./dist/playwright.d.ts",
-      "default": "./dist/playwright.js"
+      "types": "./dist/browser/playwright.d.ts",
+      "default": "./dist/browser/playwright.js"
     },
     "./biome": "./configs/airness-biome.json",
     "./tsconfig.json": "./configs/tsconfig.json",
     "./package.json": "./package.json",
     "./sweep": {
-      "types": "./dist/sweep.d.ts",
-      "default": "./dist/sweep.js"
+      "types": "./dist/browser/sweep/sweep.d.ts",
+      "default": "./dist/browser/sweep/sweep.js"
     },
     "./clock": {
-      "types": "./dist/clock-preload.d.ts",
-      "default": "./dist/clock-preload.js"
+      "types": "./dist/browser/clock-preload.d.ts",
+      "default": "./dist/browser/clock-preload.js"
     },
     "./services": {
-      "types": "./dist/services.d.ts",
-      "default": "./dist/services.js"
+      "types": "./dist/run/services.d.ts",
+      "default": "./dist/run/services.js"
     },
     "./dockerfiles": {
-      "types": "./dist/dockerfiles.d.ts",
-      "default": "./dist/dockerfiles.js"
+      "types": "./dist/run/dockerfiles.d.ts",
+      "default": "./dist/run/dockerfiles.js"
     }
   },
   "files": [
@@ -205,7 +205,7 @@
         "reason": "the executable's entry point, which runs only as a process of its own; the command line it starts is measured"
       },
       {
-        "pattern": "src/eslint*.ts",
+        "pattern": "src/eslint/eslint*.ts",
         "reason": "the ESLint configuration, which ESLint loads in a process of its own during the eslint gate, where the gate specs run it and coverage does not reach"
       },
       {
@@ -213,51 +213,51 @@
         "reason": "read only by the ESLint configuration, in the process ESLint runs it in"
       },
       {
-        "pattern": "src/a11y.ts",
+        "pattern": "src/browser/scan/a11y.ts",
         "reason": "the accessibility scans and the route walk the shipped sweep and a project's own specs call, which run only inside a Playwright worker during the e2e gate; the rules they apply are measured in their own modules"
       },
       {
-        "pattern": "src/{layout,layout-sources}.ts",
+        "pattern": "src/browser/layout/{layout,layout-sources}.ts",
         "reason": "the layout measurement, whose page code runs in the browser Playwright drives during the e2e gate; the rules that judge its snapshot, and the sizes grammar the page code applies, are measured in their own modules"
       },
       {
-        "pattern": "src/settle.ts",
+        "pattern": "src/browser/settle.ts",
         "reason": "the wait before a scan, which runs only in the browser page Playwright drives during the e2e gate"
       },
       {
-        "pattern": "src/security.ts",
+        "pattern": "src/browser/security.ts",
         "reason": "the Playwright assertion over a received response, which runs only inside a Playwright worker; the header baseline it applies is measured in security-headers.ts"
       },
       {
-        "pattern": "src/playwright.ts",
+        "pattern": "src/browser/playwright.ts",
         "reason": "the Playwright configuration, which Playwright loads in a process of its own during the e2e gate"
       },
       {
-        "pattern": "src/production-{build,environment,server}.ts",
+        "pattern": "src/browser/{production-build,production-environment,production-server}.ts",
         "reason": "the launcher of a Next.js production build and the loaders of its configuration and environment, which run only inside the Playwright run of the e2e gate against an installed Next; the output selection they apply is measured in production-output.ts"
       },
       {
-        "pattern": "src/browser-servers.ts",
+        "pattern": "src/browser/browser-servers.ts",
         "reason": "the TCP probe of the browser endpoint, which opens sockets and resolves hostnames; the decisions it feeds are measured in browser-server-policy.ts"
       },
       {
-        "pattern": "src/{scanner,page-health,browser-scope,focus-region,region-pixels,font-settle,page-style}.ts",
+        "pattern": "src/browser/{scan/scanner,page-health,scan/browser-scope,scan/focus-region,scan/region-pixels,font-settle,layout/page-style}.ts",
         "reason": "browser measurements and trusted view scoping execute inside the real Playwright contracts; pure snapshot policies have their own measured unit suites"
       },
       {
-        "pattern": "src/{sweep,sweep-answers,sweep-aria,sweep-budget,sweep-composites,sweep-dialog-reflow,sweep-dialogs,sweep-disclosures,sweep-discovery,sweep-discovery-sources,sweep-focus-walk,sweep-interaction,sweep-interaction-plan,sweep-page-facts,sweep-poll,sweep-progress-log,sweep-records,sweep-reflow,sweep-resting,sweep-scope,sweep-scrolling,sweep-session,sweep-shared,sweep-workers}.ts",
+        "pattern": "src/browser/sweep/{sweep,sweep-answers,interaction/sweep-aria,sweep-budget,interaction/sweep-composites,interaction/sweep-dialog-reflow,interaction/sweep-dialogs,interaction/sweep-disclosures,sweep-discovery,sweep-discovery-sources,interaction/sweep-focus-walk,interaction/sweep-interaction,interaction/sweep-interaction-plan,sweep-page-facts,sweep-poll,sweep-progress-log,sweep-records,interaction/sweep-reflow,interaction/sweep-resting,sweep-scope,interaction/sweep-scrolling,sweep-session,sweep-shared,sweep-workers}.ts",
         "reason": "the shipped sweep executes inside Playwright workers against real pages; its verdict policies, queue and deadlines are measured separately"
       },
       {
-        "pattern": "src/sweep-{hit-target,pointer-only,paste,unrequested,reduced-motion,graphic-contrast,tap,tap-answer,rendering,rendering-protocol,class-silenced}.ts",
+        "pattern": "src/browser/sweep/{interaction/sweep-hit-target,interaction/sweep-pointer-only,interaction/sweep-paste,interaction/sweep-unrequested,interaction/sweep-reduced-motion,interaction/sweep-graphic-contrast,interaction/sweep-tap,interaction/sweep-tap-answer,sweep-rendering,sweep-rendering-protocol,interaction/sweep-class-silenced}.ts",
         "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, touch, rendering and stylesheet-order probes run inside Playwright workers against real pages; their verdicts are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, tap-policy.ts, render-cost-policy.ts and class-silenced-policy.ts"
       },
       {
-        "pattern": "src/pinned-browsers.ts",
+        "pattern": "src/browser/pinned-browsers.ts",
         "reason": "the Docker browser launcher is exercised by the browser server contracts; its ownership, arguments and capacity policies are measured in browser-run"
       },
       {
-        "pattern": "src/clock-preload.ts",
+        "pattern": "src/browser/clock-preload.ts",
         "reason": "the preload replaces Date in child processes; clock contracts exercise those processes and browser-run measures the clock policy"
       },
       {
@@ -265,31 +265,31 @@
         "reason": "fixture generators and browser contract entry points run as separate processes in the integration suite, against real pages and pinned browser containers"
       },
       {
-        "pattern": "src/browser-suite.ts",
+        "pattern": "src/browser/browser-suite.ts",
         "reason": "the browser process orchestration runs only in the real browser integration contracts; its scope, precondition, clock and container policies have unit coverage"
       },
       {
-        "pattern": "src/services-guard-main.ts",
+        "pattern": "src/run/services-guard-main.ts",
         "reason": "the services guard's entry point, which runs only as a detached process of its own; the decisions it makes are measured in services-guard.ts and the integration suite proves a killed wrapper's containers removed"
       },
       {
-        "pattern": "src/knip-main.ts",
+        "pattern": "src/lint/knip-main.ts",
         "reason": "the launcher the dead-code gate runs knip through, as a process of its own: it creates knip's configuration loader from inside the member and then hands over to knip; every knip gate spec runs through it, and a nested member's spec proves the loader reads the member's own tsconfig.json"
       },
       {
-        "pattern": "src/image-{machine,boot-main,services-main}.ts",
+        "pattern": "src/run/{image-machine,image-boot-main,image-services-main}.ts",
         "reason": "the image gate's bindings to Docker, the member's wrapper and the stop signals, and the entry points the wrapper runs as processes of their own; the decisions they carry out are measured in gate-image.ts and image-boot.ts, and the integration suite builds and boots real images"
       },
       {
-        "pattern": "src/app-child.ts",
+        "pattern": "src/run/app-child.ts",
         "reason": "the pinned child entry point executes in a separate process; the real wrapper contracts prove command execution, child failure and cleanup"
       },
       {
-        "pattern": "src/vitest-{setup,global-setup}.ts",
+        "pattern": "src/vitest/{vitest-setup,vitest-global-setup}.ts",
         "reason": "The host and worker bootstraps install runtime guards in the runner processes; real transport contracts prove interception, while network-policy.ts measures every policy branch."
       },
       {
-        "pattern": "src/{perceivable,sweep-not-found}.ts",
+        "pattern": "src/browser/{scan/perceivable,sweep/sweep-not-found}.ts",
         "reason": "These probes execute browser visibility and real application error states through Playwright; the browser evidence contracts exercise their actual outcomes, while not-found route policy is measured in Vitest."
       }
     ],
@@ -314,6 +314,10 @@
     "#browser/busy-components": "./scripts/browser/visual-busy-components.ts",
     "#browser/visual-images": "./scripts/browser/visual-images.ts",
     "#package/compare-packs": "./scripts/package/compare-packs.ts",
-    "#harness/*": "./dist/*.js"
+    "#harness/*": "./dist/*.js",
+    "#src/*": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
   }
 }

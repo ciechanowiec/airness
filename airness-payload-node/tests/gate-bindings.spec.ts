@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GATES } from '@/gates.js'
+import { GATES } from '@/gates/gates.js'
 
 // The repository beside this package: the parent that binds the gates, and the fixture run that asserts them.
 const repository: string = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')

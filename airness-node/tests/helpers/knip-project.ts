@@ -1,8 +1,9 @@
 // The ledger project the specs of the dead-code gate's production run plant their reaches in, and the run that
 // judges it, shared by those specs.
-import { knip } from '@/gate-knip.js'
+
 import type { GateResult } from '@/gate-result.js'
 import { asRecord } from '@/json-shapes.js'
+import { knip } from '@/lint/gate-knip.js'
 import { type LayerDefaults, readSettings } from '@/settings.js'
 import { memberAt, removeProject, temporaryProject } from './temporary-project.js'
 

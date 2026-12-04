@@ -3,7 +3,7 @@ import { type Dirent, existsSync, mkdirSync, readdirSync, readFileSync, writeFil
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { AuxiliaryServer } from './browser-settings.js'
+import type { AuxiliaryServer } from '#src/browser/browser-settings'
 import { asStringRecord, type ParsedJson, parseJsonc, readKey } from './json-shapes.js'
 import { layerDefaultsFor } from './layer.js'
 import { readSettings, type Settings } from './settings.js'

@@ -1,6 +1,6 @@
 // Pages the layout rule specs judge: the email confirmation page that escaped every other gate, and two siblings
 // stacked one above the other, shared by the specs of the layout rules.
-import type { LayoutNode } from '@/layout-snapshot'
+import type { LayoutNode } from '@/browser/layout/layout-snapshot'
 import { BODY, GREEN_BORDER, NO_BORDER, nodeOf, RED, rect, TINT } from './layout-fixture.js'
 
 // `<div class="page">` holding a heading, the notice, and `<p class="inline-actions"><a class="button">`.

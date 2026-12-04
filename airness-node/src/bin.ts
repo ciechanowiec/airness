@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The `airness-node` executable: the command line, started in the node project it judges.
-import { runCommandLine } from './command-line.js'
+import { runCommandLine } from '#src/cli/command-line'
 
 // argv begins with the node binary and the script path; the command follows them.
 const ARGV_COMMAND_OFFSET: number = 2

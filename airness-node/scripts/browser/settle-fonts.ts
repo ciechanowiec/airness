@@ -6,7 +6,7 @@ import { type Browser, type Page, type PinnedServer, startPinnedServer } from '#
 // font rule to report, never still unloaded or loading for the rule to report as missing.
 //
 // Run from the repository root after `pnpm run build`, with the pinned Playwright image present.
-import { settleForScan } from '#harness/settle'
+import { settleForScan } from '#harness/browser/settle'
 
 // The one browser call the page function below makes; the lint project compiles without the DOM lib.
 declare const document: {

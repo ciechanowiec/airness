@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runCommandLine } from '@/command-line.js'
-import { GATES, gateById } from '@/gates.js'
+import { GATES, gateById } from '@/gates/gates.js'
 import { PROCESS_TIME } from './helpers/process-time.js'
 import { projectForTest } from './helpers/temporary-project.js'
 

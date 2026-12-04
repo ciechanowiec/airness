@@ -1,6 +1,6 @@
 // The settings of the node project ESLint was started in, read from the working directory.
 import path from 'node:path'
-import { servedSettings } from './browser-origin.js'
+import { servedSettings } from '#src/browser/browser-origin'
 import { isBrowserAppAt } from './facets.js'
 import { layerDefaultsFor } from './layer.js'
 import { readJson } from './project.js'

@@ -30,6 +30,12 @@
       "default": "./dist/browser.js"
     }
   },
+  "imports": {
+    "#src/*": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
   "files": [
     "dist/**/*.js",
     "dist/**/*.d.ts"

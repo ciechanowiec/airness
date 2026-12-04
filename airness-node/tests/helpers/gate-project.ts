@@ -1,7 +1,8 @@
 // The conforming project the gate specs plant their defects beside, and the registry the gates run through,
 // shared by the specs of the source gates.
+
+import { type Gate, gateById } from '@/cli/gates.js'
 import type { GateResult } from '@/gate-result.js'
-import { type Gate, gateById } from '@/gates.js'
 import type { Member } from '@/project.js'
 import { removeProject, temporaryProject } from './temporary-project.js'
 

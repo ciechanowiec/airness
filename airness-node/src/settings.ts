@@ -1,5 +1,6 @@
-import type { Viewport } from './browser-findings.js'
-import { type AuxiliaryServer, browserSettings } from './browser-settings.js'
+import { type AuxiliaryServer, browserSettings } from '#src/browser/browser-settings'
+import { isSubtreePrefix } from '#src/browser/routes/route-exclusions'
+import type { Viewport } from '#src/browser/scan/browser-findings'
 // The facts a node project may declare under the `airness` key of its package.json. Every field is
 // optional and every default is strict, so a project that declares nothing still receives the full
 // contract.
@@ -12,7 +13,6 @@ import { normalisedSourceRoot, type RolePattern } from './file-roles.js'
 import { type InvocationSettings, invocationSettings } from './invocation-settings.js'
 import { isJavascriptRuntime, type RuntimeRole } from './javascript-runtimes.js'
 import { asRecord, asText, isArray, isRecord } from './json-shapes.js'
-import { isSubtreePrefix } from './route-exclusions.js'
 
 /** The key of package.json a node project declares its settings under. */
 export const SETTINGS_KEY: string = 'airness'

@@ -1,9 +1,9 @@
 // A stand-in for the machine the image gate builds, lists and boots images on, which records what the gate asked
 // of it, and the member projects the image gate specs plant their Dockerfiles in.
 import type { RunResult } from '@/exec.js'
-import type { BootRequest } from '@/image-boot.js'
-import type { BootOutcome, ImageMachine } from '@/image-machine.js'
 import type { Member } from '@/project.js'
+import type { BootRequest } from '@/run/image-boot.js'
+import type { BootOutcome, ImageMachine } from '@/run/image-machine.js'
 import { removeProject, temporaryProject } from './temporary-project.js'
 
 export const answered = (stdout: string, code: number = 0): RunResult => ({

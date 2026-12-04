@@ -2,7 +2,7 @@
 // and a layer read only shows and hides it, so no read changes the document's tree, which on a page with `:has()`
 // rules would have the browser compute the style of the whole document again inside the trace.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { addProbeInPage, PROBE_ID, removeProbeInPage, showProbeInPage } from '@/layer-probe.js'
+import { addProbeInPage, PROBE_ID, removeProbeInPage, showProbeInPage } from '@/browser/sweep/layer-probe.js'
 
 const probesOf = (): readonly Element[] => Array.from(document.querySelectorAll(`#${PROBE_ID}`))
 

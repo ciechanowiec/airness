@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { biomeSelection, isServerTemplate } from '@/biome-selection.js'
 import { matchesGlob } from '@/file-roles.js'
 import { globAlternatives } from '@/glob-alternatives.js'
+import { biomeSelection, isServerTemplate } from '@/lint/biome-selection.js'
 import { readSettings, type Settings } from '@/settings.js'
 import { findUnreachedExclusionsBySetting } from '@/settings-findings.js'
 import { allowedJavaScriptFiles, isCommonJsExport, memberFiles } from '@/source-selection.js'

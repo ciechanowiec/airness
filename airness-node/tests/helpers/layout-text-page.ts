@@ -1,6 +1,6 @@
 // The news page the text layout specs judge: its paragraphs and the body that holds them, judged at one phone
 // viewport, shared by the specs of the text rules.
-import type { LayoutNode, LayoutSnapshot } from '@/layout-snapshot.js'
+import type { LayoutNode, LayoutSnapshot } from '@/browser/layout/layout-snapshot.js'
 import { LAYOUT_MINIMUM_GAP } from '@/settings.js'
 import { layoutDefectsOf, nodeOf as layoutNode, rect } from './layout-fixture.js'
 

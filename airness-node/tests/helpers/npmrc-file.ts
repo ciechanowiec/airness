@@ -1,7 +1,7 @@
 // The npm configuration pnpm reads for a project whose own `.npmrc` holds a given text, with no user file, so
 // a spec reads an `.npmrc` the way a gate does rather than through a parser of its own.
 import path from 'node:path'
-import { type NpmConfig, npmConfigOf } from '@/npmrc.js'
+import { type NpmConfig, npmConfigOf } from '@/install/npmrc.js'
 import { removeProject, temporaryProject } from './temporary-project.js'
 
 /**

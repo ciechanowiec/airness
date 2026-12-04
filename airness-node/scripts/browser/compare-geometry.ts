@@ -2,7 +2,7 @@
 // the tolerance every geometry rule allows, or a verdict measured on one machine would not hold on the
 // other.
 import { readFileSync } from 'node:fs'
-import { instability } from '#harness/browser-rules'
+import { instability } from '#harness/browser/scan/browser-rules'
 import { isArray, readKey } from '#harness/json-shapes'
 
 const ARGUMENT_OFFSET: number = 2

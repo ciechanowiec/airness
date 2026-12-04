@@ -1,7 +1,7 @@
 // The same page is measured on both CI architectures by the exact browser the sweep runs.
 import { writeFileSync } from 'node:fs'
 import { type Browser, type Page, type PinnedServer, startPinnedServer } from '#browser/pinned-server'
-import { measurePage } from '#harness/layout'
+import { measurePage } from '#harness/browser/layout/layout'
 
 const ARGUMENT_OFFSET: number = 2
 const [output]: readonly (string | undefined)[] = process.argv.slice(ARGUMENT_OFFSET)

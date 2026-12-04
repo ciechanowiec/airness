@@ -86,7 +86,8 @@ class ParentPlacementTest {
                 Stream.of(
                     "assertions", "build-inputs", "comment-prose", "compiler-parameters", "coverage-exclusions",
                     "javadoc-links",
-                    "message-parity", "package-cycles", "prepare-test-evidence", "qodana", "source-formatting",
+                    "message-parity", "package-cycles", "package-size", "prepare-test-evidence", "qodana",
+                    "source-formatting",
                     "stylesheet-selectors", "template-calls", "template-expressions", "template-fragments",
                     "template-inline", "template-links", "template-output", "template-parse", "template-reach",
                     "template-replacements", "template-scope", "unused-classes", "web-accessibility",

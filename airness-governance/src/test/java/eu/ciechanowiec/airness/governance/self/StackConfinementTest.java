@@ -72,7 +72,7 @@ class StackConfinementTest {
         "airness-payload-assets/", "airness-parent-payload/", "airness-payload-node/", "airness-it/cases/payload.sh",
         "airness-it/fixtures/payload/", "airness-starters/" + STARTER + "/",
         GOVERNANCE_TESTS + "asset/PayloadRegistrationTest.java", PLUGIN_TESTS + "starter/PayloadRegistrationTest.java",
-        "airness-node/tests/payload-registration.spec.ts"
+        "airness-node/tests/install/payload-registration.spec.ts"
     );
 
     /**

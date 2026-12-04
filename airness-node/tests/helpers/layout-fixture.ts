@@ -1,9 +1,10 @@
 // The page a layout spec judges, built from the numbers a real page produces: whole CSS pixels and
 // computed style strings. Shared by the specs of the layout rules, so each states only its own cases.
-import { type DeclaredExemption, staleExemptions, type UsedExemption } from '@/browser-exemptions'
-import { type BrowserFinding, findingLine, type Viewport } from '@/browser-findings'
-import { type JudgedPage, judgeLayout, LAYOUT_RULES } from '@/layout-defects'
-import type { FlowStyle, LayoutBorder, LayoutNode, LayoutRect, LayoutSnapshot } from '@/layout-snapshot'
+
+import { type JudgedPage, judgeLayout, LAYOUT_RULES } from '@/browser/layout/layout-defects'
+import type { FlowStyle, LayoutBorder, LayoutNode, LayoutRect, LayoutSnapshot } from '@/browser/layout/layout-snapshot'
+import { type DeclaredExemption, staleExemptions, type UsedExemption } from '@/browser/scan/browser-exemptions'
+import { type BrowserFinding, findingLine, type Viewport } from '@/browser/scan/browser-findings'
 import { LAYOUT_MINIMUM_GAP } from '@/settings'
 
 export const TRANSPARENT: string = 'rgba(0, 0, 0, 0)'

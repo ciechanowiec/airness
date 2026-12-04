@@ -567,6 +567,7 @@
                             <goal>assertions</goal>
                             <goal>web-accessibility</goal>
                             <goal>package-cycles</goal>
+                            <goal>package-size</goal>
                             <goal>template-parse</goal>
                             <goal>template-fragments</goal>
                             <goal>template-replacements</goal>
