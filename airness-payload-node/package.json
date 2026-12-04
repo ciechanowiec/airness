@@ -128,11 +128,12 @@
         {
           "parent": "monaco-editor@0.58.0",
           "dependency": "dompurify",
-          "version": "3.4.18",
+          "version": "3.5.1",
           "advisories": [
-            "GHSA-qm7q-q8h9-jg8q"
+            "GHSA-qm7q-q8h9-jg8q",
+            "GHSA-hrxw-jjj6-2g2j"
           ],
-          "reason": "The code editor of the Payload admin pins DOMPurify 3.4.17 exactly; the next patch release repairs the template bypass and retains the sanitize API the editor calls.",
+          "reason": "The code editor of the Payload admin pins DOMPurify 3.4.17 exactly; this minor release of the same major repairs both template bypasses and retains the sanitize API the editor calls.",
           "addedOn": "2026-12-04"
         }
       ],
