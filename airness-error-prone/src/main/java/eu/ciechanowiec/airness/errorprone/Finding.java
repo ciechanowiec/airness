@@ -9,7 +9,7 @@ import java.util.stream.Stream;
  * @param present whether the form is present
  * @param message what the rule says about it
  */
-record Finding(boolean present, String message) {
+public record Finding(boolean present, String message) {
 
     /**
      * Picks the message of the first present form, in the order the rule lists them.
@@ -17,7 +17,7 @@ record Finding(boolean present, String message) {
      * @param findings the forms in order
      * @return the message of the first present form
      */
-    static Optional<String> first(Finding... findings) {
+    public static Optional<String> first(Finding... findings) {
         return Stream.of(findings).filter(Finding::present).map(Finding::message).findFirst();
     }
 }

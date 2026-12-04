@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.spring.fixtures.MessageContexts;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;

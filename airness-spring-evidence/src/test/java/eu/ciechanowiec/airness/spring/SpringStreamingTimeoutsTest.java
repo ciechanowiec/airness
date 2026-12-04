@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.spring.fixtures.StreamingEndpoints;
+import eu.ciechanowiec.airness.spring.fixtures.StreamingOptions;
+import eu.ciechanowiec.airness.spring.fixtures.StreamingWeb;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;

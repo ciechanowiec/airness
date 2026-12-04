@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.spring;
 
+import eu.ciechanowiec.airness.spring.fixtures.StreamingWeb;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;

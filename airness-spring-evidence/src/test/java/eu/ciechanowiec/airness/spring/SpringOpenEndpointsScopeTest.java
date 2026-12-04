@@ -3,6 +3,13 @@ package eu.ciechanowiec.airness.spring;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.spring.fixtures.Any;
+import eu.ciechanowiec.airness.spring.fixtures.Endpoints;
+import eu.ciechanowiec.airness.spring.fixtures.FilteredEndpoints;
+import eu.ciechanowiec.airness.spring.fixtures.Guarded;
+import eu.ciechanowiec.airness.spring.fixtures.GuardedType;
+import eu.ciechanowiec.airness.spring.fixtures.SpringEndpointFixtures;
+import eu.ciechanowiec.airness.spring.fixtures.Webhook;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

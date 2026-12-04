@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.spring;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import eu.ciechanowiec.airness.spring.fixtures.MessageContexts;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;

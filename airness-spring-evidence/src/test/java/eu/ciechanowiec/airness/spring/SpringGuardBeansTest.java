@@ -4,6 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.spring.fixtures.Clearance;
+import eu.ciechanowiec.airness.spring.fixtures.Delegating;
+import eu.ciechanowiec.airness.spring.fixtures.Guarded;
+import eu.ciechanowiec.airness.spring.fixtures.Miscalled;
+import eu.ciechanowiec.airness.spring.fixtures.Misdirected;
+import eu.ciechanowiec.airness.spring.fixtures.MissingQuotedGuard;
+import eu.ciechanowiec.airness.spring.fixtures.QuotedGuards;
+import eu.ciechanowiec.airness.spring.fixtures.Reading;
+import eu.ciechanowiec.airness.spring.fixtures.SpringEndpointFixtures;
+import eu.ciechanowiec.airness.spring.fixtures.Withheld;
+import eu.ciechanowiec.airness.spring.fixtures.Withholding;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

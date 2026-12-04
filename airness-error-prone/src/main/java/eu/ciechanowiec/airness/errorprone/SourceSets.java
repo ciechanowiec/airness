@@ -7,7 +7,7 @@ import lombok.experimental.UtilityClass;
  * Answers which source set the compilation unit a check is visiting belongs to.
  */
 @UtilityClass
-final class SourceSets {
+public final class SourceSets {
 
     private static final String TEST_SOURCES = "/src/test/";
 
@@ -17,7 +17,7 @@ final class SourceSets {
      * @param state the visitor state of the compilation unit
      * @return whether its file lies outside every {@code src/test} directory
      */
-    static boolean production(VisitorState state) {
+    public static boolean production(VisitorState state) {
         return !state.getPath().getCompilationUnit().getSourceFile().toUri().getPath().contains(TEST_SOURCES);
     }
 }

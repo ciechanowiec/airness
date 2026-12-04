@@ -24,7 +24,7 @@ import lombok.experimental.UtilityClass;
  * Compiles fixture sources with one Airness check enabled and reports the lines it flagged.
  */
 @UtilityClass
-final class ErrorProneRule {
+public final class ErrorProneRule {
 
     /**
      * What a fixture writes at the end of a line it expects the check to flag.
@@ -36,11 +36,11 @@ final class ErrorProneRule {
         "(?:^|[;}\\s])(?:public\\s+|final\\s+|abstract\\s+)*(?:class|interface|enum|record|@interface)\\s+(\\w+)"
     );
 
-    static List<Long> findings(Path directory, String check, String... sources) {
+    public static List<Long> findings(Path directory, String check, String... sources) {
         return findingsIn(directory, check, "main", sources);
     }
 
-    static List<Long> findingsIn(Path directory, String check, String scope, String... sources) {
+    public static List<Long> findingsIn(Path directory, String check, String scope, String... sources) {
         return diagnostics(directory, check, scope, sources).stream().map(Diagnostic::getLineNumber).toList();
     }
 
@@ -54,7 +54,7 @@ final class ErrorProneRule {
      * @param sources   the source to judge, followed by its library
      * @return the one-based line numbers of the first source the check flagged, in order
      */
-    static List<Long> findingsInFirst(Path directory, String check, String scope, String... sources) {
+    public static List<Long> findingsInFirst(Path directory, String check, String scope, String... sources) {
         String judged = write(directory, scope, sources[0]).toUri().getPath();
         return diagnostics(directory, check, scope, sources).stream()
             .filter(diagnostic -> judged.equals(diagnostic.getSource().toUri().getPath()))
@@ -105,7 +105,7 @@ final class ErrorProneRule {
      * @param source the fixture
      * @return the one-based line numbers, in order
      */
-    static List<Long> marked(String source) {
+    public static List<Long> marked(String source) {
         List<String> lines = source.lines().toList();
         return IntStream.range(0, lines.size()).boxed()
             .flatMap(index -> Collections.nCopies(lines.get(index).split(MARKER, -1).length - 1, index + 1L).stream())

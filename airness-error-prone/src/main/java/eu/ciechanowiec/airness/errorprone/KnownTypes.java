@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * module that does not have that library.
  */
 @UtilityClass
-final class KnownTypes {
+public final class KnownTypes {
 
     /**
      * Whether a type is any of the named types or a subtype of one.
@@ -26,7 +26,7 @@ final class KnownTypes {
      * @param state the visitor state that resolves the names
      * @return whether the type belongs to the family
      */
-    static boolean isAnyOf(@Nullable Type type, Collection<String> names, VisitorState state) {
+    public static boolean isAnyOf(@Nullable Type type, Collection<String> names, VisitorState state) {
         return Optional.ofNullable(type).filter(
             judged -> names.stream()
                 .map(name -> Optional.ofNullable(state.getTypeFromString(name)))
@@ -42,7 +42,7 @@ final class KnownTypes {
      * @param packages the package names
      * @return whether the symbol's package is one of them or nested under one
      */
-    static boolean declaredIn(Symbol symbol, Collection<String> packages) {
+    public static boolean declaredIn(Symbol symbol, Collection<String> packages) {
         String declared = ASTHelpers.enclosingPackage(symbol)
             .map(enclosing -> enclosing.getQualifiedName().toString())
             .orElse("");
