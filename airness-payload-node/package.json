@@ -124,6 +124,16 @@
           ],
           "reason": "The Payload rich-text dependency still requests happy-dom 20; its optional DOM entry uses the same Window API from the corrected release.",
           "addedOn": "2026-10-28"
+        },
+        {
+          "parent": "monaco-editor@0.58.0",
+          "dependency": "dompurify",
+          "version": "3.4.18",
+          "advisories": [
+            "GHSA-qm7q-q8h9-jg8q"
+          ],
+          "reason": "The code editor of the Payload admin pins DOMPurify 3.4.17 exactly; the next patch release repairs the template bypass and retains the sanitize API the editor calls.",
+          "addedOn": "2026-12-04"
         }
       ],
       "vitestInlineDependencies": [
