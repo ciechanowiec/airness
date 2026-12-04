@@ -27,3 +27,8 @@ output "service" {
   description = "The ECS service of the application."
   value       = module.app.service
 }
+
+output "serving" {
+  description = "Whether the environment runs the application, which the release workflow smoke-tests only then."
+  value       = module.app.serving
+}

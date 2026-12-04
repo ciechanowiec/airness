@@ -52,3 +52,8 @@ output "service" {
   description = "The ECS service of the application."
   value       = local.prefix
 }
+
+output "serving" {
+  description = "Whether the environment runs the application, which it does once dns_ready is set."
+  value       = var.dns_ready
+}

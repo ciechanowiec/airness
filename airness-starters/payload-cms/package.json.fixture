@@ -21,7 +21,8 @@
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/local.ts payload generate:types",
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/local.ts payload generate:importmap",
     "format": "airness-node format",
-    "with:services": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/with-services.ts"
+    "with:services": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/with-services.ts",
+    "smoke": "node scripts/smoke.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "3.1184.0",
@@ -75,7 +76,7 @@
     "coverageExclude": [
       {
         "pattern": "scripts/**",
-        "reason": "operational scripts that provision services for the harness or seed a database, driven by the harness rather than imported"
+        "reason": "operational scripts that provision services for the harness, seed a database or check a deployed environment, run as commands rather than imported by the application"
       },
       {
         "pattern": "src/components/live-preview-refresh.tsx",

@@ -10,6 +10,7 @@
     "up": "tsx scripts/local.ts",
     "keycloak:import": "tsx scripts/keycloak-import.ts",
     "with:services": "tsx scripts/with-services.ts",
+    "smoke": "node scripts/smoke.ts",
     "format": "airness-node format"
   },
   "dependencies": {

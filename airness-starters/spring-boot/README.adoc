@@ -270,6 +270,7 @@ The configuration under `infra/` runs the application in {l-aws} with the same c
 
 . The domain stays with its own DNS provider outside {l-aws}, so an xref:#environment[environment] starts in two steps. The first step creates the certificates and the email identity and lists the DNS records that prove the ownership of the domain. After those records exist, the second step creates the distribution of {l-amazon-cloudfront}, the HTTPS listener of the load balancer, and the service of {l-amazon-ecs}, and lists the last record, which points the domain to {l-amazon-cloudfront}.
 . A release gives an xref:#environment[environment] the digest of a new container image. {l-amazon-ecs} starts tasks of the new image beside the old tasks and moves the requests to the new tasks only after the new tasks pass their health checks. When the new tasks fail, {l-amazon-ecs} returns to the previous image.
+. The release workflow of {l-github-actions} runs for every pushed tag that starts with `v`, such as `v1.2.0`. The workflow runs xref:#default-verification[default verification], pushes the container image once, gives `stage` the digest of the image, and checks that `stage` answers. After a reviewer approves the GitHub environment `production`, the workflow gives `prod` the same digest and checks `prod` the same way. A person can also start the workflow by hand with the digest of an earlier image, and the workflow then returns both environments to that image without a build.
 . Alarms of {l-amazon-cloudwatch} send an email when the application answers with server errors, when a task fails its health check, or when fewer tasks run than the service needs. A budget sends an email when the monthly cost of the xref:#environment[environment] reaches 80 percent of the budget. The database can return to any second of the last 14 days, and a deleted or replaced xref:#stored-file[stored file] stays recoverable for 30 days.
 
 [[repository-architecture]]
@@ -326,10 +327,10 @@ starter/
 <8> The message files in English and Polish.
 <9> The runtime settings.
 <10> The {l-java} tests.
-<11> The scripts of the frontend build, of the services that the tests run against, and of the local start.
+<11> The scripts of the frontend build, of the services that the tests run against, of the local start, and of the check of a deployed environment.
 <12> The tests of the xref:#page-script[page script] and the frontend build, and the end-to-end tests.
 <13> The container image, the local start, the realm of the local {l-keycloak}, and the xref:#deployment-on-aws[deployment on Amazon Web Services (AWS)].
-<14> The workflow that runs xref:#extended-verification[extended verification] every week and on demand.
+<14> The workflows that run xref:#extended-verification[extended verification] every week and on demand, and that release the application.
 <15> The files of {l-airness}.
 <16> The instructions for AI agents.
 <17> This README, its writing guideline, and the software project guideline whose automatable rules {l-airness} checks.

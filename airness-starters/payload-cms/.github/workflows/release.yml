@@ -1,0 +1,223 @@
+# Releases a version to AWS: a pushed tag v* is verified, built into an image that is pushed once to ECR, applied
+# to stage, smoke-tested there, and then, once a reviewer of the production environment approves, applied to prod
+# with the same digest. Started by hand with the digest of an earlier image, it skips the build and rolls both
+# environments back to that image. AGENTS.md, section Production, names the GitHub environments and the variables it reads.
+name: 'Release'
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      image_digest:
+        description: 'The digest of an image in ECR to deploy again, such as sha256:0123...'
+        required: true
+        type: string
+
+# Each job raises only what it needs: id-token lets it exchange the GitHub token for its environment's AWS role.
+permissions: {}
+
+# Two releases never apply an environment at once; the later one waits.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    # Only the stage role may push the image.
+    environment: stage
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image_digest: ${{ steps.image.outputs.digest }}
+    # The values compose.yaml interpolates, which verification reads only to load the compose project.
+    # They reach no service: the tests start services of their own, and the gates that import the Payload
+    # configuration take its placeholders from airnessPayload.analysisEnv.
+    env:
+      POSTGRES_DB: 'starter'
+      POSTGRES_USER: 'starter'
+      POSTGRES_PASSWORD: 'compose-check-only'
+      PAYLOAD_SECRET: 'compose-check-only'
+      APP_PORT: '3000'
+      DB_PORT: '5432'
+      S3_PORT: '9000'
+      KEYCLOAK_PORT: '8080'
+      KEYCLOAK_ADMIN_USERNAME: 'admin'
+      KEYCLOAK_ADMIN_PASSWORD: 'compose-check-only'
+      OIDC_CLIENT_SECRET: 'compose-check-only'
+      DEMO_USER_PASSWORD: 'compose-check-only'
+      S3_BUCKET: 'starter'
+      S3_REGION: 'us-east-1'
+      S3_ACCESS_KEY_ID: 'starter'
+      S3_SECRET_ACCESS_KEY: 'compose-check-only'
+      MAIL_FROM: 'no-reply@example.test'
+      SMTP_PORT: '1025'
+      MAIL_UI_PORT: '8025'
+    steps:
+      - name: 'Checkout complete history'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 'Set up Java'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version-file: '.java-version'
+          cache: 'maven'
+      - name: 'Install Maven 3.10.2'
+        run: |
+          set -eu
+          archive="$RUNNER_TEMP/apache-maven-3.10.2-bin.tar.gz"
+          curl --fail --silent --show-error --location \
+            'https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.2/apache-maven-3.10.2-bin.tar.gz' \
+            --output "$archive"
+          printf '%s  %s\n' \
+            '57d2db6b37e7582119137ade544557bba741b29e62109ef81539a2bdfd6d0e641fdd5d8edb014af1816d0510deac6fac8f347433b3a1aa36316ba85aa77b8119' \
+            "$archive" | sha512sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-3.10.2/bin" >> "$GITHUB_PATH"
+
+      # Default verification, which builds the standalone server the image copies. verify-full.yml runs Extended
+      # verification for the same tag.
+      - name: 'Run Default verification'
+        run: mvn --batch-mode clean verify
+      - name: 'Assume the stage role'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: 'Log in to ECR'
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+      # The repository keeps a tag forever, so the image is tagged with the release's own tag.
+      - name: 'Build and push the image'
+        id: image
+        env:
+          REPOSITORY: ${{ vars.ECR_REPOSITORY_URL }}
+        run: |
+          set -eu
+          image="$REPOSITORY:$GITHUB_REF_NAME"
+          docker build --platform linux/amd64 --tag "$image" .
+          docker push "$image"
+          reference="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+          echo "Pushed $reference"
+          echo "digest=${reference#*@}" >> "$GITHUB_OUTPUT"
+
+  stage:
+    needs: build
+    # Runs after a build, or with the digest of a manual run, whose build is skipped.
+    if: >-
+      !cancelled() && (needs.build.result == 'success'
+      || (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    environment: stage
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image_digest: ${{ steps.digest.outputs.digest }}
+    steps:
+      - name: 'Choose the image'
+        id: digest
+        env:
+          DIGEST: ${{ needs.build.outputs.image_digest || inputs.image_digest }}
+        run: |
+          set -eu
+          if ! printf '%s' "$DIGEST" | grep --quiet --extended-regexp '^sha256:[0-9a-f]{64}$'; then
+            echo "The image digest must read sha256: and 64 hexadecimal digits, not '$DIGEST'." >&2
+            exit 1
+          fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 'Assume the stage role'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 7200
+      - name: 'Set up OpenTofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: '1.13.11'
+          tofu_wrapper: false
+      - name: 'Set up Node'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      # The apply waits until the service runs the new tasks steadily.
+      - name: 'Apply stage'
+        id: apply
+        working-directory: infra/environments/stage
+        env:
+          DIGEST: ${{ steps.digest.outputs.digest }}
+          REGION: ${{ vars.AWS_REGION }}
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          set -eu
+          tofu init -input=false -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$REGION"
+          tofu apply -auto-approve -input=false -var "image_digest=$DIGEST" -var "region=$REGION"
+          echo "url=$(tofu output -raw url)" >> "$GITHUB_OUTPUT"
+          echo "serving=$(tofu output -raw serving)" >> "$GITHUB_OUTPUT"
+      # Until the second apply, with dns_ready, the environment runs no application to ask.
+      - name: 'Smoke-test stage'
+        if: steps.apply.outputs.serving == 'true'
+        env:
+          APP_URL: ${{ steps.apply.outputs.url }}
+        run: node scripts/smoke.ts "$APP_URL"
+
+  prod:
+    needs: stage
+    if: ${{ !cancelled() && needs.stage.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    # The required reviewers of this environment approve the job before it starts.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 'Assume the prod role'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 7200
+      - name: 'Set up OpenTofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: '1.13.11'
+          tofu_wrapper: false
+      - name: 'Set up Node'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+      - name: 'Apply prod'
+        id: apply
+        working-directory: infra/environments/prod
+        env:
+          DIGEST: ${{ needs.stage.outputs.image_digest }}
+          REGION: ${{ vars.AWS_REGION }}
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          set -eu
+          tofu init -input=false -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$REGION"
+          tofu apply -auto-approve -input=false -var "image_digest=$DIGEST" -var "region=$REGION"
+          echo "url=$(tofu output -raw url)" >> "$GITHUB_OUTPUT"
+          echo "serving=$(tofu output -raw serving)" >> "$GITHUB_OUTPUT"
+      - name: 'Smoke-test prod'
+        if: steps.apply.outputs.serving == 'true'
+        env:
+          APP_URL: ${{ steps.apply.outputs.url }}
+        run: node scripts/smoke.ts "$APP_URL"
