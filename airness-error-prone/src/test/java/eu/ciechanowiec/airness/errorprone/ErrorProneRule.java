@@ -9,7 +9,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -58,12 +57,8 @@ final class ErrorProneRule {
     static List<Long> findingsInFirst(Path directory, String check, String scope, String... sources) {
         String judged = write(directory, scope, sources[0]).toUri().getPath();
         return diagnostics(directory, check, scope, sources).stream()
-            .filter(
-                diagnostic -> Optional.ofNullable(diagnostic.getSource())
-                    .map(file -> file.toUri().getPath())
-                    .filter(judged::equals)
-                    .isPresent()
-            ).map(Diagnostic::getLineNumber)
+            .filter(diagnostic -> judged.equals(diagnostic.getSource().toUri().getPath()))
+            .map(Diagnostic::getLineNumber)
             .toList();
     }
 

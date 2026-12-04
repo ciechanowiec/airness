@@ -109,9 +109,8 @@ public final class AirnessSpringSignInIsDelegated extends BugChecker
             .filter(AirnessSpringSignInIsDelegated::isValue)
             .filter(target -> nativeSignIn(target, state))
             .isPresent();
-        boolean reported = SourceSets.production(state)
-            && (NATIVE_LOGIN.matches(call, state) || onValue || nativeSignIn(call, state));
-        return this.report(call, reported);
+        boolean signsIn = NATIVE_LOGIN.matches(call, state) || onValue || nativeSignIn(call, state);
+        return this.report(call, SourceSets.production(state) && signsIn);
     }
 
     private Description report(Tree tree, boolean reported) {
