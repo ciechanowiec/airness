@@ -59,10 +59,11 @@
         Composition over inheritance: a base class is extended only where a framework or the JDK leaves no
         alternative. The allowlist carries those cases across the project types this configuration serves.
         AsciidoctorJ registers a Java tree processor through Treeprocessor and its process(Document) hook.
+        PDFBox delivers text positions only to a subclass of PDFTextStripper, through its writeString hook.
         The JDK loads a host name resolver only as a subclass of InetAddressResolverProvider.
         -->
         <property name="format"
-                  value="(?s)class\s+\w+[^{]*extends\s+(?!\b(SlingJakartaAllMethodsServlet|SlingJakartaSafeMethodsServlet|HttpServlet|ResourceProvider|TestEnvironment|RuntimeException|Exception|JsonSerializer|InputStream|OutputStream|AnnotatedStandardMBean|TurboFilter|HttpServletRequestWrapper|HttpServletResponseWrapper|Handler\.Abstract|AbstractMojo|AbstractGovernanceMojo|AbstractRepositoryMojo|AbstractPreflightMojo|AbstractDockerCheckMojo|AbstractPublicationMojo|AbstractNodeMojo|AbstractSimpleMarkupHandler|TreeScanner|BugChecker|Treeprocessor|AbstractCheck|InetAddressResolverProvider)\b)\w+[^{]*\{"/>
+                  value="(?s)class\s+\w+[^{]*extends\s+(?!\b(SlingJakartaAllMethodsServlet|SlingJakartaSafeMethodsServlet|HttpServlet|ResourceProvider|TestEnvironment|RuntimeException|Exception|JsonSerializer|InputStream|OutputStream|AnnotatedStandardMBean|TurboFilter|HttpServletRequestWrapper|HttpServletResponseWrapper|Handler\.Abstract|AbstractMojo|AbstractGovernanceMojo|AbstractRepositoryMojo|AbstractPreflightMojo|AbstractDockerCheckMojo|AbstractPublicationMojo|AbstractNodeMojo|AbstractSimpleMarkupHandler|TreeScanner|BugChecker|Treeprocessor|PDFTextStripper|AbstractCheck|InetAddressResolverProvider)\b)\w+[^{]*\{"/>
         <property name="message"
                   value="Inheritance is allowed only for explicitly specified cases."/>
     </module>
