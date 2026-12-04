@@ -5,7 +5,7 @@
 #
 # Pinned by digest so an upstream rebuild of the tag cannot change what is built here; resolve a new digest with
 # `docker buildx imagetools inspect node:26-alpine` when bumping.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 # The server runs on Node alone, so the npm the base image carries, with the packages it bundles, is removed rather
 # than shipped unused: a vulnerability in one of them would otherwise be the image's own.
 RUN addgroup -S -g 10001 starter && adduser -S -u 10001 -G starter starter \
