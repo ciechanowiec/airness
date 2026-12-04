@@ -15,6 +15,8 @@ COPY --from=layers --chown=10001:10001 /layers/extracted/dependencies/ ./
 COPY --from=layers --chown=10001:10001 /layers/extracted/spring-boot-loader/ ./
 COPY --from=layers --chown=10001:10001 /layers/extracted/snapshot-dependencies/ ./
 COPY --from=layers --chown=10001:10001 /layers/extracted/application/ ./
+# The certificate authorities of Amazon RDS, against which the application verifies the database it connects to.
+COPY certs/rds-global-bundle.pem /application/certs/rds-global-bundle.pem
 USER 10001:10001
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["wget", "--quiet", "--spider", "http://127.0.0.1:8080/actuator/health"]

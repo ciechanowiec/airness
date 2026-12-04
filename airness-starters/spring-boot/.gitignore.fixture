@@ -1,3 +1,6 @@
+# The public certificate authorities of Amazon RDS, which the image trusts, unlike any other .pem file.
+!certs/rds-global-bundle.pem
+
 # @SNAPSHOT_ONLY_BEGIN@
 # The loopback registry a verification starts writes its address here; it is never a project setting.
 .npmrc

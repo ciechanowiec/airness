@@ -4,6 +4,8 @@
 *
 !.next/standalone
 !.next/static
+# The public certificate authorities of Amazon RDS, which the image trusts, unlike any other .pem file.
+!certs/rds-global-bundle.pem
 # Next.js copies the environment files it finds into the standalone directory, and a local .env holds the
 # secrets of the machine it was written on; the container reads its own environment when it starts.
 .next/standalone/.env*

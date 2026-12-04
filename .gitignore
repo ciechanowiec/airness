@@ -123,3 +123,6 @@ playwright/.cache/
 
 # The scope line the build writes for its local @airness/node registry until the package is published.
 airness-payload-node/.npmrc
+
+# The public certificate authorities of Amazon RDS, which each starter's image trusts, unlike any other .pem file.
+!airness-starters/*/certs/rds-global-bundle.pem

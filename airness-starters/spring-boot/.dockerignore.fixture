@@ -1,0 +1,2 @@
+# The public certificate authorities of Amazon RDS, which the image trusts, unlike any other .pem file.
+!certs/rds-global-bundle.pem

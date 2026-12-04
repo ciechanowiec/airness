@@ -74,6 +74,19 @@ endif::[]
 :l-spring-session: https://spring.io/projects/spring-session[Spring Session^]
 :l-mailpit: https://mailpit.axllent.org/[Mailpit^]
 :l-amazon-ses: https://aws.amazon.com/ses/[Amazon SES^]
+:l-aws: https://aws.amazon.com/[Amazon Web Services^]
+:l-opentofu: https://opentofu.org/[OpenTofu^]
+:l-amazon-cloudfront: https://aws.amazon.com/cloudfront/[Amazon CloudFront^]
+:l-aws-waf: https://aws.amazon.com/waf/[AWS WAF^]
+:l-elastic-load-balancing: https://aws.amazon.com/elasticloadbalancing/[Elastic Load Balancing^]
+:l-amazon-ecs: https://aws.amazon.com/ecs/[Amazon ECS^]
+:l-aws-fargate: https://aws.amazon.com/fargate/[AWS Fargate^]
+:l-amazon-rds: https://aws.amazon.com/rds/[Amazon RDS^]
+:l-amazon-s3: https://aws.amazon.com/s3/[Amazon S3^]
+:l-amazon-cognito: https://aws.amazon.com/cognito/[Amazon Cognito^]
+:l-aws-secrets-manager: https://aws.amazon.com/secrets-manager/[AWS Secrets Manager^]
+:l-amazon-cloudwatch: https://aws.amazon.com/cloudwatch/[Amazon CloudWatch^]
+:l-github-actions: https://github.com/features/actions[GitHub Actions^]
 
 [[abstract]]
 == Abstract
@@ -226,6 +239,39 @@ The application writes to an audit trail every sign-in, refused sign-in, and sig
 +
 [[demonstration-data-definition]]_Demonstration data_ is a set of demonstration accounts and their tasks that the application writes at its first start when the environment variable `APP_DEMO_DATA` is `true`. The realm of the local {l-keycloak} holds the same people and an administrator, so each of them can sign in, and the first sign-in of each person connects the person to the demonstration account. Without demonstration data, the application starts without accounts.
 
+[[deployment-on-aws]]
+=== Deployment on AWS
+
+The configuration under `infra/` runs the application in {l-aws} with the same container image that the build verifies. The following subsections describe the configuration, the path of a request, the data and secrets, and how the application starts, receives releases, and reports problems.
+
+[[infrastructure-configuration]]
+==== Infrastructure Configuration
+
+. The directory `infra/` holds the {l-opentofu} configuration that runs the application in {l-aws}. A [[root-module]]_root module_ is a directory of {l-opentofu} files that {l-opentofu} applies as one unit. An [[environment]]_environment_ is one complete and separate copy of the application in {l-aws}, such as `stage` or `prod`.
+. The xref:#root-module[root module] `infra/bootstrap` creates what every xref:#environment[environment] shares, once per account: the bucket that keeps the state of the environments and the repository of the container images. It also creates, for each environment, the role that the release workflow of {l-github-actions} assumes in the matching GitHub environment, which is `production` for `prod`. Each such role can create and change only the resources of its own environment, and every role that it creates stays within a permissions boundary, which limits the role to what the application of that environment needs. Only the role of `stage` pushes container images, and `prod` runs an image that `stage` ran before.
+. Each xref:#environment[environment] has its own xref:#root-module[root module] under `infra/environments`, which calls the module `infra/modules/app` with the domain and the sizes of that environment. The module creates the whole environment, from the network to the alarms.
+
+[[request-path]]
+==== Request Path
+
+. A request from the browser passes through three services before it reaches the application. {l-amazon-cloudfront}, the content delivery network of {l-aws}, receives every request for the domain of the application over HTTPS. Before {l-amazon-cloudfront} forwards a request, a firewall of {l-aws-waf} blocks the request when it matches the AWS rules against common attacks, comes from an address with a bad reputation, or exceeds 2,000 requests from one address in 5 minutes. {l-amazon-cloudfront} then forwards the request with a secret header to an Application Load Balancer of {l-elastic-load-balancing}, which accepts only requests from {l-amazon-cloudfront} with that header and sends each request to a healthy container of the application.
+. {l-amazon-cloudfront} keeps copies of the xref:#static-file[static files], whose addresses carry a hash of their content, and sends every other request to the application, so every page comes fresh from the application.
+. {l-amazon-ecs} runs the application as tasks on {l-aws-fargate}, which runs containers without servers to manage. Each task holds two containers: the application and {l-imgproxy}, which the application reaches at a local address of the task. The tasks run in two availability zones. Each task has a public address, through which it reaches the services of {l-aws} without a network address translation (NAT) gateway, but its firewall admits only the load balancer.
+
+[[data-and-secrets]]
+==== Data, Sign-In, and Secrets
+
+. The database is {l-postgresql} on {l-amazon-rds}, in subnets without a route to the internet, and accepts only encrypted connections from the tasks. The application checks the certificate of the database against the certificate authorities of {l-amazon-rds}, which the container image carries, so the application sends its password to no other server. The xref:#stored-file[stored files] live in a bucket of {l-amazon-s3} instead of {l-rustfs}. The application signs its requests to {l-amazon-s3} and {l-amazon-ses} with the role of its task, and {l-imgproxy} signs its requests to {l-amazon-s3} the same way, so no access key exists.
+. {l-amazon-cognito} is the xref:#identity-provider[identity provider]. Nobody can register: a person who manages the account of {l-aws} creates each user, marks the email of the user as verified, and adds the user to the group `admin` or `user`, which {l-amazon-cognito} sends to the application as the roles of the user.
+. {l-opentofu} generates the database password and the key and salt of {l-imgproxy}. {l-aws-secrets-manager} keeps them together with the client secret of {l-amazon-cognito} and hands them to the containers when a task starts.
+
+[[start-releases-and-monitoring]]
+==== Start, Releases, and Monitoring
+
+. The domain stays with its own DNS provider outside {l-aws}, so an xref:#environment[environment] starts in two steps. The first step creates the certificates and the email identity and lists the DNS records that prove the ownership of the domain. After those records exist, the second step creates the distribution of {l-amazon-cloudfront}, the HTTPS listener of the load balancer, and the service of {l-amazon-ecs}, and lists the last record, which points the domain to {l-amazon-cloudfront}.
+. A release gives an xref:#environment[environment] the digest of a new container image. {l-amazon-ecs} starts tasks of the new image beside the old tasks and moves the requests to the new tasks only after the new tasks pass their health checks. When the new tasks fail, {l-amazon-ecs} returns to the previous image.
+. Alarms of {l-amazon-cloudwatch} send an email when the application answers with server errors, when a task fails its health check, or when fewer tasks run than the service needs. A budget sends an email when the monthly cost of the xref:#environment[environment] reaches 80 percent of the budget. The database can return to any second of the last 14 days, and a deleted or replaced xref:#stored-file[stored file] stays recoverable for 30 days.
+
 [[repository-architecture]]
 == Repository Architecture
 
@@ -261,6 +307,7 @@ starter/
 ├── Dockerfile                             <13>
 ├── compose.yaml                           <13>
 ├── .env.example                           <13>
+├── infra/                                 <13>
 ├── .github/workflows/                     <14>
 ├── .airness/                              <15>
 ├── AGENTS.md                              <16>
@@ -281,7 +328,7 @@ starter/
 <10> The {l-java} tests.
 <11> The scripts of the frontend build, of the services that the tests run against, and of the local start.
 <12> The tests of the xref:#page-script[page script] and the frontend build, and the end-to-end tests.
-<13> The container image, the local start, and the realm of the local {l-keycloak}.
+<13> The container image, the local start, the realm of the local {l-keycloak}, and the xref:#deployment-on-aws[deployment on Amazon Web Services (AWS)].
 <14> The workflow that runs xref:#extended-verification[extended verification] every week and on demand.
 <15> The files of {l-airness}.
 <16> The instructions for AI agents.

@@ -1,0 +1,74 @@
+# The prod environment. Its state lives in the bucket the bootstrap root made, which init names:
+#   tofu init -backend-config=bucket=<state bucket> -backend-config=region=<region>
+terraform {
+  required_version = ">= 1.10.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "6.75.0"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "3.9.1"
+    }
+  }
+
+  backend "s3" {
+    key          = "prod/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+locals {
+  name        = "starter"
+  environment = "prod"
+  tags = {
+    Application = local.name
+    Environment = local.environment
+    ManagedBy   = "opentofu"
+  }
+}
+
+provider "aws" {
+  region = var.region
+
+  default_tags {
+    tags = local.tags
+  }
+}
+
+# CloudFront reads its certificate and its web application firewall from this region alone.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  default_tags {
+    tags = local.tags
+  }
+}
+
+module "app" {
+  source = "../../modules/app"
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  name                    = local.name
+  environment             = local.environment
+  region                  = var.region
+  domain                  = "app.example.com"
+  alarm_email             = "operations@example.com"
+  monthly_budget          = 300
+  desired_count           = 2
+  task_cpu                = 1024
+  task_memory             = 2048
+  database_instance_class = "db.t4g.small"
+  database_multi_az       = true
+  image_digest            = var.image_digest
+  # Set to true once the records the first apply prints are in place at the DNS host.
+  dns_ready = false
+}

@@ -17,6 +17,8 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 COPY --chown=10001:10001 .next/standalone/ ./
 COPY --chown=10001:10001 .next/static/ ./.next/static/
+# The certificate authorities of Amazon RDS, against which the server verifies the database it connects to.
+COPY certs/rds-global-bundle.pem /application/certs/rds-global-bundle.pem
 USER 10001:10001
 EXPOSE 3000
 # The health endpoint answers 200 only while the database does, so a server that lost it is marked unhealthy.
