@@ -20,6 +20,7 @@ import {
   type ProviderAnswer,
   type SignIn,
   signInThroughProvider,
+  unverifyProviderEmail,
   withdrawRoles,
 } from '../helpers/oidc'
 import { payloadInstance } from '../helpers/payload'
@@ -262,6 +263,17 @@ describe('a session', () => {
     expect(me.user).toBeNull()
     const account: User | undefined = await accountByEmail(user.email)
     expect(account?.roles).toEqual(['user'])
+  })
+
+  it('ends once the renewed ID token carries an email the provider no longer verifies, and records it', async () => {
+    const { user, signIn } = await signedInSpecUser(['editor'])
+    await unverifyProviderEmail(user.id)
+    await lapse(signIn.identifier, 'accessExpiresAt')
+    const me: Me = await meOf(signIn.cookie)
+    expect(me.user).toBeNull()
+    expect(await storedSession(signIn.identifier)).toBeUndefined()
+    const events: AuditEvent[] = await eventsNaming(user.email)
+    expect(events.at(-1)).toEqual(expect.objectContaining({ action: 'session-ended', actor: 'identity-provider' }))
   })
 
   it('stays when the provider cannot be reached for a renewal, refusing the request alone', async () => {

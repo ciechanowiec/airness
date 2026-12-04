@@ -16,7 +16,7 @@
 import * as oidc from 'openid-client'
 import type { AuthStrategy, AuthStrategyFunction, AuthStrategyResult, Payload } from 'payload'
 
-import { accountClaimsOf, canUsePanel, renewAccount } from '@/auth/accounts'
+import { type AccountClaims, accountClaimsOf, canUsePanel, renewAccount } from '@/auth/accounts'
 import { recordSignInEvent } from '@/auth/audit-trail'
 import { cookieValue, expiredCookie, sessionCookieName } from '@/auth/cookies'
 import { discoverProvider } from '@/auth/oidc-client'
@@ -97,11 +97,16 @@ interface Renewal {
 
 const renewWith = async ({ payload, session, account, settings, now }: Renewal): Promise<Kept> => {
   const tokens: Tokens = await oidc.refreshTokenGrant(await discoverProvider(settings), session.refreshToken)
-  const current: User | undefined = await renewAccount(
-    payload,
-    account,
-    accountClaimsOf(tokens.claims(), settings.rolesClaim),
-  )
+  const idToken: oidc.IDToken | undefined = tokens.claims()
+  const claims: AccountClaims | undefined = accountClaimsOf(idToken, settings.rolesClaim)
+  // A renewed ID token that describes no account it may sign in, such as one whose email the provider no longer
+  // verifies, ends the session rather than leave the stored account and its roles standing. A renewal that brings no
+  // ID token at all keeps the account as it is stored.
+  const endsTheSession: boolean = idToken !== undefined && claims === undefined
+  if (endsTheSession) {
+    return await endRefused(payload, session, account)
+  }
+  const current: User | undefined = await renewAccount(payload, account, claims)
   if (current === undefined || !canUsePanel(current.roles)) {
     return await endRefused(payload, session, current ?? account)
   }

@@ -228,3 +228,11 @@ export const withdrawRoles = async (id: string, roles: readonly string[]): Promi
 export const disableProviderUser = async (id: string): Promise<void> => {
   await adminCall(keycloakAdmin(), 'PUT', `/${REALM}/users/${id}`, JSON.stringify({ enabled: false }))
 }
+
+/**
+ * Mark the email of a realm user unverified, as a provider does once the user changes it.
+ * @param id - the user's Keycloak id.
+ */
+export const unverifyProviderEmail = async (id: string): Promise<void> => {
+  await adminCall(keycloakAdmin(), 'PUT', `/${REALM}/users/${id}`, JSON.stringify({ emailVerified: false }))
+}
