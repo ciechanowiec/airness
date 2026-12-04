@@ -24,7 +24,9 @@
     "with:services": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/with-services.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "3.1184.0",
     "@payloadcms/db-postgres": "3.94.2",
+    "@payloadcms/email-nodemailer": "3.94.2",
     "@payloadcms/live-preview-react": "3.94.2",
     "@payloadcms/next": "3.94.2",
     "@payloadcms/richtext-lexical": "3.94.2",
@@ -34,6 +36,7 @@
     "graphql": "16.15.0",
     "lucide-react": "1.83.0",
     "next": "16.4.6",
+    "nodemailer": "10.6.3",
     "openid-client": "6.9.1",
     "payload": "3.94.2",
     "react": "19.3.1",
@@ -199,7 +202,8 @@
       "NEXT_PUBLIC_SERVER_URL": "http://localhost:3000",
       "OIDC_ISSUER": "http://localhost:8080/realms/static-analysis",
       "OIDC_CLIENT_ID": "static-analysis-placeholder",
-      "OIDC_CLIENT_SECRET": "static-analysis-placeholder"
+      "OIDC_CLIENT_SECRET": "static-analysis-placeholder",
+      "MAIL_FROM": "no-reply@example.test"
     }
   }
 }

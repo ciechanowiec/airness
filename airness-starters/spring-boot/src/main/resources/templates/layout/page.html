@@ -128,12 +128,20 @@
                 </header>
                 <main id="content" class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-8 lg:py-8">
                     <p
-                        th:if="${notice.isPresent()}"
+                        th:if="${notice.isPresent() and !notice.get().failure()}"
                         role="status"
                         class="flex w-fit items-center gap-3 rounded-box bg-ink px-4 py-2.5 text-sm text-white"
                     >
                         <svg th:replace="~{components/icon :: icon('circle-check', 'size-4 text-done-soft')}"></svg>
                         <span th:text="${words.of(notice.get())}">Saved</span>
+                    </p>
+                    <p
+                        th:if="${notice.isPresent() and notice.get().failure()}"
+                        role="alert"
+                        class="alert alert-error w-fit"
+                    >
+                        <svg th:replace="~{components/icon :: icon('circle-alert', 'size-4')}"></svg>
+                        <span th:text="${words.of(notice.get())}">It could not be sent.</span>
                     </p>
                     <div th:replace="${content}"></div>
                 </main>

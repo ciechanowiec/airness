@@ -72,6 +72,8 @@ endif::[]
 :l-keycloak: https://www.keycloak.org/[Keycloak^]
 :l-openid-connect: https://openid.net/connect/[OpenID Connect^]
 :l-spring-session: https://spring.io/projects/spring-session[Spring Session^]
+:l-mailpit: https://mailpit.axllent.org/[Mailpit^]
+:l-amazon-ses: https://aws.amazon.com/ses/[Amazon SES^]
 
 [[abstract]]
 == Abstract
@@ -100,8 +102,10 @@ This repository holds Starter, a project template for new web applications and a
 |{l-pdfbox} |renders the first page of an attached PDF as a picture
 |{l-keycloak} |signs users in with {l-openid-connect} in development and in the tests
 |{l-spring-session} |keeps the sessions in {l-postgresql}
+|{l-mailpit} |keeps the email that the application sends in development and in the tests
+|{l-amazon-ses} |delivers the email that the application sends in a deployment
 |{l-maven} and {l-airness} |build the application and verify every change
-|{l-docker} |runs the database, {l-rustfs}, {l-imgproxy}, and {l-keycloak} for tests and packages the application as an image
+|{l-docker} |runs the database, {l-rustfs}, {l-imgproxy}, {l-keycloak}, and {l-mailpit} for tests and packages the application as an image
 |===
 
 [[airness-governance]]
@@ -186,6 +190,15 @@ image::.adocent/resources/visuals/page-rendering.drawio.png["Opening the task li
 . A [[clean-copy]]_clean copy_ is a copy of a picture without the metadata of the original file, such as where the picture was taken. To keep that metadata from the users who download a picture, the application keeps only the clean copy, which {l-imgproxy} makes.
 . A [[rendition]]_rendition_ is a copy of a picture at one width. The browser downloads the narrowest rendition that fills the picture's place on the screen, so a page loads no more of a picture than it shows. The application has {l-imgproxy} make the renditions of a picture when the picture is stored, not when a page asks for it. A PDF that the application can read is shown by a picture of its first page.
 
+[[email]]
+=== Email
+
+. The xref:#application-logic[application logic] sends email through one interface, `Mailer`, which chooses at start how every email leaves the application. The environment variable `MAIL_SMTP_HOST` decides the choice.
+. When `MAIL_SMTP_HOST` names a server, the application sends each email to that server over SMTP. In development and in the tests, the server is {l-mailpit}, which keeps every email instead of delivering it and shows the email in a web interface.
+. When `MAIL_SMTP_HOST` is empty, as in a deployment on https://aws.amazon.com/[Amazon Web Services (AWS)^], the application sends each email through the API of {l-amazon-ses}. The AWS SDK signs each request with the role of the running container, so the deployment holds no password for email.
+. The environment variable `MAIL_FROM` holds the sender address of every email. In a deployment, the sender address belongs to a domain that {l-amazon-ses} has verified.
+. An xref:#administrator[administrator] sends a test email to their own address from the list of the accounts. The test email proves that the application delivers email, for example after a deployment.
+
 [[languages-and-failures]]
 === Languages and Failures
 
@@ -208,7 +221,7 @@ A session ends after 8 hours, after 30 minutes without a request, or at sign-out
 Before every action, the xref:#application-logic[application logic] checks that the role of the user allows the action. For example, only a user with the role `ADMIN` can open the list of the accounts. The application serves a file attached to a task only to a user who may see the task.
 . *Audit trail*
 +
-The application writes to an audit trail every sign-in, refused sign-in, and sign-out, every account that a sign-in creates or changes, every session that the identity provider ends, and every change an xref:#administrator[administrator] makes to somebody else's task. The database itself refuses to change or delete the entries of the audit trail.
+The application writes to an audit trail every sign-in, refused sign-in, and sign-out, every account that a sign-in creates or changes, and every session that the identity provider ends. The audit trail also records every change an xref:#administrator[administrator] makes to somebody else's task, and every test email. The database itself refuses to change or delete the entries of the audit trail.
 . *Demonstration data*
 +
 [[demonstration-data-definition]]_Demonstration data_ is a set of demonstration accounts and their tasks that the application writes at its first start when the environment variable `APP_DEMO_DATA` is `true`. The realm of the local {l-keycloak} holds the same people and an administrator, so each of them can sign in, and the first sign-in of each person connects the person to the demonstration account. Without demonstration data, the application starts without accounts.
@@ -282,7 +295,7 @@ starter/
 . xref:#default-verification[Default verification] checks the tool versions, installs the {l-npm} packages, and runs the xref:#frontend-build[frontend build]. Default verification then compiles, checks, and tests the {l-java} code and packages the executable JAR, which holds every dependency and starts with `java -jar`.
 . xref:#extended-verification[Extended verification] adds three steps to the build: the scans for vulnerabilities and secrets after packaging, the xref:#browser-checks[browser checks] against the executable JAR, and the xref:#compliance-report[compliance report] at the end.
 . The build doesn't use a {l-nodejs} installed on the machine. On the first run, {l-airness} downloads the official {l-nodejs} and {l-pnpm} programs of the versions that {l-airness} pins, checks their checksums, and keeps the programs in the local {l-maven} repository. Every later run of the xref:#node-project[Node project] uses those copies, so every machine builds with the same versions.
-. The `Dockerfile` builds the container image from the executable JAR, and the file `compose.yaml` starts the image beside a {l-postgresql} container, a {l-rustfs} container, an {l-imgproxy} container, and a {l-keycloak} container with the settings from `.env`.
+. The `Dockerfile` builds the container image from the executable JAR, and the file `compose.yaml` starts the image beside a {l-postgresql} container, a {l-rustfs} container, an {l-imgproxy} container, a {l-keycloak} container, and a {l-mailpit} container with the settings from `.env`.
 
 [[frontend-build]]
 === Frontend Build

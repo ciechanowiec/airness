@@ -2,8 +2,8 @@ package com.example.starter.audit;
 
 /**
  * What was done that the audit trail records: every outcome of a sign-in and every sign-out, every account
- * the identity provider created or restated and every session it refused to renew, and every change an
- * administrator makes to a task somebody else keeps.
+ * the identity provider created or restated and every session it refused to renew, every change an
+ * administrator makes to a task somebody else keeps, and every test email an administrator sends themselves.
  */
 public enum AuditAction {
 
@@ -62,5 +62,11 @@ public enum AuditAction {
     /**
      * An administrator took a file from a task somebody else keeps.
      */
-    ATTACHMENT_REMOVED
+    ATTACHMENT_REMOVED,
+
+    /**
+     * An administrator had the application send a test email to their own address, which proves whether it
+     * can deliver one.
+     */
+    TEST_EMAIL
 }

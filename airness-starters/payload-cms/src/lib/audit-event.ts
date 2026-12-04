@@ -1,9 +1,10 @@
 // What an audit event records, and how an account is named in one.
 //
 // The audit trail answers, after an incident, who did what to which account, when, and whether it worked. Payload
-// records none of it, so the hooks in `src/hooks/audit.ts` and the sign-in endpoints write one `audit-events`
-// document per authentication outcome, account or permission change, and privileged operation. The document's `createdAt` is its timestamp:
-// Payload stores it with its time zone and serves it in ISO 8601, so it names one instant unambiguously.
+// records none of it, so the hooks in `src/hooks/audit.ts` and the endpoints write one `audit-events` document per
+// authentication outcome, account or permission change, privileged operation, and test email. The document's
+// `createdAt` is its timestamp: Payload stores it with its time zone and serves it in ISO 8601, so it names one instant
+// unambiguously.
 
 /** Every event the trail records. */
 export const AUDIT_ACTIONS: readonly [
@@ -15,6 +16,7 @@ export const AUDIT_ACTIONS: readonly [
   'account-updated',
   'roles-changed',
   'account-deleted',
+  'test-email',
 ] = [
   'login',
   'login-failed',
@@ -24,6 +26,7 @@ export const AUDIT_ACTIONS: readonly [
   'account-updated',
   'roles-changed',
   'account-deleted',
+  'test-email',
 ] as const
 
 /** Whether the recorded attempt did what it set out to do. */

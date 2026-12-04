@@ -56,6 +56,8 @@ endif::[]
 :l-aws: https://aws.amazon.com/[Amazon Web Services^]
 :l-amazon-cognito: https://aws.amazon.com/cognito/[Amazon Cognito^]
 :l-amazon-s3: https://aws.amazon.com/s3/[Amazon S3^]
+:l-amazon-ses: https://aws.amazon.com/ses/[Amazon SES^]
+:l-mailpit: https://mailpit.axllent.org/[Mailpit^]
 :l-openid-connect: https://openid.net/connect/[OpenID Connect^]
 :l-docker: https://www.docker.com/[Docker^]
 :l-maven: https://maven.apache.org/[Maven^]
@@ -91,6 +93,7 @@ This repository holds Starter, a small film journal that serves as a starting po
 |{l-storybook} |workshop for the xref:#component[components]
 |{l-postgresql} |database
 |{l-rustfs} |object store for the uploaded images
+|{l-mailpit} and {l-amazon-ses} |email in development and in the tests, and email in a deployment
 |{l-vitest} and {l-playwright} |tests
 |{l-maven}, {l-nodejs}, {l-pnpm}, and {l-airness} |build and verification
 |{l-docker} |services for the tests and the container image
@@ -191,7 +194,7 @@ image::.adocent/resources/visuals/runtime-architecture.drawio.png["The browser s
 |`Media` |the uploaded images, each with an alternative text |everyone
 |`SiteSettings` |the tagline and the description of the home page, the categories in the header, and the footer note |everyone
 |`Users` |the accounts and their roles |an xref:#administrator[administrator] reads every account, and any other user reads only their own
-|`AuditEvents` |the audit trail of sign-ins and account changes |only xref:#administrator[administrators]
+|`AuditEvents` |the audit trail of sign-ins, account changes, and test emails |only xref:#administrator[administrators]
 |===
 . An [[access-rule]]_access rule_ is a function of a xref:#collection[collection] that decides, for each request, whether the user may read or change the documents of that collection. An access rule can answer with a condition instead of yes or no. For example, the access rule that reads posts lets xref:#editor[editors] read every post and limits everyone else to the published ones:
 +
@@ -316,6 +319,15 @@ The resized images come from the xref:#image-optimizer[image optimizer], as the 
 . The application knows each person by their email, so a sign-in succeeds only when the xref:#identity-provider[identity provider] states that it verified the email. Otherwise, anybody could register the email of another person at an identity provider that allows registration and take over that person's account.
 . A session ends after 8 hours, after 30 minutes without a request, or at logout, which also signs the user out of the xref:#identity-provider[identity provider]. An identity provider without the standard sign-out address of {l-openid-connect}, such as {l-amazon-cognito}, signs the user out at the address that the environment names. Every 5 minutes, the session renews its tokens with the identity provider, so a disabled user or a withdrawn role loses access within 5 minutes. The identity provider limits failed sign-ins.
 
+[[email]]
+=== Email
+
+. {l-payload} sends every email of the application through one transport, which `src/lib/mail.ts` chooses at start. The environment variable `MAIL_SMTP_HOST` decides the choice.
+. When `MAIL_SMTP_HOST` names a server, the application sends each email to that server over SMTP. In development and in the tests, the server is {l-mailpit}, which keeps every email instead of delivering it and shows the email in a web interface.
+. When `MAIL_SMTP_HOST` is empty, as in a deployment on {l-aws}, the application sends each email through the API of {l-amazon-ses}. The AWS SDK signs each request with the role of the running container, so the deployment holds no password for email.
+. The environment variable `MAIL_FROM` holds the sender address of every email. In a deployment, the sender address belongs to a domain that {l-amazon-ses} has verified.
+. An xref:#administrator[administrator] sends a test email to their own address from the dashboard of the Admin Panel. The test email proves that the application delivers email, for example after a deployment, and the audit trail records each attempt.
+
 [[repository-architecture]]
 == Repository Architecture
 
@@ -407,7 +419,7 @@ The [[demo-content-definition]]_demo content_ is the set of categories, posts, a
 .Build of the production server and the container image
 image::.adocent/resources/visuals/build-and-image.drawio.png["Default verification, mvn clean verify, runs five steps in order: the pinned Node.js and pnpm checked by SHA-256, the package install from pnpm-lock.yaml, the production build with next build, the code checks for types, lint, architecture, and dead code, and the tests with their own PostgreSQL and RustFS. The production build writes .next/standalone with the server and its packages and .next/static with the scripts, CSS, and fonts. Extended verification, mvn clean verify -Pextended, adds the container image that the Dockerfile builds from both folders, the start of that image against empty services, the browser checks of the site and Storybook in three engines, and the scans for vulnerabilities, licenses, and secrets with the compliance report."]
 . The production build writes the [[standalone-server]]_standalone server_ into `.next/standalone`: a folder with the server and only the packages it needs. The production build runs before the code checks and the tests, so the end-to-end tests drive the same server that ships.
-. The `Dockerfile` copies the xref:#standalone-server[standalone server] and the files under `.next/static` into the container image and installs nothing itself, so the container image holds exactly what the build verified. The file `compose.yaml` builds the same image and runs it beside a {l-postgresql} container and a {l-rustfs} container.
+. The `Dockerfile` copies the xref:#standalone-server[standalone server] and the files under `.next/static` into the container image and installs nothing itself, so the container image holds exactly what the build verified. The file `compose.yaml` builds the same image and runs it beside a {l-postgresql} container, a {l-rustfs} container, a {l-keycloak} container, and a {l-mailpit} container.
 . [[migrations-at-start]]When {l-payload} starts in the production server, it applies the migrations that the database lacks before it reads or writes the first document.
 . The container image reads its settings from environment variables when it starts.
 . The address `/api/health` answers whether the server can reach its database, with the status 200 or 503. The health check of the container image asks that address, and a load balancer can ask it too, so a server that lost its database stops receiving requests.

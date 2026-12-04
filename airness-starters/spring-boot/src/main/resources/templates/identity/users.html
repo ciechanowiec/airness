@@ -4,6 +4,7 @@
     the role it grants, and when the account last signed in. The provider owns the people, so the list changes
     nothing, and an account is changed at the provider, which its next sign-in brings here. Each row wraps on a
     narrow screen rather than scrolling sideways, because the list holds no control a keyboard could scroll it by.
+    The one action of the page sends the administrator reading it a test email at their own address.
 */-->
 <html
     lang="en"
@@ -12,7 +13,7 @@
 >
     <body>
         <div id="page-body" class="space-y-6">
-            <div th:replace="~{components/header :: header(#{users.title}, #{users.lead}, ~{})}"></div>
+            <div th:replace="~{components/header :: header(#{users.title}, #{users.lead}, ~{:: actions})}"></div>
             <section class="panel overflow-hidden">
                 <ul class="divide-y divide-line-soft" th:aria-label="#{users.title}">
                     <li
@@ -60,5 +61,16 @@
                 ></div>
             </section>
         </div>
+        <form
+            th:fragment="actions"
+            class="flex flex-wrap items-center gap-3"
+            method="post"
+            th:action="@{/users/test-email}"
+        >
+            <button class="btn btn-primary press" type="submit">
+                <svg th:replace="~{components/icon :: icon('mail', 'size-4')}"></svg>
+                <span th:text="#{users.testEmail}">Send me a test email</span>
+            </button>
+        </form>
     </body>
 </html>

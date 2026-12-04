@@ -16,3 +16,4 @@ imgproxy
 PDFBox
 WebP
 AVIF
+Mailpit

@@ -8,7 +8,7 @@ import * as oidc from 'openid-client'
 import type { Endpoint, PayloadHandler, PayloadRequest } from 'payload'
 
 import { type AccountClaims, accountClaimsOf, canUsePanel, syncAccount } from '@/auth/accounts'
-import { recordSignInEvent } from '@/auth/audit-trail'
+import { recordAuditEvent } from '@/auth/audit-trail'
 import {
   cookieValue,
   expiredCookie,
@@ -49,7 +49,7 @@ const redeem = async (
   })
 
 const refused = async (req: PayloadRequest, environment: ServerEnvironment, target: string): Promise<Response> => {
-  await recordSignInEvent(req.payload, { action: 'login-failed', outcome: 'failure', actor: ANONYMOUS_ACTOR, target })
+  await recordAuditEvent(req.payload, { action: 'login-failed', outcome: 'failure', actor: ANONYMOUS_ACTOR, target })
   return redirectWithCookies(new URL(SIGN_IN_FAILED_PATH, environment.serverUrl).href, [
     expiredCookie(transactionCookieName(req.payload.config.cookiePrefix), {
       secure: areCookiesSecure(),
@@ -66,7 +66,7 @@ const signedIn = async (
 ): Promise<Response> => {
   const account: User = await syncAccount(req.payload, claims)
   const identifier: string = await openSession(req.payload, account.id, tokens, new Date())
-  await recordSignInEvent(req.payload, {
+  await recordAuditEvent(req.payload, {
     action: 'login',
     outcome: 'success',
     actor: account.email,

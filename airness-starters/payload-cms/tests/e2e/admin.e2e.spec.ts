@@ -42,6 +42,14 @@ test.describe('Admin Panel', () => {
     await expect(page.getByText('admin@example.test').first()).toBeVisible()
   })
 
+  // The run's Mailpit takes the email, so the dashboard says it is on its way.
+  test('sends the admin a test email from the dashboard', async () => {
+    await page.goto('/admin')
+    await page.getByRole('button', { name: 'Send me a test email' }).click()
+    await expect(page).toHaveURL(/\/admin\?test-email=sent$/)
+    await expect(page.getByText('A test email is on its way to your address.')).toBeVisible({ timeout: 30_000 })
+  })
+
   // The identity provider keeps the account, so its edit view shows it without a field to change.
   test('shows an account read-only', async () => {
     await page.goto('/admin/collections/users')

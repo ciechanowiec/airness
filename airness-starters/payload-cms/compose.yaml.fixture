@@ -1,10 +1,12 @@
-# Starts the database, the object storage, the identity provider and the application together on one machine. Build the standalone
+# Starts the database, the object storage, the identity provider, the mail server and the application together on one
+# machine. Build the standalone
 # server first with `mvn clean verify`, because the image copies what that produced rather than building the
 # project. Copy .env.example to .env and choose the values, then start it with `pnpm run up`.
 #
 # Every port is published on the loopback interface, on the port scripts/local.ts chooses free on this machine, so
 # another checkout of the project, or another project, runs beside it. `pnpm dev` starts the database, the storage
-# and the identity provider alone through the same script and runs the development server on the host against them.
+# the identity provider and the mail server alone through the same script and runs the development server on the host
+# against them.
 services:
   db:
     image: postgres:18-alpine
@@ -79,6 +81,19 @@ services:
       retries: 40
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT}:8080"
+  # Takes every email the application sends and keeps it, so no email leaves the machine. Its web interface shows each
+  # one, on the port scripts/local.ts chooses and prints; the SMTP port is published for the development server on the
+  # host. A deployment sends through Amazon SES instead.
+  mail:
+    image: axllent/mailpit:v1.34.1
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "127.0.0.1:${SMTP_PORT}:1025"
+      - "127.0.0.1:${MAIL_UI_PORT}:8025"
   app:
     build: .
     depends_on:
@@ -87,6 +102,8 @@ services:
       objects:
         condition: service_healthy
       keycloak:
+        condition: service_healthy
+      mail:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -102,6 +119,9 @@ services:
       OIDC_CLIENT_ID: admin-panel
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
       OIDC_INTERNAL_ORIGIN: http://keycloak:8080
+      MAIL_FROM: ${MAIL_FROM}
+      MAIL_SMTP_HOST: mail
+      MAIL_SMTP_PORT: "1025"
     # Published on the loopback interface alone, because this file runs the application for the machine it
     # is on. A deployment that serves others puts its own proxy in front of it.
     ports:

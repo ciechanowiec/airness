@@ -23,6 +23,25 @@ export interface ServerEnvironment {
   readonly storage: StorageEnvironment
   /** The identity provider every user signs in through. */
   readonly oidc: OidcEnvironment
+  /** Where the application's email comes from and how it leaves. */
+  readonly mail: MailEnvironment
+}
+
+/** An SMTP server that takes the application's email without signing in, as Mailpit on a developer's machine does. */
+export interface SmtpServer {
+  readonly host: string
+  readonly port: number
+}
+
+/** Where the application's email comes from and how it leaves. */
+export interface MailEnvironment {
+  /** The address every email comes from, on a domain the service it leaves through accepts. Required. */
+  readonly from: string
+  /**
+   * The SMTP server every email is sent to. Unset, every email goes through the Amazon SES API, signed by the AWS SDK's
+   * default credential chain, such as the role of the ECS task, in the region `AWS_REGION` names.
+   */
+  readonly smtp: SmtpServer | undefined
 }
 
 /** The OpenID Connect provider users sign in through, and this application's client registration there. */
@@ -84,6 +103,12 @@ type EnvironmentResult =
 const DEFAULT_SERVER_URL: string = 'http://localhost:3000'
 const DEFAULT_S3_REGION: string = 'us-east-1'
 const DEFAULT_ROLES_CLAIM: string = 'roles'
+const DEFAULT_SMTP_PORT: number = 25
+const HIGHEST_PORT: number = 65_535
+// An address with one @ and no space or angle bracket: what a mail server takes as a sender, without a display name.
+const ADDRESS: RegExp = /^[^\s<>@]+@[^\s<>@]+$/u
+// A port written as digits alone, so neither a sign, a fraction nor an exponent reads as one.
+const DIGITS: RegExp = /^\d+$/u
 
 const isNonEmpty = (value: string | undefined): value is string => value !== undefined && value.trim().length > 0
 
@@ -132,6 +157,12 @@ type StorageResult =
 const issuesOf = (results: readonly FieldResult[]): readonly string[] =>
   results.filter(hasIssue).map((result: { readonly issue: string }): string => result.issue)
 
+type SectionResult = { readonly ok: true } | { readonly ok: false; readonly issues: readonly string[] }
+
+// The issues of the sections that were refused, in the order given.
+const sectionIssues = (results: readonly SectionResult[]): readonly string[] =>
+  results.flatMap((result: SectionResult): readonly string[] => (result.ok ? [] : result.issues))
+
 type CredentialsResult =
   | { readonly ok: true; readonly credentials: StorageCredentials | undefined }
   | { readonly ok: false; readonly issues: readonly string[] }
@@ -167,6 +198,41 @@ const readStorageEnvironment = (source: EnvironmentSource): StorageResult => {
       region: optional(source['S3_REGION'], DEFAULT_S3_REGION),
       credentials: credentials.credentials,
     },
+  }
+}
+
+type MailResult =
+  | { readonly ok: true; readonly mail: MailEnvironment }
+  | { readonly ok: false; readonly issues: readonly string[] }
+
+type PortResult = { readonly port: number } | { readonly issue: string }
+
+// The SMTP port: 25 when unset, otherwise a whole number of a port.
+const readSmtpPort = (value: string | undefined): PortResult => {
+  if (!isNonEmpty(value)) {
+    return { port: DEFAULT_SMTP_PORT }
+  }
+  const port: number = Number(value.trim())
+  return DIGITS.test(value.trim()) && port > 0 && port <= HIGHEST_PORT
+    ? { port }
+    : { issue: `MAIL_SMTP_PORT must be a port number between 1 and ${String(HIGHEST_PORT)} when set.` }
+}
+
+// The email, validated the same way: the sender present and an address, and the SMTP port a port when it is set.
+const readMailEnvironment = (source: EnvironmentSource): MailResult => {
+  const present: FieldResult = required(source['MAIL_FROM'], 'MAIL_FROM')
+  const from: FieldResult =
+    hasIssue(present) || ADDRESS.test(present.value.trim())
+      ? present
+      : { issue: 'MAIL_FROM must be an email address, such as no-reply@example.test.' }
+  const host: string | undefined = source['MAIL_SMTP_HOST']
+  const port: PortResult = readSmtpPort(source['MAIL_SMTP_PORT'])
+  if (hasIssue(from) || 'issue' in port) {
+    return { ok: false, issues: [...issuesOf([from]), ...('issue' in port ? [port.issue] : [])] }
+  }
+  return {
+    ok: true,
+    mail: { from: from.value.trim(), smtp: isNonEmpty(host) ? { host: host.trim(), port: port.port } : undefined },
   }
 }
 
@@ -221,13 +287,10 @@ const readServerEnvironment = (source: EnvironmentSource): EnvironmentResult => 
   const server: FieldResult = readServerUrl(source)
   const storage: StorageResult = readStorageEnvironment(source)
   const oidc: OidcResult = readOidcEnvironment(source)
+  const mail: MailResult = readMailEnvironment(source)
 
-  if (hasIssue(secret) || hasIssue(database) || hasIssue(server) || !storage.ok || !oidc.ok) {
-    const issues: readonly string[] = [
-      ...issuesOf([secret, database, server]),
-      ...(storage.ok ? [] : storage.issues),
-      ...(oidc.ok ? [] : oidc.issues),
-    ]
+  if (hasIssue(secret) || hasIssue(database) || hasIssue(server) || !storage.ok || !oidc.ok || !mail.ok) {
+    const issues: readonly string[] = [...issuesOf([secret, database, server]), ...sectionIssues([storage, oidc, mail])]
     return { ok: false, issues }
   }
 
@@ -239,6 +302,7 @@ const readServerEnvironment = (source: EnvironmentSource): EnvironmentResult => 
       serverUrl: server.value,
       storage: storage.storage,
       oidc: oidc.oidc,
+      mail: mail.mail,
     },
   }
 }

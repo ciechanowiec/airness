@@ -18,6 +18,7 @@ const PLACEHOLDERS: Readonly<Record<string, string>> = {
   OIDC_ISSUER: 'http://localhost:8080/realms/placeholder',
   OIDC_CLIENT_ID: 'placeholder',
   OIDC_CLIENT_SECRET: 'placeholder',
+  MAIL_FROM: 'placeholder@example.test',
 }
 
 execFileSync('next', ['build'], {

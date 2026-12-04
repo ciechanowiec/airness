@@ -252,7 +252,8 @@ export interface AuditEvent {
     | 'account-created'
     | 'account-updated'
     | 'roles-changed'
-    | 'account-deleted';
+    | 'account-deleted'
+    | 'test-email';
   outcome: 'success' | 'failure';
   actor: string;
   target: string;

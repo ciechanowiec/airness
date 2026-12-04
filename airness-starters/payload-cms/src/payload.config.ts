@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { s3Storage } from '@payloadcms/storage-s3'
 import { buildConfig } from 'payload'
@@ -12,15 +13,18 @@ import { Posts } from './collections/Posts'
 import { Sessions } from './collections/Sessions'
 import { Users } from './collections/Users'
 import { healthEndpoint } from './endpoints/health'
+import { testEmailEndpoint } from './endpoints/test-email'
 import { SiteSettings } from './globals/SiteSettings'
 import { loadServerEnvironment, type ServerEnvironment } from './lib/environment'
+import { mailTransport } from './lib/mail'
+import { SITE_NAME } from './lib/site'
 import { s3ClientConfig } from './lib/storage'
 import { migrations } from './migrations'
 
 const filename: string = fileURLToPath(import.meta.url)
 const dirname: string = path.dirname(filename)
 
-// Fail fast: never boot with a missing signing secret, database connection, upload storage or identity provider.
+// Fail fast: never boot with a missing signing secret, database connection, upload storage, identity provider or sender.
 const environment: ServerEnvironment = loadServerEnvironment()
 
 export default buildConfig({
@@ -36,6 +40,8 @@ export default buildConfig({
     // too (see the two components).
     components: {
       afterLogin: ['@/components/sign-in#SignIn'],
+      // An admin sends a test email to their own address from the dashboard (see the component).
+      afterDashboard: ['@/components/test-email#TestEmail'],
       logout: {
         Button: '@/components/sign-out-button#SignOutButton',
       },
@@ -43,8 +49,17 @@ export default buildConfig({
   },
   collections: [Posts, Categories, Media, Users, Sessions, AuditEvents],
   globals: [SiteSettings],
-  // The health check a load balancer and the container runtime ask, which answers whether the database does.
-  endpoints: [healthEndpoint],
+  // The health check a load balancer and the container runtime ask, which answers whether the database does, and the
+  // test email an admin sends to their own address.
+  endpoints: [healthEndpoint, testEmailEndpoint],
+  // Every email leaves by SMTP or through Amazon SES, as src/lib/mail.ts decides from the environment. Nothing asks
+  // the server or the service at startup, so whether it answers never decides whether the application starts.
+  email: nodemailerAdapter({
+    defaultFromAddress: environment.mail.from,
+    defaultFromName: SITE_NAME,
+    transport: mailTransport(environment.mail),
+    skipVerify: true,
+  }),
   editor: lexicalEditor(),
   secret: environment.payloadSecret,
   // Explicit allowlist instead of the permissive default.

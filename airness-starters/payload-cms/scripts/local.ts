@@ -1,9 +1,9 @@
 // Runs the application on this machine against the services compose.yaml describes, each on a loopback port free
 // here, so another checkout of the project, or another project, runs beside it.
 //
-// Without arguments it starts the database, the object storage, the identity provider and the application together
-// through compose, as a deployment would run the image, and streams their logs until it is stopped. With a command,
-// such as `next dev` or the seed, it starts the three services alone, applies the pending migrations and runs the
+// Without arguments it starts the database, the object storage, the identity provider, the mail server and the
+// application together through compose, as a deployment would run the image, and streams their logs until it is
+// stopped. With a command, such as `next dev` or the seed, it starts the four services alone, applies the pending migrations and runs the
 // command on the host against them. Keycloak is recreated on every start, so it imports its realm again with the
 // ports this run chose. Either way the ports are chosen here, rather than written into compose.yaml, and the application
 // is told the origin it is served on, which it accepts authenticated requests from alone.
@@ -62,7 +62,9 @@ const run = (command: string, arguments_: readonly string[], environment: NodeJS
 if (existsSync(ENVIRONMENT_FILE)) {
   process.loadEnvFile(ENVIRONMENT_FILE)
 }
-const [appPort, databasePort, storagePort, keycloakPort]: readonly number[] = [
+const [appPort, databasePort, storagePort, keycloakPort, smtpPort, mailPort]: readonly number[] = [
+  await freePort(),
+  await freePort(),
   await freePort(),
   await freePort(),
   await freePort(),
@@ -76,13 +78,17 @@ const ports: NodeJS.ProcessEnv = {
   DB_PORT: String(databasePort),
   S3_PORT: String(storagePort),
   KEYCLOAK_PORT: String(keycloakPort),
+  SMTP_PORT: String(smtpPort),
+  MAIL_UI_PORT: String(mailPort),
 }
 // The arguments after the interpreter and this script.
 const command: readonly string[] = process.argv.slice(FIRST_ARGUMENT)
 const [compose = 'docker', ...composePrefix]: readonly string[] = composeCommand()
 const [program, ...rest]: readonly string[] = command
 
-const signInNotice: string = `Sign in as admin or editor with DEMO_USER_PASSWORD; Keycloak's own console is at ${keycloakOrigin}/admin\n`
+const signInNotice: string =
+  `Sign in as admin or editor with DEMO_USER_PASSWORD; Keycloak's own console is at ${keycloakOrigin}/admin\n` +
+  `Every email the application sends is kept, and shown at http://localhost:${String(mailPort)}\n`
 
 if (program === undefined) {
   process.stdout.write(`Once it has started, the application answers at ${origin}/admin\n${signInNotice}`)
@@ -90,7 +96,7 @@ if (program === undefined) {
 } else {
   const services: number = run(
     compose,
-    [...composePrefix, 'up', '--detach', '--wait', '--force-recreate', 'db', 'objects', 'keycloak'],
+    [...composePrefix, 'up', '--detach', '--wait', '--force-recreate', 'db', 'objects', 'keycloak', 'mail'],
     ports,
   )
   const user: string = encodeURIComponent(configured('POSTGRES_USER'))
@@ -103,6 +109,8 @@ if (program === undefined) {
     NEXT_PUBLIC_SERVER_URL: origin,
     OIDC_ISSUER: `${keycloakOrigin}/realms/${REALM}`,
     OIDC_CLIENT_ID: CLIENT_ID,
+    MAIL_SMTP_HOST: 'localhost',
+    MAIL_SMTP_PORT: String(smtpPort),
     NEXT_TELEMETRY_DISABLED: '1',
     PORT: String(appPort),
   }

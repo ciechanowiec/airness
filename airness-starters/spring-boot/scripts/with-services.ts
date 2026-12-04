@@ -3,9 +3,10 @@
 //
 // The application reads its database from APP_DATABASE_URL, _USERNAME and _PASSWORD, signs people in through the
 // identity provider OIDC_ISSUER names, stores files in the bucket APP_STORAGE_* names and has their pictures
-// rendered by the server APP_IMAGES_* names. Each invocation starts a disposable PostgreSQL, RustFS, imgproxy and
-// Keycloak through the harness's services helper, on a network of the run's own, named for this run and published
-// on loopback ports Docker chooses, with credentials of this run's own. Once all of them answer, the realm the
+// rendered by the server APP_IMAGES_* names, and sends its email by SMTP to the server MAIL_SMTP_* names. Each
+// invocation starts a disposable PostgreSQL, RustFS, imgproxy, Keycloak and Mailpit through the harness's services
+// helper, on a network of the run's own, named for this run and published on loopback ports Docker chooses, with
+// credentials of this run's own. Once all of them answer, the realm the
 // application signs in through is created for the origin the application is served on; then the command runs with
 // those values, and with the provider's admin access and the demo users' password in the variables the end-to-end
 // tests read. The containers are removed afterwards, also when the run is stopped or killed. imgproxy reads the
@@ -38,6 +39,8 @@ const signingKey: string = randomBytes(SIGNING_BYTES).toString('hex')
 const signingSalt: string = randomBytes(SIGNING_BYTES).toString('hex')
 // imgproxy reaches RustFS by its name on the run's private network, which no other machine can join.
 const STORAGE_ON_NETWORK: string = `http://objects:${String(STORAGE_PORT)}`
+// The port Mailpit takes letters on, inside its container.
+const SMTP_PORT: string = '1025/tcp'
 
 const keycloakOrigin = (port: number): string => `http://localhost:${String(port)}`
 
@@ -85,6 +88,12 @@ process.exitCode = await withServices({
       ready: [...KEYCLOAK_READY],
     },
     {
+      key: 'mail',
+      image: 'axllent/mailpit:v1.34.1',
+      ports: [SMTP_PORT],
+      ready: ['/mailpit', 'readyz'],
+    },
+    {
       key: 'images',
       alias: 'images',
       image: 'darthsim/imgproxy:v4.0.25',
@@ -119,6 +128,9 @@ process.exitCode = await withServices({
     APP_IMAGES_URL: `http://127.0.0.1:${String(services.port('images', '8080/tcp'))}`,
     APP_IMAGES_KEY: signingKey,
     APP_IMAGES_SALT: signingSalt,
+    MAIL_FROM: 'no-reply@example.test',
+    MAIL_SMTP_HOST: '127.0.0.1',
+    MAIL_SMTP_PORT: String(services.port('mail', SMTP_PORT)),
     [SERVER_URL_VARIABLE]: serverUrl,
     OIDC_ISSUER: `${keycloakOrigin(services.port('keycloak', KEYCLOAK_PORT))}/realms/${REALM}`,
     OIDC_CLIENT_ID: CLIENT_ID,

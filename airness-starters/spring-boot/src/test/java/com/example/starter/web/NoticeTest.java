@@ -1,6 +1,8 @@
 package com.example.starter.web;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
@@ -26,5 +28,13 @@ class NoticeTest {
     @Test
     void namesTheKeyItsWordingIsWrittenUnder() {
         assertEquals("notice.portraitChanged", Notice.PORTRAIT_CHANGED.key());
+    }
+
+    @Test
+    void tellsAFailureApartFromAConfirmation() {
+        assertAll(
+            () -> assertTrue(Notice.TEST_EMAIL_FAILED.failure()),
+            () -> assertFalse(Notice.TEST_EMAIL_SENT.failure())
+        );
     }
 }

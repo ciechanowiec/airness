@@ -22,6 +22,7 @@ import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997e
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { SignOutButton as SignOutButton_4c6d65c23bc72fb4eb35611c4bbc742b } from '@/components/sign-out-button'
+import { TestEmail as TestEmail_69603c00a99c9b5c3b70603fd096fbf3 } from '@/components/test-email'
 import { SignIn as SignIn_60edcd48a6bd4228ee95eeb24a3d55f7 } from '@/components/sign-in'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
@@ -52,6 +53,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/components/sign-out-button#SignOutButton": SignOutButton_4c6d65c23bc72fb4eb35611c4bbc742b,
+  "@/components/test-email#TestEmail": TestEmail_69603c00a99c9b5c3b70603fd096fbf3,
   "@/components/sign-in#SignIn": SignIn_60edcd48a6bd4228ee95eeb24a3d55f7,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24

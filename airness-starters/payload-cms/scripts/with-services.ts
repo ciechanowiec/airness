@@ -1,12 +1,13 @@
 // Runs one command against services of its own, which the harness wraps around every test, build and
 // browser gate of this project.
 //
-// Each invocation starts a PostgreSQL, a RustFS and a Keycloak through the harness's services helper, with
-// credentials and a Payload signing secret of this run's own. Once all three answer and the upload bucket exists,
+// Each invocation starts a PostgreSQL, a RustFS, a Keycloak and a Mailpit through the harness's services helper, with
+// credentials and a Payload signing secret of this run's own. Once all of them answer and the upload bucket exists,
 // the realm the application signs in through is created, the committed migrations are applied, because the adapter
 // never pushes a schema, and the demo content is seeded, so the browser sweep reaches every page template of a site
 // with posts; then the command runs with the database, the bucket and the identity provider handed over in the
-// variables the application reads, and the provider's admin access and the demo users' password in the variables the
+// variables the application reads, and the provider's admin access, the demo users' password and the address of
+// Mailpit's API, which shows every email the application sent and can be told to refuse them, in the variables the
 // tests read. The development services compose.yaml starts are never touched.
 import { execFileSync } from 'node:child_process'
 import { randomSecret, withServices } from '@airness/node/services'
@@ -29,6 +30,9 @@ const keycloakAdminName: string = 'bootstrap-admin'
 const keycloakAdminCredential: string = randomSecret()
 const clientCredential: string = randomSecret()
 const demoUserCredential: string = randomSecret()
+// The ports Mailpit takes email and answers its API on, inside its container.
+const SMTP_PORT: string = '1025/tcp'
+const MAIL_API_PORT: string = '8025/tcp'
 
 const keycloakOrigin = (port: number): string => `http://localhost:${String(port)}`
 
@@ -73,6 +77,15 @@ process.exitCode = await withServices({
       command: ['start-dev'],
       ready: [...KEYCLOAK_READY],
     },
+    {
+      key: 'mail',
+      image: 'axllent/mailpit:v1.34.1',
+      // A spec tells it to refuse every email for a while, to see what the application does when a server does not
+      // take one.
+      environment: { MP_ENABLE_CHAOS: 'true' },
+      ports: [SMTP_PORT, MAIL_API_PORT],
+      ready: ['/mailpit', 'readyz'],
+    },
   ],
   // Keycloak takes longer to start than the database and the storage together.
   readyTimeoutMs: 240_000,
@@ -86,6 +99,10 @@ process.exitCode = await withServices({
     [SERVER_URL_VARIABLE]: serverUrl,
     OIDC_ISSUER: `${keycloakOrigin(services.port('keycloak', KEYCLOAK_PORT))}/realms/${REALM}`,
     OIDC_CLIENT_ID: CLIENT_ID,
+    MAIL_FROM: 'no-reply@example.test',
+    MAIL_SMTP_HOST: '127.0.0.1',
+    MAIL_SMTP_PORT: String(services.port('mail', SMTP_PORT)),
+    MAIL_API_URL: `http://127.0.0.1:${String(services.port('mail', MAIL_API_PORT))}`,
     OIDC_CLIENT_SECRET: clientCredential,
     KEYCLOAK_ORIGIN: keycloakOrigin(services.port('keycloak', KEYCLOAK_PORT)),
     KEYCLOAK_ADMIN_USERNAME: keycloakAdminName,

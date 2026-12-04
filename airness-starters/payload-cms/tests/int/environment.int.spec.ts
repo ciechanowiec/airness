@@ -5,10 +5,14 @@ import { isDevelopment, loadServerEnvironment, type ServerEnvironment } from '@/
 // A value guaranteed non-empty after trimming: prefixing a non-space char makes `trim()` keep it.
 const nonEmpty: fc.Arbitrary<string> = fc.string().map((suffix: string): string => `x${suffix}`)
 
+// A sender, which every source holds unless a case names another value for it, so the cases about the other
+// variables judge only those.
+const SENDER: [string, string] = ['MAIL_FROM', 'no-reply@example.test']
+
 // Build an env source from [name, value] pairs. The names are passed as string literals (not object
 // keys) so the SCREAMING_CASE environment-variable names stay clear of the camelCase naming rules.
 const bareEnvironmentFrom = (pairs: [string, string][]): ServerEnvironment =>
-  loadServerEnvironment(Object.fromEntries(pairs))
+  loadServerEnvironment(Object.fromEntries([SENDER, ...pairs]))
 
 // A complete upload storage configuration, so the cases about the other variables judge only those.
 const STORAGE: [string, string][] = [
@@ -67,6 +71,7 @@ describe('loadServerEnvironment', () => {
         rolesClaim: 'roles',
         logoutUrl: undefined,
       },
+      mail: { from: 'no-reply@example.test', smtp: undefined },
     })
   })
 
@@ -327,6 +332,40 @@ describe('upload storage environment', () => {
   it('rejects an S3_ENDPOINT that is not a URL', () => {
     expect(messageFrom(() => environmentFrom([SECRET, DATABASE, ['S3_ENDPOINT', 'not a url']]))).toBe(
       'Invalid environment configuration:\n  - S3_ENDPOINT must be a valid URL when set.',
+    )
+  })
+})
+
+describe('email environment', () => {
+  it('sends by SMTP to the server MAIL_SMTP_HOST names, on port 25 unless MAIL_SMTP_PORT names another', () => {
+    expect(environmentFrom([SECRET, DATABASE, ['MAIL_SMTP_HOST', ' mail ']]).mail.smtp).toEqual({
+      host: 'mail',
+      port: 25,
+    })
+    expect(
+      environmentFrom([SECRET, DATABASE, ['MAIL_SMTP_HOST', 'mail'], ['MAIL_SMTP_PORT', '1025']]).mail.smtp,
+    ).toEqual({ host: 'mail', port: 1025 })
+  })
+
+  it('sends through Amazon SES when MAIL_SMTP_HOST is blank', () => {
+    expect(environmentFrom([SECRET, DATABASE, ['MAIL_SMTP_HOST', ' ']]).mail).toEqual({
+      from: 'no-reply@example.test',
+      smtp: undefined,
+    })
+  })
+
+  it('requires MAIL_FROM, and an address in it', () => {
+    expect(messageFrom(() => environmentFrom([SECRET, DATABASE, ['MAIL_FROM', '']]))).toBe(
+      'Invalid environment configuration:\n  - MAIL_FROM is required and must be non-empty.',
+    )
+    expect(
+      messageFrom(() => environmentFrom([SECRET, DATABASE, ['MAIL_FROM', 'Starter <no-reply@example.test>']])),
+    ).toBe('Invalid environment configuration:\n  - MAIL_FROM must be an email address, such as no-reply@example.test.')
+  })
+
+  it.each(['0', '65536', '25.5', '-25', 'smtp'])('rejects %s as MAIL_SMTP_PORT', (port: string) => {
+    expect(messageFrom(() => environmentFrom([SECRET, DATABASE, ['MAIL_SMTP_PORT', port]]))).toBe(
+      'Invalid environment configuration:\n  - MAIL_SMTP_PORT must be a port number between 1 and 65535 when set.',
     )
   })
 })

@@ -32,6 +32,8 @@ jobs:
       APP_STORAGE_SECRET_KEY: 'compose-check-only'
       APP_IMAGES_KEY: '00'
       APP_IMAGES_SALT: '00'
+      MAIL_FROM: 'no-reply@example.test'
+      MAIL_UI_PORT: '8025'
     steps:
       - name: 'Checkout complete history'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

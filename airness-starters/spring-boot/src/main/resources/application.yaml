@@ -6,6 +6,11 @@ logging:
       # One JSON object per line, in the Elastic Common Schema, which a log service reads field by field.
       console: ecs
 management:
+  # Whether a mail server answers never decides whether an instance takes traffic: the application builds its
+  # own sender, which the indicator would not see anyway, and a letter that fails is reported to whoever sent it.
+  health:
+    mail:
+      enabled: false
   endpoint:
     health:
       # The liveness and readiness groups a container platform asks before it sends an instance traffic.
@@ -128,6 +133,14 @@ app:
     credentials:
       access-key: ${APP_STORAGE_ACCESS_KEY:}
       secret-key: ${APP_STORAGE_SECRET_KEY:}
+  # Where every email the application sends comes from, and which way it goes: by SMTP to the server named
+  # here, such as Mailpit on a developer's machine, or, where none is named, through the Amazon SES API with the
+  # region and the credentials of the running task. The sender is on a domain SES has verified.
+  mail:
+    from: ${MAIL_FROM}
+    smtp:
+      host: ${MAIL_SMTP_HOST:}
+      port: ${MAIL_SMTP_PORT:25}
   # Where the renditions of a picture are made: an imgproxy server reading the object store, and the
   # hexadecimal key and salt every address the application asks it for is signed with.
   images:

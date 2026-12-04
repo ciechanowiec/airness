@@ -17,7 +17,7 @@ import * as oidc from 'openid-client'
 import type { AuthStrategy, AuthStrategyFunction, AuthStrategyResult, Payload } from 'payload'
 
 import { type AccountClaims, accountClaimsOf, canUsePanel, renewAccount } from '@/auth/accounts'
-import { recordSignInEvent } from '@/auth/audit-trail'
+import { recordAuditEvent } from '@/auth/audit-trail'
 import { cookieValue, expiredCookie, sessionCookieName } from '@/auth/cookies'
 import { discoverProvider } from '@/auth/oidc-client'
 import {
@@ -65,7 +65,7 @@ const isRefusal = (error: unknown): boolean =>
 
 const endRefused = async (payload: Payload, session: Session, account: User | undefined): Promise<Kept> => {
   await endSession(payload, session.id)
-  await recordSignInEvent(payload, {
+  await recordAuditEvent(payload, {
     action: 'session-ended',
     outcome: 'success',
     actor: IDENTITY_PROVIDER_ACTOR,

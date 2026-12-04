@@ -2,3 +2,4 @@ Airness
 RustFS
 Schibsted
 Grotesk
+Mailpit

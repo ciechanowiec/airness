@@ -8,7 +8,7 @@
 import * as oidc from 'openid-client'
 import type { Endpoint, PayloadHandler, PayloadRequest } from 'payload'
 
-import { recordSignInEvent } from '@/auth/audit-trail'
+import { recordAuditEvent } from '@/auth/audit-trail'
 import { cookieValue, expiredCookie, sessionCookieName } from '@/auth/cookies'
 import { discoverProvider, SIGNED_OUT_PATH } from '@/auth/oidc-client'
 import { endSession, findSession } from '@/auth/sessions'
@@ -56,7 +56,7 @@ const providerSignOut = async (
 const recordSignOut = async (req: PayloadRequest, session: Session): Promise<void> => {
   const user: User | number = session.user
   if (typeof user === 'object') {
-    await recordSignInEvent(req.payload, {
+    await recordAuditEvent(req.payload, {
       action: 'logout',
       outcome: 'success',
       actor: user.email,

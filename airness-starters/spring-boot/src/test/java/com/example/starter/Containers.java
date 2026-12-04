@@ -20,7 +20,8 @@ import org.testcontainers.utility.DockerImageName;
  * the whole suite and handed to Spring as a service connection. The object store and the renderer are the
  * ones a deployment runs too, on a network of their own, so the renderer reads stored files from the store
  * by its name there, as it does under compose. The identity provider is the Keycloak compose.yaml runs, which
- * {@link Realm} gives the realm of the project. Each image carries an exact tag, so an upstream release
+ * {@link Realm} gives the realm of the project, and the mail server is the Mailpit it runs, which {@link Mailbox}
+ * reads what the application sent from. Each image carries an exact tag, so an upstream release
  * cannot change a verdict while this repository stays as it is, and every credential is drawn afresh for
  * each run.
  */
@@ -42,12 +43,26 @@ public final class Containers {
      */
     public static final String IMAGING_IMAGE = "darthsim/imgproxy:v4.0.25";
 
+    /**
+     * The image of the mail server, which compose.yaml and the verification wrapper run too.
+     */
+    public static final String MAIL_IMAGE = "axllent/mailpit:v1.34.1";
+
+    /**
+     * The address every letter of the suite comes from.
+     */
+    public static final String SENDER = "no-reply@example.test";
+
     // Read by Spring rather than by this file, which is why it is not private.
     @ServiceConnection
     static final PostgreSQLContainer DATABASE = new PostgreSQLContainer(DATABASE_IMAGE);
 
     // Read by the realm rather than by this file, which is why it is not private.
     static final GenericContainer<?> KEYCLOAK = keycloak();
+
+    // Read by the mailbox rather than by this file, which is why it is not private. It can be told to refuse
+    // letters, so a test sees what the application does when a server does not take one.
+    static final GenericContainer<?> MAIL = mail();
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -60,6 +75,10 @@ public final class Containers {
     private static final int IMAGING_PORT = 8080;
 
     private static final int HEALTH_PORT = 9000;
+
+    private static final int SMTP_PORT = 1025;
+
+    private static final int MAILBOX_PORT = 8025;
 
     private static final String SECRET = hex(16);
 
@@ -76,6 +95,10 @@ public final class Containers {
 
     private static final List<String> PROVIDER_SETTINGS = List.of(
         "app.oidc.issuer", "app.oidc.client-id", "app.oidc.client-secret"
+    );
+
+    private static final List<String> MAIL_SETTINGS = List.of(
+        "app.mail.from", "app.mail.smtp.host", "app.mail.smtp.port"
     );
 
     // The image's own client creates the bucket, which also proves the store answers.
@@ -120,6 +143,29 @@ public final class Containers {
     static void media(DynamicPropertyRegistry registry) {
         SETTINGS.forEach(name -> registry.add(name, () -> mediaSettings().get(name)));
         PROVIDER_SETTINGS.forEach(name -> registry.add(name, () -> providerSettings().get(name)));
+        MAIL_SETTINGS.forEach(name -> registry.add(name, () -> mailSettings().get(name)));
+    }
+
+    /**
+     * Answers the settings that point the application at the mail server the suite runs, under the names the
+     * application reads them by.
+     *
+     * @return each setting under its name
+     */
+    public static Map<String, String> mailSettings() {
+        return Map.of(
+            "app.mail.from", SENDER, "app.mail.smtp.host", MAIL.getHost(), "app.mail.smtp.port",
+            String.valueOf(MAIL.getMappedPort(SMTP_PORT))
+        );
+    }
+
+    /**
+     * Answers where the mail server shows the letters it took, through its HTTP interface.
+     *
+     * @return the origin of that interface
+     */
+    static String mailbox() {
+        return "http://%s:%d".formatted(MAIL.getHost(), MAIL.getMappedPort(MAILBOX_PORT));
     }
 
     private static GenericContainer<?> objects() {
@@ -161,6 +207,14 @@ public final class Containers {
             .dependsOn(OBJECTS)
             .waitingFor(Wait.forHttp("/health"));
         return images;
+    }
+
+    private static GenericContainer<?> mail() {
+        GenericContainer<?> mail = new GenericContainer<>(DockerImageName.parse(MAIL_IMAGE));
+        mail.withEnv("MP_ENABLE_CHAOS", "true")
+            .withExposedPorts(SMTP_PORT, MAILBOX_PORT)
+            .waitingFor(Wait.forHttp("/readyz").forPort(MAILBOX_PORT));
+        return mail;
     }
 
     // Development mode keeps the realm in memory and names its issuer after the address each request reaches it
