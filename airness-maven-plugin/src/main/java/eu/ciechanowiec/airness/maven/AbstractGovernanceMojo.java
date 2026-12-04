@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code skipTests} is the public bypass for both tests and the harness. It returns before the check
  * gathers findings, so a skipped build cannot accidentally present an old or partial report.
  */
-abstract class AbstractGovernanceMojo extends AbstractMojo {
+public abstract class AbstractGovernanceMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject project;
@@ -54,14 +54,14 @@ abstract class AbstractGovernanceMojo extends AbstractMojo {
      *
      * @return the verdicts, clean or otherwise
      */
-    abstract List<Findings> findings();
+    protected abstract List<Findings> findings();
 
     /**
      * Whether this goal has anything to do in the module it was invoked on.
      *
      * @return whether to run, which is always unless a subclass narrows it
      */
-    boolean applies() {
+    protected boolean applies() {
         return true;
     }
 
@@ -72,7 +72,7 @@ abstract class AbstractGovernanceMojo extends AbstractMojo {
      *
      * @return whether findings fail the build
      */
-    final boolean enforced() {
+    protected final boolean enforced() {
         return this.enforce;
     }
 
@@ -82,7 +82,7 @@ abstract class AbstractGovernanceMojo extends AbstractMojo {
      *
      * @return the problems, one sentence each, empty unless a subclass has some
      */
-    List<String> refusals() {
+    protected List<String> refusals() {
         return List.of();
     }
 

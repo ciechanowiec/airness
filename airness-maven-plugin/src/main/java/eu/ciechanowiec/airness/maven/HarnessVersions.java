@@ -21,7 +21,7 @@ import org.apache.maven.project.MavenProject;
  *
  * @param versions each package's expected version, in the order its parent was found
  */
-record HarnessVersions(Map<String, String> versions) {
+public record HarnessVersions(Map<String, String> versions) {
 
     private static final Map<String, String> PACKAGES = Map.of(
         AirnessCoordinates.GENERIC_PARENT, "@airness/node",
@@ -40,7 +40,7 @@ record HarnessVersions(Map<String, String> versions) {
      *
      * @param versions each package's expected version
      */
-    HarnessVersions {
+    public HarnessVersions {
         versions = Collections.unmodifiableMap(new LinkedHashMap<>(versions));
     }
 
@@ -50,7 +50,7 @@ record HarnessVersions(Map<String, String> versions) {
      * @param project the module
      * @return the versions its Airness parents name
      */
-    static HarnessVersions of(MavenProject project) {
+    public static HarnessVersions of(MavenProject project) {
         return of(
             Stream.iterate(project.getParent(), Objects::nonNull, MavenProject::getParent)
                 .map(parent -> List.of(parent.getGroupId(), parent.getArtifactId(), parent.getVersion()))
@@ -64,7 +64,7 @@ record HarnessVersions(Map<String, String> versions) {
      * @param chain each ancestor's groupId, artifactId and version
      * @return the versions the Airness parents among them name
      */
-    static HarnessVersions of(List<List<String>> chain) {
+    public static HarnessVersions of(List<List<String>> chain) {
         Map<String, String> versions = new LinkedHashMap<>();
         chain.stream()
             .filter(ancestor -> AirnessCoordinates.GROUP.equals(ancestor.getFirst()))
@@ -80,7 +80,7 @@ record HarnessVersions(Map<String, String> versions) {
      * @param name the npm package name
      * @return whether an Airness parent names the version of that package
      */
-    static boolean harnessPackage(String name) {
+    public static boolean harnessPackage(String name) {
         return PACKAGES.containsValue(name);
     }
 
@@ -90,7 +90,7 @@ record HarnessVersions(Map<String, String> versions) {
      * @param name the npm package name
      * @return the artifactId, empty when the package is no harness package
      */
-    static Optional<String> artifact(String name) {
+    public static Optional<String> artifact(String name) {
         return Optional.ofNullable(ARTIFACTS.get(name));
     }
 
@@ -99,7 +99,7 @@ record HarnessVersions(Map<String, String> versions) {
      *
      * @return the value, empty when no Airness parent is in the chain
      */
-    String value() {
+    public String value() {
         return this.versions.entrySet().stream()
             .map(entry -> entry.getKey() + "=" + entry.getValue())
             .collect(Collectors.joining(","));

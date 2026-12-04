@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * make the checks lenient, they make the checks lie, and a green build is then a statement about a tree
  * nobody read.
  */
-abstract class AbstractPreflightMojo extends AbstractMojo {
+public abstract class AbstractPreflightMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject project;
@@ -40,7 +40,7 @@ abstract class AbstractPreflightMojo extends AbstractMojo {
      *
      * @return the problems, empty when there are none
      */
-    abstract List<String> problems();
+    protected abstract List<String> problems();
 
     @Override
     public final void execute() throws MojoFailureException {
@@ -57,11 +57,17 @@ abstract class AbstractPreflightMojo extends AbstractMojo {
      *
      * @return problems that would make the skip itself untrustworthy
      */
-    List<String> requiredProblems() {
+    protected List<String> requiredProblems() {
         return List.of();
     }
 
-    boolean applies() {
+    /**
+     * Whether the check runs for the module being built: in the first module of this repository's build that
+     * reaches the goal in the session. A goal that judges something narrower answers for itself.
+     *
+     * @return whether the check runs
+     */
+    protected boolean applies() {
         return RepositoryProjects.firstRepositoryRun(
             this.session().getTopLevelProject(), this.project(), this.session().getRepositorySession().getData(),
             this.getClass()

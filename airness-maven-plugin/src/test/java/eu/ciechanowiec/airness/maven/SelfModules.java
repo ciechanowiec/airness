@@ -27,7 +27,7 @@ import org.w3c.dom.NodeList;
  * that is a heavier thing to own than twenty lines that each module can read on its own.
  */
 @UtilityClass
-final class SelfModules {
+public final class SelfModules {
 
     private static final String MAIN = "src/main/java";
     private static final String TEST = "src/test/java";
@@ -37,7 +37,7 @@ final class SelfModules {
      *
      * @return the absolute path of the repository root
      */
-    static Path repository() {
+    public static Path repository() {
         Path current = Path.of("").toAbsolutePath();
         return Stream.of(current, current.getParent())
             .filter(path -> Files.exists(path.resolve("airness-parent/pom.xml")))
@@ -50,7 +50,7 @@ final class SelfModules {
      *
      * @return the production and test source roots that exist under those modules
      */
-    static List<Path> sourceRoots() {
+    public static List<Path> sourceRoots() {
         Path root = repository();
         return declared().stream()
             .map(root::resolve)
@@ -78,7 +78,7 @@ final class SelfModules {
      *
      * @return module directories in reactor order
      */
-    static List<Path> directories() {
+    public static List<Path> directories() {
         Path root = repository();
         return declared().stream().map(root::resolve).toList();
     }

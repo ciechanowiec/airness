@@ -18,9 +18,9 @@ import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
  * its gates left in its build directory.
  */
 @UtilityClass
-final class NpmFixture {
+public final class NpmFixture {
 
-    static final String INVENTORY = """
+    public static final String INVENTORY = """
         {"contract": 2, "packages": [
           {"name": "left-pad", "version": "1.3.0", "license": "SSPL-1.0", "direct": true, "installed": true,
            "production": true, "notices": {"LICENSE": "The left-pad license text."}},
@@ -31,7 +31,7 @@ final class NpmFixture {
         ]}
         """;
 
-    static final String SBOM = """
+    public static final String SBOM = """
         {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
          "metadata": {"component": {"type": "application", "bom-ref": "pkg:npm/web@1.0.0", "name": "web",
            "version": "1.0.0"}},
@@ -54,7 +54,7 @@ final class NpmFixture {
      *
      * @return the server, which the caller closes
      */
-    static ArchiveServer osv() {
+    public static ArchiveServer osv() {
         ArchiveServer server = new ArchiveServer();
         server.serve(
             "/v1/querybatch",
@@ -83,7 +83,7 @@ final class NpmFixture {
      * @return the module
      */
     @SneakyThrows
-    static MavenProject module(Path directory, boolean evidence) {
+    public static MavenProject module(Path directory, boolean evidence) {
         Files.createDirectories(directory.resolve("web"));
         Files.writeString(directory.resolve("web/package.json"), "{\"name\": \"web\", \"version\": \"1.0.0\"}\n");
         Model model = new Model();

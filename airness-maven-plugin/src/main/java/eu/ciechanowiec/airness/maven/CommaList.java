@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * A comma-separated parameter, read into its entries.
  */
 @UtilityClass
-final class CommaList {
+public final class CommaList {
 
     private static final String SEPARATOR = ",";
 
@@ -23,7 +23,7 @@ final class CommaList {
      * @param value the raw parameter value
      * @return the entries, stripped and without empty segments, empty when nothing was set
      */
-    static List<String> entries(@Nullable String value) {
+    public static List<String> entries(@Nullable String value) {
         return Optional.ofNullable(value).map(String::strip).filter(text -> !text.isEmpty())
             .map(CommaList::split)
             .orElseGet(List::of);

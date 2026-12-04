@@ -71,7 +71,7 @@ class StackConfinementTest {
     private static final List<String> STACK_PATHS = List.of(
         "airness-payload-assets/", "airness-parent-payload/", "airness-payload-node/", "airness-it/cases/payload.sh",
         "airness-it/fixtures/payload/", "airness-starters/" + STARTER + "/",
-        GOVERNANCE_TESTS + "asset/PayloadRegistrationTest.java", PLUGIN_TESTS + "PayloadRegistrationTest.java",
+        GOVERNANCE_TESTS + "asset/PayloadRegistrationTest.java", PLUGIN_TESTS + "starter/PayloadRegistrationTest.java",
         "airness-node/tests/payload-registration.spec.ts"
     );
 
@@ -122,7 +122,7 @@ class StackConfinementTest {
             "the layer that selects the stack's files, with the node layer it refines"
         ),
         new Entry(
-            PLUGIN + "RepositorySites.java", Set.of(LAYER, PARENT), "the parent whose modules carry the layer"
+            PLUGIN + "asset/RepositorySites.java", Set.of(LAYER, PARENT), "the parent whose modules carry the layer"
         ),
         new Entry(PLUGIN + "RepositoryProjects.java", Set.of(PARENT), "a parent Airness publishes"),
         new Entry(

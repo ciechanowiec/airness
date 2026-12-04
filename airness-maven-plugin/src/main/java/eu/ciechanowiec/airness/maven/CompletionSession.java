@@ -16,7 +16,7 @@ import org.eclipse.aether.SessionData;
  * records itself, so a failed build never closes.
  */
 @UtilityClass
-final class CompletionSession {
+public final class CompletionSession {
 
     private static final String KEY = CompletionSession.class.getName();
     private static final String CLOSED = "<closing claimed>";
@@ -29,7 +29,7 @@ final class CompletionSession {
      * @param awaited the ids of every module whose completion closing waits for
      * @return whether this record completed the set, which happens once per session
      */
-    static boolean complete(SessionData data, String module, Collection<String> awaited) {
+    public static boolean complete(SessionData data, String module, Collection<String> awaited) {
         Lock lock = SessionLock.of(data);
         lock.lock();
         try {

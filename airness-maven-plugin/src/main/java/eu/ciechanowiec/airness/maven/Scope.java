@@ -12,7 +12,7 @@ import lombok.experimental.UtilityClass;
  * refuses a zero.
  */
 @UtilityClass
-final class Scope {
+public final class Scope {
 
     /**
      * Fails when the check read nothing, naming what it was looking for and where.
@@ -21,7 +21,7 @@ final class Scope {
      * @param where the parameter or path that decided the scope
      * @throws IllegalStateException when nothing was read
      */
-    static void requireJavaSources(long read, Object where) {
+    public static void requireJavaSources(long read, Object where) {
         requireRead(read, "Java sources", where);
     }
 
@@ -38,7 +38,7 @@ final class Scope {
      * @param where the parameter, path, or exemptions that decided the scope
      * @throws IllegalStateException when nothing was read
      */
-    static void requireRead(long read, String unit, Object where) {
+    public static void requireRead(long read, String unit, Object where) {
         if (read == 0) {
             throw new IllegalStateException(
                 "No " + unit + " were read, so this check proved nothing. Its scope comes from " + where

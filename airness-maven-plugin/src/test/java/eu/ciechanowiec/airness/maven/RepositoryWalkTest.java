@@ -44,25 +44,33 @@ class RepositoryWalkTest {
      * Each class that lists a directory, with the directory it lists.
      */
     private static final Map<String, String> LISTINGS = Map.ofEntries(
-        Map.entry(PLUGIN + "BuildPracticesMojo.java", "the workflow directory, for the workflow files at its top"),
-        Map.entry(PLUGIN + "Closing.java", "one node project" + GIT_FALLBACK),
-        Map.entry(PLUGIN + "InputSelection.java", "Maven's resource roots, through Maven's own file filters"),
+        Map.entry(
+            PLUGIN + "lifecycle/BuildPracticesMojo.java", "the workflow directory, for the workflow files at its top"
+        ),
+        Map.entry(PLUGIN + "lifecycle/Closing.java", "one node project" + GIT_FALLBACK),
+        Map.entry(PLUGIN + "lifecycle/InputSelection.java", "Maven's resource roots, through Maven's own file filters"),
         Map.entry(PLUGIN + "JavaParents.java", SOURCE_ROOTS_OF_A_MODULE),
-        Map.entry(PLUGIN + "ModuleImages.java", "the image lists it writes under the build directory"),
-        Map.entry(PLUGIN + "NewMojo.java", "the top of the directory a new application is written into"),
-        Map.entry(PLUGIN + "NodeBuildInputs.java", "a node project's checked source roots, judged against Git"),
-        Map.entry(PLUGIN + "NodeGeneratedArtefacts.java", "one node project, for its workspace members"),
-        Map.entry(PLUGIN + "NodeManifests.java", "one module" + GIT_FALLBACK),
-        Map.entry(PLUGIN + "PackageRoots.java", SOURCE_ROOTS_OF_A_MODULE),
-        Map.entry(PLUGIN + "PinnedArchive.java", "a staging directory of an unpacked toolchain archive"),
-        Map.entry(PLUGIN + "PluginScanFiles.java", "the plugin scan inputs it writes under the build directory"),
-        Map.entry(PLUGIN + "ReportPublication.java", "the report directory, for earlier report pairs"),
-        Map.entry(PLUGIN + "ScannerTree.java", "the scanner cache beneath the home directory and a staged tree in it"),
-        Map.entry(PLUGIN + "SourceFormattingMojo.java", SOURCE_ROOTS_OF_A_MODULE),
-        Map.entry(PLUGIN + "StarterCopy.java", "a starter project the plugin carries"),
-        Map.entry(PLUGIN + "StarterDestination.java", "the directory a failed new application was written into"),
-        Map.entry(PLUGIN + "WebInterface.java", "a module's static web locations"),
-        Map.entry(PLUGIN + "WebSweepLaunch.java", "the static location of a web module"),
+        Map.entry(PLUGIN + "image/ModuleImages.java", "the image lists it writes under the build directory"),
+        Map.entry(PLUGIN + "starter/NewMojo.java", "the top of the directory a new application is written into"),
+        Map.entry(
+            PLUGIN + "node/project/NodeBuildInputs.java", "a node project's checked source roots, judged against Git"
+        ),
+        Map.entry(PLUGIN + "node/project/NodeGeneratedArtefacts.java", "one node project, for its workspace members"),
+        Map.entry(PLUGIN + "node/project/NodeManifests.java", "one module" + GIT_FALLBACK),
+        Map.entry(PLUGIN + "lifecycle/PackageRoots.java", SOURCE_ROOTS_OF_A_MODULE),
+        Map.entry(PLUGIN + "npm/PinnedArchive.java", "a staging directory of an unpacked toolchain archive"),
+        Map.entry(PLUGIN + "report/PluginScanFiles.java", "the plugin scan inputs it writes under the build directory"),
+        Map.entry(PLUGIN + "report/ReportPublication.java", "the report directory, for earlier report pairs"),
+        Map.entry(
+            PLUGIN + "scanner/ScannerTree.java", "the scanner cache beneath the home directory and a staged tree in it"
+        ),
+        Map.entry(PLUGIN + "java/SourceFormattingMojo.java", SOURCE_ROOTS_OF_A_MODULE),
+        Map.entry(PLUGIN + "starter/StarterCopy.java", "a starter project the plugin carries"),
+        Map.entry(
+            PLUGIN + "starter/StarterDestination.java", "the directory a failed new application was written into"
+        ),
+        Map.entry(PLUGIN + "node/WebInterface.java", "a module's static web locations"),
+        Map.entry(PLUGIN + "node/WebSweepLaunch.java", "the static location of a web module"),
         Map.entry(
             GOVERNANCE + "artifact/ArtifactContentCheck.java", "a module's build output, compared with its archive"
         ),
@@ -81,7 +89,9 @@ class RepositoryWalkTest {
             .filter(path -> LISTING.matcher(read(repository.resolve(path))).find())
             .sorted()
             .toList();
-        assertTrue(listing.contains(PLUGIN + "ScannerTree.java"), "a guard that recognised nothing proves nothing");
+        assertTrue(
+            listing.contains(PLUGIN + "scanner/ScannerTree.java"), "a guard that recognised nothing proves nothing"
+        );
         assertEquals(
             List.of(),
             listing.stream().filter(path -> !LISTINGS.containsKey(path)).toList(),

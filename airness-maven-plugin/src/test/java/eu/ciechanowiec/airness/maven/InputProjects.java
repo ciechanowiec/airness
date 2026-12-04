@@ -12,9 +12,9 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 
 @UtilityClass
-final class InputProjects {
+public final class InputProjects {
 
-    static MavenProject project(Path root) {
+    public static MavenProject project(Path root) {
         MavenProject project = new MavenProject();
         project.setFile(root.resolve("pom.xml").toFile());
         project.setArtifactId("sample");
@@ -33,7 +33,7 @@ final class InputProjects {
         return resource;
     }
 
-    static Plugin plugin(MavenProject project, String artifact, String configuration) {
+    public static Plugin plugin(MavenProject project, String artifact, String configuration) {
         Plugin plugin = new Plugin();
         plugin.setGroupId("org.apache.maven.plugins");
         plugin.setArtifactId(artifact);
@@ -43,7 +43,7 @@ final class InputProjects {
     }
 
     @SneakyThrows
-    static Xpp3Dom xml(String content) {
+    public static Xpp3Dom xml(String content) {
         return Xpp3DomBuilder.build(new StringReader(content));
     }
 }

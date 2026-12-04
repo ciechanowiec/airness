@@ -21,7 +21,7 @@ import lombok.SneakyThrows;
  * Local HTTPS servers on the loopback address, each on a port of its own, sharing one self-signed certificate
  * that a client built with {@link #context()} trusts.
  */
-final class TlsServers implements AutoCloseable {
+public final class TlsServers implements AutoCloseable {
 
     private static final String PASSWORD = "loopback";
     private static final byte[] LOOPBACK = {127, 0, 0, 1};
@@ -40,9 +40,10 @@ final class TlsServers implements AutoCloseable {
      *
      * @param directory where the key store is written
      * @return the servers, none started yet
+     * @throws IllegalStateException when keytool cannot generate the certificate
      */
     @SneakyThrows
-    static TlsServers of(Path directory) {
+    public static TlsServers of(Path directory) {
         Path store = directory.resolve("loopback.p12");
         Process keytool = new ProcessBuilder(
             Path.of(System.getProperty("java.home"), "bin", "keytool").toString(), "-genkeypair", "-alias", "loopback",
@@ -72,7 +73,7 @@ final class TlsServers implements AutoCloseable {
      *
      * @return the context
      */
-    SSLContext context() {
+    public SSLContext context() {
         return this.context;
     }
 
@@ -82,7 +83,7 @@ final class TlsServers implements AutoCloseable {
      * @return the server, which these servers close
      * @throws IOException when it cannot bind
      */
-    RecordingServer server() throws IOException {
+    public RecordingServer server() throws IOException {
         HttpsServer server = HttpsServer.create(
             new InetSocketAddress(loopback(), 0), 0
         );

@@ -9,10 +9,10 @@ package eu.ciechanowiec.airness.maven;
  * would double them again. The repetition is not merely noise: a reader who has seen a finding four
  * times stops reading the fifth, and the one that differs is the one they miss.
  */
-abstract class AbstractRepositoryMojo extends AbstractGovernanceMojo {
+public abstract class AbstractRepositoryMojo extends AbstractGovernanceMojo {
 
     @Override
-    final boolean applies() {
+    protected final boolean applies() {
         return RepositoryProjects.firstRepositoryRun(
             this.session().getTopLevelProject(), this.project(), this.session().getRepositorySession().getData(),
             this.getClass()

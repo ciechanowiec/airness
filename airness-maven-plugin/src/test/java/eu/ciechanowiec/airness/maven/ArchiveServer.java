@@ -29,7 +29,7 @@ import org.apache.commons.compress.archivers.tar.TarConstants;
  * A local HTTP server holding gzipped tar archives, which is where the pinned toolchain downloads from in a
  * test, and the archives themselves, written entry by entry.
  */
-final class ArchiveServer implements AutoCloseable {
+public final class ArchiveServer implements AutoCloseable {
 
     private static final int NOT_FOUND = 404;
     private static final int SUCCESS = 200;
@@ -44,7 +44,7 @@ final class ArchiveServer implements AutoCloseable {
     private final List<Optional<String>> credentials;
 
     @SneakyThrows
-    ArchiveServer() {
+    public ArchiveServer() {
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         this.archives = new ConcurrentHashMap<>();
         this.requests = new AtomicInteger();
@@ -56,36 +56,36 @@ final class ArchiveServer implements AutoCloseable {
         this.server.start();
     }
 
-    URI serve(String path, byte[] archive) {
+    public URI serve(String path, byte[] archive) {
         this.archives.put(path, archive.clone());
         return this.uri(path);
     }
 
-    void refuse(String path, int status) {
+    public void refuse(String path, int status) {
         this.statuses.put(path, status);
     }
 
     // Runs before every answer, which is where a test lets another build finish installing first.
-    void beforeAnswer(Runnable action) {
+    public void beforeAnswer(Runnable action) {
         this.beforeAnswer.add(action);
     }
 
-    URI uri(String path) {
+    public URI uri(String path) {
         InetSocketAddress address = this.server.getAddress();
         return URI.create("http://" + address.getHostString() + ':' + address.getPort() + path);
     }
 
-    int requests() {
+    public int requests() {
         return this.requests.get();
     }
 
     // The bodies of the requests answered so far, in the order they arrived.
-    List<String> bodies() {
+    public List<String> bodies() {
         return List.copyOf(this.bodies);
     }
 
     // The Authorization header of every request answered so far, empty for a request that carried none.
-    List<Optional<String>> credentials() {
+    public List<Optional<String>> credentials() {
         return List.copyOf(this.credentials);
     }
 
@@ -94,7 +94,7 @@ final class ArchiveServer implements AutoCloseable {
         this.server.stop(0);
     }
 
-    static String sha256(byte[] bytes) {
+    public static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException exception) {
@@ -102,7 +102,7 @@ final class ArchiveServer implements AutoCloseable {
         }
     }
 
-    static byte[] archive(List<Entry> entries) {
+    public static byte[] archive(List<Entry> entries) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (TarArchiveOutputStream tar = new TarArchiveOutputStream(new GZIPOutputStream(bytes))) {
             for (Entry entry : entries) {
@@ -148,23 +148,23 @@ final class ArchiveServer implements AutoCloseable {
         private static final int EXECUTABLE = 0x1ED;
         private static final int READABLE = 0x1A4;
 
-        static Entry directory(String name) {
+        public static Entry directory(String name) {
             return new Entry(name, TarConstants.LF_DIR, EXECUTABLE, "", "");
         }
 
-        static Entry file(String name, String content) {
+        public static Entry file(String name, String content) {
             return new Entry(name, TarConstants.LF_NORMAL, READABLE, content, "");
         }
 
-        static Entry executable(String name, String content) {
+        public static Entry executable(String name, String content) {
             return new Entry(name, TarConstants.LF_NORMAL, EXECUTABLE, content, "");
         }
 
-        static Entry symbolicLink(String name, String target) {
+        public static Entry symbolicLink(String name, String target) {
             return new Entry(name, TarConstants.LF_SYMLINK, EXECUTABLE, "", target);
         }
 
-        static Entry hardLink() {
+        public static Entry hardLink() {
             return new Entry("tool-1.0.0/hard", TarConstants.LF_LINK, READABLE, "", "tool-1.0.0/README");
         }
 

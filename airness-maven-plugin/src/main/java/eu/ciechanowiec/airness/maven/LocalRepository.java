@@ -21,14 +21,14 @@ import org.apache.maven.execution.MavenSession;
  * @param head  the repository the build installs into, which Maven names as the local one
  * @param tails the repositories read after the head, in the order Maven reads them
  */
-record LocalRepository(Path head, List<Path> tails) {
+public record LocalRepository(Path head, List<Path> tails) {
 
     /**
      * The property that chains tails behind the head, a comma-separated list of directories.
      */
-    static final String TAIL = "maven.repo.local.tail";
+    public static final String TAIL = "maven.repo.local.tail";
 
-    LocalRepository {
+    public LocalRepository {
         tails = List.copyOf(tails);
     }
 
@@ -38,7 +38,7 @@ record LocalRepository(Path head, List<Path> tails) {
      * @param head the repository the build installs into
      * @return the repository
      */
-    static LocalRepository at(Path head) {
+    public static LocalRepository at(Path head) {
         return new LocalRepository(head, List.of());
     }
 
@@ -48,7 +48,7 @@ record LocalRepository(Path head, List<Path> tails) {
      * @param session the session, which names the head and carries the property that chains the tails
      * @return the repository
      */
-    static LocalRepository of(MavenSession session) {
+    public static LocalRepository of(MavenSession session) {
         Path head = session.getRepositorySession().getLocalRepositoryManager().getRepository().getBasePath();
         return of(head, session.getSystemProperties(), session.getUserProperties());
     }
@@ -62,7 +62,7 @@ record LocalRepository(Path head, List<Path> tails) {
      * @param user   the properties set on the command line
      * @return the repository
      */
-    static LocalRepository of(Path head, Properties system, Properties user) {
+    public static LocalRepository of(Path head, Properties system, Properties user) {
         String declared = Optional.ofNullable(user.getProperty(TAIL))
             .or(() -> Optional.ofNullable(system.getProperty(TAIL)))
             .orElse("");
@@ -79,7 +79,7 @@ record LocalRepository(Path head, List<Path> tails) {
      *
      * @return every repository of the chain
      */
-    List<Path> layers() {
+    public List<Path> layers() {
         return Stream.concat(Stream.of(this.head), this.tails.stream()).toList();
     }
 
@@ -90,7 +90,7 @@ record LocalRepository(Path head, List<Path> tails) {
      * @param relative the path of the file inside a repository
      * @return the file
      */
-    Path file(Path relative) {
+    public Path file(Path relative) {
         return this.layers().stream()
             .map(layer -> layer.resolve(relative))
             .filter(Files::exists)

@@ -13,7 +13,7 @@ import org.eclipse.aether.SessionData;
  * Selects the project that owns repository-wide work in an ordinary consumer and in Airness itself.
  */
 @UtilityClass
-final class RepositoryProjects {
+public final class RepositoryProjects {
 
     /*
      * Every parent Airness publishes for a consumer to inherit. Each one declares what a consumer may not,
@@ -26,7 +26,15 @@ final class RepositoryProjects {
         "airness-parent-node", "airness-parent-payload"
     );
 
-    static boolean owns(MavenProject topLevel, MavenProject current) {
+    /**
+     * Whether a build owns the repository checks of a module: it was started in that module, or it is Airness's
+     * own build.
+     *
+     * @param topLevel the project the build was started in
+     * @param current  the module being built
+     * @return whether the build owns them
+     */
+    public static boolean owns(MavenProject topLevel, MavenProject current) {
         return topLevel.equals(current) || selfBuild(topLevel, current);
     }
 
@@ -44,7 +52,15 @@ final class RepositoryProjects {
         return owns(topLevel, current) && OncePerSession.firstRun(data, goal);
     }
 
-    static boolean selfBuild(MavenProject topLevel, MavenProject current) {
+    /**
+     * Whether a module is the generic parent of Airness's own build, entered from the Airness aggregator or from
+     * itself.
+     *
+     * @param topLevel the project the build was started in
+     * @param current  the module being built
+     * @return whether it is
+     */
+    public static boolean selfBuild(MavenProject topLevel, MavenProject current) {
         return AirnessCoordinates.named(current, AirnessCoordinates.GENERIC_PARENT)
             && selfModule(current)
             && isAirnessEntry(topLevel, current);
@@ -57,7 +73,7 @@ final class RepositoryProjects {
      * @param topLevel the session's top-level project
      * @return whether that project is the Airness aggregator
      */
-    static boolean selfRepository(MavenProject topLevel) {
+    public static boolean selfRepository(MavenProject topLevel) {
         return AirnessCoordinates.isAggregator(topLevel);
     }
 
@@ -68,7 +84,7 @@ final class RepositoryProjects {
      * @param module the module
      * @return whether its parent is the Airness aggregator
      */
-    static boolean selfModule(MavenProject module) {
+    public static boolean selfModule(MavenProject module) {
         return Optional.ofNullable(module.getParent())
             .filter(AirnessCoordinates::isAggregator)
             .isPresent();
@@ -88,7 +104,7 @@ final class RepositoryProjects {
      * @param root    the working tree root
      * @return whether the aggregator above that module is the working tree's own root project
      */
-    static boolean selfTree(MavenProject current, Path root) {
+    public static boolean selfTree(MavenProject current, Path root) {
         Path tree = root.toAbsolutePath().normalize();
         return Stream.iterate(current, Objects::nonNull, MavenProject::getParent)
             .filter(AirnessCoordinates::isAggregator)
@@ -122,7 +138,7 @@ final class RepositoryProjects {
      * @param current  the governed module being built
      * @return the refusal, naming the repair, or empty when some module owns the repository-wide checks
      */
-    static Optional<String> unowned(MavenProject topLevel, MavenProject current) {
+    public static Optional<String> unowned(MavenProject topLevel, MavenProject current) {
         boolean owned = !topLevel.isExecutionRoot() || topLevel.equals(current) || ownsRepositoryChecks(topLevel);
         return owned ? Optional.empty() : Optional.of(
             "The top-level project " + topLevel.getGroupId() + ':' + topLevel.getArtifactId() + " inherits no "
@@ -132,7 +148,13 @@ final class RepositoryProjects {
         );
     }
 
-    static boolean harnessParent(MavenProject project) {
+    /**
+     * Whether a project is one of the parents Airness publishes.
+     *
+     * @param project the project
+     * @return whether it is
+     */
+    public static boolean harnessParent(MavenProject project) {
         return AirnessCoordinates.GROUP.equals(project.getGroupId())
             && HARNESS_PARENTS.contains(project.getArtifactId());
     }

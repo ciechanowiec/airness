@@ -19,17 +19,31 @@ import org.eclipse.aether.SessionData;
  * closing comparison holds the finished build to.
  */
 @UtilityClass
-final class TreeState {
+public final class TreeState {
 
     private static final String KEY = TreeState.class.getName();
     // No module file is named this, so it cannot collide with a module's scope.
     private static final String FIRST = "<first snapshot of the session>";
 
-    static void snapshot(SessionData data, Path root, String scope) {
+    /**
+     * Records the fingerprint of the working tree under a scope.
+     *
+     * @param data  the session data
+     * @param root  the repository root
+     * @param scope the scope the snapshot belongs to
+     */
+    public static void snapshot(SessionData data, Path root, String scope) {
         snapshot(data, scope, TreeFingerprint.from(root));
     }
 
-    static void snapshot(SessionData data, String scope, String fingerprint) {
+    /**
+     * Records a tree fingerprint under a scope.
+     *
+     * @param data        the session data
+     * @param scope       the scope the snapshot belongs to
+     * @param fingerprint the tree fingerprint
+     */
+    public static void snapshot(SessionData data, String scope, String fingerprint) {
         store(data, scope, fingerprint);
     }
 
@@ -40,22 +54,44 @@ final class TreeState {
      * @param root the repository root
      * @return whether nothing committable changed since the invocation started
      */
-    static boolean unchangedSinceStart(SessionData data, Path root) {
+    public static boolean unchangedSinceStart(SessionData data, Path root) {
         return unchanged(data, FIRST, TreeFingerprint.from(root));
     }
 
-    static boolean unchanged(SessionData data, Path root, String scope) {
+    /**
+     * Whether the working tree still matches the snapshot of a scope.
+     *
+     * @param data  the session data
+     * @param root  the repository root
+     * @param scope the scope of the snapshot
+     * @return whether nothing committable changed since the snapshot
+     */
+    public static boolean unchanged(SessionData data, Path root, String scope) {
         return unchanged(data, scope, TreeFingerprint.from(root));
     }
 
-    static boolean unchanged(SessionData data, String scope, String fingerprint) {
+    /**
+     * Whether a tree fingerprint matches the snapshot of a scope.
+     *
+     * @param data        the session data
+     * @param scope       the scope of the snapshot
+     * @param fingerprint the tree fingerprint
+     * @return whether they match
+     */
+    public static boolean unchanged(SessionData data, String scope, String fingerprint) {
         String initial = Optional.ofNullable(fingerprints(data).get(scope)).orElseThrow(
             () -> new IllegalStateException("The Airness tree snapshot did not run in this Maven session")
         );
         return initial.equals(fingerprint);
     }
 
-    static String scope(Path projectFile) {
+    /**
+     * The scope a project's snapshot is kept under: the absolute, normalized path of its project file.
+     *
+     * @param projectFile the project file
+     * @return the scope
+     */
+    public static String scope(Path projectFile) {
         return projectFile.toAbsolutePath().normalize().toString();
     }
 

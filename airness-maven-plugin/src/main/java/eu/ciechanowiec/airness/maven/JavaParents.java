@@ -18,11 +18,17 @@ import org.apache.maven.project.MavenProject;
  * the parent to inherit instead.
  */
 @UtilityClass
-final class JavaParents {
+public final class JavaParents {
 
     private static final String JAVA_SUFFIX = ".java";
 
-    static Optional<String> problem(MavenProject project) {
+    /**
+     * Why a module that holds Java sources answers to no Java rule: it does not inherit the Java parent.
+     *
+     * @param project the module
+     * @return the problem, empty when the module holds no Java or inherits the Java parent
+     */
+    public static Optional<String> problem(MavenProject project) {
         return Optional.of(
             "This module has Java sources but does not inherit " + AirnessCoordinates.GROUP + ':'
                 + AirnessCoordinates.JAVA_PARENT + ", so no Java rule applies to it. Name "
@@ -48,7 +54,7 @@ final class JavaParents {
      * @return whether a regular file below it ends in {@code .java}
      */
     @SneakyThrows
-    static boolean containsJava(Path root) {
+    public static boolean containsJava(Path root) {
         try (Stream<Path> files = Files.walk(root)) {
             return files.anyMatch(
                 file -> file.getFileName().toString().endsWith(JAVA_SUFFIX) && Files.isRegularFile(file)

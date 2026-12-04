@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * One local HTTPS server that answers some paths with a body and redirects others, recording the credential
  * every request carried.
  */
-final class RecordingServer {
+public final class RecordingServer {
 
     private static final int SUCCESS = 200;
     private static final int FOUND = 302;
@@ -36,19 +36,19 @@ final class RecordingServer {
         this.server.start();
     }
 
-    void answer(String path, String body) {
+    public void answer(String path, String body) {
         this.bodies.put(path, body);
     }
 
-    void redirect(String path, String location) {
+    public void redirect(String path, String location) {
         this.redirects.put(path, location);
     }
 
-    String authority() {
+    public String authority() {
         return "127.0.0.1:" + this.server.getAddress().getPort();
     }
 
-    String uri(String path) {
+    public String uri(String path) {
         return "https://" + this.authority() + path;
     }
 
@@ -57,7 +57,7 @@ final class RecordingServer {
      *
      * @return one entry per request, empty for a request that carried none
      */
-    List<Optional<String>> credentials() {
+    public List<Optional<String>> credentials() {
         return List.copyOf(this.credentials);
     }
 

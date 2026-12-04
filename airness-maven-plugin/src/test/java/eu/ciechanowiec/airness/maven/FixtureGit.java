@@ -13,10 +13,10 @@ import lombok.experimental.UtilityClass;
  * test's log.
  */
 @UtilityClass
-final class FixtureGit {
+public final class FixtureGit {
 
     @SneakyThrows
-    static void run(Path root, String... arguments) {
+    public static void run(Path root, String... arguments) {
         List<String> command = Stream.concat(Stream.of("git", "-C", root.toString()), Stream.of(arguments)).toList();
         ProcessBuilder builder = new ProcessBuilder(command)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)

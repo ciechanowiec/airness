@@ -17,7 +17,17 @@ import org.apache.maven.project.MavenProject;
  * <p>The parent of a stack is named where that stack is registered, not here.
  */
 @UtilityClass
-final class AirnessCoordinates {
+public final class AirnessCoordinates {
+
+    /**
+     * The artifactId of the generic parent, which owns repository-wide work and versions {@code @airness/node}.
+     */
+    public static final String GENERIC_PARENT = "airness-parent";
+
+    /**
+     * The artifactId of the parent that carries the Java rules.
+     */
+    public static final String JAVA_PARENT = "airness-parent-java";
 
     /**
      * The groupId of every artifact Airness publishes.
@@ -30,16 +40,6 @@ final class AirnessCoordinates {
     static final String AGGREGATOR = "airness";
 
     /**
-     * The artifactId of the generic parent, which owns repository-wide work and versions {@code @airness/node}.
-     */
-    static final String GENERIC_PARENT = "airness-parent";
-
-    /**
-     * The artifactId of the parent that carries the Java rules.
-     */
-    static final String JAVA_PARENT = "airness-parent-java";
-
-    /**
      * The artifactId of the Airness Maven plugin.
      */
     static final String PLUGIN = "airness-maven-plugin";
@@ -47,7 +47,7 @@ final class AirnessCoordinates {
     /**
      * The Airness Maven plugin as {@code groupId:artifactId}, the form a planned execution names its plugin in.
      */
-    static final String PLUGIN_KEY = GROUP + ':' + PLUGIN;
+    public static final String PLUGIN_KEY = GROUP + ':' + PLUGIN;
 
     /**
      * Whether a project is the Airness artifact with an artifactId.
@@ -66,7 +66,7 @@ final class AirnessCoordinates {
      * @param project the project
      * @return whether it is the aggregator
      */
-    static boolean isAggregator(MavenProject project) {
+    public static boolean isAggregator(MavenProject project) {
         return named(project, AGGREGATOR);
     }
 
@@ -77,7 +77,7 @@ final class AirnessCoordinates {
      * @param artifactId the artifactId of the Airness parent
      * @return the nearest such ancestor, or nothing when the parent chain holds none
      */
-    static Optional<MavenProject> ancestor(MavenProject module, String artifactId) {
+    public static Optional<MavenProject> ancestor(MavenProject module, String artifactId) {
         return Stream.iterate(module.getParent(), Objects::nonNull, MavenProject::getParent)
             .filter(parent -> named(parent, artifactId))
             .findFirst();
@@ -90,7 +90,7 @@ final class AirnessCoordinates {
      * @param artifactId the artifactId of the Airness parent
      * @return whether an ancestor is that parent
      */
-    static boolean inherits(MavenProject module, String artifactId) {
+    public static boolean inherits(MavenProject module, String artifactId) {
         return ancestor(module, artifactId).isPresent();
     }
 
@@ -100,7 +100,7 @@ final class AirnessCoordinates {
      * @param plugin the build plugin
      * @return whether its groupId and artifactId are the Airness plugin's
      */
-    static boolean isPlugin(Plugin plugin) {
+    public static boolean isPlugin(Plugin plugin) {
         return GROUP.equals(plugin.getGroupId()) && PLUGIN.equals(plugin.getArtifactId());
     }
 
@@ -111,7 +111,7 @@ final class AirnessCoordinates {
      * @param goal    the goal
      * @return whether any execution of the Airness plugin runs it
      */
-    static boolean bindsGoal(Collection<Plugin> plugins, String goal) {
+    public static boolean bindsGoal(Collection<Plugin> plugins, String goal) {
         return plugins.stream()
             .filter(AirnessCoordinates::isPlugin)
             .flatMap(plugin -> plugin.getExecutions().stream())

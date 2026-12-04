@@ -16,7 +16,7 @@ import org.apache.maven.plugin.descriptor.PluginDescriptorBuilder;
  * annotation is written in.
  */
 @UtilityClass
-final class PluginGoals {
+public final class PluginGoals {
 
     private static final Path DESCRIPTOR = Path.of("target", "classes", "META-INF", "maven", "plugin.xml");
 
@@ -26,7 +26,7 @@ final class PluginGoals {
      * @return the goals
      */
     @SneakyThrows
-    static List<MojoDescriptor> all() {
+    public static List<MojoDescriptor> all() {
         try (Reader descriptor = Files.newBufferedReader(DESCRIPTOR)) {
             return new PluginDescriptorBuilder().build(descriptor).getMojos();
         }

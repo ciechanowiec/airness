@@ -556,7 +556,7 @@
                 <configuration>
                     <excludes>
                         <!-- Maven goal adapters are recognized by role; support classes remain measured. -->
-                        <exclude>eu/ciechanowiec/airness/maven/*Mojo*</exclude>
+                        <exclude>eu/ciechanowiec/airness/maven/**/*Mojo*</exclude>
                     </excludes>
                 </configuration>
                 <executions>

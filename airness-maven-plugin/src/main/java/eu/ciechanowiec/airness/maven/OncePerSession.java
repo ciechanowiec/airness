@@ -24,7 +24,7 @@ import org.eclipse.aether.SessionData;
  * Maven and would then suppress the second build's checks entirely.
  */
 @UtilityClass
-final class OncePerSession {
+public final class OncePerSession {
 
     private static final String KEY = OncePerSession.class.getName();
 
@@ -35,7 +35,7 @@ final class OncePerSession {
      * @param goal the goal class, which is what one run is counted per
      * @return whether the caller is the first, and so the one that should do the work
      */
-    static boolean firstRun(SessionData data, Class<?> goal) {
+    public static boolean firstRun(SessionData data, Class<?> goal) {
         return firstRun(data, goal, "session");
     }
 
@@ -47,7 +47,7 @@ final class OncePerSession {
      * @param scope the stable scope the goal reads
      * @return whether the caller is the first for that goal and scope
      */
-    static boolean firstRun(SessionData data, Class<?> goal, String scope) {
+    public static boolean firstRun(SessionData data, Class<?> goal, String scope) {
         return claim(data, goal.getName() + ':' + scope);
     }
 
