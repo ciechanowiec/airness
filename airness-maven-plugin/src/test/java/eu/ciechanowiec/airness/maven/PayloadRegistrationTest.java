@@ -37,10 +37,9 @@ class PayloadRegistrationTest {
     private static final String STARTER = "payload-cms";
     private static final String RELEASE = "9.8.7";
     private static final String SNAPSHOT = "9.8.8-SNAPSHOT";
-    private static final String GOAL = "Content Site lets a film club publish reviews to its members.";
     private static final StarterRequest REQUEST = StarterRequest.of(
         "org.sample", "content-site", Optional.empty(), Optional.empty()
-    ).aimed(GOAL).owned(
+    ).owned(
         new StarterOwner(
             "Sample Organization", "https://git.sample.org/content-site", "LicenseRef-Proprietary", Year.of(2026)
         )
@@ -129,7 +128,7 @@ class PayloadRegistrationTest {
         assertTrue(manifest.contains("\"@airness/node\": \"9.8.7\""));
         assertTrue(manifest.contains("\"@airness/payload\": \"9.8.7\""));
         assertTrue(Files.readString(this.directory.resolve("compose.yaml")).contains("services:"));
-        assertTrue(Files.readString(this.directory.resolve("AGENTS.md")).startsWith("## Content Site\n\n" + GOAL));
+        assertTrue(Files.readString(this.directory.resolve("AGENTS.md")).startsWith("## Content Site"));
         assertTrue(Files.isRegularFile(this.directory.resolve(".dockerignore")));
         assertFalse(pom.contains("npm-registry.py"), "a released harness installs from the public registry");
         assertFalse(Files.readString(this.directory.resolve(".gitignore")).contains(".npmrc"));
@@ -168,7 +167,7 @@ class PayloadRegistrationTest {
         String text = Files.readString(file, StandardCharsets.ISO_8859_1);
         return Stream.of(
             "@AIRNESS_VERSION@", "@GROUP_ID@", "@ARTIFACT_ID@", "@PACKAGE@", "@SNAPSHOT_ONLY_", "blankus", "@NAME@",
-            "@URL@", "@ORGANIZATION@", "@LICENSE@", "@INCEPTION_YEAR@", "@SCM_CONNECTION@", StarterCopy.GOAL
+            "@URL@", "@ORGANIZATION@", "@LICENSE@", "@INCEPTION_YEAR@", "@SCM_CONNECTION@"
         ).anyMatch(text::contains);
     }
 

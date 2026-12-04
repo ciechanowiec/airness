@@ -35,8 +35,6 @@ class StarterCopyTest {
     private static final String VERSION = "9.8.7";
     private static final Year YEAR = Year.of(2026);
     private static final String SNAPSHOT_VERSION = "9.8.8-SNAPSHOT";
-    // Names the starter, which the copy renames everywhere else, so the goal shows it is written as given.
-    private static final String GOAL = "Task Tracker lets a starter team keep its tasks and their due days.";
     private static final String REGIONED = """
         <plugins>
             <!-- @SNAPSHOT_ONLY_BEGIN@ -->
@@ -50,7 +48,7 @@ class StarterCopyTest {
     private static final int PRINT_WIDTH = 120;
     private static final StarterRequest REQUEST = StarterRequest.of(
         "org.sample", "task-tracker", Optional.of("org.sample.tracker"), Optional.of("Task Tracker")
-    ).aimed(GOAL).owned(
+    ).owned(
         new StarterOwner(
             "Müller & Söhne", "https://git.sample.org/task-tracker", "LicenseRef-Proprietary", YEAR
         )
@@ -221,10 +219,6 @@ class StarterCopyTest {
             Files.readString(this.directory.resolve("package.json")).contains("\"license\": \"LicenseRef-Proprietary\"")
         );
         assertTrue(Files.isRegularFile(this.directory.resolve("src/main/java/org/sample/tracker/Application.java")));
-        assertTrue(
-            Files.readString(this.directory.resolve("AGENTS.md")).startsWith("## Task Tracker\n\n" + GOAL + "\n"),
-            "the goal opens the instructions as given, the starter's names in it unchanged"
-        );
         assertTrue(Files.isRegularFile(this.directory.resolve(".gitignore")));
         assertTrue(Files.readString(this.directory.resolve("compose.yaml")).contains("services:"));
         assertFalse(Files.exists(this.directory.resolve("src/main/java/com")));
@@ -291,7 +285,7 @@ class StarterCopyTest {
         String name = "A Considerably Longer Application Name";
         StarterRequest request = StarterRequest.of(
             "org.sample", "task-tracker", Optional.of("org.sample.tracker"), Optional.of(name)
-        ).aimed(GOAL).owned(REQUEST.owner());
+        ).owned(REQUEST.owner());
         try (StarterTemplate starter = StarterTemplate.open(StarterCopyTest.class.getClassLoader(), "spring-boot")) {
             StarterCopy.write(starter.root(), this.directory, request, VERSION);
         }
@@ -355,7 +349,7 @@ class StarterCopyTest {
         String text = Files.readString(file, StandardCharsets.ISO_8859_1);
         return Stream.of(
             "com.example.starter", "@AIRNESS_VERSION@", "@GROUP_ID@", "@SNAPSHOT_ONLY_", "@NAME@", "@URL@",
-            "@ORGANIZATION@", "@LICENSE@", "@INCEPTION_YEAR@", "@SCM_CONNECTION@", StarterCopy.GOAL
+            "@ORGANIZATION@", "@LICENSE@", "@INCEPTION_YEAR@", "@SCM_CONNECTION@"
         ).anyMatch(text::contains);
     }
 }

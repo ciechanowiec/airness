@@ -319,7 +319,7 @@ The rules of Airness cover the whole state of a repository, not only its code. x
 .. `spring-boot`, a multi-user task tracker built with https://spring.io/projects/spring-boot[Spring Boot^], https://www.thymeleaf.org[Thymeleaf^], https://htmx.org[htmx^], https://tailwindcss.com[Tailwind CSS^], https://www.postgresql.org[PostgreSQL^], and https://aws.amazon.com/s3/[S3^]-compatible storage,
 .. `payload-cms`, a content site built with https://payloadcms.com[Payload CMS^], https://nextjs.org[Next.js^], https://www.postgresql.org[PostgreSQL^], and https://aws.amazon.com/s3/[S3^]-compatible storage.
 . Each starter application also holds, under `infra/`, the https://opentofu.org[OpenTofu^] configuration that runs the application in https://aws.amazon.com[Amazon Web Services^] as a stage and a production environment. Its release workflow of https://github.com/features/actions[GitHub Actions^] deploys each version tag to stage and, after a reviewer approves, to production.
-. The `new` goal makes an application from a xref:#starter-application[starter application] in a new directory and commits it as the first commit of a new https://git-scm.com[Git^] repository. The `-Dairness.goal` parameter is required and states the xref:#project-goal[project goal] of the application: what it achieves and for whom. The goal becomes the first paragraph of the application's `AGENTS.md`, so AI agents judge each feature against that goal rather than against the example of the starter application. The application's license is `LicenseRef-Proprietary` unless `-Dairness.license` names an identifier from the https://spdx.org/licenses/[Software Package Data Exchange (SPDX) License List^].
+. The `new` goal makes an application from a xref:#starter-application[starter application] in a new directory and commits it as the first commit of a new https://git-scm.com[Git^] repository. The application's license is `LicenseRef-Proprietary` unless `-Dairness.license` names an identifier from the https://spdx.org/licenses/[Software Package Data Exchange (SPDX) License List^].
 . Besides the files of its starter application, every new application receives the files that all starter applications share, such as the `guideline-review` agent skill, which reviews a document against the writing guideline.
 . For example, this command makes a https://spring.io/projects/spring-boot[Spring Boot^] application in the directory `task-tracker`:
 +
@@ -327,7 +327,6 @@ The rules of Airness cover the whole state of a repository, not only its code. x
 ----
 mvn eu.ciechanowiec:airness-maven-plugin:{airness-version}:new \
     -Dairness.groupId=org.sample -Dairness.artifactId=task-tracker \
-    -Dairness.goal="Task Tracker lets a small team keep its tasks and their due days." \
     -Dairness.organization="Sample Organization" \
     -Dairness.url=https://git.sample.org/task-tracker
 ----
@@ -337,7 +336,6 @@ mvn eu.ciechanowiec:airness-maven-plugin:{airness-version}:new \
 ----
 mvn eu.ciechanowiec:airness-maven-plugin:{airness-version}:new \
     -Dairness.groupId=org.sample -Dairness.artifactId=content-site \
-    -Dairness.goal="Content Site lets a film club publish its reviews to the public." \
     -Dairness.organization="Sample Organization" \
     -Dairness.url=https://git.sample.org/content-site -Dairness.starter=payload-cms
 ----

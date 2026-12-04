@@ -1,8 +1,6 @@
 ## Starter
 
-@GOAL@
-
-Starter began from the Airness Payload CMS template, whose example is a small film journal: editors write posts, categories and the site settings in the Payload admin, preview drafts and publish them, and visitors read the published posts on a public site styled with Tailwind CSS and daisyUI. Editors sign in through an identity provider with OpenID Connect, Keycloak on this machine; native Payload login is off. Every sign-in and account change is recorded as an audit event. The film journal serves no goal of its own: it is reshaped toward the goal above.
+Starter is a small film journal: editors write posts, categories and the site settings in the Payload admin, preview drafts and publish them, and visitors read the published posts on a public site styled with Tailwind CSS and daisyUI. Editors sign in through an identity provider with OpenID Connect, Keycloak on this machine; native Payload login is off. Every sign-in and account change is recorded as an audit event. It began from the Airness Payload CMS template.
 
 - `README.adoc` explains the mechanisms and the architecture of the application to people, juniors included. It holds no run or deployment commands: those belong in this file. It follows `README-guideline-writing.adoc`, must pass `adocent lint README.adoc`, and is updated in the same change as a mechanism it describes. Its diagrams, under `.adocent/resources/visuals/`, are draw.io files that embed their source: edit them in draw.io and export them with the source again.
 - Both `mvn clean verify` and `mvn clean verify -Pextended` need Docker: the test wrapper `scripts/with-services.ts` starts a PostgreSQL, a RustFS, a Keycloak and a Mailpit container of its own for each wrapped command, and creates the realm of `keycloak/realm.json` in Keycloak. The specs read the email the application sent through Mailpit's API, at the address `MAIL_API_URL` holds.

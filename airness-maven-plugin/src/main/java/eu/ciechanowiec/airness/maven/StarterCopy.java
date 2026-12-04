@@ -50,11 +50,6 @@ final class StarterCopy {
     static final String LICENSE = "@LICENSE@";
 
     /**
-     * Where a starter's {@code AGENTS.md} states the project goal, which the request names.
-     */
-    static final String GOAL = "@GOAL@";
-
-    /**
      * The marker on the line that opens a region kept for a SNAPSHOT harness alone.
      */
     static final String SNAPSHOT_BEGIN = "@SNAPSHOT_ONLY_BEGIN@";
@@ -171,8 +166,7 @@ final class StarterCopy {
                 .replace("@URL@", request.owner().url())
                 .replace("@INCEPTION_YEAR@", request.owner().inceptionYear().toString());
         }
-        // The goal is the owner's own prose, so it is written last, past the renaming of the starter's names.
-        return renamed(licensed.replace(PACKAGE, request.javaPackage()), request).replace(GOAL, request.goal());
+        return renamed(licensed.replace(PACKAGE, request.javaPackage()), request);
     }
 
     /**
