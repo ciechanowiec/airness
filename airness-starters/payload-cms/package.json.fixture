@@ -50,7 +50,7 @@
     "@fontsource-variable/newsreader": "5.3.0",
     "@fontsource-variable/schibsted-grotesk": "5.3.0",
     "@playwright/test": "1.65.1",
-    "@storybook/nextjs-vite": "10.6.9",
+    "@storybook/nextjs-vite": "11.0.2",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
@@ -62,7 +62,7 @@
     "fast-check": "4.11.0",
     "happy-dom": "21.0.4",
     "jsdom": "31.0.1",
-    "storybook": "10.6.9",
+    "storybook": "11.0.2",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
@@ -89,29 +89,6 @@
         "reason": "Payload writes each migration and its schema snapshot from the config with migrate:create; the files are frozen once applied, so they are read and applied rather than edited, and reformatting or refactoring one would change a migration that has already run elsewhere"
       }
     ],
-    "vulnerabilityAllowlist": [
-      {
-        "package": "glob",
-        "advisory": "GHSA-qxr8-q827-836c",
-        "reason": "glob 13.0.7 reaches the project only through @joshwooding/vite-plugin-react-docgen-typescript, which @storybook/react-vite loads into the Storybook development server to read the project's own component files. It never runs in the application or its image, and the advisory needs ignore patterns an attacker writes, while the plugin's patterns come from the project's own Storybook configuration.",
-        "mitigation": "Storybook is a development dependency, served only on a developer's loopback port and by the Extended browser sweep. Remove this entry once @storybook/react-vite allows @joshwooding/vite-plugin-react-docgen-typescript 0.9, which replaces glob with tinyglobby, or the plugin allows glob 14.0.6 or later.",
-        "addedOn": "2026-12-01"
-      },
-      {
-        "package": "minimatch",
-        "advisory": "GHSA-g3hv-75wg-m249",
-        "reason": "minimatch 10.2.6 reaches the project only through glob 13.0.7 inside the Storybook development server's docgen plugin, which matches the fixed story and component patterns the project's own Storybook configuration names. No pattern comes from a request or from content, so the amplified pattern the advisory needs is never built.",
-        "mitigation": "Storybook is a development dependency and never runs in the application or its image. Remove this entry together with the glob entry, once @storybook/react-vite allows a docgen plugin without glob 13.",
-        "addedOn": "2026-11-15"
-      },
-      {
-        "package": "minimatch",
-        "advisory": "GHSA-c859-jr93-m5j4",
-        "reason": "minimatch 10.2.6 reaches the project only through glob 13.0.7 inside the Storybook development server's docgen plugin. The advisory concerns the output of minimatch.escape(), which glob only re-exports and the plugin never calls: the plugin passes the project's own story and component patterns to globSync and escapes nothing.",
-        "mitigation": "Storybook is a development dependency and never runs in the application or its image. Remove this entry together with the glob entry, once @storybook/react-vite allows a docgen plugin without glob 13.",
-        "addedOn": "2026-12-01"
-      }
-    ],
     "testWrapper": [
       "pnpm",
       "run",
@@ -124,7 +101,7 @@
     ],
     "auxiliaryServers": [
       {
-        "command": "pnpm exec storybook dev --port $PORT --ci --no-open",
+        "command": "pnpm exec storybook dev --port $PORT --ci",
         "url": "http://localhost:6006"
       }
     ]
