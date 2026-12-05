@@ -257,6 +257,10 @@ const SHADOWED_PANELS: string = [
   '',
 ].join('\n')
 
+// The notes of a release, each a heading and a line.
+const RELEASE_NOTE: string = '<h2>Release notes</h2><p>Reports can now be exported to a spreadsheet.</p>'
+const KNOWN_ISSUE: string = '<h2>Known issues</h2><p>Large exports may take a minute to start.</p>'
+
 /** The client components these pages render, by the name a page imports each under. */
 export const RENDER_COMPONENTS: Readonly<Record<string, string>> = {
   Gallery: GALLERY,
@@ -307,6 +311,19 @@ export const RENDER_PAGES: Readonly<Record<string, RenderVariant>> = {
   'document-restyle': { defect: '<Ledger onRoot={true} />', valid: '<Ledger onRoot={false} />' },
   // A shelf at the end of the body under `:has()` rules, which no scroll changes, so no restyle is the page's.
   'root-has': { defect: '<Shelf />', valid: '<Shelf />' },
+  // Two notes of a release. The defect leaves one drawn through a perspective tipped back by a fifth of a degree
+  // and scales the other by a fifth of a percent, which a reader sees only as soft text; repaired, both notes are
+  // drawn with no transform, beside a stamp turned far enough to see and a line centred by a translation.
+  'text-resampled': {
+    defect:
+      `<article className="note note-tipped">${RELEASE_NOTE}</article>` +
+      `<article className="note note-swollen">${KNOWN_ISSUE}</article>`,
+    valid:
+      `<article className="note">${RELEASE_NOTE}</article>` +
+      `<article className="note">${KNOWN_ISSUE}</article>` +
+      '<p className="stamp">New</p>' +
+      '<p className="centred">Notes for every release.</p>',
+  },
 }
 
 /** The styles of these pages. */
@@ -358,6 +375,12 @@ export const RENDER_STYLES: string = `
 .shelf { padding: 0 2rem 2rem; background: var(--shelf-ground, #ffffff); }
 .shelf:has(.shelf-fold:checked) .shelf-volumes { display: none; }
 .shelf-switch:has(:checked) > :nth-child(2) { translate: 100% 0; }
+.note { max-width: 20rem; margin: 16px; padding: 16px; background: #ffffff; border: 1px solid #1f2937; }
+.note-tipped { transform: perspective(1000px) rotateX(0.2deg); }
+.note-swollen { scale: 1.002; }
+.stamp { display: inline-block; margin: 16px; padding: 4px 8px; color: #ffffff; background: #1f2937;
+  rotate: -6deg; }
+.centred { position: relative; left: 50%; width: 12rem; margin: 0; translate: -50% 0; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(120px); } }
 @keyframes wander { from { left: 20px; } to { left: 140px; } }
 @keyframes pulse { from { filter: blur(2px); } to { filter: blur(10px); } }

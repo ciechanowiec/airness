@@ -1,11 +1,13 @@
-// The sweep's rendering pass (rules `filter-in-motion`, `layer-area` and `document-restyle`): one route per
-// template and one story per component, loaded at a phone's width and a desktop's with normal motion and nothing
-// held still, are watched still and across two scroll steps. Every element that animates or whose placement
-// changes is marked as moving; every element drawn through a filter or a mask is then read with whether it or
-// anything inside it moved; the browser's composited layers are read at rest and after each step through the
-// Chrome DevTools Protocol; and across the two steps the browser traces its style recalculations, each with how
+// The sweep's rendering pass (rules `filter-in-motion`, `layer-area`, `document-restyle` and `text-resampled`):
+// one route per template and one story per component, loaded at a phone's width and a desktop's with normal motion
+// and nothing held still, are watched still and across two scroll steps. Every element that animates or whose
+// placement changes is marked as moving; every element drawn through a filter or a mask is then read with whether
+// it or anything inside it moved; the browser's composited layers are read at rest and after each step through the
+// Chrome DevTools Protocol, and so is every element in view that sets text under a transform held still, through
+// `sweep-text-resampling`; and across the two steps the browser traces its style recalculations, each with how
 // many elements it computed again, while the page records what changed on its root and its body. Every verdict is
-// decided in `render-cost-policy`; the page functions are self-contained: Playwright ships them as text.
+// decided in `render-cost-policy` and `text-resampling-policy`; the page functions are self-contained: Playwright
+// ships them as text.
 import type { CDPSession, Page } from '@playwright/test'
 import { test } from '@playwright/test'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
@@ -53,6 +55,8 @@ import {
   type Visit,
   visitAll,
 } from './sweep-shared.js'
+import { readTransformedText, resampledTextVisits } from './sweep-text-resampling.js'
+import type { TransformFacts } from './text-resampling-policy.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
 declare const document: DomDocument
@@ -301,45 +305,56 @@ const filterVisits = async (page: Page, place: FindingPlace, viewport: Viewport)
   return merged(visits)
 }
 
+/** What the pass reads of a page at rest or after one scroll step. */
+interface Watched {
+  readonly layers: readonly CompositedLayer[]
+  readonly transformed: readonly TransformFacts[]
+}
+
 /** What the pass reads of a page across its samples. */
 interface RenderingSample {
   readonly layers: LayerMeasure
   readonly restyle: RestyleFacts
+  /** Every element in view that set text under a transform held still, at rest and after each step. */
+  readonly transformed: readonly TransformFacts[]
 }
 
 // Watches the page still, then across two scroll steps, reading the layers at rest and after each step. The
 // style recalculations are traced across the two steps alone, so what the page does once as it loads is not
 // counted. The layer probe is in the page before the trace starts and leaves it after the trace ends, so adding
-// and removing it, which `layer-probe` explains, is not counted either.
+// and removing it, which `layer-probe` explains, is not counted either. The text under a transform is read after
+// each watch, once the page holds still.
 const sampleRendering = async (page: Page, session: CDPSession, viewport: Viewport): Promise<RenderingSample> => {
   const { root } = await session.send('DOM.getDocument', { depth: 0 })
   const { frameTree } = await session.send('Page.getFrameTree')
-  const watch = async (): Promise<readonly CompositedLayer[]> => {
+  const watch = async (): Promise<Watched> => {
     await page.evaluate(watchAnimationsInPage, [MOVING_ATTRIBUTE, WATCH_MS, POLL_MS] as const)
     await page.evaluate(readPlacementsInPage, [MOVING_ATTRIBUTE, PLACEMENT_ATTRIBUTE] as const)
-    return await readLayers(page, session, root.backendNodeId)
+    const transformed: readonly TransformFacts[] = await readTransformedText(page)
+    return { layers: await readLayers(page, session, root.backendNodeId), transformed }
   }
   await page.evaluate(addProbeInPage, PROBE_ID)
   await page.evaluate(readPlacementsInPage, [MOVING_ATTRIBUTE, PLACEMENT_ATTRIBUTE] as const)
-  const rested: readonly CompositedLayer[] = await watch()
+  const rested: Watched = await watch()
   await page.evaluate(rootChangesInPage, [ROOT_CHANGES_KEY, true] as const)
   const recording: Recording = await startRecording(session)
   await page.evaluate(scrollInPage, SCROLL_SHARE)
-  const once: readonly CompositedLayer[] = await watch()
+  const once: Watched = await watch()
   await page.evaluate(scrollInPage, SCROLL_SHARE)
-  const twice: readonly CompositedLayer[] = await watch()
+  const twice: Watched = await watch()
   const events: readonly TraceEvent[] = await recording.end()
   await page.evaluate(removeProbeInPage, PROBE_ID)
   const { changes, elements } = await page.evaluate(rootChangesInPage, [ROOT_CHANGES_KEY, false] as const)
   return {
     layers: [rested, once, twice]
-      .map((layers: readonly CompositedLayer[]): LayerMeasure => layerMeasure(layers, viewport))
+      .map((watched: Watched): LayerMeasure => layerMeasure(watched.layers, viewport))
       .reduce(
         (largest: LayerMeasure, measure: LayerMeasure): LayerMeasure =>
           measure.viewports > largest.viewports ? measure : largest,
         { viewports: 0, largest: [] },
       ),
     restyle: { restyled: largestRecalculation(events, frameTree.frame.id), elements, rootChanges: changes },
+    transformed: [rested, once, twice].flatMap((watched: Watched): readonly TransformFacts[] => watched.transformed),
   }
 }
 
@@ -366,6 +381,7 @@ const renderingVisit = async (page: Page, item: RenderingPlace): Promise<Visit> 
         ],
       },
       await filterVisits(page, place, item.viewport),
+      await resampledTextVisits(page, place, sample.transformed),
       await healthOf(page, place),
     ])
   } finally {
@@ -376,8 +392,9 @@ const renderingVisit = async (page: Page, item: RenderingPlace): Promise<Visit> 
 /**
  * Load one shard of one route per template and one story per component at a phone's width and a desktop's,
  * with normal motion and nothing held still, and judge whether a filter or a mask is computed again on every
- * frame, whether the page's composited layers stay within the budget, and whether a scroll has the browser
- * compute the style of most of the document again.
+ * frame, whether the page's composited layers stay within the budget, whether a scroll has the browser
+ * compute the style of most of the document again, and whether text in view is drawn through a transform that
+ * shows nothing but resamples it.
  * @param page the test's page.
  * @param shard the part of the pass this test visits.
  */

@@ -249,8 +249,8 @@
         "reason": "the shipped sweep executes inside Playwright workers against real pages; its verdict policies, queue and deadlines are measured separately"
       },
       {
-        "pattern": "src/browser/sweep/{interaction/sweep-hit-target,interaction/sweep-pointer-only,interaction/sweep-paste,interaction/sweep-unrequested,interaction/sweep-reduced-motion,interaction/sweep-graphic-contrast,interaction/sweep-tap,interaction/sweep-tap-answer,sweep-rendering,sweep-rendering-protocol,interaction/sweep-class-silenced}.ts",
-        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, touch, rendering and stylesheet-order probes run inside Playwright workers against real pages; their verdicts are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, tap-policy.ts, render-cost-policy.ts and class-silenced-policy.ts"
+        "pattern": "src/browser/sweep/{interaction/sweep-hit-target,interaction/sweep-pointer-only,interaction/sweep-paste,interaction/sweep-unrequested,interaction/sweep-reduced-motion,interaction/sweep-graphic-contrast,interaction/sweep-tap,interaction/sweep-tap-answer,sweep-rendering,sweep-rendering-protocol,sweep-text-resampling,interaction/sweep-class-silenced}.ts",
+        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, touch, rendering, transformed-text and stylesheet-order probes run inside Playwright workers against real pages; their verdicts are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, tap-policy.ts, render-cost-policy.ts, text-resampling-policy.ts and class-silenced-policy.ts"
       },
       {
         "pattern": "src/browser/pinned-browsers.ts",

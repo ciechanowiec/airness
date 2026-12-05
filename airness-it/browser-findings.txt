@@ -88,5 +88,7 @@ size-large has no effect: size-small on the same element sets font-size under th
 [filter-in-motion] /filter-in-motion @390x844 (chromium, rendering): div.chart-frame.shadowed is drawn through a filter over a canvas or a playing video
 [layer-area] /layer-area @390x844 (chromium, rendering): composited layers cover
 [document-restyle] /document-restyle @390x844 (chromium, rendering): a style recalculation while the page scrolled computed again
+[text-resampled] /text-resampled @390x844 (chromium, rendering): article.note.note-tipped keeps transform: matrix3d(
+[text-resampled] /text-resampled @390x844 (chromium, rendering): article.note.note-swollen keeps scale: 1.002 at rest
 [security-headers] /answer-caching (chromium, discovery): GET /answers/plain: cache-control must be declared
 [security-headers] /answer-caching (chromium, discovery): GET /answers/shared: cache-control is \"public, max-age=60\" on an answer to a request that carried authorization

@@ -59,6 +59,7 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'graphic-contrast',
   'tap-ignored',
   'filter-in-motion',
+  'text-resampled',
 ]
 
 const WHITESPACE: RegExp = /\s+/u

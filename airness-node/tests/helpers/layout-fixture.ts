@@ -148,6 +148,7 @@ export const EXEMPTIBLE_RULES: readonly string[] = [
   'graphic-contrast',
   'tap-ignored',
   'filter-in-motion',
+  'text-resampled',
 ]
 
 /**

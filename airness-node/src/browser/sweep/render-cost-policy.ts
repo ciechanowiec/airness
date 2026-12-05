@@ -38,12 +38,21 @@
 // attribute on the root read only through descendant selectors is not such a change: the browser computes again
 // only the elements those selectors match. Below a few hundred elements, a whole restyle costs nothing a device
 // notices.
+//
+// The pass judges one rule more, whose verdict is decided in `text-resampling-policy`: text drawn through a
+// transform that shows nothing but resamples it (rule `text-resampled`).
 
 import type { Viewport } from '#src/browser/scan/browser-findings'
 import { MOTION_MIN_AREA } from '#src/browser/sweep/interaction/reduced-motion-policy'
+import { TEXT_RESAMPLED_RULE } from './text-resampling-policy.js'
 
 /** The rules the rendering pass judges, on one route per template rather than on every route. */
-export const RENDERING_RULES: readonly string[] = ['filter-in-motion', 'layer-area', 'document-restyle']
+export const RENDERING_RULES: readonly string[] = [
+  'filter-in-motion',
+  'layer-area',
+  'document-restyle',
+  TEXT_RESAMPLED_RULE,
+]
 
 // A filtered property animated by the element's own keyframes, as CSS names it.
 const FILTERED_PROPERTY: RegExp = /(?:^|-)(?:filter|mask)/u
