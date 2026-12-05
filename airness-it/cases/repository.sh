@@ -12,6 +12,7 @@ run_repository_cases() {
     run_artifact_boundaries
     run_artifact_manifest_boundary
     run_packaged_output_boundary
+    run_shipped_license_cases
     run_coverage_boundary
     run_git_boundaries
     run_managed_file_cases

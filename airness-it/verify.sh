@@ -142,6 +142,7 @@ fi
 . "${repository}/airness-it/cases/managed-files.sh"
 . "${repository}/airness-it/cases/build-inputs.sh"
 . "${repository}/airness-it/cases/artifact-packaging.sh"
+. "${repository}/airness-it/cases/shipped-licenses.sh"
 . "${repository}/airness-it/cases/spring.sh"
 . "${repository}/airness-it/cases/repository-proxies.sh"
 . "${repository}/airness-it/cases/request-maps.sh"

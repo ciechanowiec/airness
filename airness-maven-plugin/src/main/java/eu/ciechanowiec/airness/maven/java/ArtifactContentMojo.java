@@ -3,13 +3,17 @@ package eu.ciechanowiec.airness.maven.java;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactContentCheck;
+import eu.ciechanowiec.airness.governance.artifact.ArtifactLicensing;
+import eu.ciechanowiec.airness.governance.artifact.ArtifactNotices;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
+import eu.ciechanowiec.airness.maven.report.GeneratedNotices;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -33,6 +37,10 @@ import org.jspecify.annotations.Nullable;
  * goes on to install and deploy, while the assembled path only happens to name the same file in a build
  * that does not repackage. The assembled path remains the fallback for the goal invoked on its own,
  * where no packaging plugin has run and the project artifact carries no file yet.
+ *
+ * <p>The archive is also read against the notices {@code third-party-notices} generated: an archive that embeds
+ * dependencies carries them, carries none of its dependencies' license files at a generic path, and ships an LGPL
+ * dependency only as its own unmodified archive.
  *
  * <p>The goal requires the runtime dependencies resolved, because those are the archives a packaging plugin
  * can copy into the one that ships, and the check exempts the bytes they supply. Maven hands a goal that
@@ -68,12 +76,13 @@ public final class ArtifactContentMojo extends AbstractGovernanceMojo {
         if (!Files.isRegularFile(jar)) {
             return List.of(new Findings("Missing packaged JAR", List.of(jar + " does not exist")));
         }
-        return new ArtifactContentCheck(
-            jar,
-            new ModuleOutput(Path.of(this.mainOutput()), Path.of(this.testOutput())),
-            this.repositoryRoot(),
-            this.vendored()
-        ).findings();
+        ModuleOutput output = new ModuleOutput(Path.of(this.mainOutput()), Path.of(this.testOutput()));
+        ArtifactNotices notices = new GeneratedNotices(Path.of(this.project().getBuild().getDirectory()))
+            .artifactNotices(this.thirdParty(), ShadeRelocations.of(this.project()));
+        return Stream.concat(
+            new ArtifactContentCheck(jar, output, this.repositoryRoot(), this.vendored()).findings().stream(),
+            new ArtifactLicensing(jar, output, notices).findings().stream()
+        ).toList();
     }
 
     private Path shipped() {
@@ -84,8 +93,19 @@ public final class ArtifactContentMojo extends AbstractGovernanceMojo {
     }
 
     private List<Path> vendored() {
-        return this.project().getArtifacts().stream()
-            .map(Artifact::getFile)
+        return archives(this.project().getArtifacts().stream());
+    }
+
+    // A sibling module's archive is the project's own code, which needs no third-party notices.
+    private List<Path> thirdParty() {
+        String own = this.project().getGroupId();
+        return archives(
+            this.project().getArtifacts().stream().filter(dependency -> !own.equals(dependency.getGroupId()))
+        );
+    }
+
+    private static List<Path> archives(Stream<Artifact> artifacts) {
+        return artifacts.map(Artifact::getFile)
             .filter(Objects::nonNull)
             .map(File::toPath)
             .filter(archive -> archive.getFileName().toString().endsWith(ARCHIVE))

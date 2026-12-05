@@ -52,8 +52,7 @@ public record ReportLicensePolicy(Set<String> allowed, Map<String, String> alias
      * @return license class
      */
     public LicenseClass classification(List<String> licenses) {
-        List<List<String>> admitted = licenses.stream().map(this::conjuncts)
-            .filter(this.allowed::containsAll).toList();
+        List<List<String>> admitted = this.admitted(licenses);
         if (admitted.isEmpty()) {
             return LicenseClass.OUTSIDE_POLICY;
         }
@@ -69,6 +68,42 @@ public record ReportLicensePolicy(Set<String> allowed, Map<String, String> alias
         return this.allowed.contains(whole) ? List.of(whole)
             : Stream.of(alternative.split(LicenseExpression.CONJUNCTION, -1)).map(String::strip)
                 .map(this::normalized).toList();
+    }
+
+    /**
+     * The alternative a product that ships the package takes it under: the first admitted one that carries no
+     * copyleft condition, else the first admitted one. A package offered as {@code LGPL-2.1 OR Apache-2.0} is
+     * therefore shipped under Apache-2.0.
+     *
+     * @param licenses supplier declarations, each one alternative
+     * @return the chosen alternative as the policy names it
+     * @throws IllegalArgumentException when the allowlist admits no alternative
+     */
+    public String chosen(List<String> licenses) {
+        List<List<String>> admitted = this.admitted(licenses);
+        return admitted.stream()
+            .filter(conjuncts -> conjuncts.stream().noneMatch(ReportLicensePolicy::copyleft))
+            .findFirst()
+            .or(() -> admitted.stream().findFirst())
+            .map(conjuncts -> String.join(" AND ", conjuncts))
+            .orElseThrow(() -> new IllegalArgumentException("No admitted license among " + licenses));
+    }
+
+    /**
+     * Whether every admitted alternative binds the package to the GNU Lesser General Public License, so a product
+     * may ship it only as its own unmodified, replaceable file.
+     *
+     * @param licenses supplier declarations, each one alternative
+     * @return whether some alternative is admitted and each admitted one names an LGPL license
+     */
+    public boolean lgplOnly(List<String> licenses) {
+        List<List<String>> admitted = this.admitted(licenses);
+        return !admitted.isEmpty() && admitted.stream()
+            .allMatch(conjuncts -> conjuncts.stream().anyMatch(license -> license.startsWith("LGPL-")));
+    }
+
+    private List<List<String>> admitted(List<String> licenses) {
+        return licenses.stream().map(this::conjuncts).filter(this.allowed::containsAll).toList();
     }
 
     /**

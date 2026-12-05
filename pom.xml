@@ -274,6 +274,37 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-shade-plugin</artifactId>
                     <version>${maven-shade-plugin.version}</version>
+                    <!--
+                        A dependency's license and notice files at a generic path would read as the product's
+                        own and overwrite each other, so they are left out of every shaded archive. The notices
+                        airness:third-party-notices generates carry each of their texts under its component, and
+                        artifact-content refuses one that reaches the archive by another way. The patterns spare
+                        META-INF/THIRD-PARTY-NOTICES.txt, which the filter would otherwise strip from the
+                        project's own output as well.
+                    -->
+                    <configuration>
+                        <filters>
+                            <filter>
+                                <artifact>*:*</artifact>
+                                <excludes>
+                                    <exclude>LICENSE*</exclude>
+                                    <exclude>LICENCE*</exclude>
+                                    <exclude>NOTICE*</exclude>
+                                    <exclude>COPYING*</exclude>
+                                    <exclude>THIRD-PARTY.*</exclude>
+                                    <exclude>THIRD-PARTY-LICENSE*</exclude>
+                                    <exclude>DEPENDENCIES*</exclude>
+                                    <exclude>META-INF/LICENSE*</exclude>
+                                    <exclude>META-INF/LICENCE*</exclude>
+                                    <exclude>META-INF/NOTICE*</exclude>
+                                    <exclude>META-INF/COPYING*</exclude>
+                                    <exclude>META-INF/THIRD-PARTY.*</exclude>
+                                    <exclude>META-INF/THIRD-PARTY-LICENSE*</exclude>
+                                    <exclude>META-INF/DEPENDENCIES*</exclude>
+                                </excludes>
+                            </filter>
+                        </filters>
+                    </configuration>
                     <dependencies>
                         <!-- Preserve Shade's Plexus XML API while fixing CVE-2025-67030. -->
                         <dependency>

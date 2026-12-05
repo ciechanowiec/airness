@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -34,12 +35,28 @@ final class ArtifactDependencies {
 
     private final Set<String> directories;
 
+    private final Set<String> wholeArchives;
+
     ArtifactDependencies(Collection<Path> archives) {
         this.origins = archives.stream().flatMap(archive -> entries(archive).stream())
             .collect(Collectors.toUnmodifiableSet());
         this.directories = this.origins.stream()
             .flatMap(origin -> parents(origin.name()))
             .collect(Collectors.toUnmodifiableSet());
+        this.wholeArchives = archives.stream().map(ArtifactDependencies::digest)
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * Whether an entry is one of the dependency archives whole, as Spring Boot nests each under
+     * {@code BOOT-INF/lib}.
+     *
+     * @param content the entry's bytes, each as the ISO-8859-1 character of the same value
+     * @return whether a resolved dependency archive holds exactly these bytes
+     */
+    boolean nested(String content) {
+        return !this.wholeArchives.isEmpty()
+            && this.wholeArchives.contains(sha256(content.getBytes(StandardCharsets.ISO_8859_1)));
     }
 
     boolean supplies(String name, String content) {
@@ -73,9 +90,20 @@ final class ArtifactDependencies {
     }
 
     private static ArtifactOrigin origin(String name, byte[] content) {
+        return new ArtifactOrigin(name, sha256(content));
+    }
+
+    private static String digest(Path archive) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(content);
-            return new ArtifactOrigin(name, HexFormat.of().formatHex(digest));
+            return sha256(Files.readAllBytes(archive));
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read dependency archive " + archive, exception);
+        }
+    }
+
+    private static String sha256(byte[] content) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
         }

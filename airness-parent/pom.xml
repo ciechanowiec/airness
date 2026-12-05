@@ -189,6 +189,20 @@
                         </goals>
                     </execution>
                     <!--
+                        The third-party notices the product carries, written after the npm inventory and the
+                        verified license metadata it reads. A module that repackages gets them in its compiled
+                        output, so the archive it builds at package carries them; artifact-content checks that at
+                        verify, and the node build gate copies them into a standalone server build. The goal runs
+                        under skipTests too, because it writes what ships rather than judging it.
+                    -->
+                    <execution>
+                        <id>airness-third-party-notices</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>third-party-notices</goal>
+                        </goals>
+                    </execution>
+                    <!--
                         Before the version check, so a coordinate refused by name is named before the
                         freshness report that stops short of its newest release. At package rather than
                         validate, because the goal asks Maven for the resolved set and a reactor sibling
@@ -293,6 +307,7 @@
                             <goal>indentation</goal>
                             <goal>entry-files</goal>
                             <goal>image-assets</goal>
+                            <goal>provenance</goal>
                             <goal>environment</goal>
                             <goal>compose-isolation</goal>
                             <goal>container-hardening</goal>

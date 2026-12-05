@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.model.License;
+import org.apache.maven.model.Scm;
 import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.project.DefaultProjectBuildingRequest;
 import org.apache.maven.project.MavenProject;
@@ -36,15 +37,32 @@ record MavenLicenseMetadata(
         this(builder, request, LicenseMetadata.entries());
     }
 
-    @SneakyThrows
     List<String> declarations(Artifact artifact) {
+        return this.supplier(artifact).getLicenses().stream().map(MavenLicenseMetadata::license).toList();
+    }
+
+    /**
+     * Where the supplier says its source is kept, which the notices of a copyleft component name.
+     *
+     * @param artifact the component
+     * @return the source repository's address, empty when the supplier names none
+     */
+    Optional<String> scm(Artifact artifact) {
+        return scm(this.supplier(artifact));
+    }
+
+    static Optional<String> scm(MavenProject supplier) {
+        return Optional.ofNullable(supplier.getScm()).map(Scm::getUrl).filter(url -> !url.isBlank());
+    }
+
+    @SneakyThrows
+    private MavenProject supplier(Artifact artifact) {
         ProjectBuildingRequest settings = new DefaultProjectBuildingRequest(this.request);
         settings.setProcessPlugins(false);
         settings.setResolveDependencies(false);
         // Supplier build declarations are metadata, not this project's build contract.
         settings.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
-        MavenProject model = this.builder.build(artifact, settings).getProject();
-        return model.getLicenses().stream().map(MavenLicenseMetadata::license).toList();
+        return this.builder.build(artifact, settings).getProject();
     }
 
     static Optional<LicenseMetadata> verified(Artifact artifact, List<String> declared) {

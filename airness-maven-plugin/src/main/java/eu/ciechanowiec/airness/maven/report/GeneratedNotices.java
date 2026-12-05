@@ -1,0 +1,117 @@
+package eu.ciechanowiec.airness.maven.report;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import eu.ciechanowiec.airness.governance.artifact.ArtifactNotices;
+import eu.ciechanowiec.airness.governance.notices.ThirdPartyNotices;
+import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import lombok.SneakyThrows;
+
+/**
+ * The third-party notices a module's build generated, and the components file beside them that the checks of the
+ * finished product read.
+ *
+ * <p>Both are written under {@code target/airness/notices}. {@code components.json} names each component with the
+ * license the product ships it under and whether that license is the GNU Lesser General Public License whatever it
+ * chooses, and locates it: a Maven component by its archive, an npm package by its node project, name and version.
+ * The finished-archive check and the node build gate read it rather than judging the licenses again, so what they
+ * enforce is what the notices say.
+ */
+public final class GeneratedNotices {
+
+    /**
+     * The directory of the generated files, relative to the module's build directory.
+     */
+    public static final String DIRECTORY = "airness/notices";
+
+    static final String ARCHIVE = "archive";
+    static final String NAME = "name";
+    static final String LGPL = "lgplOnly";
+    static final String MAVEN = "maven";
+    private static final String LIST = "components";
+    private static final String COMPONENTS = "components.json";
+    private static final String KIND = "kind";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final Path directory;
+
+    /**
+     * Names the build directory the files are written under.
+     *
+     * @param build the module's build directory
+     */
+    public GeneratedNotices(Path build) {
+        this.directory = build.resolve(DIRECTORY);
+    }
+
+    /**
+     * The generated notices file.
+     *
+     * @return its path, which exists only when the module ships a third-party component
+     */
+    public Path notices() {
+        return this.directory.resolve(ThirdPartyNotices.FILE);
+    }
+
+    /**
+     * What the finished-archive check reads: the notices and the LGPL-only Maven archives.
+     *
+     * @param thirdParty  the archives of the module's resolved dependencies outside its own group
+     * @param relocations the package prefixes the module's packaging renames
+     * @return the generated data, with no notices and no LGPL archive when the build generated none
+     * @throws UncheckedIOException when the generated files cannot be read
+     */
+    public ArtifactNotices artifactNotices(List<Path> thirdParty, List<String> relocations) {
+        Path components = this.directory.resolve(COMPONENTS);
+        if (!Files.isRegularFile(this.notices()) || !Files.isRegularFile(components)) {
+            return new ArtifactNotices("", Map.of(), thirdParty, relocations);
+        }
+        try {
+            JsonNode document = JSON.readTree(components.toFile());
+            Map<Path, String> lgplOnly = document.path(LIST).valueStream()
+                .filter(entry -> MAVEN.equals(entry.path(KIND).asText()) && entry.path(LGPL).asBoolean())
+                .collect(
+                    Collectors.toUnmodifiableMap(
+                        entry -> Path.of(entry.path(ARCHIVE).asText()), entry -> entry.path(NAME).asText()
+                    )
+                );
+            return new ArtifactNotices(Files.readString(this.notices()), lgplOnly, thirdParty, relocations);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the generated notices in " + this.directory, exception);
+        }
+    }
+
+    /**
+     * Writes the notices and the components file, or removes both when the module ships no component.
+     *
+     * @param text       the notices, empty when there are none
+     * @param components the components file's entries, each a JSON object
+     */
+    @SneakyThrows
+    void write(String text, List<ObjectNode> components) {
+        if (components.isEmpty()) {
+            Files.deleteIfExists(this.notices());
+            Files.deleteIfExists(this.directory.resolve(COMPONENTS));
+            return;
+        }
+        Files.createDirectories(this.directory);
+        Files.writeString(this.notices(), text);
+        ObjectNode document = JSON.createObjectNode().put(NpmEvidence.CONTRACT_FIELD, 1);
+        ArrayNode list = document.putArray(LIST);
+        components.forEach(list::add);
+        JSON.writerWithDefaultPrettyPrinter().writeValue(this.directory.resolve(COMPONENTS).toFile(), document);
+    }
+
+    static ObjectNode location(String kind) {
+        return JSON.createObjectNode().put(KIND, kind);
+    }
+}

@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.governance.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -38,6 +39,29 @@ class ReportLicensePolicyTest {
             LicenseClass.WEAK_COPYLEFT, POLICY.classification(List.of("COMMON DEVELOPMENT AND DISTRIBUTION LICENSE")),
             "a spelling the merges carry is one license, not a conjunction of two names"
         );
+    }
+
+    @Test
+    void shipsADualLicensedPackageUnderItsPermissiveChoice() {
+        assertEquals("Apache-2.0", POLICY.chosen(List.of("LGPL-2.1+", "Apache-2.0")));
+        assertEquals("MIT", POLICY.chosen(List.of("GPL-3.0-only", "MIT License")));
+        assertEquals("LGPL-2.1", POLICY.chosen(List.of("LGPL-2.1+")), "a copyleft-only package keeps its license");
+        assertEquals("MIT AND Apache-2.0", POLICY.chosen(List.of("MIT AND Apache-2.0")));
+    }
+
+    @Test
+    void refusesToChooseAmongAlternativesTheAllowlistRefuses() {
+        assertThrows(IllegalArgumentException.class, () -> POLICY.chosen(List.of("SSPL-1.0")));
+    }
+
+    @Test
+    void tellsAnLgplOnlyPackageFromOneWithAnotherChoice() {
+        assertTrue(POLICY.lgplOnly(List.of("LGPL-2.1+")));
+        assertTrue(POLICY.lgplOnly(List.of("MIT AND LGPL-2.1")), "a conjunction carries its LGPL condition");
+        assertTrue(POLICY.lgplOnly(List.of("LGPL-2.1", "SSPL-1.0")), "a refused alternative offers no choice");
+        assertFalse(POLICY.lgplOnly(List.of("LGPL-2.1", "Apache-2.0")));
+        assertFalse(POLICY.lgplOnly(List.of("MIT")));
+        assertFalse(POLICY.lgplOnly(List.of("SSPL-1.0")), "a refused package is the allowlist's to fail");
     }
 
     @Test

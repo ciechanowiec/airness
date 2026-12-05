@@ -55,6 +55,18 @@ record LicenseMetadata(String coordinate, String sha256, String license, License
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(artifact)));
     }
 
+    /**
+     * The upstream license texts the evidence retains, by the name they carry, as the product's notices
+     * reproduce them.
+     *
+     * @return the texts
+     */
+    Map<String, String> texts() {
+        return this.evidence.texts().entrySet().stream().collect(
+            Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> resource(entry.getValue()))
+        );
+    }
+
     Map<String, String> notices() {
         return Map.of(
             ReportPackage.LICENSE_EVIDENCE_PREFIX + this.evidence.source(),

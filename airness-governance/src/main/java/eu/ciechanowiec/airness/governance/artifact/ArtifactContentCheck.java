@@ -70,6 +70,7 @@ import java.util.stream.Stream;
  */
 public final class ArtifactContentCheck {
 
+    static final String BOOT_CLASSES = "BOOT-INF/classes/";
     private static final Set<String> DEVELOPMENT_NAMES = Set.of(
         ".classpath", ".ds_store", ".project", "thumbs.db"
     );
@@ -80,7 +81,6 @@ public final class ArtifactContentCheck {
         "java/lang/foreign/Linker", "java/lang/foreign/SymbolLookup"
     );
     private static final String VERSIONED = "META-INF/versions/";
-    private static final String BOOT_CLASSES = "BOOT-INF/classes/";
     private final Path artifact;
     private final ModuleOutput output;
     private final String repositoryPath;
@@ -292,7 +292,7 @@ public final class ArtifactContentCheck {
             || directory;
     }
 
-    private static Set<String> relativeFiles(Path root) {
+    static Set<String> relativeFiles(Path root) {
         if (!Files.isDirectory(root)) {
             return Set.of();
         }

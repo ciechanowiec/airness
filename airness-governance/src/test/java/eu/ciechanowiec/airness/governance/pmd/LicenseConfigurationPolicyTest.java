@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.ProjectFiles;
 import eu.ciechanowiec.airness.governance.Xml;
+import eu.ciechanowiec.airness.governance.notices.LicenseTexts;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +87,12 @@ class LicenseConfigurationPolicyTest {
     }
 
     @Test
+    void bundlesTheTextOfEveryAdmittedLicense() {
+        List<String> untexted = allowlist().stream().filter(LicenseConfigurationPolicyTest::untexted).toList();
+        assertEquals(List.of(), untexted, "the notices of a product shipping such a license would lack its text");
+    }
+
+    @Test
     void mergesOnlyIntoAnAllowedIdentifier() {
         Set<String> allowed = Set.copyOf(allowlist());
         List<String> unallowed = merges().stream()
@@ -107,6 +114,15 @@ class LicenseConfigurationPolicyTest {
             .sorted()
             .toList();
         assertTrue(repeated.isEmpty(), "a spelling written twice normalizes by the merge read first: " + repeated);
+    }
+
+    private static boolean untexted(String license) {
+        try {
+            LicenseTexts.of(license);
+            return false;
+        } catch (IllegalStateException _) {
+            return true;
+        }
     }
 
     /*

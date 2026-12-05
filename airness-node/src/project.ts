@@ -70,7 +70,8 @@ export const writeJson = (file: string, value: unknown): void => {
 export const readText = (file: string): string | undefined =>
   existsSync(file) ? readFileSync(file, 'utf8') : undefined
 
-const MANIFEST: string = 'package.json'
+/** The file name of an npm package manifest. */
+export const MANIFEST: string = 'package.json'
 
 // Bounded and exclusionary on purpose: nothing a node project governs is nested deeper than a couple of
 // directories, and neither an installed package nor a tool's cache is a member.

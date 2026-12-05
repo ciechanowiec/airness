@@ -25,7 +25,7 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
  * module that inherits an Airness parent directly does not, so its root pom is read from the file instead.
  */
 @UtilityClass
-final class RootLicenses {
+public final class RootLicenses {
 
     /**
      * The license names the root pom declares itself, in the order it lists them.
@@ -34,7 +34,7 @@ final class RootLicenses {
      * @param root   the repository root
      * @return the names, none when the root pom declares no license or there is no root pom
      */
-    static List<String> of(MavenProject module, Path root) {
+    public static List<String> of(MavenProject module, Path root) {
         Path tree = root.toAbsolutePath().normalize();
         return Stream.iterate(module, Objects::nonNull, MavenProject::getParent)
             .filter(project -> Optional.of(tree).equals(directory(project)))

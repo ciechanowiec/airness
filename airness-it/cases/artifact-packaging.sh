@@ -104,7 +104,15 @@ public final class NativeApplication {
 }
 JAVA
     prepare_maven boot_artifact_build repository "${packaged_consumer}" --quiet \
-        resources:resources compiler:compile compiler:testCompile jar:jar spring-boot:repackage
+        resources:resources compiler:compile compiler:testCompile airness:third-party-notices jar:jar \
+        spring-boot:repackage
+    # Spring Boot moves the application's META-INF entries to the archive root, so either place is accepted.
+    if jar --list --file "${packaged_archive}" \
+        | grep -Eq '^(BOOT-INF/classes/)?META-INF/THIRD-PARTY-NOTICES[.]txt$'; then
+        pass 'artifact: a Spring Boot archive carries the generated third-party notices'
+    else
+        fail 'artifact: a Spring Boot archive carries the generated third-party notices' 'the notices are missing'
+    fi
 }
 
 run_artifact_java() {
