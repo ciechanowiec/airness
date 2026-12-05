@@ -6,7 +6,7 @@ settings:
 
 overrides:
   eslint-plugin-functional@10.0.1>deepmerge-ts: 8.0.2
-  type-coverage-core@2.31.2>minimatch: 11.0.9
+  type-coverage-core@2.31.2>minimatch: 11.0.10
 
 importers:
 
@@ -44,7 +44,7 @@ importers:
 packages:
 
   '@airness/node@1.0.15-SNAPSHOT':
-    resolution: {integrity: sha512-OK9HsMWUFufbWTWHvMHwGB79f/eL6UT4meSSi6rDud7NisvWWTiMCxceWP21lq/zquHEIde9ih8E+PHk6OojUA==}
+    resolution: {integrity: sha512-9Gq3YTNQZj2N/hZkD7Cd2s6rKrX2RfbrfYZmyHGuallFDLTTHzG6/XDkvcoTP9mVZL8v6AHx/U+JqtgJ80EHdA==}
     engines: {node: '>=26'}
     hasBin: true
 
@@ -1979,8 +1979,8 @@ packages:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
 
-  minimatch@11.0.9:
-    resolution: {integrity: sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==}
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -3050,7 +3050,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@7.2.0)
-      minimatch: 11.0.9
+      minimatch: 11.0.10
     transitivePeerDependencies:
       - supports-color
 
@@ -3503,7 +3503,7 @@ snapshots:
       '@typescript-eslint/types': 8.74.0
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3(supports-color@7.2.0)
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -3914,7 +3914,7 @@ snapshots:
       globals: 17.14.0
       jsx-ast-utils-x: 0.1.0
       lodash.merge: 4.6.2
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       scslre: 0.3.0
       semver: 7.8.6
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -3998,7 +3998,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -4429,7 +4429,7 @@ snapshots:
       braces: 3.0.3
       picomatch: 2.3.2
 
-  minimatch@11.0.9:
+  minimatch@11.0.10:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.0
@@ -5005,7 +5005,7 @@ snapshots:
 
   type-coverage-core@2.31.2(typescript@6.0.3):
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       normalize-path: 3.0.0
       tslib: 2.9.1
       tsutils: 3.21.0(typescript@6.0.3)
