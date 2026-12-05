@@ -1,6 +1,14 @@
 // What the layout measurement reads from one element's computed style, stated as the strings a browser computes.
 import { describe, expect, it } from 'vitest'
-import { bordersOf, flowOf, lineHeightOf, type PageStyle, paintOrderOf } from '@/browser/layout/layout-style'
+import {
+  bordersOf,
+  flowOf,
+  isClippedToTextOf,
+  lineHeightOf,
+  type PageStyle,
+  paintOrderOf,
+  pinningOf,
+} from '@/browser/layout/layout-style'
 
 const styleOf = (computed: Readonly<Record<string, string>>): PageStyle => ({
   getPropertyValue: (property: string): string => computed[property] ?? '',
@@ -66,5 +74,30 @@ describe('the computed style of one element', () => {
       direction: 'rtl',
       writingMode: 'horizontal-tb',
     })
+  })
+
+  it('reads a background clipped to the text under its own name or only under the prefixed one', () => {
+    expect([
+      isClippedToTextOf(styleOf({ 'background-clip': 'text' })),
+      isClippedToTextOf(styleOf({ 'background-clip': 'border-box', '-webkit-background-clip': 'text, text' })),
+      isClippedToTextOf(styleOf({ 'background-clip': 'text, border-box' })),
+      isClippedToTextOf(styleOf({})),
+    ]).toEqual([true, true, false, false])
+  })
+
+  it('reads each inset in pixels and auto as none, with the backdrop filter', () => {
+    expect(
+      pinningOf(styleOf({ top: '0px', right: 'auto', bottom: '12.5px', left: 'auto', 'backdrop-filter': 'blur(8px)' })),
+    ).toEqual({
+      backdropFilter: 'blur(8px)',
+      insets: { top: 0, right: undefined, bottom: 12.5, left: undefined },
+    })
+  })
+
+  it('reads a backdrop filter set only under its prefixed name, and none where neither is set', () => {
+    expect(
+      pinningOf(styleOf({ 'backdrop-filter': 'none', '-webkit-backdrop-filter': 'blur(4px)' })).backdropFilter,
+    ).toBe('blur(4px)')
+    expect(pinningOf(styleOf({})).backdropFilter).toBe('none')
   })
 })

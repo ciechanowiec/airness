@@ -43,6 +43,7 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'line-length',
   'text-wrap',
   'reading-order',
+  'sticky-see-through',
   'class-silenced',
   'unrevealed-content',
   'focus-visible',

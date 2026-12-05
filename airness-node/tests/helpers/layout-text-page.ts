@@ -23,6 +23,7 @@ export const defectsOf = (nodes: readonly LayoutNode[], scrollWidth: number = 39
         viewportWidth: 390,
         viewportHeight: 844,
         scrollWidth,
+        scrollHeight: 844,
         scrollX: 0,
         scrollY: 0,
         rootBackground: 'rgb(255, 255, 255)',

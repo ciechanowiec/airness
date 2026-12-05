@@ -8,6 +8,7 @@ const clipped = (parent: Partial<LayoutNode> = {}, child: Partial<LayoutNode> = 
   viewportWidth: 390,
   viewportHeight: 844,
   scrollWidth: 390,
+  scrollHeight: 844,
   scrollX: 0,
   scrollY: 0,
   rootBackground: 'white',

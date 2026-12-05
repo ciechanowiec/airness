@@ -30,6 +30,9 @@ export interface LayoutBorders {
 /** The side of a box that faces a neighbour. */
 export type LayoutSide = keyof LayoutBorders
 
+/** The computed inset of each side in CSS pixels, or undefined where it is `auto`. */
+export type LayoutInsets = Readonly<Record<LayoutSide, number | undefined>>
+
 /** What the page reports about one element. */
 export interface LayoutNode {
   /** Document order, starting at `<body>`. */
@@ -61,6 +64,10 @@ export interface LayoutNode {
   readonly rotate: string
   readonly backgroundColor: string
   readonly backgroundImage: string
+  /** The computed `backdrop-filter`, under its prefixed name where only that is set: `none` or the filters. */
+  readonly backdropFilter: string
+  /** The computed insets, which say at which edges a sticky box sticks. */
+  readonly insets: LayoutInsets
   /**
    * Whether every background layer is clipped to the text (`background-clip: text`), so the background
    * colours the glyphs rather than the box.
@@ -186,6 +193,8 @@ export interface LayoutSnapshot {
   readonly viewportHeight: number
   /** The document's scroll width. */
   readonly scrollWidth: number
+  /** The document's scroll height. */
+  readonly scrollHeight: number
   /** How far the document was scrolled when it was measured, which turns a rect back into viewport coordinates. */
   readonly scrollX: number
   readonly scrollY: number

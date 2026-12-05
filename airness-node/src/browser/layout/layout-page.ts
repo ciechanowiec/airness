@@ -86,6 +86,8 @@ export interface LayoutTools extends SizesTools {
   readonly lineHeightOf: (style: PageStyle) => number
   readonly labelOf: (element: PageElement, tools: LayoutTools) => string
   readonly paintOrderOf: (style: PageStyle) => Pick<LayoutNode, 'rotate' | 'transform' | 'zIndex'>
+  readonly isClippedToTextOf: (style: PageStyle) => boolean
+  readonly pinningOf: (style: PageStyle) => Pick<LayoutNode, 'backdropFilter' | 'insets'>
   readonly flowOf: typeof flowOf
   readonly describe: (element: PageElement, context: NodeContext, tools: LayoutTools) => LayoutNode
   readonly reservedBoxOf: (element: PageElement) => PageBox

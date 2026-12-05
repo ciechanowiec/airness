@@ -3,7 +3,7 @@
 //
 // Each is handed to the page with the rest of the layout tools, by its source, so it reads nothing outside its
 // own parameters.
-import type { FlowStyle, LayoutBorder, LayoutBorders, LayoutNode } from './layout-snapshot.js'
+import type { FlowStyle, LayoutBorder, LayoutBorders, LayoutInsets, LayoutNode } from './layout-snapshot.js'
 
 /** An element's computed style, as the page reports it. */
 export interface PageStyle {
@@ -51,6 +51,42 @@ export const paintOrderOf = (style: PageStyle): Pick<LayoutNode, 'rotate' | 'tra
   transform: style.getPropertyValue('transform'),
   rotate: style.getPropertyValue('rotate'),
 })
+
+/**
+ * Whether every background layer is clipped to the text, so the background colours the glyphs rather than the box.
+ * WebKit may report the clip only under its prefixed name.
+ * @param style the element's computed style.
+ * @returns true when each layer of `background-clip` is `text`.
+ */
+export const isClippedToTextOf = (style: PageStyle): boolean =>
+  [style.getPropertyValue('background-clip'), style.getPropertyValue('-webkit-background-clip')].some(
+    (clip: string): boolean =>
+      clip !== '' && clip.split(',').every((layer: string): boolean => layer.trim() === 'text'),
+  )
+
+/**
+ * What decides whether a pinned box hides what passes beneath it: the filter it lays over what lies behind it, and
+ * the edges it sticks at. WebKit may report the filter only under its prefixed name.
+ * @param style the element's computed style.
+ * @returns its backdrop filter and its insets, each in CSS pixels or undefined for `auto`.
+ */
+export const pinningOf = (style: PageStyle): Pick<LayoutNode, 'backdropFilter' | 'insets'> => {
+  const inset = (side: string): number | undefined => {
+    const value: number = Number(style.getPropertyValue(side).replace('px', ''))
+    return Number.isFinite(value) ? value : undefined
+  }
+  const backdrop: string = style.getPropertyValue('backdrop-filter')
+  return {
+    backdropFilter:
+      backdrop === '' || backdrop === 'none' ? style.getPropertyValue('-webkit-backdrop-filter') || 'none' : backdrop,
+    insets: {
+      top: inset('top'),
+      right: inset('right'),
+      bottom: inset('bottom'),
+      left: inset('left'),
+    } satisfies LayoutInsets,
+  }
+}
 
 /**
  * What can show the element's boxes, or its children's, in an order other than the document's.

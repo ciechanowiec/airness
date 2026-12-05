@@ -34,7 +34,15 @@ import type {
   MediaFacts,
 } from './layout-snapshot.js'
 import { SIZES_STEPS, type SourceSizes } from './layout-sources.js'
-import { bordersOf, flowOf, lineHeightOf, type PageStyle, paintOrderOf } from './layout-style.js'
+import {
+  bordersOf,
+  flowOf,
+  isClippedToTextOf,
+  lineHeightOf,
+  type PageStyle,
+  paintOrderOf,
+  pinningOf,
+} from './layout-style.js'
 import { adoptStyle } from './page-style.js'
 
 /** The viewports every layout scan runs at, the harness's own first. */
@@ -196,11 +204,8 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
     ...tools.paintOrderOf(style),
     backgroundColor: read('background-color'),
     backgroundImage: read('background-image'),
-    // WebKit may report the clip only under its prefixed name.
-    isBackgroundClippedToText: [read('background-clip'), read('-webkit-background-clip')].some(
-      (clip: string): boolean =>
-        clip !== '' && clip.split(',').every((layer: string): boolean => layer.trim() === 'text'),
-    ),
+    ...tools.pinningOf(style),
+    isBackgroundClippedToText: tools.isClippedToTextOf(style),
     boxShadow: read('box-shadow'),
     borders: tools.bordersOf(style),
     isAriaHidden: element.getAttribute('aria-hidden') === 'true',
@@ -338,6 +343,7 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
     viewportWidth: root.clientWidth,
     viewportHeight: root.clientHeight,
     scrollWidth: root.scrollWidth,
+    scrollHeight: root.scrollHeight,
     scrollX,
     scrollY,
     rootBackground: getComputedStyle(root).getPropertyValue('background-color'),
@@ -419,6 +425,8 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   lineHeightOf,
   labelOf,
   paintOrderOf,
+  isClippedToTextOf,
+  pinningOf,
   flowOf,
   describe,
   reservedBoxOf,

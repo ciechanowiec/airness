@@ -4,6 +4,7 @@
 
 import { findJustifiedText, findLongLines, findUnevenWrap } from '#src/browser/layout/layout-lines'
 import { findReorderedText } from '#src/browser/layout/layout-order'
+import { findSeeThroughPins, STICKY_SEE_THROUGH_RULE } from '#src/browser/layout/layout-pinned'
 import {
   type FontFaceFacts,
   hasArea,
@@ -26,7 +27,7 @@ export const FOCUS_RING_WIDTH: number = 4
 
 /**
  * The element rules of the resting scan beyond geometry: T4, M1 to M5, `image-heavy`, WCAG 1.4.8's text
- * presentation, the wrapping of a block's last lines, and WCAG 1.3.2's reading order.
+ * presentation, the wrapping of a block's last lines, WCAG 1.3.2's reading order, and the ground of a pinned box.
  */
 export const RESTING_ELEMENT_RULES: readonly string[] = [
   'small-text',
@@ -41,6 +42,7 @@ export const RESTING_ELEMENT_RULES: readonly string[] = [
   'line-length',
   'text-wrap',
   'reading-order',
+  STICKY_SEE_THROUGH_RULE,
 ]
 
 /** The page rule of the resting scan: T6. */
@@ -406,8 +408,8 @@ export const instability = (first: GeometrySnapshot, second: GeometrySnapshot): 
 /**
  * Every element candidate the resting scan's text and media rules find on one page.
  * @param snapshot the measured page.
- * @returns the candidates of T4, M1 to M5, `image-heavy`, `text-justified`, `line-length`, `text-wrap` and
- *   `reading-order`.
+ * @returns the candidates of T4, M1 to M5, `image-heavy`, `text-justified`, `line-length`, `text-wrap`,
+ *   `reading-order` and `sticky-see-through`.
  */
 export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateFinding[] => [
   ...findSmallText(snapshot),
@@ -416,4 +418,5 @@ export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateF
   ...findLongLines(snapshot),
   ...findUnevenWrap(snapshot),
   ...findReorderedText(snapshot),
+  ...findSeeThroughPins(snapshot),
 ]

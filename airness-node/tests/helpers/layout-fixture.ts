@@ -41,6 +41,8 @@ export const FLOW: FlowStyle = {
   writingMode: 'horizontal-tb',
 }
 
+const NO_BORDERS: LayoutNode['borders'] = { top: NO_BORDER, right: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER }
+
 export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 'parent'>): LayoutNode => ({
   label: `div#n${String(fields.index)}`,
   tag: 'div',
@@ -57,14 +59,11 @@ export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 
   rotate: 'none',
   backgroundColor: TRANSPARENT,
   backgroundImage: 'none',
+  backdropFilter: 'none',
+  insets: { top: undefined, right: undefined, bottom: undefined, left: undefined },
   isBackgroundClippedToText: false,
   boxShadow: 'none',
-  borders: {
-    top: NO_BORDER,
-    right: NO_BORDER,
-    bottom: NO_BORDER,
-    left: NO_BORDER,
-  },
+  borders: NO_BORDERS,
   isAriaHidden: false,
   isClipped: false,
   overflowX: 'visible',
@@ -98,6 +97,7 @@ export const snapshotOf = (nodes: readonly LayoutNode[], viewport: Viewport = PH
   viewportWidth: viewport.width,
   viewportHeight: viewport.height,
   scrollWidth: viewport.width,
+  scrollHeight: viewport.height,
   scrollX: 0,
   scrollY: 0,
   rootBackground: WHITE,
@@ -132,6 +132,7 @@ export const EXEMPTIBLE_RULES: readonly string[] = [
   'line-length',
   'text-wrap',
   'reading-order',
+  'sticky-see-through',
   'class-silenced',
   'unrevealed-content',
   'focus-visible',

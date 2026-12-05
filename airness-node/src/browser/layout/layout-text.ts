@@ -37,7 +37,14 @@ const CLIPPING_OVERFLOW: ReadonlySet<string> = new Set<string>(['hidden', 'clip'
 // A visually hidden element draws a 1px box and clips its text away on purpose.
 const HIDDEN_BOX_LIMIT: number = 1
 
-const isReadableText = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
+/**
+ * Whether an element sets text of its own a reader sees: text with area, outside a form control, visible, and
+ * neither hidden from assistive technology nor clipped away.
+ * @param snapshot the measured page.
+ * @param node the element.
+ * @returns true for readable text of its own.
+ */
+export const isReadableText = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
   node.textRects.some((rect: LayoutRect): boolean => hasArea(rect)) &&
   !CONTROL_TAGS.has(node.tag) &&
   !HIDDEN_VISIBILITY.has(node.visibility) &&
@@ -85,7 +92,13 @@ const visibleLineBoxesOf = (snapshot: LayoutSnapshot, node: LayoutNode): readonl
   )
 }
 
-const ancestorsOf = (snapshot: LayoutSnapshot, node: LayoutNode): readonly LayoutNode[] => {
+/**
+ * Every ancestor of an element, nearest first.
+ * @param snapshot the measured page.
+ * @param node the element.
+ * @returns its parent, its parent's parent and so on up to `<body>`.
+ */
+export const ancestorsOf = (snapshot: LayoutSnapshot, node: LayoutNode): readonly LayoutNode[] => {
   const parent: LayoutNode | undefined = snapshot.nodes[node.parent]
   return parent === undefined ? [] : [parent, ...ancestorsOf(snapshot, parent)]
 }
@@ -115,8 +128,14 @@ const isOpaqueOver = (snapshot: LayoutSnapshot, cover: LayoutNode, under: Layout
   )
 }
 
-// Whether the positioned layer `cover` is painted in is painted after `under`'s text.
-const isPaintedAfter = (snapshot: LayoutSnapshot, cover: LayoutNode, under: LayoutNode): boolean => {
+/**
+ * Whether the positioned layer `cover` is painted in is painted after `under`.
+ * @param snapshot the measured page.
+ * @param cover the element that may be painted over the other.
+ * @param under the element that may lie beneath it.
+ * @returns true when `cover`'s layer is painted later.
+ */
+export const isPaintedAfter = (snapshot: LayoutSnapshot, cover: LayoutNode, under: LayoutNode): boolean => {
   const layer: LayoutNode | undefined = nearestPositioned(snapshot, cover, under)
   if (layer === undefined) {
     return false
@@ -298,10 +317,15 @@ const FIXED_POSITION: string = 'fixed'
 
 const NO_TRANSFORM: string = 'none'
 
-// The box that holds an element still against the viewport: the element itself or its nearest ancestor that is
-// fixed, as long as no ancestor of that box is transformed, which makes the transformed ancestor the containing
-// block the box is fixed in, so that it scrolls with the page.
-const fixedBoxOf = (snapshot: LayoutSnapshot, node: LayoutNode): LayoutNode | undefined => {
+/**
+ * The box that holds an element still against the viewport: the element itself or its nearest ancestor that is
+ * fixed, as long as no ancestor of that box is transformed, which makes the transformed ancestor the containing
+ * block the box is fixed in, so that it scrolls with the page.
+ * @param snapshot the measured page.
+ * @param node the element.
+ * @returns the fixed box, or undefined when nothing holds the element still.
+ */
+export const fixedBoxOf = (snapshot: LayoutSnapshot, node: LayoutNode): LayoutNode | undefined => {
   const lineage: readonly LayoutNode[] = [node, ...ancestorsOf(snapshot, node)]
   const fixedIndex: number = lineage.findIndex((each: LayoutNode): boolean => each.position === FIXED_POSITION)
   if (fixedIndex === -1) {
@@ -313,7 +337,12 @@ const fixedBoxOf = (snapshot: LayoutSnapshot, node: LayoutNode): LayoutNode | un
   return isHeldByTransform ? undefined : lineage[fixedIndex]
 }
 
-const viewportOf = (snapshot: LayoutSnapshot): LayoutRect => ({
+/**
+ * The part of the document the viewport showed when the page was measured, in document coordinates.
+ * @param snapshot the measured page.
+ * @returns the viewport's rectangle.
+ */
+export const viewportOf = (snapshot: LayoutSnapshot): LayoutRect => ({
   left: snapshot.scrollX,
   top: snapshot.scrollY,
   right: snapshot.scrollX + snapshot.viewportWidth,
