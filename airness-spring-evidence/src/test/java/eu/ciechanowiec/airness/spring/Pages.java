@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
  * they register. No request ever reaches them, so what each would return is never read.
  */
 @Controller
-public final class Pages {
+final class Pages {
 
     @GetMapping({"/rooms", "/rooms/{id}"})
     String room() {

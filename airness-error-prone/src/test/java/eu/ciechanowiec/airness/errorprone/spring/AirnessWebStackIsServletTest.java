@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class AirnessWebStackIsServletTest {
 
-    private static final String CHECK = "AirnessWebStackIsServlet";
+    private static final String CHECK = AirnessWebStackIsServlet.class.getSimpleName();
 
     private static final String WEB_CLIENT = """
         package org.springframework.web.reactive.function.client;

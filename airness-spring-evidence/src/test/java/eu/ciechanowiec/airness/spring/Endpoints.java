@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
  * have written is never read. What matters about them is the mappings they register.
  */
 @RestController
-public final class Endpoints {
+final class Endpoints {
 
     @GetMapping("/named/{name}")
     String named(String name) {

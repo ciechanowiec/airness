@@ -3,11 +3,9 @@ package eu.ciechanowiec.airness.governance.self;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.java.PackageCycleCheck;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -42,12 +40,8 @@ class SelfPackageCyclesTest {
             "a module with production Java that read nothing means its source roots moved"
         );
         assertEquals(
-            List.of(), checks.stream().flatMap(check -> broken(check.findings()).stream()).toList(),
+            List.of(), checks.stream().flatMap(check -> SelfFindings.broken(check.findings()).stream()).toList(),
             "a cycle is broken by moving the shared concept or inverting a direction, never declared acceptable"
         );
-    }
-
-    private static List<String> broken(Collection<Findings> findings) {
-        return findings.stream().filter(verdict -> !verdict.clean()).map(Findings::report).toList();
     }
 }

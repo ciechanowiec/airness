@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.governance.self;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.GitFixture;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +26,11 @@ import org.junit.jupiter.api.io.TempDir;
  * test: a fixture repository whose own hooks all fail still commits, branches and merges, and an ignore or
  * attribute file the machine keeps for its user is not read.
  */
+@Justification(
+    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
+        + " It sits with the other self tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class TestGitConfigurationTest {
 
     private static final String GLOBAL = "GIT_CONFIG_GLOBAL";

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.ArchiveFixture;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.Xml;
@@ -29,6 +30,11 @@ import org.w3c.dom.NodeList;
  * upgrade that raises the pin found no pnpm to refresh the stale lock with. This runs the refresh a starter declares,
  * with its properties filled in, against a stand-in Maven and a stand-in registry helper that record their arguments.
  */
+@Justification(
+    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
+        + " It sits with the other self tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class SelfStarterLockRefreshTest {
 
     private static final String POM = "pom.xml.fixture";

@@ -3,11 +3,9 @@ package eu.ciechanowiec.airness.governance.self;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.java.AssertionCheck;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -35,12 +33,8 @@ class SelfAssertionsTest {
         AssertionCheck check = new AssertionCheck(repository, roots);
         assertTrue(check.scanned() > 0, "a check that read nothing proves nothing about this repository");
         assertEquals(
-            List.of(), broken(check.findings()),
+            List.of(), SelfFindings.broken(check.findings()),
             "Airness publishes these rules, so its own tests answer to them first"
         );
-    }
-
-    private static List<String> broken(Collection<Findings> findings) {
-        return findings.stream().filter(verdict -> !verdict.clean()).map(Findings::report).toList();
     }
 }

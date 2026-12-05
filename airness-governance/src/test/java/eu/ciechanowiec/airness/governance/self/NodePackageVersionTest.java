@@ -3,14 +3,12 @@ package eu.ciechanowiec.airness.governance.self;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.ciechanowiec.airness.governance.ProjectFiles;
-import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.Xml;
-import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -40,18 +38,16 @@ class NodePackageVersionTest {
         );
     }
 
-    @SneakyThrows
     private static String declaredVersion(String module) {
         Matcher matcher = VERSION.matcher(
-            Files.readString(SelfModules.repository().resolve(module).resolve("package.json"))
+            SelfFiles.read(Path.of(module, "package.json"))
         );
         return matcher.find() ? matcher.group(1) : module + " declares no version";
     }
 
     @Test
-    @SneakyThrows
     void pinsAnImmutableBrowserImageMatchingTheNodePlaywright() {
-        String manifest = Files.readString(SelfModules.repository().resolve("airness-node").resolve("package.json"));
+        String manifest = SelfFiles.read(Path.of("airness-node", "package.json"));
         Matcher npm = PLAYWRIGHT.matcher(manifest);
         Matcher image = BROWSER_IMAGE.matcher(manifest);
         assertEquals(

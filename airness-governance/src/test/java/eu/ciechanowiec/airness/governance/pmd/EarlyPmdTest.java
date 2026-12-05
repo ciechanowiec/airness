@@ -3,7 +3,6 @@ package eu.ciechanowiec.airness.governance.pmd;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.PmdRule;
 import java.nio.file.Path;
 import java.util.List;
 import net.sourceforge.pmd.reporting.Report;

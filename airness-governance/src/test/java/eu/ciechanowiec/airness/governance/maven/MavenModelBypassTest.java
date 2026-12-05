@@ -15,8 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
  * The ways a project file can switch a verdict off without saying so.
  *
  * <p>A separate class from {@link MavenModelPolicyTest} because that one is at the method ceiling the rule set sets,
- * which is the same reason {@link ProjectFiles} stands apart from
- * {@link eu.ciechanowiec.airness.governance.self.SelfHarnessMirrorTest}.
+ * which is the same reason {@link ProjectFiles} stands apart from {@code SelfHarnessMirrorTest}.
  *
  * <p>Each case here reported nothing before the rule it exercises existed. That is what makes them
  * worth pinning: a check that fails loudly gets fixed, while one that passes quietly is believed.

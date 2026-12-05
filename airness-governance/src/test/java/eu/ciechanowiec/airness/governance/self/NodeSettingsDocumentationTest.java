@@ -2,8 +2,6 @@ package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.SelfModules;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -12,7 +10,6 @@ import java.util.TreeSet;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -51,7 +48,7 @@ class NodeSettingsDocumentationTest {
 
     @Test
     void listsEveryKeyInTheGuide() {
-        String guide = read(GUIDE);
+        String guide = SelfFiles.read(GUIDE);
         assertEquals(List.of(), undocumented(guide.substring(guide.indexOf(GUIDE_TABLE))), "the guide's table");
     }
 
@@ -60,7 +57,7 @@ class NodeSettingsDocumentationTest {
     }
 
     private static Set<String> keys() {
-        return READERS.stream().map(reader -> read(SOURCES.resolve(reader)))
+        return READERS.stream().map(reader -> SelfFiles.read(SOURCES.resolve(reader)))
             .flatMap(source -> KEY.matcher(source).results())
             .map(NodeSettingsDocumentationTest::key)
             .collect(TreeSet::new, Set::add, Set::addAll);
@@ -69,10 +66,5 @@ class NodeSettingsDocumentationTest {
     private static String key(MatchResult match) {
         return Stream.of(match.group(1), match.group(2), match.group(3))
             .filter(Objects::nonNull).findFirst().orElseThrow();
-    }
-
-    @SneakyThrows
-    private static String read(Path relative) {
-        return Files.readString(SelfModules.repository().resolve(relative));
     }
 }

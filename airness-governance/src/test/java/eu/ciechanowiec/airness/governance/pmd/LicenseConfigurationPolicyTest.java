@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.ProjectFiles;
 import eu.ciechanowiec.airness.governance.Xml;
 import java.util.Arrays;
@@ -15,6 +16,11 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Element;
 
+@Justification(
+    "A test of the shipped analyzer configuration, which reads it through the fixtures the root package shares"
+        + " with every area. It sits with the other analyzer tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class LicenseConfigurationPolicyTest {
 
     private static final String PLUGIN = "license-maven-plugin";

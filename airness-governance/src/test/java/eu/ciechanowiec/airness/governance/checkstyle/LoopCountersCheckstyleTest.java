@@ -2,7 +2,6 @@ package eu.ciechanowiec.airness.governance.checkstyle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.CheckstyleRule;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

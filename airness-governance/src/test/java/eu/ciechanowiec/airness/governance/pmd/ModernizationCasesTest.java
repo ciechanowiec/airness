@@ -5,11 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.CheckstyleRule;
-import eu.ciechanowiec.airness.governance.PmdRule;
 import eu.ciechanowiec.airness.governance.ProjectFiles;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.Xml;
+import eu.ciechanowiec.airness.governance.checkstyle.CheckstyleRule;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;

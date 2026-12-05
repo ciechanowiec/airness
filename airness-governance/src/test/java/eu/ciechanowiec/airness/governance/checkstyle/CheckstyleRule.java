@@ -1,7 +1,10 @@
-package eu.ciechanowiec.airness.governance;
+package eu.ciechanowiec.airness.governance.checkstyle;
 
 import com.puppycrawl.tools.checkstyle.Checker;
 import com.puppycrawl.tools.checkstyle.DefaultConfiguration;
+import eu.ciechanowiec.airness.governance.ProjectFiles;
+import eu.ciechanowiec.airness.governance.SelfModules;
+import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

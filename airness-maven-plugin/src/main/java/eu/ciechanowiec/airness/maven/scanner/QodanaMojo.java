@@ -144,7 +144,7 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
      * thousand instead of the scan failing.
      */
     @Override
-    protected List<MountProbe> probes() throws MojoExecutionException {
+    List<MountProbe> probes() throws MojoExecutionException {
         try {
             return Stream.concat(
                 this.localRepository().layers().stream(), QodanaSnapshot.linked(this.repositoryRoot()).stream()

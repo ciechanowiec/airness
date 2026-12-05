@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.errorprone.testing;
+package eu.ciechanowiec.airness.errorprone;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
@@ -12,7 +12,6 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Type;
-import eu.ciechanowiec.airness.errorprone.Finding;
 import java.io.Serial;
 import java.util.List;
 import java.util.Optional;

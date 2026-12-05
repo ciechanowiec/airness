@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class AirnessSpringDataQueryIsBoundedTest {
 
-    private static final String CHECK = "AirnessSpringDataQueryIsBounded";
+    private static final String CHECK = AirnessSpringDataQueryIsBounded.class.getSimpleName();
 
     private static final long CALL_LINE = 12;
 

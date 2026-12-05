@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.governance.pmd;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import java.io.StringReader;
 import java.nio.file.Files;
@@ -37,6 +38,11 @@ import org.xml.sax.InputSource;
  * complexity, nesting, line length and bare numbers. A rule left at its defaults is a row of its own, so a rule
  * added or emptied is noticed too.
  */
+@Justification(
+    "A test of the shipped analyzer configuration, which reads it through the fixtures the root package shares"
+        + " with every area. It sits with the other analyzer tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class CapExceptionsTest {
 
     private static final String ANALYSIS

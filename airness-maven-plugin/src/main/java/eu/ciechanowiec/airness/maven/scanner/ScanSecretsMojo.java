@@ -78,7 +78,7 @@ public final class ScanSecretsMojo extends AbstractDockerCheckMojo {
      * it, it scans no commit, and it exits as it does when it found nothing.
      */
     @Override
-    protected List<MountProbe> probes() throws MojoExecutionException {
+    List<MountProbe> probes() throws MojoExecutionException {
         Path root = this.repositoryRoot();
         HistoryMount mount = this.mount();
         return Stream.concat(

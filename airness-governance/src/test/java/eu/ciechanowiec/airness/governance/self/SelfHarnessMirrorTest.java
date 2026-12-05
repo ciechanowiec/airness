@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.ProjectFiles;
 import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.file.Files;
@@ -33,6 +34,11 @@ import org.w3c.dom.Element;
  * replaces the list above it or adds to it depends on a {@code combine.self} attribute, so a copy that
  * is correct and a copy that doubles every entry differ by an attribute that is invisible when absent.
  */
+@Justification(
+    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
+        + " It sits with the other self tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class SelfHarnessMirrorTest {
 
     private static final String ENFORCER = "maven-enforcer-plugin";

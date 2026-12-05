@@ -1,5 +1,6 @@
-package eu.ciechanowiec.airness.governance;
+package eu.ciechanowiec.airness.governance.pmd;
 
+import eu.ciechanowiec.airness.governance.SelfModules;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;

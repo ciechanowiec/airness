@@ -3,12 +3,10 @@ package eu.ciechanowiec.airness.governance.self;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.java.CommentProseCheck;
 import eu.ciechanowiec.airness.governance.java.JavadocLinkCheck;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -21,9 +19,9 @@ import org.junit.jupiter.api.Test;
  * no Java. Calling the rules directly is what closes that, since they are ordinary classes that take a
  * path and read text, and a test is a caller like any other.
  *
- * <p>{@link eu.ciechanowiec.airness.governance.maven.ManagedVersionsPolicyTest} reads the real poms from a test the
- * same way and for the same reason. Left to the goals alone, a rule this project publishes would be one it had never
- * once run over itself, which is the reading of a clean report that nobody can tell from a clean tree.
+ * <p>{@code ManagedVersionsPolicyTest} reads the real poms from a test the same way and for the same reason. Left
+ * to the goals alone, a rule this project publishes would be one it had never once run over itself, which is the
+ * reading of a clean report that nobody can tell from a clean tree.
  *
  * <p>The consumer fixtures are deliberately outside the scan. They live in {@code airness-it}, which is
  * outside the reactor, and every one of them breaks a rule on purpose.
@@ -35,7 +33,7 @@ class SelfProseTest {
         CommentProseCheck check = new CommentProseCheck(repository(), roots());
         assertTrue(check.scanned() > 0, "a check that read nothing proves nothing about this repository");
         assertEquals(
-            List.of(), broken(check.findings()),
+            List.of(), SelfFindings.broken(check.findings()),
             "Airness publishes these two rules, so its own comments answer to them first"
         );
     }
@@ -45,13 +43,9 @@ class SelfProseTest {
         JavadocLinkCheck check = new JavadocLinkCheck(repository(), roots());
         assertTrue(check.scanned() > 0, "a check that read nothing proves nothing about this repository");
         assertEquals(
-            List.of(), broken(check.findings()),
+            List.of(), SelfFindings.broken(check.findings()),
             "a resolvable name left as prose is the defect nothing else in this build would catch"
         );
-    }
-
-    private static List<String> broken(Collection<Findings> findings) {
-        return findings.stream().filter(verdict -> !verdict.clean()).map(Findings::report).toList();
     }
 
     private static List<Path> roots() {

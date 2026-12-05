@@ -9,7 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class AirnessResultIsNotAsyncTest {
 
-    private static final String CHECK = "AirnessResultIsNotAsync";
+    private static final String CHECK = AirnessResultIsNotAsync.class.getSimpleName();
 
     private static final String PUBLISHER = """
         package org.reactivestreams;

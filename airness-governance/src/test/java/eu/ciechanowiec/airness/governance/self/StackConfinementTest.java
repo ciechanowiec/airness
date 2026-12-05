@@ -175,7 +175,7 @@ class StackConfinementTest {
             GOVERNANCE_TESTS + "checkstyle/CheckstyleVariantTest.java", Set.of(WORD, "payload.toString"), SPRING_REQUEST
         ),
         new Entry(GOVERNANCE_TESTS + "content/ImageBytesTest.java", Set.of(WORD), PNG_CHUNK),
-        new Entry(GOVERNANCE_TESTS + "ImageFixtures.java", Set.of(WORD, "payload.length"), PNG_CHUNK),
+        new Entry(GOVERNANCE_TESTS + "content/ImageFixtures.java", Set.of(WORD, "payload.length"), PNG_CHUNK),
         new Entry(GOVERNANCE_TESTS + "checkstyle/RequestMapScopeCheckstyleTest.java", Set.of(WORD), SPRING_REQUEST),
         new Entry(GOVERNANCE_TESTS + "checkstyle/SpringRequestMapCheckstyleTest.java", Set.of(WORD), SPRING_REQUEST),
         new Entry(GOVERNANCE_TESTS + "spring/module/SpringViewDeclarationsTest.java", Set.of(WORD), SPRING_REQUEST),

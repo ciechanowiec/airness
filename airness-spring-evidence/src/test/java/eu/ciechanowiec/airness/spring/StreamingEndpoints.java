@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @RestController
-public final class StreamingEndpoints {
+final class StreamingEndpoints {
 
     private final AtomicInteger calls;
 
@@ -34,7 +34,7 @@ public final class StreamingEndpoints {
         return ResponseEntity.ok("ordinary");
     }
 
-    public int calls() {
+    int calls() {
         return this.calls.get();
     }
 }

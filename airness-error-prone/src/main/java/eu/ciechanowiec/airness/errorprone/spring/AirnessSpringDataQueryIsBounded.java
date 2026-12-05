@@ -20,7 +20,6 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Type;
-import eu.ciechanowiec.airness.errorprone.SourceSets;
 import java.io.Serial;
 import java.util.List;
 import java.util.Optional;

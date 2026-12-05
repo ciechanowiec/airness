@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.governance;
+package eu.ciechanowiec.airness.governance.content;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;

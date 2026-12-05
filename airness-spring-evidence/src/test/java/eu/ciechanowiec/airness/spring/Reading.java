@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -7,7 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
  * resolved, and the member is not, because a property is reached through a name the engine derives
  * rather than through the one the expression wrote.
  */
-public final class Reading {
+final class Reading {
 
     @PreAuthorize("@clearance.open")
     String reached(String reference) {

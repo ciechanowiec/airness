@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class AirnessThreadIsVirtualTest {
 
-    private static final String CHECK = "AirnessThreadIsVirtual";
+    private static final String CHECK = AirnessThreadIsVirtual.class.getSimpleName();
 
     private static final String SPRING_EXECUTOR = """
         package org.springframework.scheduling.concurrent;

@@ -16,9 +16,9 @@ import org.w3c.dom.NodeList;
 /**
  * Reading the project files of this repository the way Maven reads them.
  *
- * <p>Separate from {@link eu.ciechanowiec.airness.governance.self.SelfHarnessMirrorTest} because navigating a project
- * file and comparing two of them are different jobs, and holding both in one class made it a class with more methods
- * than the rule set allows. The navigation is the half a later self-test will want as well.
+ * <p>Separate from {@code SelfHarnessMirrorTest} because navigating a project file and comparing two of them are
+ * different jobs, and holding both in one class made it a class with more methods than the rule set allows. The
+ * navigation is the half a later self-test will want as well.
  */
 @UtilityClass
 public final class ProjectFiles {

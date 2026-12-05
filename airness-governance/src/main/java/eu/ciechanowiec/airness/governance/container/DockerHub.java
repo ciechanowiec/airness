@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 /**
  * Reads public tag metadata from Docker Hub's versioned HTTP API.
  */
-public final class DockerHub implements ImageRegistry {
+final class DockerHub implements ImageRegistry {
 
     private static final Pattern COUNT = Pattern.compile("\"count\"\\s*:\\s*(?<count>[0-9]+)");
     private static final Pattern NAME = Pattern.compile(

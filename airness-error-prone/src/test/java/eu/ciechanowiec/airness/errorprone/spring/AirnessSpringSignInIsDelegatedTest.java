@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class AirnessSpringSignInIsDelegatedTest {
 
-    private static final String CHECK = "AirnessSpringSignInIsDelegated";
+    private static final String CHECK = AirnessSpringSignInIsDelegated.class.getSimpleName();
 
     private static final String PRODUCTION = "main";
 

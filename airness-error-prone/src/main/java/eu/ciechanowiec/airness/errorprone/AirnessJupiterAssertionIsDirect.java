@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.errorprone.testing;
+package eu.ciechanowiec.airness.errorprone;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
@@ -35,10 +35,10 @@ import java.util.function.BiPredicate;
 )
 public final class AirnessJupiterAssertionIsDirect extends BugChecker implements MethodInvocationTreeMatcher {
 
+    static final String ASSERTIONS = "org.junit.jupiter.api.Assertions";
+
     @Serial
     private static final long serialVersionUID = 1L;
-
-    private static final String ASSERTIONS = "org.junit.jupiter.api.Assertions";
 
     private static final Matcher<ExpressionTree> ANY = MethodMatchers.staticMethod().onClass(ASSERTIONS);
 

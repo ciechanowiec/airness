@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
  * at, which no request ever asks for, since the evidence puts a request to the chain and not to a handler.
  */
 @RestController
-public final class Guarded {
+final class Guarded {
 
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/guarded")

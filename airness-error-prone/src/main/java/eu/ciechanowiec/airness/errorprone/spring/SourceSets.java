@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.errorprone;
+package eu.ciechanowiec.airness.errorprone.spring;
 
 import com.google.errorprone.VisitorState;
 import lombok.experimental.UtilityClass;
@@ -7,7 +7,7 @@ import lombok.experimental.UtilityClass;
  * Answers which source set the compilation unit a check is visiting belongs to.
  */
 @UtilityClass
-public final class SourceSets {
+final class SourceSets {
 
     private static final String TEST_SOURCES = "/src/test/";
 
@@ -17,7 +17,7 @@ public final class SourceSets {
      * @param state the visitor state of the compilation unit
      * @return whether its file lies outside every {@code src/test} directory
      */
-    public static boolean production(VisitorState state) {
+    static boolean production(VisitorState state) {
         return !state.getPath().getCompilationUnit().getSourceFile().toUri().getPath().contains(TEST_SOURCES);
     }
 }

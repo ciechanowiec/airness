@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * @param registry      registry API origin
  * @param authorization anonymous token service origin
  */
-public record RegistryTags(String registry, String authorization) implements ImageRegistry {
+record RegistryTags(String registry, String authorization) implements ImageRegistry {
 
     static final String HUB = "https://hub.docker.com";
     private static final Pattern AUTHORIZATION_VALUE = Pattern.compile("\"token\"\\s*:\\s*\"([^\"]+)\"");

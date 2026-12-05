@@ -1,6 +1,5 @@
 package eu.ciechanowiec.airness.maven.report;
 
-import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
@@ -52,11 +51,6 @@ record MavenReportArtifacts(ProjectBuilder builder, ProjectBuildingRequest reque
             .toList();
     }
 
-    @Justification(
-        "Maven's copy constructor omits retained resolved artifacts. Its clone preserves the checked graph"
-            + " so the report can restore a private filter without mutating reactor projects or resolving again."
-    )
-    @SuppressWarnings("UseOfClone")
     private static ReportPackage dependency(
         MavenProject project, Artifact artifact, Map<String, List<String>> licenses
     ) {

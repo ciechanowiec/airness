@@ -4,17 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.spring.fixtures.Clearance;
-import eu.ciechanowiec.airness.spring.fixtures.Delegating;
-import eu.ciechanowiec.airness.spring.fixtures.Guarded;
-import eu.ciechanowiec.airness.spring.fixtures.Miscalled;
-import eu.ciechanowiec.airness.spring.fixtures.Misdirected;
-import eu.ciechanowiec.airness.spring.fixtures.MissingQuotedGuard;
-import eu.ciechanowiec.airness.spring.fixtures.QuotedGuards;
-import eu.ciechanowiec.airness.spring.fixtures.Reading;
-import eu.ciechanowiec.airness.spring.fixtures.SpringEndpointFixtures;
-import eu.ciechanowiec.airness.spring.fixtures.Withheld;
-import eu.ciechanowiec.airness.spring.fixtures.Withholding;
+import eu.ciechanowiec.airness.Justification;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -22,6 +12,7 @@ import org.springframework.beans.factory.BeanExpressionException;
 import org.springframework.beans.factory.config.BeanExpressionContext;
 import org.springframework.context.expression.StandardBeanExpressionResolver;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * What a ready application answers about the beans its guards name.
@@ -30,6 +21,11 @@ import org.springframework.context.support.GenericApplicationContext;
  * expression could be evaluated at all, which the bean factory alone settles, so each fixture is one
  * context holding the bean a guard delegates to and the type that guards.
  */
+@Justification(
+    "Spring and the evidence reach these fixtures by reflection, so a private nested fixture leaves its methods"
+        + " unused to the compiler, and the package of the tests has no room for them as files of their own."
+)
+@SuppressWarnings("PackageVisibleInnerClass")
 class SpringGuardBeansTest {
 
     private static final String CLEARANCE = "clearance";
@@ -182,6 +178,115 @@ class SpringGuardBeansTest {
                 SpringGuardBeans.unresolved(context, Set.of("com.example")).isEmpty(),
                 "a guard the application did not write is resolved against a context this one cannot see"
             );
+        }
+    }
+
+    /**
+     * A type whose guard names a bean the application declares and calls a method that bean answers to,
+     * which is the shape nothing is reported about.
+     */
+    static final class Delegating {
+
+        @PreAuthorize("@clearance.granted(#reference)")
+        String reached(String reference) {
+            return reference.strip();
+        }
+    }
+
+    /**
+     * A type whose guard names a bean the application does declare and calls a method that bean does not
+     * answer to, which is the second of the two ways a guard fails to resolve.
+     */
+    static final class Miscalled {
+
+        @PreAuthorize("@clearance.grantd(#reference)")
+        String reached(String reference) {
+            return reference.strip();
+        }
+    }
+
+    /**
+     * A type whose guard names a bean the application declares nothing under, written on the type so that
+     * a guard governing every method of one is read as well as a guard written on a single method.
+     */
+    @PreAuthorize("@clearence.granted('reference')")
+    static final class Misdirected {
+
+        String reached(String reference) {
+            return reference.strip();
+        }
+    }
+
+    /**
+     * A genuine missing bean with a quoted name beside a literal at sign.
+     */
+    static final class MissingQuotedGuard {
+
+        @PreAuthorize("@'missing.bean'.allowed('person@example.com')")
+        String reached(String name) {
+            return name;
+        }
+    }
+
+    /**
+     * Literal at signs and quoted bean references in real security annotations.
+     */
+    static final class QuotedGuards {
+
+        @PreAuthorize("authentication.name == 'person@example.com'")
+        String email(String name) {
+            return name;
+        }
+
+        @PreAuthorize(
+            "authentication.name == 'person''@example.com' or authentication.name == \"person\"\"@example.com\""
+        )
+        String escaped(String name) {
+            return name;
+        }
+
+        @PreAuthorize("@clearance.granted('person@example.com')")
+        String delegated(String name) {
+            return name;
+        }
+
+        @PreAuthorize("@'permission.bean'.granted('person@example.com') and @\"permission.bean\".open")
+        String quoted(String name) {
+            return name;
+        }
+
+        @PreAuthorize("@'permission''bean' != null")
+        String escapedBean(String name) {
+            return name;
+        }
+    }
+
+    /**
+     * A bean whose deciding method is narrower than public. The expression engine resolves a call against
+     * public methods alone, so a guard calling this one fails on its first evaluation.
+     */
+    static final class Withheld {
+
+        private final String library;
+
+        Withheld() {
+            this.library = Withheld.class.getSimpleName();
+        }
+
+        boolean granted(String reference) {
+            return this.library.equals(reference);
+        }
+    }
+
+    /**
+     * A type whose guard calls a method the bean it names declares without making it public, which the
+     * expression engine cannot call.
+     */
+    static final class Withholding {
+
+        @PreAuthorize("@withheld.granted(#reference)")
+        String reached(String reference) {
+            return reference.strip();
         }
     }
 }

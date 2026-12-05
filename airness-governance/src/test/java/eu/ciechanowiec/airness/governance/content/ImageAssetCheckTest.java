@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.GitFixture;
-import eu.ciechanowiec.airness.governance.ImageFixtures;
 import eu.ciechanowiec.airness.governance.Verdicts;
 import java.nio.file.Path;
 import java.util.List;

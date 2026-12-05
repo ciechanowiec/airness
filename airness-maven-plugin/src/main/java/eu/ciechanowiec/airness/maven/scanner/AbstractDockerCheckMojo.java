@@ -71,7 +71,7 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
      * @return the probes, none for a check that reads only the repository
      * @throws MojoExecutionException when a probe cannot be built from the host
      */
-    protected List<MountProbe> probes() throws MojoExecutionException {
+    List<MountProbe> probes() throws MojoExecutionException {
         return List.of();
     }
 

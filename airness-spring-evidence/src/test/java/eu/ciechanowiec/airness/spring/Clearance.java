@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 /**
  * The bean the guards of these fixtures delegate their decision to. It decides nothing, because no

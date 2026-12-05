@@ -86,11 +86,10 @@ class PackageSizeCheckTest {
     }
 
     private static GitFixture filled(GitFixture fixture, String directory, int count) {
-        GitFixture written = fixture;
         for (int index = 0; index < count; index++) {
-            String name = "Type" + index;
-            written = written.write(directory + name + ".java", "package sample;\n\nfinal class " + name + " {\n}\n");
+            String name = "Type%d".formatted(index);
+            fixture.write(directory + name + ".java", "package sample;\n\nfinal class " + name + " {\n}\n");
         }
-        return written;
+        return fixture;
     }
 }

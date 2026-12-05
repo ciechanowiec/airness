@@ -4,13 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.GitFixture;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.markdown.MarkdownCheck;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -36,7 +34,7 @@ class SelfMarkdownTest {
         MarkdownCheck check = new MarkdownCheck(SelfModules.repository());
         assertAll(
             () -> assertTrue(check.scanned() > 0, "a check that read nothing proves nothing about this repository"),
-            () -> assertEquals(List.of(), broken(check.findings()))
+            () -> assertEquals(List.of(), SelfFindings.broken(check.findings()))
         );
     }
 
@@ -57,11 +55,7 @@ class SelfMarkdownTest {
         assertAll(
             () -> assertEquals(stored.size(), check.scanned(), "every stored Markdown file is read"),
             () -> assertTrue(check.scanned() > 0, "a check that read nothing proves nothing about the assets"),
-            () -> assertEquals(List.of(), broken(check.findings()))
+            () -> assertEquals(List.of(), SelfFindings.broken(check.findings()))
         );
-    }
-
-    private static List<String> broken(Collection<Findings> findings) {
-        return findings.stream().filter(verdict -> !verdict.clean()).map(Findings::report).toList();
     }
 }

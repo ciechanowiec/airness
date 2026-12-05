@@ -22,7 +22,6 @@ import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.Tree;
 import com.sun.tools.javac.code.Symbol;
 import eu.ciechanowiec.airness.errorprone.KnownTypes;
-import eu.ciechanowiec.airness.errorprone.SourceSets;
 import java.io.Serial;
 import java.util.List;
 import java.util.Optional;

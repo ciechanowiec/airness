@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class AirnessSpringHasNoAsyncTest {
 
-    private static final String CHECK = "AirnessSpringHasNoAsync";
+    private static final String CHECK = AirnessSpringHasNoAsync.class.getSimpleName();
 
     private static final String ASYNC = """
         package org.springframework.scheduling.annotation;

@@ -3,8 +3,6 @@ package eu.ciechanowiec.airness.spring;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.spring.fixtures.Endpoints;
-import eu.ciechanowiec.airness.spring.fixtures.SpringEndpointFixtures;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;

@@ -9,7 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class AirnessAsyncIsBridgedTest {
 
-    private static final String CHECK = "AirnessAsyncIsBridged";
+    private static final String CHECK = AirnessAsyncIsBridged.class.getSimpleName();
 
     private static final String FLUX = """
         package reactor.core.publisher;

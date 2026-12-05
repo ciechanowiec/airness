@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.experimental.UtilityClass;
@@ -22,12 +22,12 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * evidence answers is what the two decide together and neither half proves anything alone.
  */
 @UtilityClass
-public final class SpringEndpointFixtures {
+final class SpringEndpointFixtures {
 
     /**
      * The package every fixture handler is declared under, which an application would name as its root.
      */
-    public static final String ROOT = "eu.ciechanowiec.airness.spring";
+    static final String ROOT = "eu.ciechanowiec.airness.spring";
 
     /**
      * A ready web application holding one chain and the handlers of one type.
@@ -36,7 +36,7 @@ public final class SpringEndpointFixtures {
      * @param endpoints the type declaring its handlers
      * @return the refreshed context
      */
-    public static GenericWebApplicationContext context(FilterChainProxy proxy, Class<?> endpoints) {
+    static GenericWebApplicationContext context(FilterChainProxy proxy, Class<?> endpoints) {
         GenericWebApplicationContext context = new GenericWebApplicationContext(new MockServletContext());
         context.registerBean("mapping", RequestMappingHandlerMapping.class);
         context.registerBean("springSecurityFilterChain", FilterChainProxy.class, () -> proxy);
@@ -52,7 +52,7 @@ public final class SpringEndpointFixtures {
      *
      * @return the chain
      */
-    public static FilterChainProxy covering() {
+    static FilterChainProxy covering() {
         return proxy(
             RequestMatcherDelegatingAuthorizationManager.builder()
                 .add(PathPatternRequestMatcher.withDefaults().matcher("/named"), denying())
@@ -65,7 +65,7 @@ public final class SpringEndpointFixtures {
      *
      * @return the chain
      */
-    public static FilterChainProxy deciding() {
+    static FilterChainProxy deciding() {
         return proxy(
             RequestMatcherDelegatingAuthorizationManager.builder()
                 .add(AnyRequestMatcher.INSTANCE, denying())
@@ -78,7 +78,7 @@ public final class SpringEndpointFixtures {
      *
      * @return the chain
      */
-    public static FilterChainProxy admitting() {
+    static FilterChainProxy admitting() {
         return proxy(
             RequestMatcherDelegatingAuthorizationManager.builder()
                 .add(PathPatternRequestMatcher.withDefaults().matcher("/**"), granting())
@@ -92,7 +92,7 @@ public final class SpringEndpointFixtures {
      * @param manager the manager its authorization filter asks
      * @return the chain
      */
-    public static FilterChainProxy proxy(AuthorizationManager<HttpServletRequest> manager) {
+    static FilterChainProxy proxy(AuthorizationManager<HttpServletRequest> manager) {
         return new FilterChainProxy(
             new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE, new AuthorizationFilter(manager))
         );
@@ -103,7 +103,7 @@ public final class SpringEndpointFixtures {
      *
      * @return the manager
      */
-    public static AuthorizationManager<HttpServletRequest> abstaining() {
+    static AuthorizationManager<HttpServletRequest> abstaining() {
         return (_, _) -> null;
     }
 

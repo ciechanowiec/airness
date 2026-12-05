@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.spring.fixtures.Pages;
-import eu.ciechanowiec.airness.spring.fixtures.PublicEndpoint;
+import eu.ciechanowiec.airness.Justification;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -38,10 +38,17 @@ import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.access.intercept.RequestMatcherDelegatingAuthorizationManager;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 @ResourceLock(Resources.SYSTEM_PROPERTIES)
+@Justification(
+    "Spring and the evidence reach these fixtures by reflection, so a private nested fixture leaves its methods"
+        + " unused to the compiler, and the package of the tests has no room for them as files of their own."
+)
+@SuppressWarnings("PackageVisibleInnerClass")
 class SpringContextEvidenceTest {
 
     private static final String DESTINATION = "airness.spring.context.evidence.file";
@@ -329,6 +336,20 @@ class SpringContextEvidenceTest {
         @Override
         public void close() {
             this.open.set(false);
+        }
+    }
+
+    /**
+     * A handler the chain admits, declared for the mapping it registers. It answers the address it was
+     * reached at, which no request ever asks for: the evidence this fixture serves puts a request to the
+     * authorization chain rather than to a handler.
+     */
+    @RestController
+    static final class PublicEndpoint {
+
+        @GetMapping("/public")
+        String open(HttpServletRequest request) {
+            return request.getRequestURI();
         }
     }
 }

@@ -3,9 +3,6 @@ package eu.ciechanowiec.airness.spring;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.spring.fixtures.StreamingEndpoints;
-import eu.ciechanowiec.airness.spring.fixtures.StreamingOptions;
-import eu.ciechanowiec.airness.spring.fixtures.StreamingWeb;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import org.junit.jupiter.api.Test;

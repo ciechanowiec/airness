@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.errorprone.testing;
+package eu.ciechanowiec.airness.errorprone;
 
 import com.google.errorprone.BugPattern;
 import com.google.errorprone.VisitorState;
@@ -23,7 +23,6 @@ import com.sun.source.tree.Tree;
 import com.sun.source.tree.TryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.tools.javac.code.Symbol;
-import eu.ciechanowiec.airness.errorprone.Finding;
 import java.io.Serial;
 import java.util.List;
 import java.util.Optional;
@@ -61,7 +60,7 @@ public final class AirnessJupiterTestIsWellFormed extends BugChecker
     private static final Pattern PREFIXED = Pattern.compile("^test(?:_+|(?=\\p{Lu}))(.+)$");
 
     private static final Matcher<ExpressionTree> FAIL = MethodMatchers.staticMethod()
-        .onClass("org.junit.jupiter.api.Assertions").named("fail");
+        .onClass(AirnessJupiterAssertionIsDirect.ASSERTIONS).named("fail");
 
     @Override
     public Description matchMethod(MethodTree method, VisitorState state) {

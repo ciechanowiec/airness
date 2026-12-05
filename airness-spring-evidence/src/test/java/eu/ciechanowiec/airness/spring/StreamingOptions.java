@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.spring.fixtures;
+package eu.ciechanowiec.airness.spring;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.context.annotation.Configuration;
@@ -6,7 +6,7 @@ import org.springframework.web.servlet.config.annotation.AsyncSupportConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration(proxyBeanMethods = false)
-public final class StreamingOptions implements WebMvcConfigurer {
+final class StreamingOptions implements WebMvcConfigurer {
 
     private final AtomicInteger calls;
 
@@ -20,7 +20,7 @@ public final class StreamingOptions implements WebMvcConfigurer {
         configurer.setDefaultTimeout(0);
     }
 
-    public int calls() {
+    int calls() {
         return this.calls.get();
     }
 }

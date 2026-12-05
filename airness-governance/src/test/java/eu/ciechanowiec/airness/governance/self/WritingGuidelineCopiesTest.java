@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import java.nio.file.Files;
@@ -21,6 +22,11 @@ import org.junit.jupiter.api.Test;
  * <p>The root {@code README-guideline-writing.adoc} is the authority. A starter carries a copy, so a rule the
  * root gains would otherwise never reach the applications {@code airness:new} makes from that starter.
  */
+@Justification(
+    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
+        + " It sits with the other self tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class WritingGuidelineCopiesTest {
 
     private static final String GUIDELINE = "README-guideline-writing.adoc";

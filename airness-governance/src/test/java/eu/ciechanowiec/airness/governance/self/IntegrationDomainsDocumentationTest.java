@@ -3,12 +3,10 @@ package eu.ciechanowiec.airness.governance.self;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import eu.ciechanowiec.airness.governance.SelfModules;
-import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
-import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -27,7 +25,7 @@ class IntegrationDomainsDocumentationTest {
     void namesEveryIntegrationDomain() {
         List<String> domains = domains();
         assertFalse(domains.isEmpty(), "the domain check of the integration suite is found");
-        String instructions = read("AGENTS.md");
+        String instructions = SelfFiles.read(Path.of("AGENTS.md"));
         assertEquals(
             List.of(),
             domains.stream().filter(domain -> !instructions.contains('`' + domain + '`')).toList(),
@@ -36,16 +34,11 @@ class IntegrationDomainsDocumentationTest {
     }
 
     private static List<String> domains() {
-        String script = read("airness-it/verify.sh");
+        String script = SelfFiles.read(Path.of("airness-it", "verify.sh"));
         int start = script.indexOf(DOMAIN_CHECK);
         String check = script.substring(start, script.indexOf(CASE_END, start));
         return DOMAIN_PATTERN.matcher(check).results()
             .flatMap(match -> Arrays.stream(match.group(1).split(ALTERNATIVE)))
             .toList();
-    }
-
-    @SneakyThrows
-    private static String read(String relative) {
-        return Files.readString(SelfModules.repository().resolve(relative));
     }
 }

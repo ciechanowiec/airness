@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +29,11 @@ import org.w3c.dom.Element;
  * never asked to touch. The Java parent therefore hands every exec execution a switch the format profile alone turns
  * on, and the managed registry helper, given it, names a stale lock and refreshes nothing.
  */
+@Justification(
+    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
+        + " It sits with the other self tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class SelfFormatLockRefreshTest {
 
     private static final String SKIP = "airness.lock.refresh.skip";

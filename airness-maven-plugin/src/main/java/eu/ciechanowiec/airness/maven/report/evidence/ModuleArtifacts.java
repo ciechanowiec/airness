@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.report.evidence;
 
+import eu.ciechanowiec.airness.Justification;
 import java.util.Optional;
 import java.util.Set;
 import lombok.experimental.UtilityClass;
@@ -19,6 +20,11 @@ public final class ModuleArtifacts {
      * @param project the module
      * @return the resolved artifacts
      */
+    @Justification(
+        "Maven's copy constructor omits retained resolved artifacts. Its clone preserves the checked graph"
+            + " so the report can restore a private filter without mutating reactor projects or resolving again."
+    )
+    @SuppressWarnings("UseOfClone")
     public static Set<Artifact> resolved(MavenProject project) {
         // Maven clears a finished module's filter. Restore the complete view without mutating its model.
         MavenProject view = project.clone();

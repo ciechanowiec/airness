@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class AirnessPropertyOverEnvironmentTest {
 
-    private static final String CHECK = "AirnessPropertyOverEnvironment";
+    private static final String CHECK = AirnessPropertyOverEnvironment.class.getSimpleName();
 
     @ParameterizedTest
     @ValueSource(strings = {"HOME", "USERPROFILE", "USER", "USERNAME", "TEMP", "TMP", "TMPDIR"})

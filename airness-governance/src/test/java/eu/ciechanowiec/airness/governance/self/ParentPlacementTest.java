@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.ProjectFiles;
 import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.file.Path;
@@ -25,6 +26,11 @@ import org.w3c.dom.Node;
  * silently gains or loses the rule. Each entry is a bound plugin and goal, or a bound plugin alone where it
  * runs through its packaging defaults, read from the builds and profiles but not from pluginManagement.
  */
+@Justification(
+    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
+        + " It sits with the other self tests, so its only tie is that package."
+)
+@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class ParentPlacementTest {
 
     private static final String AIRNESS_PLUGIN = "airness-maven-plugin";

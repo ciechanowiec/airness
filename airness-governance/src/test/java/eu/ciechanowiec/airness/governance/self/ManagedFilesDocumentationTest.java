@@ -2,12 +2,9 @@ package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.SelfModules;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
-import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,9 +23,8 @@ class ManagedFilesDocumentationTest {
     private static final String COMMENT = "#";
 
     @Test
-    @SneakyThrows
     void namesEveryManifestPathInTheGuideSection() {
-        String guide = Files.readString(SelfModules.repository().resolve(GUIDE));
+        String guide = SelfFiles.read(GUIDE);
         int start = guide.indexOf(SECTION);
         String section = guide.substring(start, guide.indexOf(NEXT_SECTION, start + SECTION.length()));
         assertEquals(
@@ -41,9 +37,8 @@ class ManagedFilesDocumentationTest {
         );
     }
 
-    @SneakyThrows
     private static Stream<String> paths(String manifest) {
-        return Files.readAllLines(SelfModules.repository().resolve(MANIFESTS).resolve(manifest)).stream()
+        return SelfFiles.lines(MANIFESTS.resolve(manifest)).stream()
             .map(String::strip)
             .filter(line -> !line.isEmpty() && !line.startsWith(COMMENT))
             .map(line -> line.split("\t", -1)[0]);

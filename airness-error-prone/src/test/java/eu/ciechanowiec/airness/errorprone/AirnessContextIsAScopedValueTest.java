@@ -9,7 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class AirnessContextIsAScopedValueTest {
 
-    private static final String CHECK = "AirnessContextIsAScopedValue";
+    private static final String CHECK = AirnessContextIsAScopedValue.class.getSimpleName();
 
     @Test
     void reportsAThreadLocalInEachSpelling(@TempDir Path directory) {

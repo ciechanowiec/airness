@@ -19,7 +19,7 @@ class ArtifactContentMojoTest {
     @Test
     void requiresTheRuntimeDependenciesThatARepackagedArchiveVendors() {
         MojoDescriptor goal = PluginGoals.all().stream()
-            .filter(mojo -> "artifact-content".equals(mojo.getGoal()))
+            .filter(mojo -> ArtifactContentMojo.class.getName().equals(mojo.getImplementation()))
             .findFirst()
             .orElseThrow();
         assertEquals(

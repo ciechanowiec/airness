@@ -2,13 +2,10 @@ package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import eu.ciechanowiec.airness.governance.SelfModules;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,8 +27,8 @@ class ScaffoldPinsTest {
 
     @Test
     void pullsTheBrowserImageTheNodeHarnessPins() {
-        Matcher scaffold = SPLIT_IMAGE.matcher(read(SCAFFOLD));
-        Matcher manifest = BROWSER_IMAGE.matcher(read(Path.of("airness-node", "package.json")));
+        Matcher scaffold = SPLIT_IMAGE.matcher(SelfFiles.read(SCAFFOLD));
+        Matcher manifest = BROWSER_IMAGE.matcher(SelfFiles.read(Path.of("airness-node", "package.json")));
         assertEquals(
             manifest.find() ? List.of(manifest.group(1)) : List.of("no browserImage in airness-node"),
             scaffold.find() ? List.of(scaffold.group(1) + scaffold.group(2)) : List.of("no image in the scaffold"),
@@ -41,17 +38,12 @@ class ScaffoldPinsTest {
 
     @Test
     void checksMavenAgainstTheChecksumOfTheSelfWorkflows() {
-        Matcher scaffold = CHECKSUM.matcher(read(SCAFFOLD));
-        Matcher action = CHECKSUM.matcher(read(Path.of(".github", "actions", "install-maven", "action.yml")));
+        Matcher scaffold = CHECKSUM.matcher(SelfFiles.read(SCAFFOLD));
+        Matcher action = CHECKSUM.matcher(SelfFiles.read(Path.of(".github", "actions", "install-maven", "action.yml")));
         assertEquals(
             action.find() ? List.of(action.group(1)) : List.of("no checksum in the Maven action"),
             scaffold.find() ? List.of(scaffold.group(1)) : List.of("no checksum in the scaffold"),
             "the scaffold installs the Maven archive the self workflows install"
         );
-    }
-
-    @SneakyThrows
-    private static String read(Path relative) {
-        return Files.readString(SelfModules.repository().resolve(relative));
     }
 }
