@@ -41,8 +41,8 @@ With --refresh-with it serves nothing: it runs that refresh itself, with the giv
 when it is a bare name, once a registry this helper started serves the tarballs and the .npmrc routes their scope
 to it. It refreshes a lock that is stale, or that a merge left with conflict markers, which pnpm resolves, and
 leaves any other lock as it is. A lock is stale there too when the dependencies an importer's package.json names
-differ from the specifiers the lockfile records for it, as after a dependency is added, removed or given another
-version, which a frozen install refuses just the same. Having refreshed one, it exits with an error, so a build that binds it before its
+differ from the specifiers the lockfile records for it, as after a dependency is added, removed, given another
+version or moved to another kind, such as from devDependencies to dependencies, which a frozen install refuses just the same. Having refreshed one, it exits with an error, so a build that binds it before its
 frozen install stops rather than going on with a tracked file it rewrote; the next build runs on the refreshed
 lock. Under a CI variable that is set and is not false or 0, it refreshes nothing and fails as the check above
 does, so a branch whose committed lock is stale fails there. Under an AIRNESS_LOCK_REFRESH_SKIP variable that is set
@@ -117,10 +117,14 @@ def unquoted(value):
     return value
 
 
-# The specifier pnpm-lock.yaml records for each dependency of each importer, keyed by the importer's path relative
-# to the lockfile and then by the dependency's name, read from its importers section, as in:
+# The kinds of dependency pnpm locks for an importer, each a section of its package.json and of its lockfile entry.
+LOCKED_KINDS = ('dependencies', 'devDependencies', 'optionalDependencies')
+
+
+# The kind and specifier pnpm-lock.yaml records for each dependency of each importer, keyed by the importer's path
+# relative to the lockfile and then by the dependency's name, read from its importers section, as in:
 #   importers:\n\n  .:\n    devDependencies:\n      '@airness/node':\n        specifier: 1.0.9
-def locked_specifiers(lockfile):
+def locked_entries(lockfile):
     if not os.path.isfile(lockfile):
         return {}
     with open(lockfile, encoding='utf-8') as stream:
@@ -128,8 +132,8 @@ def locked_specifiers(lockfile):
     section = re.search(r'^importers:\n(.*?)(?=^\S|\Z)', text, re.MULTILINE | re.DOTALL)
     if section is None:
         return {}
-    specifiers = {}
-    importer = dependency = None
+    entries = {}
+    importer = kind = dependency = None
     for line in section.group(1).splitlines():
         content = line.strip()
         if not content:
@@ -137,15 +141,24 @@ def locked_specifiers(lockfile):
         indent = len(line) - len(line.lstrip(' '))
         if indent == 2:
             importer = unquoted(content.removesuffix(':'))
-            dependency = None
-            specifiers.setdefault(importer, {})
+            kind = dependency = None
+            entries.setdefault(importer, {})
         elif indent == 4:
+            kind = content.removesuffix(':') if content.removesuffix(':') in LOCKED_KINDS else None
             dependency = None
-        elif indent == 6 and importer is not None:
+        elif indent == 6 and importer is not None and kind is not None:
             dependency = unquoted(content.removesuffix(':'))
         elif indent == 8 and dependency is not None and content.startswith('specifier: '):
-            specifiers[importer][dependency] = unquoted(content.removeprefix('specifier: '))
-    return specifiers
+            entries[importer][dependency] = (kind, unquoted(content.removeprefix('specifier: ')))
+    return entries
+
+
+# The specifier pnpm-lock.yaml records for each dependency of each importer, whatever its kind.
+def locked_specifiers(lockfile):
+    return {
+        importer: {name: specifier for name, (_, specifier) in dependencies.items()}
+        for importer, dependencies in locked_entries(lockfile).items()
+    }
 
 
 # Whether the package.json of the importer at the path given, relative to the lockfile's directory, asks for the
@@ -156,8 +169,7 @@ def asks_for(lockfile, importer, name, version):
         return False
     with open(path, encoding='utf-8') as stream:
         manifest = json.load(stream)
-    kinds = ('dependencies', 'devDependencies', 'optionalDependencies')
-    return any(isinstance(manifest.get(kind), dict) and manifest[kind].get(name) == version for kind in kinds)
+    return any(isinstance(manifest.get(kind), dict) and manifest[kind].get(name) == version for kind in LOCKED_KINDS)
 
 
 # Each reason a frozen install would refuse what this registry serves: a served name@version the lockfile records
@@ -188,7 +200,7 @@ def stale_entries(arguments):
 
 
 # The dependencies the package.json of the importer at the path given, relative to the lockfile's directory, names
-# with their specifiers, of every kind pnpm locks, or nothing where that package.json does not exist.
+# with their kinds and specifiers, of every kind pnpm locks, or nothing where that package.json does not exist.
 def declared_dependencies(lockfile, importer):
     path = os.path.join(os.path.dirname(os.path.abspath(lockfile)), importer, 'package.json')
     if not os.path.isfile(path):
@@ -196,9 +208,9 @@ def declared_dependencies(lockfile, importer):
     with open(path, encoding='utf-8') as stream:
         manifest = json.load(stream)
     declared = {}
-    for kind in ('dependencies', 'devDependencies', 'optionalDependencies'):
+    for kind in LOCKED_KINDS:
         if isinstance(manifest.get(kind), dict):
-            declared.update({name: given for name, given in manifest[kind].items() if isinstance(given, str)})
+            declared.update({name: (kind, given) for name, given in manifest[kind].items() if isinstance(given, str)})
     return declared
 
 
@@ -226,8 +238,10 @@ def overridden(lockfile):
 
 
 # Each dependency on which an importer's package.json and the lockfile disagree: one the package.json names that the
-# lockfile records no specifier of, one the lockfile records that the package.json no longer names, and one whose
-# specifier differs. The packages this registry serves are left to stale_entries, which says more about them.
+# lockfile records no specifier of, one the lockfile records that the package.json no longer names, one whose
+# specifier differs, and one the two record under different kinds, as after a dependency moved between dependencies
+# and devDependencies at the same version. The specifiers of the packages this registry serves are left to
+# stale_entries, which says more about them, but their kind is judged here like any other's.
 def drifted_entries(arguments):
     served = set()
     for path in arguments.fresh:
@@ -235,27 +249,44 @@ def drifted_entries(arguments):
             served.add(manifest_of(read(path))['name'])
     skipped = served | overridden(arguments.lockfile)
     drifted = []
-    for importer, recorded in locked_specifiers(arguments.lockfile).items():
+    for importer, recorded in locked_entries(arguments.lockfile).items():
         declared = declared_dependencies(arguments.lockfile, importer)
         if declared is None:
             continue
-        for name in sorted((set(declared) | set(recorded)) - skipped):
-            if name not in recorded:
-                drifted.append(
-                    f'{name} in importer {importer}: its package.json asks for {declared[name]}, but the lockfile'
-                    ' records no specifier'
-                )
-            elif name not in declared:
-                drifted.append(
-                    f'{name} in importer {importer}: the lockfile records specifier {recorded[name]}, but its'
-                    ' package.json no longer names it'
-                )
-            elif declared[name] != recorded[name]:
-                drifted.append(
-                    f'{name} in importer {importer}: its package.json asks for {declared[name]}, but the lockfile'
-                    f' records specifier {recorded[name]}'
-                )
+        for name in sorted(set(declared) | set(recorded)):
+            drift = drift_of(importer, name, declared.get(name), recorded.get(name), name in skipped)
+            if drift is not None:
+                drifted.append(drift)
     return drifted
+
+
+# How the package.json's and the lockfile's (kind, specifier) of one dependency disagree, or None where they agree.
+# Where the specifier proves nothing, for a package this registry serves or an override replaces, only a dependency
+# that both name under different kinds is drift.
+def drift_of(importer, name, declared, recorded, is_skipped):
+    if declared is not None and recorded is not None and declared[0] != recorded[0]:
+        return (
+            f'{name} in importer {importer}: its package.json names it under {declared[0]}, but the lockfile'
+            f' records it under {recorded[0]}'
+        )
+    if is_skipped:
+        return None
+    if recorded is None:
+        return (
+            f'{name} in importer {importer}: its package.json asks for {declared[1]}, but the lockfile records no'
+            ' specifier'
+        )
+    if declared is None:
+        return (
+            f'{name} in importer {importer}: the lockfile records specifier {recorded[1]}, but its package.json no'
+            ' longer names it'
+        )
+    if declared[1] != recorded[1]:
+        return (
+            f'{name} in importer {importer}: its package.json asks for {declared[1]}, but the lockfile records'
+            f' specifier {recorded[1]}'
+        )
+    return None
 
 
 def stale_lines(arguments, stale):

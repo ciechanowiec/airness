@@ -490,6 +490,33 @@ PY
     expect_file_match "${auto_case}/removed.log" 'node gates: the lock refresh names the dependency it dropped' \
         'left-pad in importer [.]: the lockfile records specifier 1[.]3[.]0, but its package[.]json no longer names it'
 
+    # A lock written before a dependency moved between devDependencies and dependencies at the same version, which
+    # still records it under its old kind. Name and specifier agree, yet a frozen install refuses the lock.
+    python3 - "${auto_case}/pnpm-lock.yaml" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding='utf-8') as stream:
+    lockfile = stream.read()
+anchor = 'importers:\n\n  .:\n    devDependencies:\n'
+if anchor not in lockfile:
+    sys.exit('the fixture lockfile records no devDependencies of the root importer')
+with open(path, 'w', encoding='utf-8') as stream:
+    stream.write(lockfile.replace(anchor, 'importers:\n\n  .:\n    dependencies:\n', 1))
+PY
+    run_lock_refresh moved ''
+    if [ "${lock_refresh_status}" -eq 0 ]; then
+        fail 'node gates: the lock refresh follows a dependency into another kind' \
+            'npm-registry.py --refresh-with exited 0 after refreshing'
+    elif grep -q '^    devDependencies:$' "${auto_case}/pnpm-lock.yaml" \
+        && python3 -c "${locks_packed_integrity}" "${packed_tarball}" "${auto_case}/pnpm-lock.yaml"; then
+        pass 'node gates: the lock refresh follows a dependency into another kind'
+    else
+        fail 'node gates: the lock refresh follows a dependency into another kind' "see ${auto_case}/moved.log"
+    fi
+    expect_file_match "${auto_case}/moved.log" 'node gates: the lock refresh names the dependency that moved' \
+        'in importer [.]: its package[.]json names it under devDependencies, but the lockfile records it under dependencies'
+
     # A lock written before a harness version bump, which records an earlier @airness/node version than the one
     # package.json asks for and the registry serves.
     cp "${lock_case}/bumped/pnpm-lock.yaml" "${auto_case}/pnpm-lock.yaml"
