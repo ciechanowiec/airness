@@ -70,7 +70,7 @@ final class PinnedArtifacts {
     }
 
     private static boolean declaredPlugin(Node node) {
-        return DeclaredCoordinates.named(node, "plugin") && DeclaredCoordinates.PluginDeclaration.matches(node);
+        return DeclaredCoordinates.named(node, "plugin") && PluginDeclaration.matches(node);
     }
 
     private static Stream<Node> elements(Element root, String tag) {

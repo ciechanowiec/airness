@@ -220,25 +220,4 @@ public final class DeclaredCoordinates {
             .filter(name::equals)
             .isPresent();
     }
-
-    @UtilityClass
-    static final class PluginDeclaration {
-
-        static boolean matches(Node node) {
-            Node plugins = node.getParentNode();
-            Node owner = plugins.getParentNode();
-            return named(plugins, "plugins") && (direct(owner) || managed(owner));
-        }
-
-        private static boolean direct(Node owner) {
-            return (named(owner, "build") || named(owner, "reporting"))
-                && projectOrProfile(owner.getParentNode());
-        }
-
-        private static boolean managed(Node owner) {
-            return named(owner, "pluginManagement")
-                && named(owner.getParentNode(), "build")
-                && projectOrProfile(owner.getParentNode().getParentNode());
-        }
-    }
 }

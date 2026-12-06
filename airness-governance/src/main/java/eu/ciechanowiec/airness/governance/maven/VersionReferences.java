@@ -43,7 +43,7 @@ public final class VersionReferences {
 
     private static final String PROJECT_VERSION = "project.version";
     private static final String MODEL_PREFIX = "project.";
-    private static final Pattern REFERENCE = Pattern.compile("\\$\\{([^${}]+)\\}");
+    private static final Pattern REFERENCE = Pattern.compile("\\$\\{([^${}]+)}");
 
     /**
      * The names every property block of a pom declares, its profiles included.
@@ -83,19 +83,6 @@ public final class VersionReferences {
             .filter(pin -> !pin.managed())
             .flatMap(pin -> pin.problem(declared).stream())
             .distinct();
-    }
-
-    private static boolean declaredVersion(String name, Set<String> declared) {
-        return versionProperty(name) && declared.contains(name);
-    }
-
-    private static boolean versionProperty(String name) {
-        return name.endsWith(VersionProperties.VERSION_SUFFIX) && !name.startsWith(MODEL_PREFIX);
-    }
-
-    // A project may declare no property under the Airness namespace, so every name in it belongs to Airness.
-    private static boolean airnessOwned(String name) {
-        return name.startsWith(ProjectProperties.NAMESPACE) || ManagedVersions.protectedProperties().contains(name);
     }
 
     /**
@@ -154,6 +141,20 @@ public final class VersionReferences {
 
         private String artifact() {
             return Xml.text(this.declaration, "artifactId").orElse("");
+        }
+
+        private static boolean declaredVersion(String name, Set<String> declared) {
+            return versionProperty(name) && declared.contains(name);
+        }
+
+        private static boolean versionProperty(String name) {
+            return name.endsWith(VersionProperties.VERSION_SUFFIX) && !name.startsWith(MODEL_PREFIX);
+        }
+
+        // A project may declare no property under the Airness namespace, so every name in it belongs to Airness.
+        private static boolean airnessOwned(String name) {
+            return name.startsWith(ProjectProperties.NAMESPACE)
+                || ManagedVersions.protectedProperties().contains(name);
         }
     }
 }

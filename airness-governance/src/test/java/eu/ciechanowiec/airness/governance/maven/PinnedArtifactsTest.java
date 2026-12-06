@@ -61,6 +61,6 @@ class PinnedArtifactsTest {
     }
 
     private static List<String> artifacts(Stream<Node> declarations) {
-        return declarations.map(node -> Xml.text(node, "artifactId").orElse("")).toList();
+        return declarations.map(node -> Xml.text(node, "artifactId").orElseThrow()).toList();
     }
 }
