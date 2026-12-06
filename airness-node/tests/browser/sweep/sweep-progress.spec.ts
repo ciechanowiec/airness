@@ -7,6 +7,7 @@ import {
   passFinishLine,
   passProgressLine,
   passStartLine,
+  workersLine,
 } from '@/browser/sweep/sweep-progress'
 
 // The interval at which a working part of the sweep says how far it has got.
@@ -31,6 +32,14 @@ describe('the progress a running browser suite shows live', () => {
         passStartLine('chromium', 'resting', 509, 4),
       ].map((line: string): boolean => isProgressLine(line)),
     ).toEqual([true, true, true, true])
+  })
+
+  it('opens with the workers the run chose and why, as a line of the sweep', () => {
+    const line: string = workersLine('sweep workers: 3, the fewest that this machine allows')
+    expect([line, isProgressLine(line)]).toEqual([
+      '[airness-sweep] sweep workers: 3, the fewest that this machine allows',
+      true,
+    ])
   })
 
   it('keeps the servers and the tests themselves out of the live log', () => {

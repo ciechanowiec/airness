@@ -58,6 +58,13 @@ export interface PassProgress {
   readonly elapsedMs: number
 }
 
+/**
+ * The line a run prints before the suite starts, saying how many workers the sweep runs on and why.
+ * @param reason the decision, as the run worded it.
+ * @returns the line.
+ */
+export const workersLine = (reason: string): string => `${SWEEP_PROGRESS_MARKER} ${reason}`
+
 const duration = (ms: number): string => {
   const seconds: number = Math.floor(ms / MS_PER_SECOND)
   const minutes: number = Math.floor(seconds / SECONDS_PER_MINUTE)

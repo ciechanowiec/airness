@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 // scope, clock, ownership and result policies are measured by their unit suites.
 import { appendFileSync, copyFileSync } from 'node:fs'
 import path from 'node:path'
-import { isProgressLine } from '#src/browser/sweep/sweep-progress'
+import { isProgressLine, workersLine } from '#src/browser/sweep/sweep-progress'
 import { isScopeFailure, sweepScopeFor, withScopeFile } from '#src/change/change-scope'
 import { SWEEP_SCOPE_ENVIRONMENT_VARIABLE, type SweepScope, scopeHeadline } from '#src/change/change-scope-policy'
 import type { GateContext, GateResult } from '#src/gate-result'
@@ -53,21 +53,29 @@ export const runBrowserSweep = async (
   })
 }
 
+// A line of the suite's output, kept in the gate's report.
+const logLine = (line: string): void => {
+  const log: string | undefined = process.env['AIRNESS_GATE_LOG']
+  if (log !== undefined) {
+    appendFileSync(log, `${line}\n`)
+  }
+}
+
 const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: string): Promise<GateResult> => {
   const browsers: PinnedBrowsers | GateResult = await startPinnedBrowsers(member, origins.ports)
   if (isStartFailure(browsers)) {
     return browsers
   }
   const config: string = path.join(harnessDirectory(), 'dist', 'browser', 'playwright.js')
+  const decision: string = workersLine(browsers.workers.reason)
+  logLine(decision)
+  console.info(decision)
   try {
     return judgeRun(
       await streamApp(member, [resolveTool('@playwright/test', 'playwright'), 'test', '--config', config], {
         cwd: member.root,
         onLine: (line: string): void => {
-          const log: string | undefined = process.env['AIRNESS_GATE_LOG']
-          if (log !== undefined) {
-            appendFileSync(log, `${line}\n`)
-          }
+          logLine(line)
           if (isProgressLine(line)) {
             console.info(line)
           }
@@ -79,7 +87,7 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
           ...clockedEnvironment(member, '--no-deprecation'),
           ...originEnvironment(member.settings, origins),
           [BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE]: browsers.endpoint,
-          [SWEEP_WORKERS_ENVIRONMENT_VARIABLE]: String(browsers.workers),
+          [SWEEP_WORKERS_ENVIRONMENT_VARIABLE]: String(browsers.workers.workers),
           [SWEEP_SCOPE_ENVIRONMENT_VARIABLE]: scopeFile,
           [BROWSER_TUNNEL_ENVIRONMENT_VARIABLE]: browsers.isTunnelled ? '1' : undefined,
         },

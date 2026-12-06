@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  availableMemoryOf,
   clockOf,
   declaredSweepWorkers,
   dockerCapacityOf,
@@ -13,6 +14,7 @@ import {
   REAL_CLOCK,
   sweepWorkersAcross,
   sweepWorkersFor,
+  type WorkerDecision,
 } from '@/browser/browser-run'
 import { isPinnedBrowserImage } from '@/browser/browser-run.js'
 import type { ContainerOwner } from '@/browser/owned-containers.js'
@@ -155,14 +157,42 @@ describe('the time one item of a pass may take', () => {
 const GIB: number = 1024 ** 3
 
 describe('the workers a browser run spreads the sweep over', () => {
-  it('keeps four on a hosted agent, and on any machine short of processors or memory', () => {
-    expect([sweepWorkersFor(4, 16 * GIB), sweepWorkersFor(2, 8 * GIB), sweepWorkersFor(16, 8 * GIB)]).toEqual([4, 4, 4])
+  it('gives a worker for every two processors and every two gibibytes, the fewer of the two', () => {
+    expect([sweepWorkersFor(4, 16 * GIB), sweepWorkersFor(12, 6 * GIB), sweepWorkersFor(12, 64 * GIB)]).toEqual([
+      2, 3, 6,
+    ])
   })
 
-  it('adds a worker for every two processors and every two gigabytes a larger machine offers, up to eight', () => {
-    expect([sweepWorkersFor(12, 64 * GIB), sweepWorkersFor(18, 64 * GIB), sweepWorkersFor(64, 256 * GIB)]).toEqual([
-      6, 8, 8,
-    ])
+  it('runs one worker on a machine with too little for two, and never none', () => {
+    expect([sweepWorkersFor(2, 8 * GIB), sweepWorkersFor(16, 3 * GIB), sweepWorkersFor(1, GIB / 2)]).toEqual([1, 1, 1])
+  })
+
+  it('takes no more than eight, however large the machine', () => {
+    expect([sweepWorkersFor(18, 64 * GIB), sweepWorkersFor(64, 256 * GIB)]).toEqual([8, 8])
+  })
+})
+
+const MEMINFO: string = [
+  'MemTotal:       15728640 kB',
+  'MemFree:         1048576 kB',
+  'MemAvailable:    6291456 kB',
+  'Buffers:          262144 kB',
+].join('\n')
+
+describe('the memory the machine a run starts on can give the sweep', () => {
+  it('reads what Linux says it could give without swapping, not what is installed or idle', () => {
+    expect(availableMemoryOf({ meminfo: MEMINFO, freeBytes: GIB, processBytes: 15 * GIB })).toBe(6 * GIB)
+  })
+
+  it('takes what the system calls free where the machine reports nothing else', () => {
+    expect([
+      availableMemoryOf({ meminfo: undefined, freeBytes: 5 * GIB, processBytes: 15 * GIB }),
+      availableMemoryOf({ meminfo: 'MemTotal: 15728640 kB', freeBytes: 5 * GIB, processBytes: 15 * GIB }),
+    ]).toEqual([5 * GIB, 5 * GIB])
+  })
+
+  it('takes no more than the limit of a control group the run is held in', () => {
+    expect(availableMemoryOf({ meminfo: MEMINFO, freeBytes: GIB, processBytes: 2 * GIB })).toBe(2 * GIB)
   })
 })
 
@@ -177,15 +207,43 @@ describe('the workers a run gives the sweep, across the host and the machine of 
 
   it('takes the fewer of the host and a smaller virtual machine the browsers run in', () => {
     const mac: MachineCapacity = { processors: 18, memoryBytes: 64 * GIB }
-    expect([
-      sweepWorkersAcross(mac, { processors: 9, memoryBytes: 32 * GIB }),
-      sweepWorkersAcross({ processors: 16, memoryBytes: 64 * GIB }, { processors: 16, memoryBytes: 64 * GIB }),
-      sweepWorkersAcross(mac, undefined),
-    ]).toEqual([4, 8, 8])
+    expect(
+      [
+        sweepWorkersAcross(mac, { processors: 9, memoryBytes: 32 * GIB }),
+        sweepWorkersAcross({ processors: 16, memoryBytes: 64 * GIB }, { processors: 16, memoryBytes: 64 * GIB }),
+        sweepWorkersAcross(mac, undefined),
+      ].map((decision: WorkerDecision): number => decision.workers),
+    ).toEqual([4, 8, 8])
+  })
+
+  it('sizes a host by the memory it has free, which the browsers on the same machine cannot raise', () => {
+    const laptop: WorkerDecision = sweepWorkersAcross(
+      { processors: 12, memoryBytes: 6 * GIB },
+      { processors: 12, memoryBytes: 15 * GIB },
+    )
+    expect(laptop.workers).toBe(3)
+  })
+
+  it('says how many workers it chose and what each machine allowed', () => {
+    expect(
+      sweepWorkersAcross({ processors: 12, memoryBytes: 6 * GIB }, { processors: 12, memoryBytes: 15 * GIB }).reason,
+    ).toBe(
+      "sweep workers: 3, the fewest that this machine's 12 processors (6), the 6.0 GiB of memory it has free " +
+        "(3), the browsers' machine's 12 processors (6) and its 15.0 GiB (7) allow, at one worker for every 2 " +
+        'processors and every 2 GiB, from 1 to 8',
+    )
+  })
+
+  it('names only the host when the machine of the browsers is unknown', () => {
+    expect(sweepWorkersAcross({ processors: 4, memoryBytes: GIB }, undefined).reason).toBe(
+      "sweep workers: 1, the fewest that this machine's 4 processors (2) and the 1.0 GiB of memory it has free " +
+        '(0) allow, at one worker for every 2 processors and every 2 GiB, from 1 to 8',
+    )
   })
 
   it('carries a worker count the sweep allows, and refuses any other', () => {
-    expect(['4', '8', '3', '9', 'six', undefined].map((value) => declaredSweepWorkers(value))).toEqual([
+    expect(['1', '4', '8', '0', '9', 'six', undefined].map((value) => declaredSweepWorkers(value))).toEqual([
+      1,
       4,
       8,
       undefined,

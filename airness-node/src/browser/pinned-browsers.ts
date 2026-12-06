@@ -5,10 +5,10 @@
 // would depend on the network and on what the registry serves that day, so a missing image is a failure
 // that names the command to fetch it beforehand.
 import { randomBytes } from 'node:crypto'
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createConnection, type Socket } from 'node:net'
-import { availableParallelism, totalmem } from 'node:os'
+import { availableParallelism, freemem, totalmem } from 'node:os'
 import path from 'node:path'
 import { type RunResult, run } from '#src/exec'
 import { failed, type GateResult, passed } from '#src/gate-result'
@@ -17,6 +17,7 @@ import { STOP_SIGNALS } from '#src/process-tree'
 import { type Member as Context, harnessDirectory, readJson } from '#src/project'
 import { freePorts } from './browser-origin.js'
 import {
+  availableMemoryOf,
   dockerCapacityArguments,
   dockerCapacityOf,
   isPinnedBrowserImage,
@@ -24,6 +25,7 @@ import {
   pinnedBrowserEndpoint,
   pinnedBrowserServerArguments,
   sweepWorkersAcross,
+  type WorkerDecision,
 } from './browser-run.js'
 import { type ContainerOwner, claimOwnership, isOwnershipFailure, type OwnershipFailure } from './owned-containers.js'
 
@@ -45,8 +47,8 @@ export interface PinnedBrowsers {
   readonly stop: () => void
   /** Whether pages reach the application only through the client's tunnel. */
   readonly isTunnelled: boolean
-  /** The workers the sweep may use, given both the host and the machine the browsers run on. */
-  readonly workers: number
+  /** The workers the sweep may use, given both the host and the machine the browsers run on, and why. */
+  readonly workers: WorkerDecision
 }
 
 const isListening = async (port: number): Promise<boolean> =>
@@ -103,9 +105,24 @@ const ownerAfterRemovingOrphans = (context: Context): ContainerOwner | GateResul
   return isOwnershipFailure(claim) ? failed(claim.problem, claim.details) : claim
 }
 
+const meminfo = (): string | undefined => {
+  try {
+    return readFileSync('/proc/meminfo', 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+// What the host has free as the run starts. Linux says what it could give without swapping, and Node what a
+// control group leaves the process. macOS calls free only the pages it has no use for, leaving out the
+// cache it gives back on demand, so there the host counts what it has installed, and the virtual machine
+// the browsers run in, which Docker measures, bounds the sweep.
 const hostCapacity = (): MachineCapacity => ({
   processors: availableParallelism(),
-  memoryBytes: totalmem(),
+  memoryBytes:
+    process.platform === 'linux'
+      ? availableMemoryOf({ meminfo: meminfo(), freeBytes: freemem(), processBytes: process.availableMemory() })
+      : totalmem(),
 })
 
 // The machine Docker runs the browsers in, which Docker Desktop and Colima keep smaller than the host; on

@@ -139,32 +139,85 @@ const passBudgetMs = (pass: SweepPass, units: number): number =>
 // runs beside it, cannot change a verdict; the project's own specs are held to one worker separately,
 // because they may share database state. The parts of a pass share one queue, so the sweep takes about
 // as long as its work divided by the workers, and a machine with more to give should give it: a worker
-// for every two processors and every two gigabytes of memory - a browser at work holds about one - but
-// never fewer than four, which a hosted agent with four processors and sixteen gigabytes runs today,
-// and never more than eight, beyond which one browser server is the limit rather than the machine.
-const MIN_SWEEP_WORKERS: number = 4
+// for every two processors and every two gibibytes of memory - a browser at work holds about one - and
+// never more than eight, beyond which one browser server is the limit rather than the machine. The memory
+// is what the machine has free when the run starts, not what it has installed: the application, its
+// containers and the build share the machine with the sweep, and six workers counted from the fifteen
+// gibibytes a laptop had installed, when the six it had free held three, left the kernel to end browsers
+// mid-pass. A machine with too little free for two workers runs one, which is slower and finishes.
+const MIN_SWEEP_WORKERS: number = 1
 const MAX_SWEEP_WORKERS: number = 8
 const PROCESSORS_PER_WORKER: number = 2
 const BYTES_PER_GIBIBYTE: number = 1_073_741_824
 const GIBIBYTES_PER_WORKER: number = 2
 
+const workersForProcessors = (processors: number): number => Math.floor(processors / PROCESSORS_PER_WORKER)
+
+const workersForMemory = (memoryBytes: number): number =>
+  Math.floor(memoryBytes / (GIBIBYTES_PER_WORKER * BYTES_PER_GIBIBYTE))
+
 /**
  * How many workers a browser run spreads the sweep over, and so how many parts each pass has.
  * @param processors the processors the machine offers.
- * @param memoryBytes the memory it has.
- * @returns the workers, between four and eight.
+ * @param memoryBytes the memory it can give the sweep.
+ * @returns the workers, between one and eight.
  */
 export const sweepWorkersFor = (processors: number, memoryBytes: number): number => {
-  const byProcessors: number = Math.floor(processors / PROCESSORS_PER_WORKER)
-  const byMemory: number = Math.floor(memoryBytes / (GIBIBYTES_PER_WORKER * BYTES_PER_GIBIBYTE))
-  return Math.min(MAX_SWEEP_WORKERS, Math.max(MIN_SWEEP_WORKERS, Math.min(byProcessors, byMemory)))
+  const affordable: number = Math.min(workersForProcessors(processors), workersForMemory(memoryBytes))
+  return Math.min(MAX_SWEEP_WORKERS, Math.max(MIN_SWEEP_WORKERS, affordable))
 }
 
 /** What a machine offers the sweep. */
 export interface MachineCapacity {
   readonly processors: number
+  /** The memory it can give: what is free on the machine the run starts on, all of it on the browsers' own. */
   readonly memoryBytes: number
 }
+
+/** What the machine the run starts on says about its memory. */
+export interface MemoryReadings {
+  /** The text of `/proc/meminfo`, or undefined where there is none to read. */
+  readonly meminfo: string | undefined
+  /** What the system calls free, which on Linux is what it could give without swapping. */
+  readonly freeBytes: number
+  /** What the process may still take, which a control group's limit lowers below what the machine has free. */
+  readonly processBytes: number
+}
+
+const KIBIBYTE: number = 1024
+
+/**
+ * The memory the machine the run starts on can give the sweep: the `MemAvailable` Linux reports, which
+ * counts the cache it would give back, or what the system calls free where it reports none, and no more
+ * than a control group the run is held in allows.
+ * @param readings what the machine says.
+ * @returns the bytes.
+ */
+export const availableMemoryOf = (readings: MemoryReadings): number => {
+  const kibibytes: string | undefined = /^MemAvailable:\s+(\d+)\s+kB$/mu.exec(readings.meminfo ?? '')?.[1]
+  const machineBytes: number = kibibytes === undefined ? readings.freeBytes : Number(kibibytes) * KIBIBYTE
+  return Math.min(machineBytes, readings.processBytes)
+}
+
+/** How many workers a run gives the sweep, and the reason, which the run prints. */
+export interface WorkerDecision {
+  readonly workers: number
+  readonly reason: string
+}
+
+const gibibytes = (bytes: number): string => (bytes / BYTES_PER_GIBIBYTE).toFixed(1)
+
+// What each count a machine allows comes from, as the printed reason names it.
+const hostLimits = (host: MachineCapacity): readonly string[] => [
+  `this machine's ${String(host.processors)} processors (${String(workersForProcessors(host.processors))})`,
+  `the ${gibibytes(host.memoryBytes)} GiB of memory it has free (${String(workersForMemory(host.memoryBytes))})`,
+]
+
+const browserLimits = (browsers: MachineCapacity): readonly string[] => [
+  `the browsers' machine's ${String(browsers.processors)} processors ` +
+    `(${String(workersForProcessors(browsers.processors))})`,
+  `its ${gibibytes(browsers.memoryBytes)} GiB (${String(workersForMemory(browsers.memoryBytes))})`,
+]
 
 /** The variable carrying the workers a run decided on to the suite and each of its workers. */
 export const SWEEP_WORKERS_ENVIRONMENT_VARIABLE: string = 'AIRNESS_SWEEP_WORKERS'
@@ -186,18 +239,28 @@ export const dockerCapacityOf = (output: string): MachineCapacity | undefined =>
 
 /**
  * The workers a run can give the sweep: the fewer of what the host affords, where the runner, the servers
- * and the test workers live, and what the browsers' machine affords. On Linux the two are one machine;
- * Docker Desktop and Colima run the browsers in a virtual machine smaller than the host, and eight
- * browsers in a machine of nine processors made every pass slower than four did.
- * @param host the machine the run starts on.
+ * and the test workers live, and what the browsers' machine affords. On Linux the two are one machine,
+ * whose free memory the host's share already counts; Docker Desktop and Colima run the browsers in a
+ * virtual machine smaller than the host, and eight browsers in a machine of nine processors made every
+ * pass slower than four did.
+ * @param host the machine the run starts on, with the memory it has free.
  * @param browsers the machine the browsers run on, when it is known.
- * @returns the workers.
+ * @returns the workers, and the reason, which names what each machine allows.
  */
-export const sweepWorkersAcross = (host: MachineCapacity, browsers: MachineCapacity | undefined): number =>
-  Math.min(
+export const sweepWorkersAcross = (host: MachineCapacity, browsers: MachineCapacity | undefined): WorkerDecision => {
+  const workers: number = Math.min(
     sweepWorkersFor(host.processors, host.memoryBytes),
     browsers === undefined ? MAX_SWEEP_WORKERS : sweepWorkersFor(browsers.processors, browsers.memoryBytes),
   )
+  const limits: readonly string[] = [...hostLimits(host), ...(browsers === undefined ? [] : browserLimits(browsers))]
+  return {
+    workers,
+    reason:
+      `sweep workers: ${String(workers)}, the fewest that ${limits.slice(0, -1).join(', ')} and ` +
+      `${limits.at(-1) ?? ''} allow, at one worker for every ${String(PROCESSORS_PER_WORKER)} processors and ` +
+      `every ${String(GIBIBYTES_PER_WORKER)} GiB, from ${String(MIN_SWEEP_WORKERS)} to ${String(MAX_SWEEP_WORKERS)}`,
+  }
+}
 
 /**
  * The workers a run decided on, as its environment carries them.
