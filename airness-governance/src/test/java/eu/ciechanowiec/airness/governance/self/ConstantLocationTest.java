@@ -52,6 +52,7 @@ class ConstantLocationTest {
 
     private static final String GOVERNANCE = "airness-governance";
     private static final String PLUGIN = "airness-maven-plugin";
+    private static final String NODE = "airness-node";
 
     private static final List<Exemption> EXEMPTIONS = List.of(
         new Exemption(
@@ -67,7 +68,11 @@ class ConstantLocationTest {
         new Exemption(PLUGIN, "failed", "a summary field of a Checkov report and a verdict of a node gate result"),
         new Exemption(PLUGIN, "version", "a key of a node toolchain pin and a field of an SBOM component"),
         new Exemption(
-            "airness-node", "AIRNESS_CLOCK",
+            NODE, "static",
+            "a value of the CSS position property and the directory of a Next.js build that holds its static files"
+        ),
+        new Exemption(
+            NODE, "AIRNESS_CLOCK",
             "the clock variable, which the clock preload declares itself because every process of a verification"
                 + " tree imports it, and importing it installs the fixed clock"
         )

@@ -348,11 +348,11 @@ starter/
 [[frontend-build]]
 === Frontend Build
 
-. The [[frontend-resources-definition]]_frontend resources_ are the files that the frontend build generates: the xref:#page-script[page script] `app.js`, the style sheet `app.css`, the font files, the icon sprite `sprite.svg`, and the license files of the shipped packages. The {l-pnpm} script `build` writes the frontend resources into `target/frontend`, which {l-git} ignores, and {l-maven} packages `target/frontend` into the JAR as `static`, apart from the license files. The following figure shows the inputs, the tools, and the outputs of the frontend build:
+. The [[frontend-resources-definition]]_frontend resources_ are the files that the frontend build generates: the xref:#page-script[page script] `app.js`, the style sheet `app.css`, the font files, and the icon sprite `sprite.svg`. The {l-pnpm} script `build` writes the frontend resources into `target/frontend`, which {l-git} ignores, and {l-maven} packages `target/frontend` into the JAR as `static`. The following figure shows the inputs, the tools, and the outputs of the frontend build:
 +
 [[frontend-build-figure]]
 .Frontend build from sources to the executable JAR
-image::.adocent/resources/visuals/frontend-build.drawio.png["Five rows lead from the inputs to target/frontend. The sources of the page script and the htmx package pass through the esbuild bundle into js/app.js. The source of the style sheet, the class names in the templates, Tailwind CSS, and daisyUI pass through the Tailwind command-line tool into css/app.css. The Fontsource packages pass through the font copy into css/files. The icon names in the templates and the Lucide package pass through the sprite assembly into icons/sprite.svg. The license files pass through the license copy into licenses. Maven packages target/frontend into the executable JAR. Spring serves the files under static, but not the license files, which go under META-INF/licenses."]
+image::.adocent/resources/visuals/frontend-build.drawio.png["Four rows lead from the inputs to target/frontend. The sources of the page script and the htmx package pass through the esbuild bundle into js/app.js. The source of the style sheet, the class names in the templates, Tailwind CSS, and daisyUI pass through the Tailwind command-line tool into css/app.css. The Fontsource packages pass through the font copy into css/files. The icon names in the templates and the Lucide package pass through the sprite assembly into icons/sprite.svg. Maven packages target/frontend into the executable JAR, and Spring serves the files under static."]
 . *Page script*
 +
 The xref:#page-script[page script] goes from its source to the browser in four steps.
@@ -407,7 +407,7 @@ The font files come from {l-fontsource} packages and ship with the application, 
 The icons come from {l-lucide}, a set of more than a thousand icons. The build copies only the icons that the templates name into the one file `sprite.svg`, so a page downloads one small file instead of the whole set.
 . *Licenses*
 +
-The build copies the license file of each package whose code the xref:#frontend-resources-definition[frontend resources] carry into `licenses/`, and {l-maven} packages these license files into the JAR under `META-INF/licenses`, which the application doesn't serve.
+Every package whose code, fonts, or icons the xref:#frontend-resources-definition[frontend resources] carry is a production dependency in `package.json`, so the third-party notices that {l-airness} generates name it with its license. The notices list the {l-maven} dependencies too, and {l-maven} packages them into the JAR at `BOOT-INF/classes/META-INF/THIRD-PARTY-NOTICES.txt`, which the application doesn't serve.
 
 == About the Document
 

@@ -189,6 +189,30 @@ describe('arch', PROCESS_TIME, () => {
   )
 
   it(
+    'fails a production stylesheet that loads a development-only dependency, and names the package to move',
+    () => {
+      const styled: Readonly<Record<string, unknown>> = { ...MANIFEST, airness: { sourceRoots: ['src/'] } }
+      withProject(
+        {
+          'package.json': `${JSON.stringify(styled, null, JSON_INDENT)}\n`,
+          'src/app.ts': 'export const app: number = 1\n',
+          'src/app.css': '@import "vitest/style.css";\n',
+        },
+        (root: string): void => {
+          const result: GateResult = architecture(memberAt(root, styled))
+          expect(result.ok).toBe(false)
+          expect(result.summary).toBe('a production stylesheet loads a development-only dependency')
+          expect(result.findings).toContain(
+            'src/app.css: @import "vitest/style.css" ships vitest, a development-only dependency; ' +
+              'move it to dependencies, so the third-party notices name it',
+          )
+        },
+      )
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
+  it(
     'refuses a Next.js routes directory at the member root, and tells the agent to move it under src',
     () => {
       const next: Readonly<Record<string, unknown>> = { ...MANIFEST, dependencies: { next: '16.0.0' } }

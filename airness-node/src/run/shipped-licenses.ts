@@ -15,7 +15,8 @@ const NOTICES_FILE: string = 'THIRD-PARTY-NOTICES.txt'
 
 const COMPONENTS_FILE: string = 'components.json'
 const CONTRACT: number = 1
-const NODE_MODULES: string = 'node_modules'
+/** The directory a node project installs its packages in, which a package may nest one of its own in. */
+export const NODE_MODULES: string = 'node_modules'
 const PNPM_STORE: string = '.pnpm'
 // Where airness:node-gate places a node project's results, beneath the module's build directory.
 const RESULTS_SEGMENTS: readonly string[] = ['airness', 'node']
@@ -100,6 +101,17 @@ export const lgplPackagesOf = (location: NoticesLocation): readonly LgplPackage[
         version: asText(component['version']),
       }),
     )
+}
+
+/**
+ * The directories the module's archive packs whole, such as its compiled output, from the components file.
+ * @param location the module's notices.
+ * @returns the directories, none when the module ships no third-party component or packs no output.
+ */
+export const packedOutputsOf = (location: NoticesLocation): readonly string[] => {
+  const file: string = path.join(location.directory, COMPONENTS_FILE)
+  const outputs: unknown = existsSync(file) ? asRecord(readJson(file))['outputs'] : undefined
+  return isArray(outputs) ? outputs.map((output: unknown): string => asText(output)).filter(Boolean) : []
 }
 
 /**

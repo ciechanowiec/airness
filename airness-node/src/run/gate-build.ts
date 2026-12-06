@@ -11,6 +11,7 @@ import { asRecord } from '#src/json-shapes'
 import { MANIFEST, type Member, membersOf, readJson } from '#src/project'
 import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { runApp } from './app-process.js'
+import { developmentCopies } from './development-copies.js'
 import { memberBin } from './member-tools.js'
 import { buildDirectoryOf, forgetBuild, NEXT_ENVIRONMENT, stampBuild } from './next-build.js'
 import {
@@ -20,29 +21,53 @@ import {
   lgplProblems,
   type NoticesLocation,
   noticesLocationOf,
+  packedOutputsOf,
 } from './shipped-licenses.js'
 import { withPretest } from './test-invocation.js'
 
 const STANDALONE_DIRECTORY: string = 'standalone'
+// The directory of a Next.js build whose files the server hands to the browser as they are.
+const STATIC_DIRECTORY: string = 'static'
 const NO_CONTEXT: GateContext = { evidenceDirectory: undefined }
 const LGPL_SUMMARY: string = 'packages licensed under LGPL alone are not shipped as their own unmodified package'
+const COPIES_SUMMARY: string = 'the product ships files of packages the node project installs for development only'
 
-// Carry the module's third-party notices into the standalone output, and hold every package the node project ships
-// under LGPL alone to shipping as installed. A gate run outside airness:node-gate knows no module, so it does neither.
-const shipLicenses = (member: Member, context: GateContext, standalone: string | undefined): GateResult | undefined => {
+/** What a Next.js build ships: its standalone server and the directory of its static files. */
+interface NextOutput {
+  readonly standalone: string
+  readonly static: string
+}
+
+// Carry the module's third-party notices into the standalone output, hold every package the node project ships under
+// LGPL alone to shipping as installed, and every file the product ships to a package the notices name. A gate run
+// outside airness:node-gate knows no module, so it does none of it.
+const shipLicenses = (member: Member, context: GateContext, next: NextOutput | undefined): GateResult | undefined => {
   const location: NoticesLocation | undefined = noticesLocationOf(context.evidenceDirectory)
   if (location === undefined) {
     return undefined
   }
-  if (standalone !== undefined) {
-    carryNotices(location, standalone)
+  if (next !== undefined) {
+    carryNotices(location, next.standalone)
   }
   const packages: readonly LgplPackage[] | { readonly problem: string } = lgplPackagesOf(location)
   if ('problem' in packages) {
     return failed('the components the module ships cannot be read', [packages.problem])
   }
-  const problems: readonly string[] = lgplProblems(member.projectRoot, standalone, packages)
-  return problems.length === 0 ? undefined : failed(LGPL_SUMMARY, problems)
+  const shipped: readonly string[] = [...packedOutputsOf(location), ...(next === undefined ? [] : [next.static])]
+  const breaches: readonly (readonly [string, readonly string[]])[] = [
+    [LGPL_SUMMARY, lgplProblems(member.projectRoot, next?.standalone, packages)],
+    [COPIES_SUMMARY, developmentCopies(member.projectRoot, shipped)],
+  ]
+  const broken: readonly (readonly [string, readonly string[]])[] = breaches.filter(
+    ([, problems]: readonly [string, readonly string[]]): boolean => problems.length > 0,
+  )
+  const first: readonly [string, readonly string[]] | undefined = broken[0]
+  return first === undefined
+    ? undefined
+    : failed(
+        first[0],
+        broken.flatMap(([, problems]: readonly [string, readonly string[]]): readonly string[] => problems),
+      )
 }
 
 const buildApp = (member: Member, context: GateContext): GateResult => {
@@ -74,7 +99,11 @@ const buildApp = (member: Member, context: GateContext): GateResult => {
   if (problem !== undefined) {
     return failed('the production build cannot be recorded', [problem])
   }
-  return shipLicenses(member, context, path.join(directory.directory, STANDALONE_DIRECTORY)) ?? built
+  const output: NextOutput = {
+    standalone: path.join(directory.directory, STANDALONE_DIRECTORY),
+    static: path.join(directory.directory, STATIC_DIRECTORY),
+  }
+  return shipLicenses(member, context, output) ?? built
 }
 
 // A private node project with no Next.js application keeps no package of its own in what it ships, since its
@@ -94,7 +123,8 @@ const unbuilt = (member: Member, context: GateContext): GateResult => {
 
 /**
  * Produce the production build of a Next.js application, record it, carry the module's third-party notices into its
- * standalone output, and hold every package shipped under LGPL alone to shipping as its own unmodified package.
+ * standalone output, hold every package shipped under LGPL alone to shipping as its own unmodified package, and every
+ * file the product ships to a package the notices name.
  * @param member the member.
  * @param context where airness:node-gate keeps the gate's result, beneath the module's build directory.
  * @returns the verdict.

@@ -64,6 +64,7 @@ import org.jspecify.annotations.Nullable;
 public final class ThirdPartyNoticesMojo extends AbstractMojo {
 
     private static final String META = "META-INF";
+    private static final String POM = "pom";
     private static final Set<String> REPACKAGING = Set.of(
         "org.apache.maven.plugins:maven-shade-plugin", "org.apache.maven.plugins:maven-assembly-plugin",
         "org.springframework.boot:spring-boot-maven-plugin"
@@ -131,7 +132,8 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
                 .put(GeneratedNotices.LGPL, notices.lgplOnly(entry.getKey()))
         ).toList();
         String text = located.isEmpty() ? "" : notices.text();
-        new GeneratedNotices(Path.of(module.getBuild().getDirectory())).write(text, entries);
+        List<Path> outputs = POM.equals(module.getPackaging()) ? List.of() : List.of(Path.of(this.mainOutput()));
+        new GeneratedNotices(Path.of(module.getBuild().getDirectory())).write(text, entries, outputs);
         this.place(text, repackages(module));
         this.getLog().info("Third-party notices name " + notices.components().size() + " component(s)");
     }

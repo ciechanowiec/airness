@@ -24,7 +24,8 @@ import lombok.SneakyThrows;
  * license the product ships it under and whether that license is the GNU Lesser General Public License whatever it
  * chooses, and locates it: a Maven component by its archive, an npm package by its node project, name and version.
  * The finished-archive check and the node build gate read it rather than judging the licenses again, so what they
- * enforce is what the notices say.
+ * enforce is what the notices say. It also names the module's compiled output when the module's archive packs it,
+ * where the node build gate looks for files a development-only npm package supplied.
  */
 public final class GeneratedNotices {
 
@@ -40,6 +41,7 @@ public final class GeneratedNotices {
     private static final String LIST = "components";
     private static final String COMPONENTS = "components.json";
     private static final String KIND = "kind";
+    private static final String OUTPUTS = "outputs";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Path directory;
@@ -95,9 +97,10 @@ public final class GeneratedNotices {
      *
      * @param text       the notices, empty when there are none
      * @param components the components file's entries, each a JSON object
+     * @param outputs    the directories the module's archive packs whole
      */
     @SneakyThrows
-    void write(String text, List<ObjectNode> components) {
+    void write(String text, List<ObjectNode> components, List<Path> outputs) {
         if (components.isEmpty()) {
             Files.deleteIfExists(this.notices());
             Files.deleteIfExists(this.directory.resolve(COMPONENTS));
@@ -108,6 +111,8 @@ public final class GeneratedNotices {
         ObjectNode document = JSON.createObjectNode().put(NpmEvidence.CONTRACT_FIELD, 1);
         ArrayNode list = document.putArray(LIST);
         components.forEach(list::add);
+        ArrayNode packed = document.putArray(OUTPUTS);
+        outputs.forEach(output -> packed.add(output.toString()));
         JSON.writerWithDefaultPrettyPrinter().writeValue(this.directory.resolve(COMPONENTS).toFile(), document);
     }
 

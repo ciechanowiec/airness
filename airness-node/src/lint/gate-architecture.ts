@@ -1,9 +1,10 @@
 // Module architecture: no cycle, no unresolvable import, no production import of a spec, of test code or of a
 // development-only dependency, under the shipped dependency-cruiser contract; and, where the member has them,
 // the Next.js application layer and the declared pure-logic floor, rendered on top of it outside the tree, with the
-// application's routes directory under `src` where that layer is drawn; and no directory under a source root that
-// holds more authored script files than one directory covers.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+// application's routes directory under `src` where that layer is drawn; no production stylesheet that loads a
+// development-only dependency; and no directory under a source root that holds more authored script files than one
+// directory covers.
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fromRun, type RunResult, runNode } from '#src/exec'
@@ -17,6 +18,7 @@ import { presentWorkingTreeFiles } from '#src/working-tree'
 import { type ArchitectureRule, layerRules, misplacedRouteDirectoryFindings } from './architecture-layers.js'
 import { oversizedDirectoryFindings } from './directory-size.js'
 import { importGraphOf } from './import-graph.js'
+import { developmentStylesheetImports } from './stylesheet-dependencies.js'
 
 // Every source root that exists: a cycle through `tests` or `scripts` is still a cycle, and the analyzer
 // refuses a directory it cannot open.
@@ -62,24 +64,45 @@ const cruised = (member: Member): GateResult =>
     : fromRun(cruise(member, []), 'the module architecture holds', 'the module architecture contract is broken')
 
 /**
- * The member's modules hold to the shipped architecture contract, a Next.js member's routes sit under `src`, and no
- * directory under a source root outgrows the area it covers.
+ * The member's modules hold to the shipped architecture contract, a Next.js member's routes sit under `src`, no
+ * production stylesheet loads a development-only dependency, and no directory under a source root outgrows the area
+ * it covers.
  */
 export const architecture = (member: Member): GateResult => {
   const files: readonly string[] = memberFiles(presentWorkingTreeFiles(member.root), member.siblingPaths)
-  const misplaced: readonly string[] = misplacedRouteDirectoryFindings(isNextApp(member), files)
-  const oversized: readonly string[] = oversizedDirectoryFindings(files, member.settings.sourceRoots, [
-    ...member.settings.generatedArtefacts,
-    ...member.settings.productionEntries,
-  ])
+  const breaches: readonly (readonly [string, readonly string[]])[] = [
+    ['the Next.js routes sit outside src', misplacedRouteDirectoryFindings(isNextApp(member), files)],
+    [
+      'a production stylesheet loads a development-only dependency',
+      developmentStylesheetImports({
+        files,
+        read: (file: string): string => readFileSync(path.join(member.root, file), 'utf8'),
+        manifest: member.packageJson,
+        sourceRoots: member.settings.sourceRoots,
+        generatedArtefacts: member.settings.generatedArtefacts,
+      }),
+    ],
+    [
+      'a directory holds more source files than one area',
+      oversizedDirectoryFindings(files, member.settings.sourceRoots, [
+        ...member.settings.generatedArtefacts,
+        ...member.settings.productionEntries,
+      ]),
+    ],
+  ]
   const result: GateResult = cruised(member)
-  if (misplaced.length === 0 && oversized.length === 0) {
+  const broken: readonly (readonly [string, readonly string[]])[] = breaches.filter(
+    ([, findings]: readonly [string, readonly string[]]): boolean => findings.length > 0,
+  )
+  const first: readonly [string, readonly string[]] | undefined = broken[0]
+  if (first === undefined) {
     return result
   }
-  const summary: string =
-    misplaced.length > 0 ? 'the Next.js routes sit outside src' : 'a directory holds more source files than one area'
   return withOutput(
-    failed(summary, [...misplaced, ...oversized, ...(result.ok ? [] : result.findings)]),
+    failed(first[0], [
+      ...broken.flatMap(([, findings]: readonly [string, readonly string[]]): readonly string[] => findings),
+      ...(result.ok ? [] : result.findings),
+    ]),
     result.output ?? '',
   )
 }
