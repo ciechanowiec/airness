@@ -24,7 +24,9 @@ import org.w3c.dom.Node;
  * declares it, rather than by how central the plugin feels. A plugin the parent declares is supplied, and
  * a child repeating it would be running the harness twice under two configurations. A plugin the parent
  * only pins a version for is an extension: the child is the only one who can bind it to anything, so
- * forbidding the declaration would leave a pinned version nobody is allowed to use.
+ * forbidding the declaration would leave a pinned version nobody is allowed to use. A dependency the
+ * parents only manage, such as a test library a project may or may not use, is allowed the same way: the
+ * project declares it with no version, and the harness's version is the one it gets.
  *
  * <p>One declaration of a supplied plugin is the child's own: an execution of airness:node-run, which builds
  * the project's frontend and which only the project can bind, since only the project knows which directory
@@ -95,6 +97,18 @@ public final class ManagedVersions {
         suppliedDependency("org.junit.jupiter", "junit-jupiter-api", "junit.version"),
         suppliedDependency("org.junit.jupiter", "junit-jupiter-engine", "junit.version"),
         suppliedDependency("org.junit.jupiter", "junit-jupiter-params", "junit.version"),
+        /*
+         * The whole JUnit release, the platform beside Jupiter, imported once at the root. A project that
+         * declares a platform artifact such as junit-platform-launcher with no version gets the platform
+         * the Jupiter pin above was released with, rather than one its other dependencies happen to manage.
+         */
+        suppliedDependency("org.junit", "junit-bom", "junit.version"),
+        /*
+         * Declarable without a version, never with one: a project chooses whether its tests use AssertJ,
+         * but the dedicated-assertion rule names AssertJ methods, so the version those methods come from
+         * is the harness's.
+         */
+        allowedDependency("org.assertj", "assertj-core", "assertj.version"),
         suppliedDependency(AIRNESS_GROUP, "airness-annotations", AIRNESS_VERSION),
         suppliedDependency(AIRNESS_GROUP, "airness-error-prone", AIRNESS_VERSION),
         suppliedDependency(AIRNESS_GROUP, "airness-config", AIRNESS_VERSION),
@@ -134,7 +148,6 @@ public final class ManagedVersions {
          * only allowed a version, because repackaging turns one module of a reactor into an executable
          * archive and which module that is belongs to the project.
          */
-        suppliedDependency("org.junit", "junit-bom", "junit.version"),
         allowedPlugin(
             "org.springframework.boot", "spring-boot-maven-plugin", "spring-boot.version"
         ),
@@ -286,6 +299,10 @@ public final class ManagedVersions {
 
     private static Coordinate suppliedPlugin(String group, String artifact, String property) {
         return new Coordinate(Kind.PLUGIN, group, artifact, new Ownership(property, true));
+    }
+
+    private static Coordinate allowedDependency(String group, String artifact, String property) {
+        return new Coordinate(Kind.DEPENDENCY, group, artifact, new Ownership(property, false));
     }
 
     private static Coordinate suppliedDependency(String group, String artifact, String property) {

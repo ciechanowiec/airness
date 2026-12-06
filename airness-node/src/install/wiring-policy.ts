@@ -1,6 +1,7 @@
 // Whether a node project installs the harness the way its Maven parents decide: the resolved harness
 // packages at the versions of the parents in the module's chain, from a registry rather than a local path,
-// and the libraries the harness decides at exactly the harness's versions.
+// the libraries the harness decides at exactly the harness's versions, and, once a member declares them,
+// Storybook at the harness's release and Next.js and Tailwind CSS at the majors the harness is written for.
 import {
   HARNESS_MODULES,
   HARNESS_PACKAGE,
@@ -12,6 +13,7 @@ import {
 } from '#src/harness-packages'
 import { asText, readKey } from '#src/json-shapes'
 import { ROOT_MEMBER_PATH } from '#src/workspace'
+import { isStorybookPackage, type MajorPin, majorOf, majorPins, STORYBOOK_VERSION } from './consumer-pins.js'
 import { type DirectDependency, LOCKFILE, type Lockfile, type ResolvedPackage } from './lockfile.js'
 
 /**
@@ -24,6 +26,10 @@ const HARNESS_DECIDED: ReadonlySet<string> = new Set<string>([
   'typescript',
   // The shipped Playwright configuration and the member's own end-to-end specs must load one copy.
   '@playwright/test',
+  // Vitest loads the DOM environment a suite names from the member, as its optional peer, and the shipped
+  // setup repairs what the harness's own versions of them leave out.
+  'happy-dom',
+  'jsdom',
 ])
 
 /** The libraries a member holding source declares, because the tests gate runs them from the member. */
@@ -58,6 +64,8 @@ export interface WiringInputs {
   readonly rewrites: readonly string[]
   /** Whether the registry configured for a package serves the resolution the lockfile records for it. */
   readonly isFromItsRegistry?: (resolved: ResolvedPackage) => boolean
+  /** The package.json the member installed for a direct dependency, or undefined when it installed none. */
+  readonly installedManifest?: (name: string) => unknown
 }
 
 // A harness package fetched from git, a directory or a stray tarball is not the release the parents name, even
@@ -199,6 +207,41 @@ const pinFindings = (
         ]
   })
 
+const majorFindings = (
+  dependencies: readonly DirectDependency[],
+  pins: Readonly<Record<string, string>>,
+): readonly string[] => {
+  const majors: ReadonlyMap<string, MajorPin> = majorPins(pins)
+  return dependencies.flatMap((dependency: DirectDependency): readonly string[] => {
+    const pin: MajorPin | undefined = majors.get(dependency.name)
+    return pin === undefined || majorOf(dependency.version) === pin.major
+      ? []
+      : [
+          `${dependency.name} resolves to ${dependency.version}, but the harness's ${pin.what} are written for ` +
+            `${dependency.name} ${String(pin.major)}; declare an exact ${String(pin.major)}.x release`,
+        ]
+  })
+}
+
+// Storybook releases itself and every package of its repository at one version, and the browser sweep reads
+// stories through what that version serves.
+const storybookFindings = (
+  dependencies: readonly DirectDependency[],
+  installedManifest: (name: string) => unknown,
+): readonly string[] =>
+  dependencies
+    .filter(
+      (dependency: DirectDependency): boolean =>
+        dependency.version !== STORYBOOK_VERSION &&
+        isStorybookPackage(dependency.name, installedManifest(dependency.name)),
+    )
+    .map(
+      (dependency: DirectDependency): string =>
+        `${dependency.name} resolves to ${dependency.version}, but the harness runs Storybook ` +
+        `${STORYBOOK_VERSION}, at which Storybook releases every package of its repository; declare it at ` +
+        `exactly ${STORYBOOK_VERSION}`,
+    )
+
 const suiteFindings = (
   dependencies: readonly DirectDependency[],
   pins: Readonly<Record<string, string>>,
@@ -230,6 +273,8 @@ export const wiringFindings = (inputs: WiringInputs): readonly string[] => {
     ...identityFindings(inputs),
     ...localSpecifierFindings(dependencies, inputs.manifest, inputs.module),
     ...pinFindings(dependencies, inputs.pins),
+    ...majorFindings(dependencies, inputs.pins),
+    ...storybookFindings(dependencies, inputs.installedManifest ?? ((): undefined => undefined)),
     ...(inputs.hasSource ? suiteFindings(dependencies, inputs.pins) : []),
   ]
 }

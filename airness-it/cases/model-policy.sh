@@ -41,6 +41,37 @@ run_model_policy_cases() {
     expect_exit model_reactive 'model: a declared reactive starter is refused even in report-only mode' 1
     expect_match model_reactive 'model: the refusal names the starter and its replacement' \
         'Remove org[.]springframework[.]boot:spring-boot-starter-webflux; Airness runs work on virtual threads'
+    # AssertJ is the project's to declare and the harness's to version: declared bare it passes, and its
+    # version is the harness's, while a version the project writes is refused.
+    model_assertj='<dependencies><dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId>'
+    model_assertj="${model_assertj}<scope>test</scope></dependency>"
+    # A JUnit Platform artifact declared bare takes the version of the JUnit release the harness pins.
+    model_assertj="${model_assertj}<dependency><groupId>org.junit.platform</groupId>"
+    model_assertj="${model_assertj}<artifactId>junit-platform-launcher</artifactId><scope>test</scope></dependency>"
+    model_assertj="${model_assertj}</dependencies>"
+    cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
+    MODEL_ASSERTJ="${model_assertj}" perl -0pi -e \
+        's{</project>}{$ENV{MODEL_ASSERTJ}."</project>"}e' "${model_consumer}/pom.xml"
+    # Without the test skip, which would skip the dependency listing too and leave only the required checks.
+    run_maven model_assertj_bare maven "${model_consumer}" airness:project-settings dependency:list
+    expect_exit model_assertj_bare 'model: AssertJ and a JUnit Platform artifact declared without a version pass' 0
+    model_assertj_version="$(sed -n 's:.*<assertj[.]version>\(.*\)</assertj[.]version>.*:\1:p' \
+        "${repository}/pom.xml")"
+    model_junit_version="$(sed -n 's:.*<junit[.]version>\(.*\)</junit[.]version>.*:\1:p' "${repository}/pom.xml")"
+    expect_match model_assertj_bare 'model: a bare AssertJ resolves at the harness version' \
+        "org[.]assertj:assertj-core:jar:${model_assertj_version}:test"
+    expect_match model_assertj_bare 'model: a bare JUnit Platform artifact resolves at the pinned JUnit release' \
+        "org[.]junit[.]platform:junit-platform-launcher:jar:${model_junit_version}:test"
+    cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
+    # The first scope follows AssertJ, so only AssertJ is given a version.
+    model_assertj="$(printf '%s' "${model_assertj}" \
+        | sed 's:</artifactId><scope>test:</artifactId><version>3.26.0</version><scope>test:')"
+    MODEL_ASSERTJ="${model_assertj}" perl -0pi -e \
+        's{</project>}{$ENV{MODEL_ASSERTJ}."</project>"}e' "${model_consumer}/pom.xml"
+    run_maven model_assertj_version maven "${model_consumer}" airness:project-settings -DskipTests
+    expect_exit model_assertj_version 'model: a project cannot choose its own AssertJ version' 1
+    expect_match model_assertj_version 'model: the AssertJ version is identified' \
+        'Remove child <version> from org[.]assertj:assertj-core; Airness owns this version'
     # The Git configuration the tests read is the harness's, so a consumer that names its own is refused.
     cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
     model_environment='<build><plugins><plugin><groupId>org.apache.maven.plugins</groupId>'

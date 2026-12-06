@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -236,6 +237,55 @@ class ManagedVersionsTest {
     }
 
     @Test
+    void acceptsTheAssertionLibraryWithoutAVersionWhereverAProjectDeclaresIt() {
+        String declaration = """
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <scope>test</scope>
+            </dependency>
+            """;
+        assertAll(
+            assertionLibraryPlacements(declaration).stream()
+                .map(pom -> () -> assertEquals(List.of(), this.problems(pom), pom))
+        );
+    }
+
+    @Test
+    void rejectsAVersionOfTheAssertionLibraryWhereverAProjectDeclaresIt() {
+        String declaration = """
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>3.26.0</version>
+            </dependency>
+            """;
+        String pluginClasspath = """
+            <project><build><plugins><plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <dependencies>%s</dependencies>
+            </plugin></plugins></build></project>
+            """.formatted(declaration);
+        String annotationPath = """
+            <project><build><plugins><plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration><annotationProcessorPaths><path>
+                    <groupId>org.assertj</groupId>
+                    <artifactId>assertj-core</artifactId>
+                    <version>3.26.0</version>
+                </path></annotationProcessorPaths></configuration>
+            </plugin></plugins></build></project>
+            """;
+        List<String> rejected = List.of(
+            "Remove child <version> from org.assertj:assertj-core; Airness owns this version"
+        );
+        assertAll(
+            Stream.concat(assertionLibraryPlacements(declaration).stream(), Stream.of(pluginClasspath, annotationPath))
+                .map(pom -> () -> assertEquals(rejected, this.problems(pom), pom))
+        );
+    }
+
+    @Test
     void rejectsEveryProtectedProperty() {
         assertAll(
             ManagedVersions.protectedProperties().stream()
@@ -329,6 +379,18 @@ class ManagedVersionsTest {
             </project>
             """;
         assertTrue(this.problems(pom).isEmpty(), "plugin-specific XML is not a Maven dependency declaration");
+    }
+
+    // Every block whose dependencies the project's dependency management versions: its own, a profile's,
+    // and the management itself.
+    private static List<String> assertionLibraryPlacements(String declaration) {
+        return List.of(
+            "<project><dependencies>%s</dependencies></project>".formatted(declaration),
+            "<project><profiles><profile><id>tests</id><dependencies>%s</dependencies></profile></profiles></project>"
+                .formatted(declaration),
+            "<project><dependencyManagement><dependencies>%s</dependencies></dependencyManagement></project>"
+                .formatted(declaration)
+        );
     }
 
     private void assertPropertyRejected(String property) {

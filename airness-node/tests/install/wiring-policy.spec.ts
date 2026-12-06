@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { DirectDependency, Lockfile, ResolvedPackage } from '@/install/lockfile.js'
 import { type WiringInputs, wiringFindings } from '@/install/wiring-policy.js'
 
-const PINS: Readonly<Record<string, string>> = { vitest: '5.0.5', '@vitest/coverage-v8': '5.0.5', yaml: '2.9.1' }
+const PINS: Readonly<Record<string, string>> = {
+  vitest: '5.0.5',
+  '@vitest/coverage-v8': '5.0.5',
+  yaml: '2.9.1',
+  'happy-dom': '21.0.4',
+  jsdom: '31.0.1',
+  '@next/eslint-plugin-next': '16.4.6',
+}
 
 const SUITE: readonly DirectDependency[] = [
   { name: 'vitest', specifier: '5.0.5', version: '5.0.5', block: 'devDependencies' },
@@ -46,6 +53,48 @@ const CONFORMING: WiringInputs = {
   hasSource: true,
   rewrites: [],
 }
+
+// The two ways a member names a version: written out, or through a catalog. The lockfile records what each
+// resolved, in whichever block the member declares it.
+const EVERY_BLOCK: readonly (readonly [DirectDependency['block'], string | undefined])[] = (
+  ['dependencies', 'devDependencies', 'optionalDependencies'] as const
+).flatMap((block: DirectDependency['block']) => [[block, undefined] as const, [block, 'catalog:'] as const])
+
+const everyDeclaration = (dependency: Omit<DirectDependency, 'block'>): readonly (readonly DirectDependency[])[] =>
+  EVERY_BLOCK.map(([block, specifier]): readonly DirectDependency[] => [
+    HARNESS,
+    ...SUITE,
+    { ...dependency, specifier: specifier ?? dependency.specifier, block },
+  ])
+
+const findingsOf = (dependencies: readonly DirectDependency[], inputs: Partial<WiringInputs> = {}): readonly string[] =>
+  wiringFindings({
+    ...CONFORMING,
+    ...inputs,
+    lockfile: lockfileOf({ '.': dependencies }, [resolvedHarness('2.0.0')]),
+  })
+
+/** One library held to a major, a version within it and one outside it. */
+interface MajorRow {
+  readonly name: string
+  readonly within: string
+  readonly outside: string
+}
+
+const MAJORS: Readonly<Record<string, { readonly what: string; readonly major: number }>> = {
+  next: { what: 'Next.js rules', major: 16 },
+  tailwindcss: { what: 'Stylelint, Biome and Tailwind token rules', major: 4 },
+}
+
+const STORYBOOK_MONOREPO: unknown = {
+  repository: { type: 'git', url: 'https://github.com/storybookjs/storybook.git', directory: 'code/frameworks' },
+}
+
+const monorepoManifest = (): unknown => STORYBOOK_MONOREPO
+
+const storybookFinding = (name: string): string =>
+  `${name} resolves to 10.6.9, but the harness runs Storybook 11.0.2, at which Storybook releases every ` +
+  'package of its repository; declare it at exactly 11.0.2'
 
 describe('wiring', () => {
   it('passes the harness at the parent version with the suite libraries at the harness versions', () => {
@@ -137,6 +186,111 @@ describe('wiring', () => {
     expect(
       wiringFindings({ ...CONFORMING, lockfile: lockfileOf({ '.': drifted }, [resolvedHarness('2.0.0')]) }),
     ).toEqual(['vitest resolves to 5.0.4, but the harness runs 5.0.5; declare it at exactly 5.0.5'])
+  })
+
+  it.each(['happy-dom', 'jsdom'])(
+    'holds %s, which Vitest loads from the member, to the harness version',
+    (name: string) => {
+      const pin: string = String(PINS[name])
+      expect(
+        everyDeclaration({ name, specifier: pin, version: pin }).map((dependencies) => findingsOf(dependencies)),
+      ).toEqual(EVERY_BLOCK.map(() => []))
+      expect(
+        everyDeclaration({ name, specifier: '20.0.0', version: '20.0.0' }).map((dependencies) =>
+          findingsOf(dependencies),
+        ),
+      ).toEqual(
+        EVERY_BLOCK.map(() => [
+          `${name} resolves to 20.0.0, but the harness runs ${pin}; declare it at exactly ${pin}`,
+        ]),
+      )
+    },
+  )
+
+  it.each([
+    { name: 'next', within: '16.4.6', outside: '15.5.4' },
+    { name: 'next', within: '16.0.0', outside: '17.0.0' },
+    { name: 'next', within: '16.4.6', outside: '17.0.0-canary.3' },
+    { name: 'tailwindcss', within: '4.3.5', outside: '3.4.17' },
+    { name: 'tailwindcss', within: '4.0.0', outside: '5.0.0' },
+  ])('holds $name to the major the harness is written for, passing $within and refusing $outside', (row: MajorRow) => {
+    const { what, major } = MAJORS[row.name] ?? { what: '', major: 0 }
+    expect(
+      everyDeclaration({ name: row.name, specifier: row.within, version: row.within }).map((dependencies) =>
+        findingsOf(dependencies),
+      ),
+    ).toEqual(EVERY_BLOCK.map(() => []))
+    expect(
+      everyDeclaration({ name: row.name, specifier: row.outside, version: row.outside }).map((dependencies) =>
+        findingsOf(dependencies),
+      ),
+    ).toEqual(
+      EVERY_BLOCK.map(() => [
+        `${row.name} resolves to ${row.outside}, but the harness's ${what} are written for ${row.name} ` +
+          `${String(major)}; declare an exact ${String(major)}.x release`,
+      ]),
+    )
+  })
+
+  it('refuses a framework the harness holds to a major when an alias installs something else under its name', () => {
+    expect(
+      findingsOf([
+        HARNESS,
+        ...SUITE,
+        { name: 'next', specifier: 'npm:next-fork@16.4.6', version: 'next-fork@16.4.6', block: 'dependencies' },
+      ]),
+    ).toEqual([
+      "next resolves to next-fork@16.4.6, but the harness's Next.js rules are written for next 16; " +
+        'declare an exact 16.x release',
+    ])
+  })
+
+  it('asks nothing of a member that declares none of the libraries the harness holds once declared', () => {
+    expect(findingsOf([HARNESS, ...SUITE])).toEqual([])
+  })
+
+  it.each(['storybook', '@storybook/nextjs-vite', '@storybook/addon-a11y'])(
+    'holds %s, released with Storybook, to the harness release in any block',
+    (name: string) => {
+      const inMonorepo: Partial<WiringInputs> = { installedManifest: monorepoManifest }
+      expect(
+        everyDeclaration({ name, specifier: '11.0.2', version: '11.0.2' }).map((dependencies) =>
+          findingsOf(dependencies, inMonorepo),
+        ),
+      ).toEqual(EVERY_BLOCK.map(() => []))
+      expect(
+        everyDeclaration({ name, specifier: '10.6.9', version: '10.6.9' }).map((dependencies) =>
+          findingsOf(dependencies, inMonorepo),
+        ),
+      ).toEqual(EVERY_BLOCK.map(() => [storybookFinding(name)]))
+    },
+  )
+
+  it('refuses a Storybook framework left behind when Storybook itself moved', () => {
+    expect(
+      findingsOf(
+        [
+          HARNESS,
+          ...SUITE,
+          { name: 'storybook', specifier: '11.0.2', version: '11.0.2', block: 'devDependencies' },
+          { name: '@storybook/nextjs-vite', specifier: '10.6.9', version: '10.6.9', block: 'devDependencies' },
+        ],
+        { installedManifest: monorepoManifest },
+      ),
+    ).toEqual([storybookFinding('@storybook/nextjs-vite')])
+  })
+
+  it('leaves a package of the Storybook scope that another repository releases at its own version', () => {
+    expect(
+      findingsOf(
+        [
+          HARNESS,
+          ...SUITE,
+          { name: '@storybook/test-runner', specifier: '0.24.2', version: '0.24.2', block: 'devDependencies' },
+        ],
+        { installedManifest: (): unknown => ({ repository: 'https://github.com/storybookjs/test-runner' }) },
+      ),
+    ).toEqual([])
   })
 
   it('judges a library the harness decides by the name a member declares it under, though an alias installs another', () => {

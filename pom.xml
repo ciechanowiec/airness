@@ -199,6 +199,7 @@
         <error-prone.version>2.53.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
         <junit.version>6.1.3</junit.version>
+        <assertj.version>3.27.7</assertj.version>
         <axe-core.version>4.14.0</axe-core.version>
         <maven-artifact.version>3.10.2</maven-artifact.version>
         <attoparser.version>2.0.10.RELEASE</attoparser.version>
@@ -1503,7 +1504,8 @@
 
     <!--
         Pinned once at the root so Airness modules and projects inheriting airness-parent resolve the
-        same dependency versions. Child declarations are rejected by the inherited preflight.
+        same dependency versions. Child declarations are rejected by the inherited preflight, apart from
+        AssertJ, which a project declares without a version when its tests use it.
     -->
     <dependencyManagement>
         <dependencies>
@@ -1533,6 +1535,24 @@
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter-params</artifactId>
                 <version>${junit.version}</version>
+            </dependency>
+            <!--
+                The rest of the JUnit release, the platform artifacts among them, at the version of the
+                Jupiter entries above. A project that declares junit-platform-launcher or another platform
+                artifact without a version would otherwise take it from whatever manages it, and a platform
+                out of step with Jupiter fails inside the reflection Jupiter does across the seam.
+            -->
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>${assertj.version}</version>
             </dependency>
             <dependency>
                 <groupId>eu.ciechanowiec</groupId>

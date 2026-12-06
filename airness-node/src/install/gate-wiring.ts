@@ -23,7 +23,7 @@ import { type SecurityOverride, securityOverrideLockFindings } from './security-
 import { wiringFindings } from './wiring-policy.js'
 
 /**
- * The versions the harness decides: the ones its own manifest depends on.
+ * The versions the harness decides by depending on them: the ones its own manifest depends on.
  * @returns each dependency of this package, by name.
  */
 const harnessPins = (): Readonly<Record<string, string>> => {
@@ -59,6 +59,9 @@ export const wiring = (member: Member): GateResult => {
     module: process.env[MODULE_VARIABLE],
     pins: harnessPins(),
     isFromItsRegistry: (resolved: ResolvedPackage): boolean => isFromItsRegistry(config, resolved),
+    // pnpm links every direct dependency of a member into its own node_modules.
+    installedManifest: (name: string): unknown =>
+      readJson(path.join(member.root, 'node_modules', name, 'package.json')),
     hasSource:
       coverageCandidates(
         presentWorkingTreeFiles(member.root),
