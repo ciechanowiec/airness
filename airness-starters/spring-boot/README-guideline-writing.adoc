@@ -16,11 +16,15 @@
 :sourcedir: {docdir}
 :stylesdir: https://www.ciechanowiec.eu/linux_mantra/
 :stylesheet: adoc-css-style.css
+:favicon: https://www.ciechanowiec.eu/linux_mantra/favicon.png
 :source-highlighter: rouge
 :rouge-css: style
 :!table-caption:
 :!figure-caption:
 :!example-caption:
+:idprefix:
+:idseparator: -
+:lang: en
 
 ifdef::backend-html5[]
 ifndef::env-github[]
@@ -278,12 +282,12 @@ The public hearing begins on 19 May 2026 at 17:00 Europe/Warsaw.
 ====
 
 [[sources-and-attribution]]
-=== Sources and Attribution
+== Sources and Attribution
 
 A [[source]]_source_ is a document consulted during writing: provided with the xref:#request-source[writing request], or found and read while researching the document's subject.
 
 [[claim-classes]]
-==== Citations Only for Reported Claims and Inferences
+=== Citations Only for Reported Claims and Inferences
 
 . [[origin-test]]A claim belongs to exactly one of three classes, based on where its content comes from. The author's confidence doesn't determine the class. A [[reported-claim]]_reported claim_ is a statement that restates what a xref:#source[source] says. An [[inferred-claim]]_inferred claim_ is a conclusion that the author derives from one or more sources. An [[author-supplied-claim]]_author-supplied claim_ is a statement the author makes on their own authority without drawing on a source, for example from expertise, common knowledge, or firsthand observation.
 
@@ -360,7 +364,7 @@ The count of eight is marked as an inference and cites the complete species list
 ====
 
 [[proposals-and-reports]]
-==== Proposals, Instructions, Decisions, and Commitments Distinguished from Reports
+=== Proposals, Instructions, Decisions, and Commitments Distinguished from Reports
 
 [[introduced-and-reported-statements]]A document can introduce a proposal, give an instruction, or express an authorized decision or commitment. Such wording needs no citation. A statement reporting an existing proposal, instruction, decision, or commitment follows the citation rules. Factual claims and inferences used to justify what the document proposes or establishes follow those rules too.
 
@@ -377,7 +381,7 @@ In the proposal, "We propose opening the library on Sundays" introduces a propos
 ====
 
 [[closed-source-list]]
-==== Source Lists with All and Only Cited Sources
+=== Source Lists with All and Only Cited Sources
 
 . A document that cites sources ends with a [[source-list]]_source list_. The list is closed in both directions. Every citation in the text resolves to a listed source. Every listed source is cited at least once, so a source that no statement rests on is removed from the list. The xref:#request-source[writing request] is a citable source like any other.
 +
@@ -396,7 +400,7 @@ The footnote points to an entry in the source list that identifies the vendor's 
 . In AsciiDoc, the xref:#source-list[source list] follows the xref:#bibliography-markup[source list formatting rules].
 
 [[source-identity]]
-==== Details That Identify the Exact Source
+=== Details That Identify the Exact Source
 
 . Every listed source is identified precisely enough that the reader can obtain the exact artifact the author used - not a similar one, not a later revision. [[source-identity-dimensions]]The identity is stated in named fields of four groups. [[source-title]]`Title` is common to every source and names it. For example, it may contain a document's title, a standard's name, or a one-line description of an image. The three remaining groups are dimensions with one subsection each: the xref:#source-class-definition[class] states how the reader can reach the source, the xref:#source-type[type] names the kind of artifact, and the xref:#source-status-definition[status] states the artifact's standing.
 +
@@ -434,7 +438,7 @@ The entry's fields read: `Title` - 2026 Pricing Sheet. `Type` - `Workbook`. `Own
 ====
 
 [[source-class]]
-===== Access and Archive Details for Each Source
+==== Access and Archive Details for Each Source
 
 . A [[source-class-definition]]_class_ states how the reader can reach a source. Each of the four classes requires different access or archive details.
 .. An [[archived-file]]_archived file_ is any source that exists as a file or was captured as one. The class includes documents, workbooks, presentations, email files, images, and code, among others, wherever they came from. It also spans content with no file form of its own, saved to a file when it was consulted. Examples include a database extract, a retrieval from an external tool, and a page behind a login. The file is kept under `.adocent/resources/sources/` in the document repository and distributed with the document source. Its recorded path is relative to the document repository root, for example `.adocent/resources/sources/lease.pdf`. Its fields name the archive path (`Archived as`) and the digest of the archived bytes ([[sha256-field]]`SHA-256`).
@@ -444,13 +448,13 @@ The entry's fields read: `Title` - 2026 Pricing Sheet. `Type` - `Workbook`. `Own
 . When the document is kept in a version-control system, such as Git, its xref:#archived-file[archived files] are kept there with it. Anyone who opens the document later finds the same files the author read and quoted. The xref:#sha256-field[`SHA-256`] digest in each source's entry works like a fingerprint of the file: any change to the file changes the digest. A changed file no longer matches its entry until the digest is recalculated.
 
 [[source-types]]
-===== Required and Optional Details for Each Source Type
+==== Required and Optional Details for Each Source Type
 
 . A [[source-type]]_type_ names what kind of artifact a source is and fixes the fields that describe it. The catalog of types is closed. It consists of the xref:#general-source-types[general types] and the xref:#legal-source-types[types of Polish and European Union legal sources]. A source that fits no listed type takes xref:#other-source-type[`Other`].
 . A required field records a property that every source of that type has. For example, every email has a sender and every image depicts something. Other fields are optional and appear when their values are known.
 
 [[general-source-types]]
-====== General Source Types
+===== General Source Types
 
 A source takes one of these types unless it's a Polish act, ruling, position, or legislative material, or a European Union act or court ruling:
 
@@ -481,7 +485,7 @@ A source takes one of these types unless it's a Polish act, ruling, position, or
 |===
 
 [[legal-source-types]]
-====== Polish and European Union Legal Source Types
+===== Polish and European Union Legal Source Types
 
 . The type of a source of Polish or European Union law follows the legal order the source belongs to and the source's category. The categories are acts, rulings or determinations of a court or authority, nonbinding positions of an authority, and material from the legislative process. A source of Polish or European Union law takes one of these types:
 +
@@ -498,7 +502,7 @@ A source takes one of these types unless it's a Polish act, ruling, position, or
 . A source from any other legal order takes the general xref:#general-legal-source-type[`Legal source`] type.
 
 [[source-status]]
-===== Draft and Final Sources Distinguished
+==== Draft and Final Sources Distinguished
 
 . A [[source-status-definition]]_status_ states the standing of the artifact in the `Status` field: `draft` for work in progress, or `final` for the released form - for example, executed, published, sent, or in force. Free elaboration follows the word, for example _draft v3 of 15 July 2026_ or _final, executed 30 July 2026_. An entry of the xref:#contract-source-type[`Contract` type] states its status always. Other entries state it whenever the standing is contestable.
 
@@ -519,7 +523,7 @@ The entry for the signed PDF carries `Status` - _final, executed 30 July 2026_. 
 ====
 
 [[citation-scope]]
-==== Citations on Each Sentence Drawn from Sources
+=== Citations on Each Sentence Drawn from Sources
 
 The unit of citation is the sentence. A citation marker at the end of a sentence covers exactly that sentence. A marker placed inside a sentence covers the text from the previous marker in the same sentence - or from the sentence start - up to itself. The marker sits on exactly the text its source supports. When the fragments of one sentence rest on different sources, each fragment carries its own marker. When one sentence rests on several sources jointly, one marker cites them all. A paragraph derived from a single source repeats one shared citation on every sentence, and a sentence that lacks a citation therefore stays visibly bare.
 
@@ -546,7 +550,7 @@ The sentence about the school's planned capacity cites the council decision. The
 ====
 
 [[quote-and-locator]]
-==== Exact Quotes and Precise Source Locations
+=== Exact Quotes and Precise Source Locations
 
 . Every source cited by a claim carries a verbatim quote and a locator. The [[quote]]_quote_ is the source's exact wording that the claim rests on. The quoted words and their context must support every part of the claim. The [[locator]]_locator_ is the most specific address the source's format offers. A fixed-layout source can use a stable section number or name, a page, or both. A section locator is desirable when it takes the reader closer to the quoted text than the page alone, and the page can accompany it when the combination makes retrieval faster. The most common forms are the following:
 .. a section name or number, a page, or both for a fixed layout, such as a PDF or a printed book,
@@ -588,7 +592,7 @@ The footnote names the annual report and the page containing the revenue entry, 
 ====
 
 [[attribution-in-citation]]
-==== Source Names in Citations, Not Repeated in Prose
+=== Source Names in Citations, Not Repeated in Prose
 
 A cited claim carries its attribution in the citation itself, so the prose states the fact and doesn't also name the source. Phrases such as _the specification says_, _the report lists_, or _the contract requires_ repeat what the citation already records, and they make the reader pass through the source's identity before reaching the claim. A source is named in the prose only when its identity is the point. The cases are a fact new or changed relative to another source, a reconciliation of two sources that disagree, a claim marked as one source's opinion rather than settled fact, or a xref:#cross-reference[cross-reference] to a fuller treatment.
 
@@ -2464,7 +2468,7 @@ In `+[[annual-report,Riverside Museum Annual Report 2026]]+`, `annual-report` is
 ----
 == Rental Agreement
 
-Payment terms are described in <<_rent_payments>>.
+Payment terms are described in <<rent-payments>>.
 
 === Rent Payments
 
