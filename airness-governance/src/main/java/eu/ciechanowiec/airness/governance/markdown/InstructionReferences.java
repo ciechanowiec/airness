@@ -1,6 +1,9 @@
 package eu.ciechanowiec.airness.governance.markdown;
 
+import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
@@ -34,6 +37,10 @@ final class InstructionReferences {
         "^(?:verify(?::full)?|format|knip|(?:lint|test|generate|ensure|with|seed):[a-z][a-z:-]*)$"
     );
     private static final String SCOPE = "@";
+    /**
+     * The directory a package manager installs a project's dependencies into, beside its {@code package.json}.
+     */
+    static final String MODULES = "node_modules";
 
     /**
      * The repository paths a document names, in the order it names them.
@@ -78,5 +85,20 @@ final class InstructionReferences {
     static String specifierPackage(String token) {
         String[] segments = token.split(SLASH, 3);
         return token.startsWith(SCOPE) && segments.length > 1 ? segments[0] + SLASH + segments[1] : segments[0];
+    }
+
+    /**
+     * The module specifier a path into a {@code node_modules} directory names, such as
+     * {@code next/dist/server/lib/generate-agent-files.js} for
+     * {@code node_modules/next/dist/server/lib/generate-agent-files.js}, however the path spells its way there,
+     * as {@code ./node_modules/next/...} too.
+     *
+     * @param path a path a document names
+     * @return the specifier below {@code node_modules}, or empty for a path that does not start there
+     */
+    static Optional<String> installedSpecifier(String path) {
+        String normalized = Path.of(path).normalize().toString().replace(File.separatorChar, '/');
+        String prefix = MODULES + SLASH;
+        return normalized.startsWith(prefix) ? Optional.of(normalized.substring(prefix.length())) : Optional.empty();
     }
 }

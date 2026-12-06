@@ -3,6 +3,8 @@ package eu.ciechanowiec.airness.governance.markdown;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -51,6 +53,29 @@ class InstructionReferencesTest {
                 InstructionReferences.specifierPackage("library/tsconfig.json")
             ),
             "a scoped specifier names its scope and package, an unscoped one its first segment"
+        );
+    }
+
+    @Test
+    void readsTheModuleSpecifierAPathIntoNodeModulesNames() {
+        assertEquals(
+            List.of(
+                Optional.of("next/dist/server/lib/generate-agent-files.js"),
+                Optional.of("next/dist/docs/index.md"),
+                Optional.of("@scope/tool/config.json"),
+                Optional.of("left-pad/index.js"),
+                Optional.empty(),
+                Optional.empty()
+            ),
+            Stream.of(
+                "node_modules/next/dist/server/lib/generate-agent-files.js",
+                "./node_modules/next/dist/docs/index.md",
+                "node_modules/@scope/tool/config.json",
+                "node_modules/next/../left-pad/index.js",
+                "node_modules/next/../../secret.js",
+                "src/node_modules/next/index.js"
+            ).map(InstructionReferences::installedSpecifier).toList(),
+            "a path that starts in node_modules, once normalized, names the specifier below it, and no other does"
         );
     }
 }

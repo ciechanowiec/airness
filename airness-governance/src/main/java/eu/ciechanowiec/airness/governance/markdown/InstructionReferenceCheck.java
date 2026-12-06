@@ -5,6 +5,7 @@ import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.asset.EntryFileRules;
 import eu.ciechanowiec.airness.governance.node.PackageManifest;
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -26,8 +27,12 @@ import java.util.stream.Stream;
  *
  * <p>The npm scripts and dependencies are the node layer's input, read from the {@code package.json} beside
  * the document and at the root. A token that starts with a declared dependency is a module specifier, such as
- * {@code @airness/node/tsconfig.json}, rather than a repository path. A script name must be declared by one
- * of those two manifests, and where neither exists no script is judged, since no npm script could be meant.
+ * {@code @airness/node/tsconfig.json}, rather than a repository path. So is a path into the installed copy of a
+ * declared dependency, such as the {@code node_modules/next/dist/server/lib/generate-agent-files.js} that the
+ * block {@code next dev} writes into an {@code AGENTS.md} names: the lockfile decides that copy, so a fresh clone
+ * holds it once installed, and the file must exist in the copy installed beside the document or at the root. A
+ * script name must be declared by one of those two manifests, and where neither exists no script is judged, since
+ * no npm script could be meant.
  */
 public final class InstructionReferenceCheck {
 
@@ -93,8 +98,29 @@ public final class InstructionReferenceCheck {
             .collect(Collectors.toSet());
         return InstructionReferences.paths(Repository.readText(document).orElse("")).stream()
             .filter(path -> !packages.contains(InstructionReferences.specifierPackage(path)))
-            .filter(path -> this.missing(directory, path) && this.missing(this.root, path))
+            .filter(
+                path -> InstructionReferences.installedSpecifier(path)
+                    .filter(specifier -> packages.contains(InstructionReferences.specifierPackage(specifier)))
+                    .map(specifier -> this.absentFromInstall(directory, specifier))
+                    .orElseGet(() -> this.missing(directory, path) && this.missing(this.root, path))
+            )
             .map(path -> this.root.relativize(document) + ": " + path);
+    }
+
+    // Whether the installed copy of a declared dependency lacks the file a node_modules path names. The lockfile
+    // rather than the commit decides that copy, so a fresh clone holds it once the harness has installed the
+    // project, and the file is judged against the copy beside the document or at the root: a file the installed
+    // release no longer ships is missing. Where neither holds the package, as before any install, nothing is known
+    // and nothing is reported. The specifier is normalized, so it cannot climb out of the package it names.
+    private boolean absentFromInstall(Path directory, String specifier) {
+        String name = InstructionReferences.specifierPackage(specifier);
+        List<Path> modules = Stream.of(directory, this.root)
+            .distinct()
+            .map(base -> base.resolve(InstructionReferences.MODULES))
+            .filter(installs -> Files.isDirectory(installs.resolve(name)))
+            .toList();
+        return !modules.isEmpty()
+            && modules.stream().noneMatch(installs -> Files.isRegularFile(installs.resolve(specifier)));
     }
 
     // Whether a fresh clone lacks the file. It holds a file committed or committable, named in the case git
