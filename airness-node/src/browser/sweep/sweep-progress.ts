@@ -144,6 +144,33 @@ export const partFindingLines = (
         ...findings.map((finding: string): string => `${SWEEP_PROGRESS_MARKER}   ${finding}`),
       ]
 
+// A failed part names its findings once, in its own failure, and no more of them than a reader takes in
+// there: every one is printed as the part ends and kept in the sweep's report.json.
+const LISTED_FINDINGS: number = 30
+const FINDING_LENGTH: number = 500
+const ELLIPSIS: string = '...'
+
+const listed = (finding: string): string =>
+  finding.length > FINDING_LENGTH ? `${finding.slice(0, FINDING_LENGTH - ELLIPSIS.length)}${ELLIPSIS}` : finding
+
+/**
+ * The message a part with findings fails with: how many it found, then the first of them, each cut to a
+ * length a reader takes in, rather than a comparison that prints every finding at whatever length it has.
+ * @param pass the pass.
+ * @param shard the part.
+ * @param findings each finding, worded as the suite's report words it.
+ * @returns the message.
+ */
+export const partFailureMessage = (pass: SweepPass, shard: Shard, findings: readonly string[]): string => {
+  const rest: number = findings.length - LISTED_FINDINGS
+  return [
+    `${pass} pass findings in part ${String(shard.index + 1)} of ${String(shard.count)}: ` +
+      `${String(findings.length)} ${findings.length === 1 ? 'finding' : 'findings'}`,
+    ...findings.slice(0, LISTED_FINDINGS).map((finding: string): string => `  ${listed(finding)}`),
+    ...(rest > 0 ? [`  and ${String(rest)} more, printed as the part ended and kept in the sweep's report.json`] : []),
+  ].join('\n')
+}
+
 /**
  * The interval a moment falls in, which the parts of a pass compete to report once.
  * @param epochMs the moment, by the real clock.

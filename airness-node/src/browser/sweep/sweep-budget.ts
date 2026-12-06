@@ -16,7 +16,7 @@ import { type BrowserFinding, distinctFindings, findingAt, findingLine } from '#
 import { engineOf } from '#src/browser/scan/scanner'
 import { withinLimit } from '#src/deadline'
 import { writeJson } from '#src/project'
-import { passStartLine } from './sweep-progress.js'
+import { partFailureMessage, passStartLine } from './sweep-progress.js'
 import { recordProgress, reportPartFindings, reportPass } from './sweep-progress-log.js'
 import { firstUntaken, takeNext, untakenCount } from './sweep-queue.js'
 import {
@@ -204,7 +204,8 @@ interface FinishedPass {
 }
 
 /**
- * Write a shard's report for the summary, and fail the shard's test on any finding.
+ * Write a shard's report for the summary, and fail the shard's test on any finding, with one message that
+ * names the findings rather than a comparison of every one.
  * @param page the test's page.
  * @param finished the pass, its visits, the rules it judged and the locations it covered.
  */
@@ -230,5 +231,5 @@ export const finishPass = (page: Page, finished: FinishedPass): void => {
   writeJson(reportFile(test.info(), { engine, pass, shard: budget.shard }), report)
   const lines: readonly string[] = findings.map((finding: BrowserFinding): string => findingLine(finding))
   reportPartFindings(budget, lines)
-  expect(lines, `${pass} pass findings`).toEqual([])
+  expect(lines.length, partFailureMessage(pass, budget.shard, lines)).toBe(0)
 }

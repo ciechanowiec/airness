@@ -3,6 +3,7 @@ import {
   heartbeatSlot,
   isProgressLine,
   type PassProgress,
+  partFailureMessage,
   partFindingLines,
   passFinishLine,
   passProgressLine,
@@ -105,5 +106,37 @@ describe('the findings a part reports as soon as it ends', () => {
 
   it('stays quiet for a part that found nothing', () => {
     expect(partFindingLines('webkit', 'engine', { index: 0, count: 4 }, [])).toEqual([])
+  })
+})
+
+const findingNumbered = (index: number): string => `[focus-visible] /page-${String(index)} @1280x800: no visible change`
+
+describe('the failure of a part that found something', () => {
+  it('names the part and each finding once', () => {
+    expect(partFailureMessage('interaction', { index: 1, count: 6 }, [findingNumbered(1), findingNumbered(2)])).toBe(
+      [
+        'interaction pass findings in part 2 of 6: 2 findings',
+        `  ${findingNumbered(1)}`,
+        `  ${findingNumbered(2)}`,
+      ].join('\n'),
+    )
+  })
+
+  it('lists the first thirty findings and counts the rest, however many the part found', () => {
+    const findings: readonly string[] = Array.from({ length: 5000 }, (_unused: unknown, index: number): string =>
+      findingNumbered(index),
+    )
+    const lines: readonly string[] = partFailureMessage('interaction', { index: 0, count: 1 }, findings).split('\n')
+    expect([lines.length, lines[0], lines.at(-1)]).toEqual([
+      32,
+      'interaction pass findings in part 1 of 1: 5000 findings',
+      "  and 4970 more, printed as the part ended and kept in the sweep's report.json",
+    ])
+  })
+
+  it('cuts a finding to five hundred characters, so no one finding can swell the message', () => {
+    const long: string = `[axe:color-contrast] /report: ${'x'.repeat(10_000)}`
+    const listedLine: string = partFailureMessage('resting', { index: 0, count: 2 }, [long]).split('\n', 2)[1] ?? ''
+    expect([listedLine.length, listedLine.endsWith('...')]).toEqual([502, true])
   })
 })

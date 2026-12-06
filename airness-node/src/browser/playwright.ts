@@ -139,6 +139,12 @@ const browser: Readonly<Record<string, unknown>> = {
   deviceScaleFactor: DEVICE_SCALE_FACTOR,
   ...(endpoint === undefined && { channel: 'chromium' }),
 }
+// A sweep part records no trace. One part drives a browser through hundreds of pages in one test, and a
+// trace keeps every call it makes, with its stack, in the worker until the test ends; a part that failed
+// then joined them into one text past the longest string Node holds, and reported a RangeError beside its
+// findings rather than a trace. Its findings name the page, viewport and state that reproduce each one.
+const UNTRACED: { readonly trace: 'off' } = { trace: 'off' }
+const sweepBrowser: Readonly<Record<string, unknown>> = { ...browser, ...UNTRACED }
 const SWEEP_SPEC: RegExp = /a11y\.e2e\.spec\.js$/u
 const SWEEP_SIGN_IN: string = 'sweep-sign-in'
 const SWEEP_DISCOVERY: string = 'sweep-discovery'
@@ -164,7 +170,7 @@ const sweepProjects: NonNullable<ReturnType<typeof defineConfig>['projects']> = 
     grep: /@airness-discovery/u,
     teardown: SWEEP_SUMMARY,
     ...(isSignedInVisit && { dependencies: [SWEEP_SIGN_IN] }),
-    use: browser,
+    use: sweepBrowser,
   },
   {
     name: 'sweep-chromium',
@@ -173,7 +179,7 @@ const sweepProjects: NonNullable<ReturnType<typeof defineConfig>['projects']> = 
     grep: /@airness-chromium/u,
     dependencies: [SWEEP_DISCOVERY],
     fullyParallel: true,
-    use: browser,
+    use: sweepBrowser,
   },
   ...(coversEveryEngine(process.env)
     ? [
@@ -187,6 +193,7 @@ const sweepProjects: NonNullable<ReturnType<typeof defineConfig>['projects']> = 
           use: {
             ...devices['Desktop Firefox'],
             deviceScaleFactor: DEVICE_SCALE_FACTOR,
+            ...UNTRACED,
           },
         },
         {
@@ -199,6 +206,7 @@ const sweepProjects: NonNullable<ReturnType<typeof defineConfig>['projects']> = 
           use: {
             ...devices['Desktop Safari'],
             deviceScaleFactor: DEVICE_SCALE_FACTOR,
+            ...UNTRACED,
           },
         },
       ]
@@ -208,7 +216,7 @@ const sweepProjects: NonNullable<ReturnType<typeof defineConfig>['projects']> = 
     testDir: here,
     testMatch: SWEEP_SPEC,
     grep: /@airness-summary/u,
-    use: browser,
+    use: sweepBrowser,
   },
 ]
 
