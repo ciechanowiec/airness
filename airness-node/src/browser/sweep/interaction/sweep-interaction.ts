@@ -20,6 +20,7 @@ import { type FocusVerdict, judgeFocusIndicator } from '#src/browser/scan/focus-
 import { isPerceivableWithin } from '#src/browser/scan/perceivable'
 import { axeFindings, settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
+import { onFreshStack } from '#src/browser/sweep/fresh-stack'
 import {
   armBudget,
   type Budget,
@@ -130,6 +131,17 @@ const hoverControl = async (page: Page, control: Locator, place: FindingPlace): 
   await markProbe(control, false)
   return { ...EMPTY_VISIT, findings: contrast }
 }
+
+// Hover each control in turn, each on a stack of its own: the step of every later control awaits the one before
+// it, and would add its frame to each call the control makes.
+const hoverEach = async (page: Page, controls: readonly Locator[], place: FindingPlace): Promise<readonly Visit[]> =>
+  await controls.reduce(
+    async (earlier: Promise<readonly Visit[]>, control: Locator): Promise<readonly Visit[]> => [
+      ...(await earlier),
+      await onFreshStack(async (): Promise<Visit> => await hoverControl(page, control, place)),
+    ],
+    Promise.resolve<readonly Visit[]>([]),
+  )
 
 // The page's own controls. Locators pierce shadow roots, which reach a framework's development overlay
 // as well as a component's internals; a control the document cannot name is one no finding could
@@ -389,15 +401,7 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
   // Pointer geometry is judged still. A normal-motion scroll transition may intentionally cover an earlier panel;
   // the independent keyboard walk must reveal focused controls even through those transitions.
   const hovered: readonly Visit[] =
-    item.viewport.width === DESKTOP.width && item.motion === 'reduce'
-      ? await controls.reduce(
-          async (earlier: Promise<readonly Visit[]>, control: Locator): Promise<readonly Visit[]> => [
-            ...(await earlier),
-            await hoverControl(page, control, place),
-          ],
-          Promise.resolve<readonly Visit[]>([]),
-        )
-      : []
+    item.viewport.width === DESKTOP.width && item.motion === 'reduce' ? await hoverEach(page, controls, place) : []
   // Loaded afresh for the keyboard, as for the pointer: a story renders only after its preview has started,
   // and a walk that began before it would find nothing to focus and end at its first stop.
   const reloaded: readonly BrowserFinding[] = await loadLocation(page, item.location, item.viewport, {

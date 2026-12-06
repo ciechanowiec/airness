@@ -13,6 +13,7 @@ import { originEnvironment, type ServedOrigins } from './browser-origin.js'
 import {
   BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE,
   BROWSER_TUNNEL_ENVIRONMENT_VARIABLE,
+  SUITE_NODE_OPTIONS,
   SWEEP_WORKERS_ENVIRONMENT_VARIABLE,
 } from './browser-run.js'
 import { VERIFICATION_ENVIRONMENT_VARIABLE } from './browser-server-policy.js'
@@ -84,7 +85,7 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
           NODE_ENV: 'production',
           [VERIFICATION_ENVIRONMENT_VARIABLE]: '1',
           NEXT_TELEMETRY_DISABLED: '1',
-          ...clockedEnvironment(member, '--no-deprecation'),
+          ...clockedEnvironment(member, SUITE_NODE_OPTIONS),
           ...originEnvironment(member.settings, origins),
           [BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE]: browsers.endpoint,
           [SWEEP_WORKERS_ENVIRONMENT_VARIABLE]: String(browsers.workers.workers),

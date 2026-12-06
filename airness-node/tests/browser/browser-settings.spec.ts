@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLOCK_ENVIRONMENT_VARIABLE } from '@/browser/browser-run.js'
+import { CLOCK_ENVIRONMENT_VARIABLE, SUITE_NODE_OPTIONS } from '@/browser/browser-run.js'
 import { auxiliaryServerEnvironment, browserSettings } from '@/browser/browser-settings.js'
 import { clockedEnvironment } from '@/browser/clock-environment.js'
 import { readSettings } from '@/settings.js'
@@ -28,6 +28,17 @@ describe('the browser startup inputs', () => {
       )['NODE_OPTIONS'],
     ).toBe('--disable-proto=throw --no-deprecation')
   })
+
+  it('gives the browser suite a heap of 8 GiB, after any ceiling the build hands on', () => {
+    expect(
+      clockedEnvironment(
+        { settings: readSettings({ airness: { clock: 'real' } }) },
+        SUITE_NODE_OPTIONS,
+        '--max-old-space-size=4096',
+      )['NODE_OPTIONS'],
+    ).toBe('--max-old-space-size=4096 --no-deprecation --max-old-space-size=8192')
+  })
+
   it('keeps complete auxiliary servers and rejects incomplete entries', () => {
     expect(
       browserSettings({

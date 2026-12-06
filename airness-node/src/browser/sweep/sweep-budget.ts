@@ -16,6 +16,7 @@ import { type BrowserFinding, distinctFindings, findingAt, findingLine } from '#
 import { engineOf } from '#src/browser/scan/scanner'
 import { withinLimit } from '#src/deadline'
 import { writeJson } from '#src/project'
+import { onFreshStack } from './fresh-stack.js'
 import { partFailureMessage, passStartLine } from './sweep-progress.js'
 import { recordProgress, reportPartFindings, reportPass } from './sweep-progress-log.js'
 import { firstUntaken, takeNext, untakenCount } from './sweep-queue.js'
@@ -166,7 +167,9 @@ const visitFrom = async <Item>(
   if (item === undefined) {
     return NOTHING_VISITED
   }
-  const visited: Visit = await visitWithinLimit(visitor, item, index)
+  // On a stack of its own, so the calls of each visit record its frames rather than a frame for every item
+  // the part visited before it.
+  const visited: Visit = await onFreshStack(async (): Promise<Visit> => await visitWithinLimit(visitor, item, index))
   recordProgress(budget, `${String(index + 1)}/${String(items.length)} ${labelOf(item)}`)
   reportPass(budget, items.length)
   const rest: ShardVisits<Item> = await visitFrom(items, visitor, index + 1)

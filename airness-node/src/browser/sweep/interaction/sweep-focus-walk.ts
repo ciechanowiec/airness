@@ -15,6 +15,7 @@ import {
 import type { PerimeterBox } from '#src/browser/scan/focus-perimeter'
 import { isPerceivableWithin } from '#src/browser/scan/perceivable'
 import { settleForScan } from '#src/browser/settle'
+import { onFreshStack } from '#src/browser/sweep/fresh-stack'
 import {
   type ComputedStyleOf,
   type DomDocument,
@@ -211,10 +212,14 @@ export const walkFocus = async <Carry>(
   if (remaining <= 0) {
     return []
   }
+  // The rest of the walk, on a stack of its own, so the calls of each stop record its frames rather than a frame
+  // for every stop before it.
+  const walkOn = async (left: number, onward: Walked<Carry>): Promise<readonly Visit[]> =>
+    await onFreshStack(async (): Promise<readonly Visit[]> => await walkFocus(page, walk, left, onward))
   await page.keyboard.press(walk.key)
   const stop: WalkStop<Carry> = await walk.stopAt(walked.carry)
   if (stop.key !== undefined && stop.key === walked.last && walked.inside < MAX_PRESSES_INSIDE) {
-    return await walkFocus(page, walk, remaining, { ...walked, inside: walked.inside + 1 })
+    return await walkOn(remaining, { ...walked, inside: walked.inside + 1 })
   }
   if (stop.key === undefined || walked.seen.has(stop.key)) {
     return [stop.visit]
@@ -222,7 +227,7 @@ export const walkFocus = async <Carry>(
   return [
     stop.visit,
     stop.order,
-    ...(await walkFocus(page, walk, remaining - 1, {
+    ...(await walkOn(remaining - 1, {
       seen: new Set<string>([...walked.seen, stop.key]),
       carry: stop.carry,
       last: stop.key,

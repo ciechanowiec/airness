@@ -219,6 +219,20 @@ const browserLimits = (browsers: MachineCapacity): readonly string[] => [
   `its ${gibibytes(browsers.memoryBytes)} GiB (${String(workersForMemory(browsers.memoryBytes))})`,
 ]
 
+// The heap of the suite's runner, of each worker it starts, and of the servers that inherit its options.
+// Playwright Test keeps a record of every browser call a test makes until the test ends, and a part of a sweep
+// pass is one test, so a worker's heap grows with the calls its part makes. The runner keeps a smaller record
+// of each call for its reporters. A record holds about 2 KB, and 0.2 KB more for each frame of the stack the
+// call came from, which the sweep keeps short by starting each item, control and stop on a stack of its own.
+// A worker on an application of about 300 swept pages outgrew a heap of 4 GiB while its calls carried 50
+// frames and a trace, and passed with 8 GiB. Node otherwise sizes a heap from the machine's memory, about
+// 2 GiB on a machine of 15 GiB, and a machine with little memory free runs fewer parts, each larger. The
+// ceiling takes no memory a process does not use, and it follows the options the build hands on, so it decides.
+const SUITE_HEAP_MEBIBYTES: number = 8192
+
+/** The `NODE_OPTIONS` the browser suite runs with, beside the clock's. */
+export const SUITE_NODE_OPTIONS: string = `--no-deprecation --max-old-space-size=${String(SUITE_HEAP_MEBIBYTES)}`
+
 /** The variable carrying the workers a run decided on to the suite and each of its workers. */
 export const SWEEP_WORKERS_ENVIRONMENT_VARIABLE: string = 'AIRNESS_SWEEP_WORKERS'
 
