@@ -22,13 +22,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ConsumerModelsTest {
 
+    private static final String CHILD = "child";
+
     @TempDir
     private Path directory;
 
     @Test
     void checksTheParentOncePerSessionAndNamesItsFile() {
         MavenProject parent = this.project("company", "<properties><skipTests>true</skipTests></properties>");
-        MavenProject child = this.project("child", "");
+        MavenProject child = this.project(CHILD, "");
         child.setParent(parent);
         SessionData data = new DefaultSessionData();
         assertEquals(
@@ -43,7 +45,7 @@ class ConsumerModelsTest {
     void stopsAtTheTrustedHarnessParent() {
         MavenProject airness = this.project("airness-parent", "<properties><skipTests>false</skipTests></properties>");
         airness.setGroupId("eu.ciechanowiec");
-        MavenProject child = this.project("child", "");
+        MavenProject child = this.project(CHILD, "");
         child.setParent(airness);
         assertTrue(ConsumerModels.problems(child, new DefaultSessionData(), this.repository()).isEmpty());
     }
@@ -54,7 +56,7 @@ class ConsumerModelsTest {
             "airness-parent-java", "<properties><airness.coverage.skip>false</airness.coverage.skip></properties>"
         );
         java.setGroupId("eu.ciechanowiec");
-        MavenProject child = this.project("child", "");
+        MavenProject child = this.project(CHILD, "");
         child.setParent(java);
         assertTrue(ConsumerModels.problems(child, new DefaultSessionData(), this.repository()).isEmpty());
     }
@@ -62,11 +64,59 @@ class ConsumerModelsTest {
     @Test
     void checksManagedVersionsInTheParent() {
         MavenProject parent = this.project("company", "<properties><airness.version>1</airness.version></properties>");
-        MavenProject child = this.project("child", "");
+        MavenProject child = this.project(CHILD, "");
         child.setParent(parent);
         assertTrue(
             ConsumerModels.problems(child, new DefaultSessionData(), this.repository()).stream()
                 .anyMatch(problem -> problem.contains("company.xml") && problem.contains("airness.version"))
+        );
+    }
+
+    @Test
+    void acceptsAVersionPropertyTheProjectsOwnParentDeclares() {
+        MavenProject parent = this.project(
+            "company", """
+                <properties><commons-text.version>1.14.0</commons-text.version></properties>
+                <dependencyManagement><dependencies><dependency>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-text</artifactId>
+                    <version>${commons-text.version}</version>
+                </dependency></dependencies></dependencyManagement>
+                """
+        );
+        MavenProject child = this.project(CHILD, dependency("${commons-text.version}"));
+        child.setParent(parent);
+        assertEquals(List.of(), ConsumerModels.problems(child, new DefaultSessionData(), this.repository()));
+    }
+
+    @Test
+    void refusesAVersionPropertyOnlyTheHarnessParentDeclares() {
+        MavenProject airness = this.project(
+            "airness-parent", "<properties><commons-text.version>1.14.0</commons-text.version></properties>"
+        );
+        airness.setGroupId("eu.ciechanowiec");
+        MavenProject child = this.project(CHILD, dependency("${commons-text.version}"));
+        child.setParent(airness);
+        assertEquals(
+            List.of(
+                child.getFile().toPath() + ": Declare commons-text.version in this project's properties for "
+                    + "org.apache.commons:commons-text; ${commons-text.version} is declared by no pom of the "
+                    + "project, so it resolves to no version the project chose"
+            ),
+            ConsumerModels.problems(child, new DefaultSessionData(), this.repository())
+        );
+    }
+
+    @Test
+    void refusesALiteralVersion() {
+        MavenProject child = this.project(CHILD, dependency("1.14.0"));
+        assertEquals(
+            List.of(
+                child.getFile().toPath() + ": Replace <version>1.14.0</version> of org.apache.commons:commons-text "
+                    + "with ${commons-text.version} declared in this project's properties; every version that "
+                    + "pins an artifact reads a property of the project's own"
+            ),
+            ConsumerModels.problems(child, new DefaultSessionData(), this.repository())
         );
     }
 
@@ -80,7 +130,7 @@ class ConsumerModelsTest {
         parent.setGroupId("example");
         parent.setArtifactId("company");
         parent.setVersion("1");
-        MavenProject child = this.project("child", "");
+        MavenProject child = this.project(CHILD, "");
         child.setParent(parent);
         assertEquals(
             List.of(pom + ": Remove child property skipTests; it can bypass the Airness verdict"),
@@ -133,6 +183,16 @@ class ConsumerModelsTest {
         );
         child.setParent(parent);
         return child;
+    }
+
+    private static String dependency(String version) {
+        return """
+            <dependencies><dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-text</artifactId>
+                <version>%s</version>
+            </dependency></dependencies>
+            """.formatted(version);
     }
 
     private static Plugin airness(String id) {

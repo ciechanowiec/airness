@@ -44,14 +44,14 @@ prepare_sbom_consumer() {
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-text</artifactId>
-            <version>1.14.0</version>
+            <version>${commons-text.version}</version>
             <scope>compile</scope>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>commons-codec</groupId>
             <artifactId>commons-codec</artifactId>
-            <version>1.19.0</version>
+            <version>${commons-codec.version}</version>
             <scope>runtime</scope>
         </dependency>
     </dependencies>
@@ -59,6 +59,8 @@ XML
 )"
     SBOM_DEPENDENCIES="${sbom_dependencies}" perl -0pi -e \
         's{</project>}{"\n".$ENV{SBOM_DEPENDENCIES}."\n</project>"}e' "${sbom_consumer}/pom.xml"
+    declare_property "${sbom_consumer}/pom.xml" commons-text.version 1.14.0
+    declare_property "${sbom_consumer}/pom.xml" commons-codec.version 1.19.0
 }
 
 run_sbom_bypasses() {

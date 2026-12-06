@@ -72,6 +72,25 @@ run_model_policy_cases() {
     expect_exit model_assertj_version 'model: a project cannot choose its own AssertJ version' 1
     expect_match model_assertj_version 'model: the AssertJ version is identified' \
         'Remove child <version> from org[.]assertj:assertj-core; Airness owns this version'
+    # A version that pins an artifact reads a property the project declares itself: a literal is refused, and so
+    # is a property only the harness's own poms declare, while one the project declares is accepted.
+    cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
+    model_versioned_dependency "${model_consumer}/pom.xml" 1.14.0
+    run_maven model_literal_version maven "${model_consumer}" airness:project-settings -DskipTests
+    expect_exit model_literal_version 'model: a literal dependency version is refused' 1
+    expect_match model_literal_version 'model: the literal version is named with the property to declare' \
+        '<version>1[.]14[.]0</version> of org[.]apache[.]commons:commons-text with [$][{]commons-text[.]version[}]'
+    cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
+    model_versioned_dependency "${model_consumer}/pom.xml" '' airness.plugin.lang3.version
+    run_maven model_borrowed_version maven "${model_consumer}" airness:project-settings -DskipTests
+    expect_exit model_borrowed_version 'model: a version property only the harness declares is refused' 1
+    expect_match model_borrowed_version 'model: the borrowed property is named as the harness'"'"'s' \
+        'Airness owns [$][{]airness[.]plugin[.]lang3[.]version[}]'
+    cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
+    model_versioned_dependency "${model_consumer}/pom.xml" '' commons-text.version
+    declare_property "${model_consumer}/pom.xml" commons-text.version 1.14.0
+    run_maven model_declared_version maven "${model_consumer}" airness:project-settings -DskipTests
+    expect_exit model_declared_version 'model: a version property the project declares is accepted' 0
     # The Git configuration the tests read is the harness's, so a consumer that names its own is refused.
     cp "${scratch}/model-original.xml" "${model_consumer}/pom.xml"
     model_environment='<build><plugins><plugin><groupId>org.apache.maven.plugins</groupId>'
@@ -115,6 +134,18 @@ run_parent_model_cases() {
         <relativePath>../company-parent/pom.xml</relativePath></parent>}s' "${model_consumer}/pom.xml"
     run_maven model_valid_parent maven "${model_consumer}" airness:project-settings
     expect_exit model_valid_parent 'model: an ordinary parent outside the reactor remains valid' 0
+    # A version property the project's own parent declares counts as the project's, outside the reactor too.
+    cp "${scratch}/company-parent/pom.xml" "${scratch}/company-original.xml"
+    cp "${model_consumer}/pom.xml" "${scratch}/child-original.xml"
+    model_versioned_dependency "${scratch}/company-parent/pom.xml" '' commons-text.version
+    perl -0pi -e 's{(<dependencies>.*</dependencies>)}{<dependencyManagement>$1</dependencyManagement>}s' \
+        "${scratch}/company-parent/pom.xml"
+    declare_property "${scratch}/company-parent/pom.xml" commons-text.version 1.14.0
+    model_versioned_dependency "${model_consumer}/pom.xml" '' commons-text.version
+    run_maven model_parent_version maven "${model_consumer}" airness:project-settings -DskipTests
+    expect_exit model_parent_version 'model: a version property the project'"'"'s own parent declares is accepted' 0
+    cp "${scratch}/company-original.xml" "${scratch}/company-parent/pom.xml"
+    cp "${scratch}/child-original.xml" "${model_consumer}/pom.xml"
     cp "${scratch}/company-parent/pom.xml" "${scratch}/parent-original.xml"
     for model_property in airness.enforce skipTests airness.version; do
         cp "${scratch}/parent-original.xml" "${scratch}/company-parent/pom.xml"
@@ -130,6 +161,17 @@ run_parent_model_cases() {
             'company-parent/pom[.]xml'
     done
     run_installed_parent_model_cases
+}
+
+# Adds a dependency on commons-text to a pom, versioned by the literal given or, when a third argument names a
+# property, by a reference to that property.
+model_versioned_dependency() {
+    MODEL_LITERAL="$2" MODEL_VERSION_PROPERTY="${3:-}" perl -0pi -e '
+        my $version = $ENV{MODEL_VERSION_PROPERTY} eq "" ? $ENV{MODEL_LITERAL} : "\${$ENV{MODEL_VERSION_PROPERTY}}";
+        s{</project>}{<dependencies><dependency><groupId>org.apache.commons</groupId>
+            <artifactId>commons-text</artifactId><version>$version</version></dependency></dependencies>
+</project>} or die "no project end\n";
+    ' "$1"
 }
 
 run_installed_parent_model_cases() {

@@ -33,7 +33,7 @@ import org.w3c.dom.Element;
 @UtilityClass
 final class VersionProperties {
 
-    private static final String VERSION_SUFFIX = ".version";
+    static final String VERSION_SUFFIX = ".version";
 
     /**
      * Reads every property block of a raw project file.

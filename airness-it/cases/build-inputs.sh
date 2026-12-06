@@ -128,6 +128,7 @@ run_generated_build_inputs() {
         s/return 1;/return new GeneratedValue().value();/' \
         "${input_consumer}/src/main/java/org/sample/Example.java"
     generated_input_build
+    declare_property "${input_consumer}/pom.xml" maven-antrun-plugin.version 3.2.0
     append_input_build
     run_maven inputs_generated repository "${input_consumer}" clean verify
     expect_exit inputs_generated \
@@ -163,7 +164,7 @@ generated_input_build() {
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.2.0</version>
+                <version>${maven-antrun-plugin.version}</version>
                 <executions>
                     <execution>
                         <id>produce-inputs</id>
@@ -247,7 +248,7 @@ run_source_folder_generation() {
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.2.0</version>
+                <version>${maven-antrun-plugin.version}</version>
                 <executions>
                     <execution>
                         <id>generate-in-source-folder</id>
@@ -268,6 +269,7 @@ run_source_folder_generation() {
     </build>
 XML
     append_input_build
+    declare_property "${input_consumer}/pom.xml" maven-antrun-plugin.version 3.2.0
     run_maven inputs_source_generated repository "${input_consumer}" process-resources
     expect_exit inputs_source_generated 'build inputs: generation into ignored source folders is refused' 1
     expect_match inputs_source_generated 'build inputs: the new ignored input is named' \

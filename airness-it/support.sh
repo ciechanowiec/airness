@@ -473,6 +473,13 @@ own_metadata() {
     ' "$1"
 }
 
+# Declares a property at the end of a consumer's own properties block, so properties declared in the order the
+# pom first reads them keep the order the harness requires. The block is the one indented under the project.
+declare_property() {
+    PROPERTY_LINE="        <$2>$3</$2>" perl -0pi -e \
+        's{\n(    </properties>\n)}{\n$ENV{PROPERTY_LINE}\n$1} or die "no project properties block\n"' "$1"
+}
+
 build_consumer() {
     fixture_directory="$1"
     mkdir -p "${fixture_directory}/src/main/java/org/sample" "${fixture_directory}/src/test/java/org/sample"

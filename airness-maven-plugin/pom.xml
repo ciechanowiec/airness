@@ -54,8 +54,11 @@
         -->
         <eclipse-equinox-common.version>3.20.200</eclipse-equinox-common.version>
         <eclipse-text.version>3.14.400</eclipse-text.version>
+        <slf4j.version>2.0.20</slf4j.version>
+        <snakeyaml.version>2.7</snakeyaml.version>
         <commons-compress.version>1.28.0</commons-compress.version>
         <playwright.version>1.65.1</playwright.version>
+        <jakarta-inject.version>1.0.3</jakarta-inject.version>
         <formatter-maven-plugin.version>2.29.0</formatter-maven-plugin.version>
         <impsort-maven-plugin.version>1.13.0</impsort-maven-plugin.version>
         <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
@@ -75,6 +78,7 @@
             line, and is the one maven-plugin-tools made for itself when it went to 3.16.0.
         -->
         <plexus-xml.version>3.1.0</plexus-xml.version>
+        <sisu-plexus.version>1.1.2</sisu-plexus.version>
         <jtidy.version>1.0.5</jtidy.version>
     </properties>
 
@@ -161,12 +165,12 @@
             <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-api</artifactId>
-                <version>2.0.20</version>
+                <version>${slf4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.yaml</groupId>
                 <artifactId>snakeyaml</artifactId>
-                <version>2.7</version>
+                <version>${snakeyaml.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -254,7 +258,7 @@
         <dependency>
             <groupId>jakarta.inject</groupId>
             <artifactId>jakarta.inject-api</artifactId>
-            <version>1.0.3</version>
+            <version>${jakarta-inject.version}</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
@@ -460,7 +464,7 @@
         <dependency>
             <groupId>org.eclipse.sisu</groupId>
             <artifactId>org.eclipse.sisu.plexus</artifactId>
-            <version>1.1.2</version>
+            <version>${sisu-plexus.version}</version>
             <scope>test</scope>
             <exclusions>
                 <exclusion>

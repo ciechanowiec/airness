@@ -205,7 +205,7 @@ public final class DeclaredCoordinates {
             && plugin.filter(PluginDeclaration::matches).isPresent();
     }
 
-    private static boolean projectOrProfile(@Nullable Node node) {
+    static boolean projectOrProfile(@Nullable Node node) {
         return named(node, "project") || named(node, "profile");
     }
 
@@ -213,7 +213,7 @@ public final class DeclaredCoordinates {
         return Stream.iterate(node, Objects::nonNull, Node::getParentNode).skip(1);
     }
 
-    private static boolean named(@Nullable Node node, String name) {
+    static boolean named(@Nullable Node node, String name) {
         return Optional.ofNullable(node)
             .filter(held -> held.getNodeType() == Node.ELEMENT_NODE)
             .map(Node::getNodeName)
@@ -222,7 +222,7 @@ public final class DeclaredCoordinates {
     }
 
     @UtilityClass
-    private static final class PluginDeclaration {
+    static final class PluginDeclaration {
 
         static boolean matches(Node node) {
             Node plugins = node.getParentNode();

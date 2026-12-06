@@ -34,6 +34,16 @@
         <maven.compiler.release/>
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
+        <dataflow-errorprone.version>3.49.5-eisop1</dataflow-errorprone.version>
+        <slf4j.version>2.0.20</slf4j.version>
+        <jboss-logging.version>3.6.3.Final</jboss-logging.version>
+        <commons-lang3.version>3.22.0</commons-lang3.version>
+        <commons-io.version>2.22.0</commons-io.version>
+        <commons-codec.version>1.23.0</commons-codec.version>
+        <junit4.version>4.13.2</junit4.version>
+        <hamcrest.version>3.0</hamcrest.version>
+        <spring-data.version>4.2.0</spring-data.version>
+        <jakarta-persistence.version>3.2.0</jakarta-persistence.version>
     </properties>
 
     <!--
@@ -51,7 +61,7 @@
             <dependency>
                 <groupId>io.github.eisop</groupId>
                 <artifactId>dataflow-errorprone</artifactId>
-                <version>3.49.5-eisop1</version>
+                <version>${dataflow-errorprone.version}</version>
                 <exclusions>
                     <!-- It carries these annotations itself, and its JSR 305 copy serves the fixtures. -->
                     <exclusion>
@@ -133,38 +143,38 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-            <version>2.0.20</version>
+            <version>${slf4j.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.jboss.logging</groupId>
             <artifactId>jboss-logging</artifactId>
-            <version>3.6.3.Final</version>
+            <version>${jboss-logging.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>3.22.0</version>
+            <version>${commons-lang3.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>commons-io</groupId>
             <artifactId>commons-io</artifactId>
-            <version>2.22.0</version>
+            <version>${commons-io.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>commons-codec</groupId>
             <artifactId>commons-codec</artifactId>
-            <version>1.23.0</version>
+            <version>${commons-codec.version}</version>
             <scope>test</scope>
         </dependency>
         <!-- The JUnit 4 forms a Jupiter rule reports have to resolve in its fixtures. -->
         <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
-            <version>4.13.2</version>
+            <version>${junit4.version}</version>
             <scope>test</scope>
             <exclusions>
                 <!-- The full Hamcrest declared below carries every class of this older subset. -->
@@ -177,7 +187,7 @@
         <dependency>
             <groupId>org.hamcrest</groupId>
             <artifactId>hamcrest</artifactId>
-            <version>3.0</version>
+            <version>${hamcrest.version}</version>
             <scope>test</scope>
         </dependency>
         <!--
@@ -189,7 +199,7 @@
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-commons</artifactId>
-            <version>4.2.0</version>
+            <version>${spring-data.version}</version>
             <scope>test</scope>
             <exclusions>
                 <exclusion>
@@ -201,7 +211,7 @@
         <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-jpa</artifactId>
-            <version>4.2.0</version>
+            <version>${spring-data.version}</version>
             <scope>test</scope>
             <exclusions>
                 <exclusion>
@@ -213,7 +223,7 @@
         <dependency>
             <groupId>jakarta.persistence</groupId>
             <artifactId>jakarta.persistence-api</artifactId>
-            <version>3.2.0</version>
+            <version>${jakarta-persistence.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -26,7 +26,7 @@ import org.w3c.dom.Node;
 @UtilityClass
 public final class ProjectProperties {
 
-    private static final String NAMESPACE = "airness.";
+    static final String NAMESPACE = "airness.";
     /**
      * The only Airness settings a project may declare. Every entry is documented as a project key in the
      * user guide, and nothing reaches this list by being merely harmless.

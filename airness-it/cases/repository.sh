@@ -163,7 +163,7 @@ run_ignored_output_boundary() {
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.2.0</version>
+                <version>${maven-antrun-plugin.version}</version>
                 <executions>
                     <execution>
                         <id>write-ignored-output</id>
@@ -185,6 +185,7 @@ XML
 )"
     IGNORED_BLOCK="${ignored_block}" perl -0pi -e \
         's{</project>}{"\n".$ENV{IGNORED_BLOCK}."\n</project>"}e' "${ignored_consumer}/pom.xml"
+    declare_property "${ignored_consumer}/pom.xml" maven-antrun-plugin.version 3.2.0
     run_maven ignored_output repository "${ignored_consumer}" clean verify
     expect_file_match "${ignored_consumer}/dist/notes.txt" \
         'formatting: the build wrote an ignored file with trailing whitespace' ' $'
@@ -217,7 +218,7 @@ run_tree_boundary() {
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-antrun-plugin</artifactId>
-            <version>3.2.0</version>
+            <version>${maven-antrun-plugin.version}</version>
             <executions>
               <execution>
                 <id>mutate-after-snapshot</id>
@@ -241,6 +242,7 @@ XML
 )"
     TREE_PROFILE="${tree_profile}" perl -0pi -e \
         's{</project>}{"\n".$ENV{TREE_PROFILE}."\n</project>"}e' "${tree_consumer}/pom.xml"
+    declare_property "${tree_consumer}/pom.xml" maven-antrun-plugin.version 3.2.0
     prepare_maven tree_fixture_format repository "${tree_consumer}" validate editorconfig:format
     run_maven tree_mutation repository "${tree_consumer}" clean verify -Ptree-drift
     expect_exit tree_mutation 'tree: a mutation after the same lifecycle snapshot fails verification' 1
