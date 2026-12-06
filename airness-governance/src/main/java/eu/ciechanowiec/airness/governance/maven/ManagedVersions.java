@@ -108,7 +108,7 @@ public final class ManagedVersions {
          * but the dedicated-assertion rule names AssertJ methods, so the version those methods come from
          * is the harness's.
          */
-        allowedDependency("org.assertj", "assertj-core", "assertj.version"),
+        new Coordinate(Kind.DEPENDENCY, "org.assertj", "assertj-core", new Ownership("assertj.version", false)),
         suppliedDependency(AIRNESS_GROUP, "airness-annotations", AIRNESS_VERSION),
         suppliedDependency(AIRNESS_GROUP, "airness-error-prone", AIRNESS_VERSION),
         suppliedDependency(AIRNESS_GROUP, "airness-config", AIRNESS_VERSION),
@@ -299,10 +299,6 @@ public final class ManagedVersions {
 
     private static Coordinate suppliedPlugin(String group, String artifact, String property) {
         return new Coordinate(Kind.PLUGIN, group, artifact, new Ownership(property, true));
-    }
-
-    private static Coordinate allowedDependency(String group, String artifact, String property) {
-        return new Coordinate(Kind.DEPENDENCY, group, artifact, new Ownership(property, false));
     }
 
     private static Coordinate suppliedDependency(String group, String artifact, String property) {
