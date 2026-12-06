@@ -22,6 +22,11 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 final class InstructionReferences {
 
+    /**
+     * The directory a package manager installs a project's dependencies into, beside its {@code package.json}.
+     */
+    static final String MODULES = "node_modules";
+
     private static final Pattern BACKTICKED = Pattern.compile("`([^`\\n]+)`");
     private static final Pattern TRAILING_GLOB = Pattern.compile("/\\*\\*?$");
     private static final Pattern EXTENSION = Pattern.compile(
@@ -37,10 +42,6 @@ final class InstructionReferences {
         "^(?:verify(?::full)?|format|knip|(?:lint|test|generate|ensure|with|seed):[a-z][a-z:-]*)$"
     );
     private static final String SCOPE = "@";
-    /**
-     * The directory a package manager installs a project's dependencies into, beside its {@code package.json}.
-     */
-    static final String MODULES = "node_modules";
 
     /**
      * The repository paths a document names, in the order it names them.

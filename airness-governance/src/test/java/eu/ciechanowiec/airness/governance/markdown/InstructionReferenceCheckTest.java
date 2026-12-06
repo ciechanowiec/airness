@@ -103,8 +103,7 @@ class InstructionReferenceCheckTest {
                 "Verify at `node_modules/next/dist/server/lib/generate-agent-files.js`, "
                     + "`./node_modules/next/dist/docs/index.md`, `/node_modules/next/package.json` "
                     + "and `node_modules/@scope/tool/config.json`.\n"
-            )
-            .write("web/node_modules/next/dist/server/lib/generate-agent-files.js", "export {}\n")
+            ).write("web/node_modules/next/dist/server/lib/generate-agent-files.js", "export {}\n")
             .write("web/node_modules/next/dist/docs/index.md", "Docs.\n")
             .write("web/node_modules/next/package.json", "{}\n")
             .write("node_modules/@scope/tool/config.json", "{}\n")
@@ -127,8 +126,7 @@ class InstructionReferenceCheckTest {
                 AGENTS,
                 "See `node_modules/next/dist/gone.js`, `node_modules/left-pad/index.js` "
                     + "and `node_modules/@scope/tool/gone.json`.\n"
-            )
-            .write("node_modules/next/dist/kept.js", "export {}\n")
+            ).write("node_modules/next/dist/kept.js", "export {}\n")
             .write("node_modules/left-pad/index.js", "export {}\n")
             .write("node_modules/@scope/tool/config.json", "{}\n")
             .root();

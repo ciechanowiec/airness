@@ -103,8 +103,7 @@ public final class InstructionReferenceCheck {
                     .filter(specifier -> packages.contains(InstructionReferences.specifierPackage(specifier)))
                     .map(specifier -> this.absentFromInstall(directory, specifier))
                     .orElseGet(() -> this.missing(directory, path) && this.missing(this.root, path))
-            )
-            .map(path -> this.root.relativize(document) + ": " + path);
+            ).map(path -> this.root.relativize(document) + ": " + path);
     }
 
     // Whether the installed copy of a declared dependency lacks the file a node_modules path names. The lockfile
