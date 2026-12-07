@@ -2,6 +2,7 @@
 import { type Locator, type Page, test } from '@playwright/test'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
 import { classifyHitTarget, type HitTargetClassification, type HitTargetProbe } from '#src/browser/scan/a11y-hit-target'
+import { axeElementFindings } from '#src/browser/scan/axe-probe'
 import { contrastRules } from '#src/browser/scan/axe-rules'
 import { type CarriedJudgement, judgeCarried } from '#src/browser/scan/browser-exemptions'
 import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/scan/browser-findings'
@@ -18,7 +19,7 @@ import { PERIMETER_THICKNESS, perimeterArea } from '#src/browser/scan/focus-peri
 import { type FocusGeometry, focusGeometry } from '#src/browser/scan/focus-reach'
 import { type FocusVerdict, judgeFocusIndicator } from '#src/browser/scan/focus-region'
 import { isPerceivableWithin } from '#src/browser/scan/perceivable'
-import { axeFindings, settleFindings } from '#src/browser/scan/scanner'
+import { settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
 import { onFreshStack } from '#src/browser/sweep/fresh-stack'
 import {
@@ -125,8 +126,11 @@ const hoverControl = async (page: Page, control: Locator, place: FindingPlace): 
   }
   await control.hover({ timeout: POINTER_ACTION_TIMEOUT_MS })
   await settleForScan(page)
-  const contrast: readonly BrowserFinding[] = await axeFindings(page, { ...place, state: 'hover' }, (builder) =>
-    builder.include(PROBE_SELECTOR).withRules([...CONTRAST_RULES]),
+  const contrast: readonly BrowserFinding[] = await axeElementFindings(
+    page,
+    { ...place, state: 'hover' },
+    PROBE_SELECTOR,
+    CONTRAST_RULES,
   )
   await markProbe(control, false)
   return { ...EMPTY_VISIT, findings: contrast }
@@ -297,9 +301,7 @@ const focusAppearance = async (
   state: Omit<FocusState, 'facts'>,
 ): Promise<Visit> => {
   await page.evaluate(markFocusedInPage, PROBE_ATTRIBUTE)
-  const contrast: readonly BrowserFinding[] = await axeFindings(page, place, (builder) =>
-    builder.include(PROBE_SELECTOR).withRules([...CONTRAST_RULES]),
-  )
+  const contrast: readonly BrowserFinding[] = await axeElementFindings(page, place, PROBE_SELECTOR, CONTRAST_RULES)
   await page.evaluate(unmarkInPage, [PROBE_SELECTOR, PROBE_ATTRIBUTE] as const)
   const indicator: Visit =
     state.clip === undefined ? EMPTY_VISIT : indicatorVisit(place, facts, await judgeFocusIndicator(page, state.area))

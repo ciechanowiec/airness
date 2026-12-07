@@ -163,6 +163,7 @@
     "@typescript-eslint/parser": "8.74.0",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
+    "axe-core": "4.14.1",
     "dependency-cruiser": "18.9.0",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
@@ -241,7 +242,7 @@
         "reason": "the TCP probe of the browser endpoint, which opens sockets and resolves hostnames; the decisions it feeds are measured in browser-server-policy.ts"
       },
       {
-        "pattern": "src/browser/{scan/scanner,page-health,scan/browser-scope,scan/focus-region,scan/region-pixels,font-settle,layout/page-style}.ts",
+        "pattern": "src/browser/{scan/scanner,scan/axe-probe,page-health,scan/browser-scope,scan/focus-region,scan/region-pixels,font-settle,layout/page-style}.ts",
         "reason": "browser measurements and trusted view scoping execute inside the real Playwright contracts; pure snapshot policies have their own measured unit suites"
       },
       {

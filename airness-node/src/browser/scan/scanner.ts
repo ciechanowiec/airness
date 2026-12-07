@@ -178,22 +178,32 @@ export const judgeRestingPlace = async (page: Page, place: FindingPlace): Promis
 
 type AxeRun = Awaited<ReturnType<AxeBuilder['analyze']>>
 
+/** What the findings are read from: the violations of an axe run and what it could not decide. */
+export type AxeResults = Pick<AxeRun, 'violations' | 'incomplete'>
+
 // A second copy of axe in the page - a Storybook accessibility addon checking what it rendered - shares
 // axe's one-run-at-a-time lock, so a scan started while that copy runs is refused rather than queued.
 const AXE_BUSY: string = 'Axe is already running'
-const AXE_BUSY_RETRIES: number = 20
+export const AXE_BUSY_RETRIES: number = 20
 const AXE_BUSY_WAIT_MS: number = 250
 
-const analyzed = async (page: Page, builder: AxeBuilder, retries: number): Promise<AxeRun> => {
+/**
+ * Run axe, and run it again while a second copy of axe in the page holds axe's one-run-at-a-time lock.
+ * @param page the page.
+ * @param run one run.
+ * @param retries how many more times a refused run is tried.
+ * @returns what the run answered.
+ */
+export const analyzed = async <Results>(page: Page, run: () => Promise<Results>, retries: number): Promise<Results> => {
   try {
-    return await builder.analyze()
+    return await run()
   } catch (error: unknown) {
     if (retries <= 0 || !(error instanceof Error && error.message.includes(AXE_BUSY))) {
       throw error
     }
     // eslint-disable-next-line sonarjs/no-fixed-wait-in-tests -- the other axe copy's run lock exposes no event or state to wait on, so the scan backs off between bounded retries
     await page.waitForTimeout(AXE_BUSY_WAIT_MS)
-    return await analyzed(page, builder, retries - 1)
+    return await analyzed(page, run, retries - 1)
   }
 }
 
@@ -231,7 +241,7 @@ const isFocusGuardAt = async (page: Page, target: unknown): Promise<boolean> =>
   typeof target[0] === 'string' &&
   isFocusGuard(await page.evaluate(focusArrivalsInPage, target[0]))
 
-type AxeViolation = AxeRun['violations'][number]
+type AxeViolation = AxeResults['violations'][number]
 type AxeNode = AxeViolation['nodes'][number]
 
 // A pointer cannot reach what the visually-hidden pattern clips to a pixel, such as a skip link waiting for
@@ -272,23 +282,17 @@ const helpOf = (violation: AxeViolation): string =>
   (violation.id === TARGET_SIZE_RULE ? targetSizeHelp(LEVELS) : undefined) ?? violation.help
 
 /**
- * The axe scan of a page as findings, one per violating element.
- * @param page the settled page.
+ * The findings of one axe run, one per violating element.
+ * @param page the page it ran in.
  * @param place where it is.
- * @param build narrows the builder, for a scan of one rule or one element.
+ * @param results what the run answered.
  * @returns the findings.
  */
-export const axeFindings = async (
+export const findingsOf = async (
   page: Page,
   place: FindingPlace,
-  build: (builder: AxeBuilder) => AxeBuilder = (builder: AxeBuilder): AxeBuilder => builder,
+  results: AxeResults,
 ): Promise<readonly BrowserFinding[]> => {
-  // The options go in first and whole: the builder's `options` replaces what it held, and its
-  // `disableRules` empties the rule switches before writing its own, so either applied after the other
-  // would drop the rules this harness turns on. The narrowing a caller adds keeps them.
-  const options: AxeRunOptions = axeRunOptions(axeRulesExcludedAt(place.location), LEVELS)
-  const builder: AxeBuilder = build(new AxeBuilder({ page }).options(options))
-  const results: AxeRun = await analyzed(page, builder, AXE_BUSY_RETRIES)
   const reported: readonly (readonly AxeNode[])[] = await Promise.all(
     results.violations.map(
       async (violation: AxeViolation): Promise<readonly AxeNode[]> => await reportedNodes(page, violation),
@@ -309,6 +313,30 @@ export const axeFindings = async (
       (message: string): BrowserFinding => findingAt(place, 'axe:incomplete', message),
     ),
   ]
+}
+
+/**
+ * The axe scan of a page as findings, one per violating element.
+ * @param page the settled page.
+ * @param place where it is.
+ * @param build narrows the builder, for a scan of one rule or one element.
+ * @returns the findings.
+ */
+export const axeFindings = async (
+  page: Page,
+  place: FindingPlace,
+  build: (builder: AxeBuilder) => AxeBuilder = (builder: AxeBuilder): AxeBuilder => builder,
+): Promise<readonly BrowserFinding[]> => {
+  // The options go in first and whole: the builder's `options` replaces what it held, and its
+  // `disableRules` empties the rule switches before writing its own, so either applied after the other
+  // would drop the rules this harness turns on. The narrowing a caller adds keeps them.
+  const options: AxeRunOptions = axeRunOptions(axeRulesExcludedAt(place.location), LEVELS)
+  const builder: AxeBuilder = build(new AxeBuilder({ page }).options(options))
+  return await findingsOf(
+    page,
+    place,
+    await analyzed(page, async (): Promise<AxeRun> => await builder.analyze(), AXE_BUSY_RETRIES),
+  )
 }
 
 /** The findings of every place one page was scanned at, with the exemptions they used and declared. */
