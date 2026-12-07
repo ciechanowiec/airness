@@ -26,29 +26,29 @@ size-large has no effect: size-small on the same element sets font-size under th
 [attached] /scrolled-blurb @390x844 (chromium, resting): overlapping boxes: p
 [text-overlap] /covered-text @390x844 (chromium, resting): overlapping text: h2
 [axe:aria-hidden-focus] /focus-guard @390x844 (chromium, resting):
-[font-load] /font-load @390x844 (chromium, resting): @font-face \"Broken\"
+[font-load] /font-load @390x844 (chromium, resting): @font-face "Broken"
 [page-error] /page-error (chromium, resting): console.error: fixture page error
 [page-not-stable] /unstable @390x844 (chromium, resting):
 [scroll-hijack] /scroll-hijack @390x844 (chromium, scrolling): a wheel gesture of
 [unrevealed-content] /unrevealed-content @390x844 (chromium, scrolling): h2
-[obscured] /obscured @1280x800 (chromium, resting): a \"Covered link\" cannot be reached by a pointer
-[focus-visible] /focus-visible @390x844 (chromium, focus): button.no-ring \"Silent focus\" shows no visible change
-[focus-order] /focus-order @390x844 (chromium, focus): a \"Second in source\" takes focus after a \"First in source\"
-[focus-contrast] /focus-contrast @390x844 (chromium, focus): button.faint-ring \"Faint focus\" changes when focused by keyboard, but too little
-[focus-contrast] /focus-contrast @390x844 (chromium, focus): button.thin-ring \"Thin focus\" changes when focused by keyboard, but too little
-[focus-obscured] /focus-obscured @390x844 (chromium, focus): a \"Hidden link\" is focused and entirely hidden
-[focus-obscured] /focus-partly-obscured @390x844 (chromium, focus): a.tall-link \"Half-hidden link\" is focused and partly hidden by header
-[focus-obscured] /focus-obscured-backwards @390x844 (chromium, focus by Shift+Tab): a \"Pinned link\" is focused and entirely hidden by section
-[disclosure-keyboard] /disclosure-keyboard @390x844 (chromium, disclosure button \"Options\"): button \"Options\": Escape does not close it
-[dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Tab moves focus out of the open modal dialog
-[dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Shift+Tab moves focus out of the open modal dialog
-[dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button \"Open settings\"): button \"Open settings\": Escape does not close it
-[offscreen-text] /dialog-reflow (chromium, dialog button \"Open terms\", width-sweep): from 320 to
-[offscreen-text] /dialog-reflow (chromium, dialog button \"Open notes\", width-sweep): from 320 to
+[obscured] /obscured @1280x800 (chromium, resting): a "Covered link" cannot be reached by a pointer
+[focus-visible] /focus-visible @390x844 (chromium, focus): button.no-ring "Silent focus" shows no visible change
+[focus-order] /focus-order @390x844 (chromium, focus): a "Second in source" takes focus after a "First in source"
+[focus-contrast] /focus-contrast @390x844 (chromium, focus): button.faint-ring "Faint focus" changes when focused by keyboard, but too little
+[focus-contrast] /focus-contrast @390x844 (chromium, focus): button.thin-ring "Thin focus" changes when focused by keyboard, but too little
+[focus-obscured] /focus-obscured @390x844 (chromium, focus): a "Hidden link" is focused and entirely hidden
+[focus-obscured] /focus-partly-obscured @390x844 (chromium, focus): a.tall-link "Half-hidden link" is focused and partly hidden by header
+[focus-obscured] /focus-obscured-backwards @390x844 (chromium, focus by Shift+Tab): a "Pinned link" is focused and entirely hidden by section
+[disclosure-keyboard] /disclosure-keyboard @390x844 (chromium, disclosure button "Options"): button "Options": Escape does not close it
+[dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button "Open settings"): button "Open settings": Tab moves focus out of the open modal dialog
+[dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button "Open settings"): button "Open settings": Shift+Tab moves focus out of the open modal dialog
+[dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button "Open settings"): button "Open settings": Escape does not close it
+[offscreen-text] /dialog-reflow (chromium, dialog button "Open terms", width-sweep): from 320 to
+[offscreen-text] /dialog-reflow (chromium, dialog button "Open notes", width-sweep): from 320 to
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): 3 of its items are in the Tab sequence
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): ArrowRight, ArrowLeft do not move focus among its items
-[aria-state] /aria-state @390x844 (chromium, resting): button \"Details\": aria-expanded is \"true\", but #details-panel, which its aria-controls names, is not rendered
-[aria-current] /aria-current @390x844 (chromium, resting): a \"This page\": it links to the current page without aria-current=\"page\"
+[aria-state] /aria-state @390x844 (chromium, resting): button "Details": aria-expanded is "true", but #details-panel, which its aria-controls names, is not rendered
+[aria-current] /aria-current @390x844 (chromium, resting): a "This page": it links to the current page without aria-current="page"
 [text-spacing] /text-spacing @390x844 (chromium, text-spacing): clipped text
 [text-resize] /text-resize @1280x800 (chromium, text-resize): clipped text
 [overflow] /sweep (chromium, width-sweep): from 481 to
