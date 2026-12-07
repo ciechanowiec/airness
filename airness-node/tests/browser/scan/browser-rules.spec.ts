@@ -7,6 +7,7 @@ import {
   type FocusArea,
   type FocusPosition,
   findUnloadedFonts,
+  focusSampleShares,
   hasContrastingFocus,
   hasVisibleFocus,
   instability,
@@ -312,6 +313,22 @@ describe('focus and disclosures', () => {
       { coveredBy: 'header.site, div#cookies', isEntire: false },
       undefined,
       undefined,
+    ])
+  })
+
+  it('lays the points to ask about over the part of a focused box in view, as shares of the box', () => {
+    expect([
+      focusSampleShares([10, 20, 34, 44], { width: 100, height: 100 }),
+      focusSampleShares([-20, 0, 20, 10], { width: 100, height: 100 }),
+      focusSampleShares([0, 200, 10, 210], { width: 100, height: 100 }),
+    ]).toEqual([
+      [2, 12, 22].flatMap((pointY: number): readonly (readonly [number, number])[] =>
+        [2, 12, 22].map((pointX: number): readonly [number, number] => [pointX / 24, pointY / 24]),
+      ),
+      [2, 8].flatMap((pointY: number): readonly (readonly [number, number])[] =>
+        [22, 30, 38].map((pointX: number): readonly [number, number] => [pointX / 40, pointY / 10]),
+      ),
+      [],
     ])
   })
 

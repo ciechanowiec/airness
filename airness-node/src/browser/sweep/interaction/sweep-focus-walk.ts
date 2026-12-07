@@ -9,7 +9,7 @@ import { type FindingPlace, findingAt } from '#src/browser/scan/browser-findings
 import {
   type FocusObscuring,
   type FocusSample,
-  focusSamplePoints,
+  focusSampleShares,
   obscuringContent,
 } from '#src/browser/scan/browser-rules'
 import type { PerimeterBox } from '#src/browser/scan/focus-perimeter'
@@ -80,11 +80,12 @@ export const focusShapeInPage = (): FocusMeasurement | undefined => {
  * Whether content covers the focused element at each point. Fixed or sticky content that does not hold the element
  * covers it. So does ordinary content drawn over an element that itself lies on fixed or sticky content, as a later
  * panel scrolls over a pinned one, once that content paints something there: a transparent wrapper the browser
- * answers for a point still lets the element show.
- * @param points the points of the element, in the viewport.
+ * answers for a point still lets the element show. Each point is placed on the element's box as it is now, so an
+ * element that has moved since it was measured is asked about where it is.
+ * @param shares the points of the element, each as its share of the box's width and height from its top left corner.
  * @returns at each point, whether it is covered and by what.
  */
-export const focusSamplesInPage = (points: readonly (readonly [number, number])[]): readonly FocusSample[] => {
+export const focusSamplesInPage = (shares: readonly (readonly [number, number])[]): readonly FocusSample[] => {
   const active: DomElement | null = document.activeElement
   if (active === null) {
     return []
@@ -124,8 +125,9 @@ export const focusSamplesInPage = (points: readonly (readonly [number, number])[
     const branch: DomElement = branchOf(hit)
     return holder !== null && !holder.contains(hit) && isPainted(hit, branch, false) ? branch : null
   }
-  return points.map(([pointX, pointY]: readonly [number, number]): FocusSample => {
-    const hit: DomElement | null = document.elementFromPoint(pointX, pointY)
+  const box: DomRect = active.getBoundingClientRect()
+  return shares.map(([shareX, shareY]: readonly [number, number]): FocusSample => {
+    const hit: DomElement | null = document.elementFromPoint(box.x + shareX * box.width, box.y + shareY * box.height)
     const cover: DomElement | null = hit === null || active.contains(hit) || hit.contains(active) ? null : coverOf(hit)
     return {
       isCovered: cover !== null,
@@ -294,9 +296,9 @@ const backwardStop = async (page: Page, place: FindingPlace, carry: CarryFinding
     return { visit: EMPTY_VISIT, order: EMPTY_VISIT, key: facts.key, carry: undefined }
   }
   const measured: FocusMeasurement | undefined = await page.evaluate(focusShapeInPage)
-  const points: readonly (readonly [number, number])[] =
-    measured === undefined ? [] : focusSamplePoints(measured.box, measured)
-  const samples: readonly FocusSample[] = points.length === 0 ? [] : await page.evaluate(focusSamplesInPage, points)
+  const shares: readonly (readonly [number, number])[] =
+    measured === undefined ? [] : focusSampleShares(measured.box, measured)
+  const samples: readonly FocusSample[] = shares.length === 0 ? [] : await page.evaluate(focusSamplesInPage, shares)
   const backwardPlace: FindingPlace = {
     ...place,
     state: place.state === 'normal motion' ? 'focus by Shift+Tab, normal motion' : 'focus by Shift+Tab',

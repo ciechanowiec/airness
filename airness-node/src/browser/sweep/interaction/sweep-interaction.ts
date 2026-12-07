@@ -11,7 +11,7 @@ import {
   type FocusArea,
   type FocusPosition,
   type FocusSample,
-  focusSamplePoints,
+  focusSampleShares,
   isFocusBackwards,
 } from '#src/browser/scan/browser-rules'
 import { PERIMETER_THICKNESS, perimeterArea } from '#src/browser/scan/focus-perimeter'
@@ -298,14 +298,14 @@ const focusAppearance = async (
 // of it is in the viewport.
 const focusState = async (page: Page): Promise<Omit<FocusState, 'facts'>> => {
   const measured: FocusMeasurement | undefined = await page.evaluate(focusShapeInPage)
-  const points: readonly (readonly [number, number])[] =
-    measured === undefined ? [] : focusSamplePoints(measured.box, measured)
-  if (measured === undefined || points.length === 0) {
+  const shares: readonly (readonly [number, number])[] =
+    measured === undefined ? [] : focusSampleShares(measured.box, measured)
+  if (measured === undefined || shares.length === 0) {
     return { samples: [], clip: undefined, area: { perimeter: 0, extent: 0 } }
   }
   const geometry: FocusGeometry = focusGeometry(measured.box, measured, FOCUS_RING_WIDTH)
   return {
-    samples: await page.evaluate(focusSamplesInPage, points),
+    samples: await page.evaluate(focusSamplesInPage, shares),
     clip: geometry.clip,
     area: { perimeter: perimeterArea(measured, measured), extent: geometry.extent },
   }

@@ -175,14 +175,18 @@ const samplesAlong = (start: number, end: number): readonly number[] => {
 }
 
 /**
- * The points of a focused element at which to ask what is drawn on top of it (rule `focus-obscured`).
- * @param box its box in the viewport: left, top, right and bottom, in CSS pixels.
+ * The points of a focused element at which to ask what is drawn on top of it (rule `focus-obscured`), each as its
+ * share of the element's box. The page places the points on the box the element has when they are asked about, so
+ * an element that moves after it is measured, as one carried by a transition does, is judged at its own points
+ * rather than at the place it has left.
+ * @param box its box in the viewport when measured: left, top, right and bottom, in CSS pixels.
  * @param viewport the viewport's size.
  * @param viewport.width its width in CSS pixels.
  * @param viewport.height its height in CSS pixels.
- * @returns a lattice over the part inside the viewport, or nothing when less than a pixel of it is there.
+ * @returns a lattice over the part inside the viewport, each point as its share of the box's width and height from
+ *   the box's top left corner, or nothing when less than a pixel of it is there.
  */
-export const focusSamplePoints = (
+export const focusSampleShares = (
   box: readonly [number, number, number, number],
   viewport: { readonly width: number; readonly height: number },
 ): readonly (readonly [number, number])[] => {
@@ -199,8 +203,13 @@ export const focusSamplePoints = (
     (right - left) * SAMPLE_INSET_SHARE,
     (bottom - top) * SAMPLE_INSET_SHARE,
   )
+  const width: number = boxRight - boxLeft
+  const height: number = boxBottom - boxTop
   return samplesAlong(top + inset, bottom - inset).flatMap((pointY: number): readonly (readonly [number, number])[] =>
-    samplesAlong(left + inset, right - inset).map((pointX: number): readonly [number, number] => [pointX, pointY]),
+    samplesAlong(left + inset, right - inset).map((pointX: number): readonly [number, number] => [
+      (pointX - boxLeft) / width,
+      (pointY - boxTop) / height,
+    ]),
   )
 }
 
