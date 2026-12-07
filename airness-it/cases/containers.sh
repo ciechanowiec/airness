@@ -446,10 +446,23 @@ run_secret_scanner_control() {
     git -C "${secret_consumer}" add --all
     git -C "${secret_consumer}" commit --quiet \
         --message 'test(secrets): remove the scanner control from the tree'
+    # A branch the checked-out commit does not reach, as a fetched branch of someone else's is, holds a second
+    # credential: the scan reads the history of the code checked out, so it must leave that one unreported.
+    git -C "${secret_consumer}" switch --quiet --create unmerged-work
+    {
+        printf '%s%s%s\n' '-----BEGIN OPEN' 'SSH PRIVATE ' 'KEY-----'
+        printf '%s\n' 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAAC'
+        printf '%s%s%s\n' '-----END OPEN' 'SSH PRIVATE ' 'KEY-----'
+    } > "${secret_consumer}/unmerged-credential.txt"
+    git -C "${secret_consumer}" add unmerged-credential.txt
+    git -C "${secret_consumer}" commit --quiet \
+        --message 'test(secrets): add a credential on a branch the checked-out commit does not reach'
+    git -C "${secret_consumer}" switch --quiet -
     run_maven secret_history containers "${secret_consumer}" \
         airness:scan-secrets -Dairness.enforce=false
     expect_exit secret_history 'secrets: history-wide findings remain reportable' 0
-    expect_match secret_history 'secrets: the removed working-tree value is still found in history' \
+    expect_match secret_history \
+        'secrets: the removed working-tree value is still found in history, and an unreached branch is not read' \
         'leaks found: 1'
     expect_match secret_history 'secrets: the container reports scanning commits' \
         '[0-9]+ commits scanned'

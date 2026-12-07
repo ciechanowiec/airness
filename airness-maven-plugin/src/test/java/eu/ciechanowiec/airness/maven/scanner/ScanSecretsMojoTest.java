@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.scanner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,7 +25,7 @@ class ScanSecretsMojoTest {
     void disablesInlineSecretExemptions(
         @TempDir Path directory
     ) {
-        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE);
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE, true);
 
         assertEquals(
             1, Collections.frequency(command, "--ignore-gitleaks-allow"),
@@ -37,7 +38,7 @@ class ScanSecretsMojoTest {
     void selectsTheGovernedExceptionConfiguration(
         @TempDir Path directory
     ) {
-        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE);
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE, true);
 
         assertEquals(
             "/repo/.gitleaks.toml", command.get(command.indexOf("--config") + 1),
@@ -50,7 +51,7 @@ class ScanSecretsMojoTest {
     void keepsCredentialsOutOfScannerOutput(
         @TempDir Path directory
     ) {
-        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE);
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE, true);
 
         assertTrue(command.contains("--redact"), "reported findings must not expose the credential");
     }
@@ -58,7 +59,7 @@ class ScanSecretsMojoTest {
     @Test
     @SneakyThrows
     void givesFindingsAnExitCodeNoGitleaksFailureUses(@TempDir Path directory) {
-        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE);
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE, true);
 
         assertEquals(
             "99", command.get(command.indexOf("--exit-code") + 1),
@@ -72,7 +73,7 @@ class ScanSecretsMojoTest {
     void mountsTheRepositoryReadOnly(
         @TempDir Path directory
     ) {
-        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE);
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE, true);
 
         assertEquals(
             directory + ":/repo:ro", command.get(command.indexOf("-v") + 1),
@@ -94,7 +95,7 @@ class ScanSecretsMojoTest {
         Path worktree = clone.resolveSibling("second");
         FixtureGit.run(clone, "worktree", "add", "--quiet", "--detach", worktree.toString());
 
-        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(worktree), IMAGE);
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(worktree), IMAGE, true);
 
         assertTrue(command.contains(worktree + ":" + worktree + ":ro"), "the worktree at the path it is known by");
         assertTrue(
@@ -107,6 +108,28 @@ class ScanSecretsMojoTest {
             IntStream.range(0, command.size()).filter(index -> "-v".equals(command.get(index)))
                 .allMatch(index -> command.get(index + 1).endsWith(":ro")),
             "the scanner must not change the clone it reads through the worktree"
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void scansTheHistoryOfTheCheckedOutCommitRatherThanEveryFetchedBranch(@TempDir Path directory) {
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE, true);
+
+        assertEquals(
+            "--full-history HEAD", command.get(command.indexOf("--log-opts") + 1),
+            "a branch someone else pushed and the clone fetched must not decide the verdict on the code checked out"
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void namesNoCommitWhileHeadIsUnborn(@TempDir Path directory) {
+        List<String> command = ScanSecretsMojo.dockerCommand(HistoryMount.of(directory), IMAGE, false);
+
+        assertFalse(
+            command.contains("--log-opts"),
+            "Git fails on an unborn HEAD, and gitleaks reports a history it could not read as a clean one"
         );
     }
 

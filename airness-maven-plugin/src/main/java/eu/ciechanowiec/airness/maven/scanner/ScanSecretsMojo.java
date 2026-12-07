@@ -16,7 +16,8 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Scans the full Git history with gitleaks in a read-only repository mount.
+ * Scans with gitleaks, in a read-only repository mount, the full Git history of the commit that is checked out: the
+ * history of the code being verified, rather than every branch the clone has fetched.
  */
 @Mojo(name = "scan-secrets", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class ScanSecretsMojo extends AbstractDockerCheckMojo {
@@ -28,6 +29,12 @@ public final class ScanSecretsMojo extends AbstractDockerCheckMojo {
     static final int FINDINGS = 99;
     private static final String CONFIGURATION = ".gitleaks.toml";
     private static final String IGNORE = ".gitleaksignore";
+    /**
+     * Without options gitleaks reads {@code git log --full-history --all}, so a branch of someone else's that the
+     * clone has fetched would decide the verdict on the code checked out. These options keep its history walk and
+     * name the commit that is checked out instead.
+     */
+    private static final String CHECKED_OUT_HISTORY = "--full-history HEAD";
 
     @Parameter(property = "gitleaks.image", required = true)
     private @Nullable String image;
@@ -40,7 +47,7 @@ public final class ScanSecretsMojo extends AbstractDockerCheckMojo {
             throw new IOException("Secret scan configuration is missing: " + config);
         }
         refuseIgnoreFile(root);
-        return dockerCommand(HistoryMount.of(root), this.image());
+        return dockerCommand(HistoryMount.of(root), this.image(), Repository.hasCommits(root));
     }
 
     /**
@@ -60,14 +67,24 @@ public final class ScanSecretsMojo extends AbstractDockerCheckMojo {
         }
     }
 
-    static List<String> dockerCommand(HistoryMount mount, String image) {
+    /**
+     * The scan's command.
+     *
+     * @param mount   the repository's mounts
+     * @param image   the gitleaks image
+     * @param commits whether HEAD names a commit. An unborn HEAD has no history to scan, and naming it would make Git
+     *                fail inside gitleaks, which reports a history it could not read as a clean one.
+     * @return the command
+     */
+    static List<String> dockerCommand(HistoryMount mount, String image, boolean commits) {
         // Fixture exceptions belong in the governed configuration, never in an inline allow comment.
         return Stream.of(
             Stream.of("docker", "run", "--rm"), mount.volumes().stream(),
             Stream.of(
                 image, "git", mount.path(), "--no-banner", "--redact", "--ignore-gitleaks-allow",
                 "--config", mount.inside(CONFIGURATION), "--exit-code", String.valueOf(FINDINGS)
-            )
+            ),
+            commits ? Stream.of("--log-opts", CHECKED_OUT_HISTORY) : Stream.<String>empty()
         ).flatMap(Function.identity()).toList();
     }
 
