@@ -164,7 +164,11 @@ const phoneTests = (visitor: Visitor): void => {
   }
 }
 
-// A session the setup did not leave would fail every signed-in test on a missing file; this names the cause.
+// A session the setup did not leave would fail every signed-in test on a missing file; this names the cause. It
+// runs before each test rather than once per worker: Playwright keeps the tests of a describe block that holds a
+// `beforeAll` hook out of its fully parallel schedule, and cuts them into as many runs of consecutive tests as it
+// has workers, so the parts of one pass ran one after the other on a single worker, and the first part took every
+// item while the others waited behind it.
 const expectSession = (): void => {
   expect(existsSync(SESSION), `${SIGN_IN_SETUP} finished without calling saveSweepSession`).toBe(true)
 }
@@ -186,13 +190,13 @@ test.describe('Airness browser sweep on a touch phone', () => {
 if (hasSignedInVisitor(projectDirectory, existsSync)) {
   test.describe('Airness browser sweep, signed in', () => {
     test.use({ storageState: SESSION })
-    test.beforeAll(expectSession)
+    test.beforeEach(expectSession)
     desktopTests('signed-in')
   })
 
   test.describe('Airness browser sweep on a touch phone, signed in', () => {
     test.use({ hasTouch: true, isMobile: true, storageState: SESSION })
-    test.beforeAll(expectSession)
+    test.beforeEach(expectSession)
     phoneTests('signed-in')
   })
 }
