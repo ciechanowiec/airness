@@ -13,8 +13,8 @@ importers:
   .:
     dependencies:
       '@airness/node':
-        specifier: 1.0.15
-        version: 1.0.15(@types/node@26.6.11)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(jiti@2.7.0)(playwright-core@1.65.1)(postcss@8.5.34)(supports-color@7.2.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: 1.0.16-SNAPSHOT
+        version: 1.0.16-SNAPSHOT(@types/node@26.6.11)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(jiti@2.7.0)(playwright-core@1.65.1)(postcss@8.5.34)(supports-color@7.2.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -43,8 +43,8 @@ importers:
 
 packages:
 
-  '@airness/node@1.0.15':
-    resolution: {integrity: sha512-0uiNhfi0nTIZjDY7hU0nkl8mdhBn9eouY2KMTCi2pgo9mLnIyHrdKqnsq3UiHNag9JsCkzopCaUMc21ZlGe6FA==}
+  '@airness/node@1.0.16-SNAPSHOT':
+    resolution: {integrity: sha512-vlLYOhdlU6s0uAp9wuDlY6McYDHuEcHUVMiQzHmKKA1fu5OV9Y+P8+prfgD6CZ8/7lq6rO6mcm+ow9PqLQzzwA==}
     engines: {node: '>=26'}
     hasBin: true
 
@@ -2728,7 +2728,7 @@ packages:
 
 snapshots:
 
-  '@airness/node@1.0.15(@types/node@26.6.11)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(jiti@2.7.0)(playwright-core@1.65.1)(postcss@8.5.34)(supports-color@7.2.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@airness/node@1.0.16-SNAPSHOT(@types/node@26.6.11)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(jiti@2.7.0)(playwright-core@1.65.1)(postcss@8.5.34)(supports-color@7.2.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@axe-core/playwright': 4.14.1(playwright-core@1.65.1)
       '@biomejs/biome': 2.6.9
