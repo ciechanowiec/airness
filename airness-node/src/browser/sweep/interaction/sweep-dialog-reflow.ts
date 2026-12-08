@@ -40,9 +40,15 @@ import {
   type Visit,
   visitAll,
 } from '#src/browser/sweep/sweep-shared'
+import {
+  chunkUnits,
+  type DialogChunk,
+  dialogChunksOf,
+  isChromeChunk,
+  isChunkDisclosure,
+} from './dialog-reflow-policy.js'
 import { isOpenedDialogShown } from './sweep-dialogs.js'
 import { type ClickedDialog, clickOpenDialog, DISCLOSURES, markDisclosuresInPage } from './sweep-disclosures.js'
-import { placeUnits } from './sweep-interaction-plan.js'
 import { type ReflowScope, type StressMode, stressOpenPage, sweepOpenPage } from './sweep-reflow.js'
 
 /** The rules this pass judges a dialog by: the reflow rules across the widths, and the two text stresses. */
@@ -108,17 +114,18 @@ const judgedDialog = async (at: DialogPlace, isChromeOwner: boolean): Promise<re
   return [await sweepOpenPage(at.page, at.item.location, scope), ...(await stressedDialog(at, scope))]
 }
 
-const dialogReflowVisit = async (page: Page, item: PlaceItem, isChromeOwner: boolean): Promise<Visit> => {
+const dialogReflowVisit = async (page: Page, item: DialogChunk, isChromeOwner: boolean): Promise<Visit> => {
   const place: FindingPlace = placeAt(page, item.location, item.viewport, 'dialog-reflow')
   const loaded: readonly BrowserFinding[] = await freshPlace(page, item, place)
   const count: number = await page.locator(`[${DISCLOSURE_ATTRIBUTE}]`).count()
   const indices: readonly number[] = Array.from({ length: count }, (_unused: unknown, index: number): number => index)
-  const judged: readonly Visit[] = await indices.reduce(
-    async (earlier: Promise<readonly Visit[]>, index: number): Promise<readonly Visit[]> => {
+  const mine: readonly number[] = indices.filter((index: number): boolean => isChunkDisclosure(item, index))
+  const judged: readonly Visit[] = await mine.reduce(
+    async (earlier: Promise<readonly Visit[]>, index: number, position: number): Promise<readonly Visit[]> => {
       const visits: readonly Visit[] = await earlier
-      // The first disclosure is opened on the page as first loaded; each after it on the page loaded afresh, since
-      // the one before may have left a dialog open or the page resized.
-      const reloaded: readonly BrowserFinding[] = index === 0 ? [] : await freshPlace(page, item, place)
+      // The chunk's first disclosure is opened on the page as first loaded; each after it on the page loaded afresh,
+      // since the one before may have left a dialog open or the page resized.
+      const reloaded: readonly BrowserFinding[] = position === 0 ? [] : await freshPlace(page, item, place)
       const dialog: readonly Visit[] = await judgedDialog({ page, item, place, index }, isChromeOwner)
       return [...visits, { ...EMPTY_VISIT, findings: reloaded }, ...dialog]
     },
@@ -136,22 +143,17 @@ const dialogReflowVisit = async (page: Page, item: PlaceItem, isChromeOwner: boo
 export const expectDialogReflow = async (page: Page, shard: Shard): Promise<void> => {
   test.info().skip(!isChromium(page), 'the dialog reflow pass runs in Chromium')
   const discovery: Discovery = readDiscovery(test.info())
-  const items: readonly PlaceItem[] = sampledLocations(discovery).flatMap(
-    (location: SweepLocation): readonly PlaceItem[] =>
-      STRESS_VIEWPORTS.map((viewport: Viewport): PlaceItem => ({ location, viewport })),
+  const items: readonly DialogChunk[] = sampledLocations(discovery).flatMap(
+    (location: SweepLocation): readonly DialogChunk[] =>
+      STRESS_VIEWPORTS.flatMap((viewport: Viewport): readonly DialogChunk[] => dialogChunksOf({ location, viewport })),
   )
-  const budget: Budget = armBudget(page, 'dialog-reflow', shard, passUnits(items, placeUnits))
+  const budget: Budget = armBudget(page, 'dialog-reflow', shard, passUnits(items, chunkUnits))
   await preparePage(page)
-  const { visits, taken }: ShardVisits<PlaceItem> = await visitAll(items, {
+  const { visits, taken }: ShardVisits<DialogChunk> = await visitAll(items, {
     budget,
-    unitsOf: placeUnits,
+    unitsOf: chunkUnits,
     labelOf: itemLabel,
-    visit: async (item: PlaceItem, index: number): Promise<Visit> =>
-      await dialogReflowVisit(
-        page,
-        item,
-        items.findIndex((other: PlaceItem): boolean => other.viewport.width === item.viewport.width) === index,
-      ),
+    visit: async (item: DialogChunk): Promise<Visit> => await dialogReflowVisit(page, item, isChromeChunk(items, item)),
   })
   finishPass(page, {
     budget,
