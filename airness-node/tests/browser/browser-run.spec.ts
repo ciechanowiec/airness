@@ -4,6 +4,7 @@ import {
   clockOf,
   declaredSweepWorkers,
   dockerCapacityOf,
+  endpointForWorker,
   enginePassParts,
   itemLimitMs,
   type MachineCapacity,
@@ -98,6 +99,7 @@ describe('the pinned browser server', () => {
       '--rm',
       '--init',
       '--ipc=host',
+      '--oom-score-adj=500',
       '--name=airness-browsers-4100',
       '--label=airness.owner.pid=4321',
       '--label=airness.owner.started=Mon Oct 26 09:52:44 2026',
@@ -157,9 +159,9 @@ describe('the time one item of a pass may take', () => {
 const GIB: number = 1024 ** 3
 
 describe('the workers a browser run spreads the sweep over', () => {
-  it('gives a worker for every two processors and every two gibibytes, the fewer of the two', () => {
+  it('gives a worker for every processor beyond the first two and every two gibibytes, the fewer', () => {
     expect([sweepWorkersFor(4, 16 * GIB), sweepWorkersFor(12, 6 * GIB), sweepWorkersFor(12, 64 * GIB)]).toEqual([
-      2, 3, 6,
+      2, 3, 10,
     ])
   })
 
@@ -167,8 +169,10 @@ describe('the workers a browser run spreads the sweep over', () => {
     expect([sweepWorkersFor(2, 8 * GIB), sweepWorkersFor(16, 3 * GIB), sweepWorkersFor(1, GIB / 2)]).toEqual([1, 1, 1])
   })
 
-  it('takes no more than eight, however large the machine', () => {
-    expect([sweepWorkersFor(18, 64 * GIB), sweepWorkersFor(64, 256 * GIB)]).toEqual([8, 8])
+  it('takes no more than sixteen, however large the machine', () => {
+    expect([sweepWorkersFor(18, 64 * GIB), sweepWorkersFor(32, 118 * GIB), sweepWorkersFor(64, 256 * GIB)]).toEqual([
+      16, 16, 16,
+    ])
   })
 })
 
@@ -213,7 +217,7 @@ describe('the workers a run gives the sweep, across the host and the machine of 
         sweepWorkersAcross({ processors: 16, memoryBytes: 64 * GIB }, { processors: 16, memoryBytes: 64 * GIB }),
         sweepWorkersAcross(mac, undefined),
       ].map((decision: WorkerDecision): number => decision.workers),
-    ).toEqual([4, 8, 8])
+    ).toEqual([7, 14, 16])
   })
 
   it('sizes a host by the memory it has free, which the browsers on the same machine cannot raise', () => {
@@ -228,24 +232,26 @@ describe('the workers a run gives the sweep, across the host and the machine of 
     expect(
       sweepWorkersAcross({ processors: 12, memoryBytes: 6 * GIB }, { processors: 12, memoryBytes: 15 * GIB }).reason,
     ).toBe(
-      "sweep workers: 3, the fewest that this machine's 12 processors (6), the 6.0 GiB of memory it has free " +
-        "(3), the browsers' machine's 12 processors (6) and its 15.0 GiB (7) allow, at one worker for every 2 " +
-        'processors and every 2 GiB, from 1 to 8',
+      "sweep workers: 3, the fewest that this machine's 12 processors (10), the 6.0 GiB of memory it has free " +
+        "(3), the browsers' machine's 12 processors (10) and its 15.0 GiB (7) allow, at one worker for every " +
+        'processor beyond the first 2 and every 2 GiB, from 1 to 16; browser servers: 1, one for every 4 workers',
     )
   })
 
   it('names only the host when the machine of the browsers is unknown', () => {
     expect(sweepWorkersAcross({ processors: 4, memoryBytes: GIB }, undefined).reason).toBe(
       "sweep workers: 1, the fewest that this machine's 4 processors (2) and the 1.0 GiB of memory it has free " +
-        '(0) allow, at one worker for every 2 processors and every 2 GiB, from 1 to 8',
+        '(0) allow, at one worker for every processor beyond the first 2 and every 2 GiB, from 1 to 16; browser ' +
+        'servers: 1, one for every 4 workers',
     )
   })
 
   it('carries a worker count the sweep allows, and refuses any other', () => {
-    expect(['1', '4', '8', '0', '9', 'six', undefined].map((value) => declaredSweepWorkers(value))).toEqual([
+    expect(['1', '4', '9', '16', '0', '17', 'six', undefined].map((value) => declaredSweepWorkers(value))).toEqual([
       1,
       4,
-      8,
+      9,
+      16,
       undefined,
       undefined,
       undefined,
@@ -254,11 +260,71 @@ describe('the workers a run gives the sweep, across the host and the machine of 
   })
 })
 
+describe('the browser servers a run starts', () => {
+  it('starts one for every four workers, so no server serves more than four', () => {
+    expect(
+      [1, 4, 5, 7, 8, 9, 16].map(
+        (workers: number): number =>
+          sweepWorkersAcross({ processors: workers + 2, memoryBytes: 64 * GIB }, undefined).servers,
+      ),
+    ).toEqual([1, 1, 2, 2, 2, 3, 4])
+  })
+
+  it('sizes each kind of machine a run meets by its own processors and memory', () => {
+    const decisions: readonly WorkerDecision[] = [
+      // A laptop of 12 processors with 6 GiB free, its browsers in its own Docker engine.
+      sweepWorkersAcross({ processors: 12, memoryBytes: 6 * GIB }, { processors: 12, memoryBytes: 15 * GIB }),
+      // A hosted runner of 4 processors and 16 GiB.
+      sweepWorkersAcross({ processors: 4, memoryBytes: 14 * GIB }, { processors: 4, memoryBytes: 16 * GIB }),
+      // A laptop of 18 processors and 64 GiB whose browsers run in a virtual machine of 14 and 31 GiB.
+      sweepWorkersAcross({ processors: 18, memoryBytes: 64 * GIB }, { processors: 14, memoryBytes: 31 * GIB }),
+      // A dedicated build machine of 32 processors with 118 GiB free.
+      sweepWorkersAcross({ processors: 32, memoryBytes: 118 * GIB }, { processors: 32, memoryBytes: 125 * GIB }),
+    ]
+    expect(decisions.map((decision: WorkerDecision) => [decision.workers, decision.servers])).toEqual([
+      [3, 1],
+      [2, 1],
+      [12, 3],
+      [16, 4],
+    ])
+  })
+})
+
+describe('the browser server a process of the suite connects to', () => {
+  const endpoints: string = 'ws://127.0.0.1:4100/a ws://127.0.0.1:4101/b'
+
+  it('spreads the workers across the servers by their number', () => {
+    expect(['0', '1', '2', '3', '6'].map((index: string) => endpointForWorker(endpoints, index))).toEqual([
+      'ws://127.0.0.1:4100/a',
+      'ws://127.0.0.1:4101/b',
+      'ws://127.0.0.1:4100/a',
+      'ws://127.0.0.1:4101/b',
+      'ws://127.0.0.1:4100/a',
+    ])
+  })
+
+  it('gives the runner, which has no number, the first server', () => {
+    expect([endpointForWorker(endpoints, undefined), endpointForWorker(endpoints, 'runner')]).toEqual([
+      'ws://127.0.0.1:4100/a',
+      'ws://127.0.0.1:4100/a',
+    ])
+  })
+
+  it('names a single server to every worker, and none where no server is named', () => {
+    expect([
+      endpointForWorker('ws://127.0.0.1:4100/a', '5'),
+      endpointForWorker(undefined, '0'),
+      endpointForWorker(' ', '0'),
+    ]).toEqual(['ws://127.0.0.1:4100/a', undefined, undefined])
+  })
+})
+
 describe('the parts an engine pass runs in', () => {
   it('halves the parts of the engine that draws in software', () => {
     expect(enginePassParts('webkit', 4)).toBe(2)
     expect(enginePassParts('webkit', 7)).toBe(3)
     expect(enginePassParts('webkit', 8)).toBe(4)
+    expect(enginePassParts('webkit', 16)).toBe(8)
   })
 
   it('keeps at least one part', () => {

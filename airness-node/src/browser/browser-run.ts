@@ -33,8 +33,27 @@ export const clockOf = (declared: unknown): string => {
     : DEFAULT_CLOCK_INSTANT
 }
 
-/** The variable naming the pinned browser server the suite connects to. */
+/** The variable naming the pinned browser servers the suite connects to, separated by spaces. */
 export const BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE: string = 'AIRNESS_BROWSER_ENDPOINT'
+
+/**
+ * The browser server one process of the suite connects to. Playwright numbers its workers from zero below
+ * the worker count, and a worker that replaces one that ended takes its number, so the workers spread
+ * evenly across the servers for the whole run; the runner, which has no number, takes the first.
+ * @param endpoints the value of `BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE`.
+ * @param parallelIndex the worker's number, from `TEST_PARALLEL_INDEX`, or undefined in the runner.
+ * @returns the endpoint, or undefined when no server is named.
+ */
+export const endpointForWorker = (
+  endpoints: string | undefined,
+  parallelIndex: string | undefined,
+): string | undefined => {
+  const named: readonly string[] = (endpoints ?? '')
+    .split(/\s+/u)
+    .filter((endpoint: string): boolean => endpoint !== '')
+  const index: number = Number(parallelIndex)
+  return named[Number.isSafeInteger(index) && index >= 0 ? index % Math.max(1, named.length) : 0]
+}
 
 // The codename of the Ubuntu release the pinned Playwright image is built on. Its fonts and libraries
 // decide what the browsers measure, so it follows the hosted runners the workflows use: raise it with the
@@ -139,19 +158,27 @@ const passBudgetMs = (pass: SweepPass, units: number): number =>
 // runs beside it, cannot change a verdict; the project's own specs are held to one worker separately,
 // because they may share database state. The parts of a pass share one queue, so the sweep takes about
 // as long as its work divided by the workers, and a machine with more to give should give it: a worker
-// for every two processors and every two gibibytes of memory - a browser at work holds about one - and
-// never more than eight, beyond which one browser server is the limit rather than the machine. The memory
-// is what the machine has free when the run starts, not what it has installed: the application, its
-// containers and the build share the machine with the sweep, and six workers counted from the fifteen
-// gibibytes a laptop had installed, when the six it had free held three, left the kernel to end browsers
-// mid-pass. A machine with too little free for two workers runs one, which is slower and finishes.
+// for every processor beyond the two left to the application, its database and the rest of the machine,
+// and for every two gibibytes of memory - a browser at work holds about one and a third - and never more
+// than sixteen, the most a machine has been measured to use well. Fourteen workers in a virtual machine of
+// fourteen processors, each four on a server of their own, finished a sweep in two thirds of the time seven
+// took, with the machine still half idle. The memory is what the
+// machine has free when the run starts, not what it has installed: the application, its containers and
+// the build share the machine with the sweep, and six workers counted from the fifteen gibibytes a laptop
+// had installed, when the six it had free held three, left the kernel to end browsers mid-pass. A machine
+// with too little free for two workers runs one, which is slower and finishes.
 const MIN_SWEEP_WORKERS: number = 1
-const MAX_SWEEP_WORKERS: number = 8
-const PROCESSORS_PER_WORKER: number = 2
+const MAX_SWEEP_WORKERS: number = 16
+// Every call a test makes to its browser, and every screenshot it takes, passes through the browser server
+// it connects to, and one server is one Node process on one processor: eight workers held a single server
+// at a whole processor while the machine around it stood seventy percent idle. A run therefore starts a
+// server for every four workers and spreads its workers across them.
+const WORKERS_PER_SERVER: number = 4
+const RESERVED_PROCESSORS: number = 2
 const BYTES_PER_GIBIBYTE: number = 1_073_741_824
 const GIBIBYTES_PER_WORKER: number = 2
 
-const workersForProcessors = (processors: number): number => Math.floor(processors / PROCESSORS_PER_WORKER)
+const workersForProcessors = (processors: number): number => Math.max(0, processors - RESERVED_PROCESSORS)
 
 const workersForMemory = (memoryBytes: number): number =>
   Math.floor(memoryBytes / (GIBIBYTES_PER_WORKER * BYTES_PER_GIBIBYTE))
@@ -160,7 +187,7 @@ const workersForMemory = (memoryBytes: number): number =>
  * How many workers a browser run spreads the sweep over, and so how many parts each pass has.
  * @param processors the processors the machine offers.
  * @param memoryBytes the memory it can give the sweep.
- * @returns the workers, between one and eight.
+ * @returns the workers, between one and sixteen.
  */
 export const sweepWorkersFor = (processors: number, memoryBytes: number): number => {
   const affordable: number = Math.min(workersForProcessors(processors), workersForMemory(memoryBytes))
@@ -199,9 +226,17 @@ export const availableMemoryOf = (readings: MemoryReadings): number => {
   return Math.min(machineBytes, readings.processBytes)
 }
 
-/** How many workers a run gives the sweep, and the reason, which the run prints. */
+/**
+ * How many browser servers a run starts for its workers.
+ * @param workers the workers the sweep runs on.
+ * @returns a server for every four workers, at least one.
+ */
+const browserServersFor = (workers: number): number => Math.max(1, Math.ceil(workers / WORKERS_PER_SERVER))
+
+/** How many workers and browser servers a run gives the sweep, and the reason, which the run prints. */
 export interface WorkerDecision {
   readonly workers: number
+  readonly servers: number
   readonly reason: string
 }
 
@@ -233,6 +268,9 @@ const SUITE_HEAP_MEBIBYTES: number = 8192
 /** The `NODE_OPTIONS` the browser suite runs with, beside the clock's. */
 export const SUITE_NODE_OPTIONS: string = `--no-deprecation --max-old-space-size=${String(SUITE_HEAP_MEBIBYTES)}`
 
+/** The scheduling priority the suite's runner and workers take under verification, below the default of 0. */
+export const SUITE_PRIORITY: number = 10
+
 /** The variable carrying the workers a run decided on to the suite and each of its workers. */
 export const SWEEP_WORKERS_ENVIRONMENT_VARIABLE: string = 'AIRNESS_SWEEP_WORKERS'
 
@@ -255,8 +293,7 @@ export const dockerCapacityOf = (output: string): MachineCapacity | undefined =>
  * The workers a run can give the sweep: the fewer of what the host affords, where the runner, the servers
  * and the test workers live, and what the browsers' machine affords. On Linux the two are one machine,
  * whose free memory the host's share already counts; Docker Desktop and Colima run the browsers in a
- * virtual machine smaller than the host, and eight browsers in a machine of nine processors made every
- * pass slower than four did.
+ * virtual machine smaller than the host, whose processors and memory bound the browsers.
  * @param host the machine the run starts on, with the memory it has free.
  * @param browsers the machine the browsers run on, when it is known.
  * @returns the workers, and the reason, which names what each machine allows.
@@ -266,13 +303,16 @@ export const sweepWorkersAcross = (host: MachineCapacity, browsers: MachineCapac
     sweepWorkersFor(host.processors, host.memoryBytes),
     browsers === undefined ? MAX_SWEEP_WORKERS : sweepWorkersFor(browsers.processors, browsers.memoryBytes),
   )
+  const servers: number = browserServersFor(workers)
   const limits: readonly string[] = [...hostLimits(host), ...(browsers === undefined ? [] : browserLimits(browsers))]
   return {
     workers,
+    servers,
     reason:
       `sweep workers: ${String(workers)}, the fewest that ${limits.slice(0, -1).join(', ')} and ` +
-      `${limits.at(-1) ?? ''} allow, at one worker for every ${String(PROCESSORS_PER_WORKER)} processors and ` +
-      `every ${String(GIBIBYTES_PER_WORKER)} GiB, from ${String(MIN_SWEEP_WORKERS)} to ${String(MAX_SWEEP_WORKERS)}`,
+      `${limits.at(-1) ?? ''} allow, at one worker for every processor beyond the first ` +
+      `${String(RESERVED_PROCESSORS)} and every ${String(GIBIBYTES_PER_WORKER)} GiB, from ${String(MIN_SWEEP_WORKERS)} to ${String(MAX_SWEEP_WORKERS)}; ` +
+      `browser servers: ${String(servers)}, one for every ${String(WORKERS_PER_SERVER)} workers`,
   }
 }
 
@@ -325,6 +365,9 @@ const SOFTWARE_DRAWN_SHARE: number = 2
  */
 export const enginePassParts = (engine: string, parts: number): number =>
   engine === SOFTWARE_DRAWN_ENGINE ? Math.max(1, Math.floor(parts / SOFTWARE_DRAWN_SHARE)) : parts
+
+/** How much sooner than other processes the kernel ends a browser when memory runs out, from 0 to 1000. */
+const BROWSER_OOM_SCORE_ADJUSTMENT: number = 500
 
 /** Where the container sees the host's Playwright, mounted read-only. */
 const CONTAINER_PLAYWRIGHT: string = '/airness/playwright-core'
@@ -381,6 +424,9 @@ export const pinnedBrowserServerArguments = (server: PinnedBrowserServer): reado
   '--rm',
   '--init',
   '--ipc=host',
+  // When the machine runs out of memory, the kernel ends a browser rather than the application under test,
+  // its database or what else the machine runs: a lost browser fails one part, any other loss the whole run.
+  `--oom-score-adj=${String(BROWSER_OOM_SCORE_ADJUSTMENT)}`,
   `--name=${server.name}`,
   ...ownerLabelArguments(server.owner),
   server.isHostNetwork ? '--network=host' : `--publish=127.0.0.1:${String(server.port)}:${String(server.port)}`,

@@ -39,7 +39,7 @@ export const startPinnedServer = async (_purpose: string): Promise<PinnedServer>
 
 const connectBrowser = async (browser: BrowserType, started: PinnedBrowsers, attempt: number): Promise<Browser> => {
   try {
-    return await browser.connect(started.endpoint, {
+    return await browser.connect(started.endpoints[0] ?? '', {
       ...(started.isTunnelled && { exposeNetwork: '<loopback>' }),
     })
   } catch (error: unknown) {

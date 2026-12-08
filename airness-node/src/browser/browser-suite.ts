@@ -1,9 +1,10 @@
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 // Runtime orchestration is exercised by the browser contracts; the gate's preconditions and the
-// scope, clock, ownership and result policies are measured by their unit suites.
-import { appendFileSync, copyFileSync } from 'node:fs'
+// scope, clock, ownership, capacity and result policies are measured by their unit suites.
+import { appendFileSync, copyFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { isProgressLine, workersLine } from '#src/browser/sweep/sweep-progress'
+import { capacityLine, isProgressLine, workersLine } from '#src/browser/sweep/sweep-progress'
 import { isScopeFailure, sweepScopeFor, withScopeFile } from '#src/change/change-scope'
 import { SWEEP_SCOPE_ENVIRONMENT_VARIABLE, type SweepScope, scopeHeadline } from '#src/change/change-scope-policy'
 import type { GateContext, GateResult } from '#src/gate-result'
@@ -18,6 +19,19 @@ import {
 } from './browser-run.js'
 import { VERIFICATION_ENVIRONMENT_VARIABLE } from './browser-server-policy.js'
 import { judgeRun } from './browser-verdict.js'
+import {
+  type CapacityPeaks,
+  type CapacitySample,
+  capacityReport,
+  containerMemoryOf,
+  dockerStatsArguments,
+  dockerTopArguments,
+  machineMemoryOf,
+  NO_PEAKS,
+  type ServerUse,
+  serverSecondsOf,
+  watchCapacity,
+} from './capacity-report.js'
 import { clockedEnvironment } from './clock-environment.js'
 import { isStartFailure, type PinnedBrowsers, startPinnedBrowsers } from './pinned-browsers.js'
 
@@ -62,6 +76,58 @@ const logLine = (line: string): void => {
   }
 }
 
+const CAPACITY_READING_MS: number = 15_000
+
+const meminfo = (): string | undefined => {
+  try {
+    return readFileSync('/proc/meminfo', 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+// What a `docker` command wrote, or nothing when it failed: the report only describes the run, and the
+// run's verdict never depends on it.
+const dockerOutput = async (root: string, commandArguments: readonly string[]): Promise<string> =>
+  await new Promise<string>((resolve): void => {
+    execFile('docker', [...commandArguments], { cwd: root }, (error: Error | null, stdout: string): void => {
+      resolve(error === null ? stdout : '')
+    })
+  })
+
+// One reading of the browser servers and, on Linux, of the machine.
+const readCapacity = async (root: string, names: readonly string[]): Promise<CapacitySample> => {
+  const [memory, ...tops]: readonly string[] = await Promise.all([
+    dockerOutput(root, dockerStatsArguments(names)),
+    ...names.map(async (name: string): Promise<string> => await dockerOutput(root, dockerTopArguments(name))),
+  ])
+  const held: Readonly<Record<string, number>> = containerMemoryOf(memory ?? '')
+  return {
+    atMs: performance.now(),
+    servers: Object.fromEntries(
+      names.map((name: string, index: number): readonly [string, ServerUse] => [
+        name,
+        { cpuSeconds: serverSecondsOf(tops[index] ?? ''), memoryBytes: held[name] ?? 0 },
+      ]),
+    ),
+    machine: process.platform === 'linux' ? machineMemoryOf(meminfo()) : undefined,
+  }
+}
+
+const untilNextReading = async (signal: AbortSignal): Promise<void> => {
+  await new Promise<void>((resolve): void => {
+    const timer: NodeJS.Timeout = setTimeout(resolve, CAPACITY_READING_MS)
+    signal.addEventListener(
+      'abort',
+      (): void => {
+        clearTimeout(timer)
+        resolve()
+      },
+      { once: true },
+    )
+  })
+}
+
 const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: string): Promise<GateResult> => {
   const browsers: PinnedBrowsers | GateResult = await startPinnedBrowsers(member, origins.ports)
   if (isStartFailure(browsers)) {
@@ -71,6 +137,13 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
   const decision: string = workersLine(browsers.workers.reason)
   logLine(decision)
   console.info(decision)
+  const watching: AbortController = new AbortController()
+  const capacity: Promise<CapacityPeaks> = watchCapacity(
+    NO_PEAKS,
+    watching.signal,
+    async (): Promise<CapacitySample> => await readCapacity(member.root, browsers.names),
+    untilNextReading,
+  )
   try {
     return judgeRun(
       await streamApp(member, [resolveTool('@playwright/test', 'playwright'), 'test', '--config', config], {
@@ -87,7 +160,7 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
           NEXT_TELEMETRY_DISABLED: '1',
           ...clockedEnvironment(member, SUITE_NODE_OPTIONS),
           ...originEnvironment(member.settings, origins),
-          [BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE]: browsers.endpoint,
+          [BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE]: browsers.endpoints.join(' '),
           [SWEEP_WORKERS_ENVIRONMENT_VARIABLE]: String(browsers.workers.workers),
           [SWEEP_SCOPE_ENVIRONMENT_VARIABLE]: scopeFile,
           [BROWSER_TUNNEL_ENVIRONMENT_VARIABLE]: browsers.isTunnelled ? '1' : undefined,
@@ -95,6 +168,12 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
       }),
     )
   } finally {
+    watching.abort()
+    const report: string | undefined = capacityReport(await capacity, browsers.names)
+    if (report !== undefined) {
+      logLine(capacityLine(report))
+      console.info(capacityLine(report))
+    }
     browsers.stop()
   }
 }

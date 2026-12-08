@@ -43,7 +43,10 @@ const MILLISECONDS_PER_SECOND: number = 1000
 
 /** The browsers a run connects to, and how to remove them afterwards. */
 export interface PinnedBrowsers {
-  readonly endpoint: string
+  /** One endpoint for each browser server, which the workers share among them. */
+  readonly endpoints: readonly string[]
+  /** The containers of the servers, in the order of their endpoints. */
+  readonly names: readonly string[]
   readonly stop: () => void
   /** Whether pages reach the application only through the client's tunnel. */
   readonly isTunnelled: boolean
@@ -181,10 +184,10 @@ export const pinnedBrowsersReady = (context: Context): GateResult => {
 }
 
 /**
- * Start the pinned browser server for one end-to-end run.
+ * Start the pinned browser servers for one end-to-end run, as many as its workers need.
  * @param context the member under test.
  * @param avoid the ports this run already chose for its own servers.
- * @returns the endpoint and its stop, or the failure that prevented starting it.
+ * @returns the endpoints and their stop, or the failure that prevented starting them.
  */
 export const startPinnedBrowsers = async (
   context: Context,
@@ -199,56 +202,108 @@ export const startPinnedBrowsers = async (
   if (!('pid' in owner)) {
     return owner
   }
-  // A Linux Docker engine shares the host's network, so the container reaches the application without a
-  // tunnel. Docker Desktop's VM does not share the host's loopback, which shows as a server the host
-  // cannot reach on its own loopback, and the run then publishes a port and tunnels instead.
-  const shared: PinnedBrowsers | GateResult | undefined =
-    process.platform === 'linux'
-      ? await startServer(
-          context,
-          {
-            image,
-            playwrightCore: playwright.directory,
-            isHostNetwork: true,
-            owner,
-            avoid,
-          },
-          HOST_NETWORK_PROBE_MS,
-        )
-      : undefined
-  return shared === undefined || isStartFailure(shared)
-    ? await startServer(
-        context,
-        {
-          image,
-          playwrightCore: playwright.directory,
-          isHostNetwork: false,
-          owner,
-          avoid,
-        },
-        START_TIMEOUT_MS,
-      )
-    : shared
+  const workers: WorkerDecision = sweepWorkersAcross(hostCapacity(), browserMachineCapacity(context))
+  const [firstPort = 0, ...otherPorts]: readonly number[] = await freePorts(workers.servers, avoid)
+  const plan = (port: number, isHostNetwork: boolean): ServerPlan => ({
+    image,
+    playwrightCore: playwright.directory,
+    isHostNetwork,
+    owner,
+    port,
+  })
+  const first: FirstServer | GateResult = await startFirstServer(context, plan, firstPort)
+  if (!('server' in first)) {
+    return first
+  }
+  const others: readonly (StartedServer | GateResult)[] = await Promise.all(
+    otherPorts.map(
+      async (port: number): Promise<StartedServer | GateResult> =>
+        await startServer(context, plan(port, first.isHostNetwork), START_TIMEOUT_MS),
+    ),
+  )
+  const pool: PinnedBrowsers = poolOf(
+    [
+      first.server,
+      ...others.filter((other: StartedServer | GateResult): other is StartedServer => 'endpoint' in other),
+    ],
+    first.isHostNetwork,
+    workers,
+  )
+  const failure: GateResult | undefined = others.find(isServerFailure)
+  if (failure !== undefined) {
+    pool.stop()
+    return failure
+  }
+  return pool
 }
+
+/** The first server of a run, and whether it shares the host's network, which the others then do as well. */
+interface FirstServer {
+  readonly server: StartedServer
+  readonly isHostNetwork: boolean
+}
+
+// A Linux Docker engine shares the host's network, so the container reaches the application without a
+// tunnel. Docker Desktop's VM does not share the host's loopback, which shows as a server the host
+// cannot reach on its own loopback, and the run then publishes a port and tunnels instead.
+const startFirstServer = async (
+  context: Context,
+  plan: (port: number, isHostNetwork: boolean) => ServerPlan,
+  port: number,
+): Promise<FirstServer | GateResult> => {
+  if (process.platform === 'linux') {
+    const shared: StartedServer | GateResult = await startServer(context, plan(port, true), HOST_NETWORK_PROBE_MS)
+    if ('endpoint' in shared) {
+      return { server: shared, isHostNetwork: true }
+    }
+  }
+  const published: StartedServer | GateResult = await startServer(context, plan(port, false), START_TIMEOUT_MS)
+  return 'endpoint' in published ? { server: published, isHostNetwork: false } : published
+}
+
+const poolOf = (
+  servers: readonly StartedServer[],
+  isHostNetwork: boolean,
+  workers: WorkerDecision,
+): PinnedBrowsers => ({
+  endpoints: servers.map((server: StartedServer): string => server.endpoint),
+  names: servers.map((server: StartedServer): string => server.name),
+  stop: (): void => {
+    for (const server of servers) {
+      server.stop()
+    }
+  },
+  isTunnelled: !isHostNetwork,
+  workers,
+})
 
 interface ServerPlan {
   readonly image: string
   readonly playwrightCore: string
   readonly isHostNetwork: boolean
   readonly owner: ContainerOwner
-  /** Ports this run already chose for its own servers, which the browser server must not take. */
-  readonly avoid: readonly number[]
+  /** The free port this run chose for the server, apart from every port of its own. */
+  readonly port: number
 }
+
+/** One browser server of a run. */
+interface StartedServer {
+  readonly endpoint: string
+  readonly name: string
+  readonly stop: () => void
+}
+
+const isServerFailure = (started: StartedServer | GateResult): started is GateResult => !('endpoint' in started)
 
 const startServer = async (
   context: Context,
   plan: ServerPlan,
   timeoutMs: number,
-): Promise<PinnedBrowsers | GateResult> => {
-  const [port = 0] = await freePorts(1, plan.avoid)
+): Promise<StartedServer | GateResult> => {
+  const { port } = plan
   const name: string = `airness-browsers-${String(port)}`
   const secret: string = randomBytes(SECRET_BYTES).toString('hex')
-  const started: RunResult = run('docker', pinnedBrowserServerArguments({ ...plan, name, port, secret }), {
+  const started: RunResult = run('docker', pinnedBrowserServerArguments({ ...plan, name, secret }), {
     cwd: context.root,
   })
   if (started.code !== 0) {
@@ -282,13 +337,8 @@ const startServer = async (
       logs.output,
     ])
   }
-  return {
-    endpoint: pinnedBrowserEndpoint(port, secret),
-    stop,
-    isTunnelled: !plan.isHostNetwork,
-    workers: sweepWorkersAcross(hostCapacity(), browserMachineCapacity(context)),
-  }
+  return { endpoint: pinnedBrowserEndpoint(port, secret), name, stop }
 }
 
 /** Whether a start answered a failure rather than browsers. */
-export const isStartFailure = (started: PinnedBrowsers | GateResult): started is GateResult => !('endpoint' in started)
+export const isStartFailure = (started: PinnedBrowsers | GateResult): started is GateResult => !('endpoints' in started)

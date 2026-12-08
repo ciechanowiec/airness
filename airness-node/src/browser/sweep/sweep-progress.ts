@@ -65,6 +65,13 @@ export interface PassProgress {
  */
 export const workersLine = (reason: string): string => `${SWEEP_PROGRESS_MARKER} ${reason}`
 
+/**
+ * The line a run prints after the suite ends, saying what the machine gave the sweep.
+ * @param report the readings, as the run worded them.
+ * @returns the line.
+ */
+export const capacityLine = (report: string): string => `${SWEEP_PROGRESS_MARKER} ${report}`
+
 const duration = (ms: number): string => {
   const seconds: number = Math.floor(ms / MS_PER_SECOND)
   const minutes: number = Math.floor(seconds / SECONDS_PER_MINUTE)

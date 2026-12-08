@@ -12,6 +12,7 @@
 // `airness` key of package.json. Neither reaches a rule: they say where the application answers and how it
 // starts, and every ban and shipped spec is the same whatever they say.
 import { existsSync } from 'node:fs'
+import { getPriority, setPriority } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
@@ -28,6 +29,8 @@ import {
   BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE,
   BROWSER_TUNNEL_ENVIRONMENT_VARIABLE,
   CLOCK_ENVIRONMENT_VARIABLE,
+  endpointForWorker,
+  SUITE_PRIORITY,
 } from './browser-run.js'
 import {
   browserServerEndpoint,
@@ -50,6 +53,13 @@ const OUTPUT_DIRECTORY: string = e2eOutputDirectory(projectDirectory)
 const manifest: unknown = readJson(path.join(projectDirectory, 'package.json'))
 const isNext: boolean = hasOwnRuntime(manifest)
 const isVerification: boolean = process.env[VERIFICATION_ENVIRONMENT_VARIABLE] !== undefined
+
+// The runner and every worker yield the processor to what else the machine runs, so a laptop stays usable
+// while it verifies; a machine with nothing else to run gives them all of it all the same. A build that already
+// runs lower keeps its own priority, which a process may lower but never raise again without privilege.
+if (isVerification && getPriority() < SUITE_PRIORITY) {
+  setPriority(SUITE_PRIORITY)
+}
 
 // Read before anything else, because a spec module is what needs it. Playwright evaluates this config in
 // the runner and again in every worker, which makes it the one place a value reaches both the pass that
@@ -124,7 +134,10 @@ const serverEnvironment: Readonly<Record<string, string>> = withPort(
   portOf(projectSettings.serverUrl),
 )
 
-const endpoint: string | undefined = process.env[BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE]
+const endpoint: string | undefined = endpointForWorker(
+  process.env[BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE],
+  process.env['TEST_PARALLEL_INDEX'],
+)
 const remote: Readonly<Record<string, unknown>> =
   endpoint === undefined
     ? {}
