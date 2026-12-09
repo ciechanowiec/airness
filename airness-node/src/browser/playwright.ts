@@ -252,12 +252,11 @@ const declared: ReturnType<typeof defineConfig> = defineConfig({
   // configuration never retries a test, on CI or locally: a first failure remains the verdict.
   failOnFlakyTests: true,
   workers: SWEEP_WORKERS,
-  // `list` alone: an HTML reporter would write a report into the project and, on failure, open a browser
-  // that hangs a non-interactive run.
-  reporter: [
-    ['list'],
-    ['html', { open: 'never', outputFolder: path.join(path.dirname(OUTPUT_DIRECTORY), 'html-report') }],
-  ],
+  // `list` alone. An HTML reporter serializes the steps of every test of a spec file into one string, and a
+  // sweep that reaches some hundred and fifty pages records more steps than the longest string Node allows, so
+  // the run failed with `RangeError: Invalid string length` after every test had passed. The verdict, the
+  // findings and the attachments of a failure are in the list output and the output directory.
+  reporter: [['list']],
   outputDir: OUTPUT_DIRECTORY,
   use: {
     baseURL: projectSettings.serverUrl,
