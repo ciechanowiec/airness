@@ -4,6 +4,8 @@
 // neighbour, or the two read as one broken shape. Two elements are compared when they are siblings
 // once every wrapper that paints nothing has been looked through: `<p><a class="button">` beside a
 // notice is the button beside the notice, because the paragraph around it draws nothing a reader sees.
+// A sticky box is compared where the flow lays it: once a pass scrolls the page, a pinned header has stuck
+// over the content after it by design, and only where it rests can it crowd a neighbour.
 
 import { exemptionRules } from '#src/browser/scan/browser-exemptions'
 import { intersectionOf, visibleRectsOf } from './layout-clip.js'
@@ -20,6 +22,7 @@ import {
   type LayoutSide,
   type LayoutSnapshot,
 } from './layout-snapshot.js'
+import { inFlowSnapshot } from './layout-stuck.js'
 
 /** A pair of siblings judged too close, and the gap that made them so. */
 export interface BoxFinding {
@@ -261,11 +264,13 @@ const pairsOf = (
  * @param minimumGap the smallest gap, in CSS pixels, that keeps two boxes apart.
  * @returns one finding per pair, each saying whether an exemption excused it.
  */
-export const findTouchingBoxes = (snapshot: LayoutSnapshot, minimumGap: number): readonly BoxFinding[] =>
-  snapshot.nodes
-    .filter((node: LayoutNode): boolean => isGroupRoot(snapshot, node) && !isInAriaHidden(snapshot, node))
+export const findTouchingBoxes = (snapshot: LayoutSnapshot, minimumGap: number): readonly BoxFinding[] => {
+  const flow: LayoutSnapshot = inFlowSnapshot(snapshot)
+  return flow.nodes
+    .filter((node: LayoutNode): boolean => isGroupRoot(flow, node) && !isInAriaHidden(flow, node))
     .flatMap((parent: LayoutNode): readonly BoxFinding[] =>
-      pairsOf(snapshot, layoutChildren(snapshot, parent)).flatMap(
-        (pair: readonly [LayoutNode, LayoutNode]): readonly BoxFinding[] => judgePair(snapshot, pair, minimumGap),
+      pairsOf(flow, layoutChildren(flow, parent)).flatMap(
+        (pair: readonly [LayoutNode, LayoutNode]): readonly BoxFinding[] => judgePair(flow, pair, minimumGap),
       ),
     )
+}

@@ -5,8 +5,9 @@
 // configuration; this replaces its page with a home page linking to the pages below.
 //
 // `defects` holds one page per rule, the stale and unexplained exemptions, and the clean pages that must
-// stay silent beside them. `repaired` holds the same markup laid out correctly, plus a dynamic route its
-// own spec covers with the combined helper. `unmeasured` holds a dynamic route scanned with axe alone.
+// stay silent beside them. `repaired` holds the same markup laid out correctly, a header that sticks over
+// the page as the disclosure pass scrolls, and a dynamic route its own spec covers with the combined
+// helper. `unmeasured` holds a dynamic route scanned with axe alone.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -87,6 +88,14 @@ const CLEAN_OPEN_DISCLOSURE: string = `
 <details open><summary>Show details</summary><p>Visible body text</p>
 <details><summary>Inner disclosure</summary><p>Inner body</p></details></details>`
 
+// A site header pinned over a hero taller than the screen, and a disclosure below the fold: the disclosure pass
+// scrolls to its summary, the header sticks over the hero, and the pair still lies apart where the flow lays it.
+const STICKY_HEADER: string = `
+<div className="pinned-page">
+<header className="pinned-header">Fixtures</header>
+<div className="pinned-hero"><p>Season opener</p></div>
+<details><summary>Show the match report</summary><p>Two goals in the second half.</p></details></div>`
+
 const REPAIRED_PAGES: Readonly<Record<string, string>> = {
   verify: verifyPage('page page-narrow spaced'),
   truncated: '<p><span className="truncated" title="Borussia Mönchengladbach">Borussia Mönchengladbach</span></p>',
@@ -95,6 +104,7 @@ const REPAIRED_PAGES: Readonly<Record<string, string>> = {
   clean: CLEAN,
   'closed-disclosure': CLEAN_CLOSED_DISCLOSURE,
   'open-disclosure': CLEAN_OPEN_DISCLOSURE,
+  'sticky-header': STICKY_HEADER,
 }
 
 const STYLES: string = `
@@ -115,6 +125,9 @@ h1, h2, p { margin: 0; }
 .tabs.apart { gap: 16px; }
 .tablist { background: #dbeafe; padding: 8px; }
 .panel { background: #eff6ff; padding: 16px; }
+.pinned-page { display: flex; flex-direction: column; gap: 16px; }
+.pinned-header { position: sticky; top: 0; background: #1e3a8a; color: #ffffff; padding: 8px 12px; }
+.pinned-hero { min-height: 1600px; background: #eff6ff; padding: 16px; }
 `
 
 // The 44px WCAG 2.5.5 target size the sweep's axe scan measures, given to the repaired pages alone: the

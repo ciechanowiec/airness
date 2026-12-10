@@ -14,6 +14,7 @@ import type { Page } from '@playwright/test'
 import type { Viewport } from '#src/browser/scan/browser-findings'
 import { projectSettings } from '#src/project-settings'
 import { layoutViewportsWith } from './layout-defects.js'
+import { overrideStyle } from './layout-override.js'
 import type {
   LayoutTools,
   NodeContext,
@@ -34,6 +35,7 @@ import type {
   MediaFacts,
 } from './layout-snapshot.js'
 import { SIZES_STEPS, type SourceSizes } from './layout-sources.js'
+import { stuckOffsetOf } from './layout-stuck.js'
 import {
   bordersOf,
   flowOf,
@@ -205,6 +207,7 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
     backgroundColor: read('background-color'),
     backgroundImage: read('background-image'),
     ...tools.pinningOf(style),
+    stuckOffset: tools.stuckOffsetOf(element, read('position'), tools),
     isBackgroundClippedToText: tools.isClippedToTextOf(style),
     boxShadow: read('box-shadow'),
     borders: tools.bordersOf(style),
@@ -285,7 +288,7 @@ const mediaOf = (
     return undefined
   }
   const box: PageBox = element.getBoundingClientRect()
-  const reserved: PageBox = tools.reservedBoxOf(element)
+  const reserved: PageBox = tools.reservedBoxOf(element, tools)
   return {
     isComplete: tag !== 'img' || element.complete === true,
     ...tools.loadedSourceOf(element, sources, tools),
@@ -428,6 +431,8 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   isClippedToTextOf,
   pinningOf,
   flowOf,
+  overrideStyle,
+  stuckOffsetOf,
   describe,
   reservedBoxOf,
   contentSizeOf,

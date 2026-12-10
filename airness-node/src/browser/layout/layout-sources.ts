@@ -3,7 +3,7 @@
 //
 // Each function is handed to the page with the rest of the layout tools, by its source, so it reads nothing outside
 // its own parameters and the page's globals: one that needs another reaches it through the tools it is handed.
-import type { PageInlineStyle } from './layout-reserved.js'
+import type { PageInlineStyle } from './layout-override.js'
 import { type SizesGrammar, sizesEntriesOf, sizesPartsOf, sizesSlotOf } from './layout-sizes.js'
 import type { MediaFacts } from './layout-snapshot.js'
 

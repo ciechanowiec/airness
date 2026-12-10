@@ -30,6 +30,12 @@ export interface LayoutBorders {
 /** The side of a box that faces a neighbour. */
 export type LayoutSide = keyof LayoutBorders
 
+/** How far a box was moved along each axis, in whole CSS pixels. */
+export interface LayoutOffset {
+  readonly x: number
+  readonly y: number
+}
+
 /** The computed inset of each side in CSS pixels, or undefined where it is `auto`. */
 export type LayoutInsets = Readonly<Record<LayoutSide, number | undefined>>
 
@@ -68,6 +74,8 @@ export interface LayoutNode {
   readonly backdropFilter: string
   /** The computed insets, which say at which edges a sticky box sticks. */
   readonly insets: LayoutInsets
+  /** How far sticking moved the box from its place in the flow; zero for a box that is not sticky or rests there. */
+  readonly stuckOffset: LayoutOffset
   /**
    * Whether every background layer is clipped to the text (`background-clip: text`), so the background
    * colours the glyphs rather than the box.

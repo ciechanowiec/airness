@@ -1,9 +1,10 @@
 // The browser surface the layout scan's page code touches, and the steps it hands itself as `tools`, declared
 // rather than taken from lib.dom for the reason `settle.ts` records. layout.ts holds the steps themselves and joins
 // their source into the page function; these are only the shapes they agree on.
-import type { PageInlineStyle } from './layout-reserved.js'
+import type { overrideStyle, PageInlineStyle } from './layout-override.js'
 import type { FontFaceFacts, LayoutBorders, LayoutNode, LayoutRect, MediaFacts } from './layout-snapshot.js'
 import type { SizesTools, SourceSizes } from './layout-sources.js'
+import type { stuckOffsetOf } from './layout-stuck.js'
 import type { flowOf, PageStyle } from './layout-style.js'
 
 export interface PageRect {
@@ -89,8 +90,10 @@ export interface LayoutTools extends SizesTools {
   readonly isClippedToTextOf: (style: PageStyle) => boolean
   readonly pinningOf: (style: PageStyle) => Pick<LayoutNode, 'backdropFilter' | 'insets'>
   readonly flowOf: typeof flowOf
+  readonly overrideStyle: typeof overrideStyle
+  readonly stuckOffsetOf: typeof stuckOffsetOf
   readonly describe: (element: PageElement, context: NodeContext, tools: LayoutTools) => LayoutNode
-  readonly reservedBoxOf: (element: PageElement) => PageBox
+  readonly reservedBoxOf: (element: PageElement, tools: LayoutTools) => PageBox
   readonly contentSizeOf: (box: PageBox, style: PageStyle) => Pick<MediaFacts, 'contentHeight' | 'contentWidth'>
   readonly weightOf: (source: string) => number
   readonly loadedSourceOf: (

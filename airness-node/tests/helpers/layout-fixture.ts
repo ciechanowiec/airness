@@ -61,6 +61,7 @@ export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 
   backgroundImage: 'none',
   backdropFilter: 'none',
   insets: { top: undefined, right: undefined, bottom: undefined, left: undefined },
+  stuckOffset: { x: 0, y: 0 },
   isBackgroundClippedToText: false,
   boxShadow: 'none',
   borders: NO_BORDERS,
