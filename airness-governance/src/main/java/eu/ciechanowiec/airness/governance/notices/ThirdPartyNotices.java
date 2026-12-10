@@ -38,9 +38,8 @@ public final class ThirdPartyNotices {
     private static final String CONJUNCTION = " AND ";
     private static final int TEXT_CAPACITY = 4096;
     private static final int BLOCK_CAPACITY = 512;
+    private static final String TITLE = "THIRD-PARTY NOTICES\n\n";
     private static final String OPENING = """
-        THIRD-PARTY NOTICES
-
         This product includes the third-party components listed below. Each is named with the license this
         product ships it under, followed by the license and notice files the component carries itself.
         The full text of every license named here follows the components.
@@ -60,6 +59,7 @@ public final class ThirdPartyNotices {
 
     private final ReportLicensePolicy policy;
     private final List<NoticeComponent> components;
+    private final String product;
 
     /**
      * Names the components the notices cover, the first of any that share a name standing for them all.
@@ -68,6 +68,20 @@ public final class ThirdPartyNotices {
      * @param components the shipped third-party components
      */
     public ThirdPartyNotices(ReportLicensePolicy policy, Collection<NoticeComponent> components) {
+        this(policy, components, "");
+    }
+
+    /**
+     * Names the components the notices cover and the product that ships them, whose own license the notices point
+     * to.
+     *
+     * @param policy     the allowlist the license check judges by
+     * @param components the shipped third-party components
+     * @param product    the product's name, version and licenses, as {@link ProductLicense#described()} gives them,
+     *                   or empty for notices that name no product
+     */
+    public ThirdPartyNotices(ReportLicensePolicy policy, Collection<NoticeComponent> components, String product) {
+        this.product = product;
         this.policy = policy;
         this.components = List.copyOf(
             components.stream().collect(
@@ -120,7 +134,13 @@ public final class ThirdPartyNotices {
      * @return its text
      */
     public String text() {
-        StringBuilder text = new StringBuilder(TEXT_CAPACITY).append(OPENING);
+        StringBuilder text = new StringBuilder(TEXT_CAPACITY).append(TITLE);
+        if (!this.product.isBlank()) {
+            text.append(this.product).append(", as ").append(ProductLicense.FILE).append(
+                " beside this file states.\n\n"
+            );
+        }
+        text.append(OPENING);
         this.components.forEach(component -> text.append(this.block(component)));
         List<NoticeComponent> lesser = this.components.stream().filter(this::lgplOnly).toList();
         if (!lesser.isEmpty()) {

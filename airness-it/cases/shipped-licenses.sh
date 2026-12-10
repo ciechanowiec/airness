@@ -4,7 +4,8 @@
 # preparation invokes the packaging goals alone; only the subsequent enforced goal supplies a verdict.
 #
 # javax.inject carries no license file, commons-lang3 carries Apache's at META-INF/LICENSE.txt,
-# logback-core is offered under EPL-2.0 or LGPL-2.1-only, and spotbugs-annotations under LGPL-2.1 alone.
+# logback-core is offered under EPL-2.0 or LGPL-2.1-only, spotbugs-annotations under LGPL-2.1 alone,
+# and language-detector carries its own LICENSE and README.md at the root of its archive.
 run_shipped_license_cases() {
     new_consumer shipped-licenses
     shipped_consumer="${consumer_directory}"
@@ -26,6 +27,12 @@ run_shipped_license_cases() {
       <groupId>ch.qos.logback</groupId>
       <artifactId>logback-core</artifactId>
       <version>1.5.38</version>
+      <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
+    </dependency>
+    <dependency>
+      <groupId>com.optimaize.languagedetector</groupId>
+      <artifactId>language-detector</artifactId>
+      <version>0.6</version>
       <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
     </dependency>
   </dependencies>
@@ -76,11 +83,38 @@ XML
         '^Offered under a choice of: EPL-2[.]0 [|] LGPL-2[.]1-only$'
     expect_file_match "${shipped_notices}" 'licenses: a weak copyleft component names where its source is' \
         '^Source: .*ch[.]qos[.]logback:logback-core:jar:sources:1[.]5[.]38'
-    if jar --list --file "${shipped_archive}" | grep -Eq '^META-INF/(LICENSE|NOTICE)[.]txt$'; then
-        fail 'licenses: the inherited shade filter keeps dependency license files out' 'META-INF/LICENSE.txt shipped'
+    if jar --list --file "${shipped_archive}" | grep -Eq '^(META-INF/)?(LICENSE|NOTICE|README)([.](txt|md))?$'; then
+        fail 'licenses: the inherited shade filter keeps dependency legal and documentation files out' \
+            'a dependency LICENSE, NOTICE or README shipped'
     else
-        pass 'licenses: the inherited shade filter keeps dependency license files out'
+        pass 'licenses: the inherited shade filter keeps dependency legal and documentation files out'
     fi
+    expect_file_match "${shipped_notices}" 'licenses: the notices open with the product and its own license' \
+        ' 9[.]4[.]2 is licensed under LicenseRef-Proprietary, as PRODUCT-LICENSE[.]txt beside this file states[.]$'
+    unzip -p "${shipped_archive}" META-INF/PRODUCT-LICENSE.txt > "${shipped_consumer}/product.txt" 2>/dev/null || true
+    expect_file_match "${shipped_consumer}/product.txt" 'licenses: the archive carries the product license' \
+        '^Licensed under LicenseRef-Proprietary[.]$'
+    expect_file_match "${shipped_consumer}/product.txt" 'licenses: a proprietary product reserves every right' \
+        '^All rights reserved[.]$'
+    unzip -p "${shipped_archive}" META-INF/MANIFEST.MF > "${shipped_consumer}/manifest.txt" 2>/dev/null || true
+    expect_file_match "${shipped_consumer}/manifest.txt" 'licenses: the manifest names the product version' \
+        '^Implementation-Version: 9[.]4[.]2'
+
+    perl -0pi -e 's{<createDependencyReducedPom>false</createDependencyReducedPom>}{$&<filters><filter><artifact>*:*</artifact><excludes><exclude>META-INF/*.SF</exclude></excludes></filter></filters>}' \
+        "${shipped_consumer}/pom.xml"
+    run_maven shipped_merged_filters repository "${shipped_consumer}" airness:build-practices
+    expect_exit shipped_merged_filters 'licenses: a project filter merged over the inherited one is refused' 1
+    expect_match shipped_merged_filters 'licenses: the refusal names the dropped inherited filter' \
+        'Shade configurations that drop the inherited filters'
+    expect_match shipped_merged_filters 'licenses: the refusal names the attribute that appends' \
+        'combine[.]children="append"'
+    perl -0pi -e 's{<filters><filter>}{<filters combine.children="append"><filter>}' "${shipped_consumer}/pom.xml"
+    # The fixture writes some tags on one line, which the layout rule of the same goal reports, so the
+    # appended filter is judged by the absence of its own finding rather than by the exit code.
+    run_maven shipped_appended_filters repository "${shipped_consumer}" airness:build-practices
+    expect_no_match shipped_appended_filters 'licenses: a project filter appended to the inherited one is accepted' \
+        'Shade configurations that drop the inherited filters'
+    perl -0pi -e 's{<filters combine.children="append">.*?</filters>}{}s' "${shipped_consumer}/pom.xml"
 
     perl -0pi -e 's{<createDependencyReducedPom>false</createDependencyReducedPom>}{$&<filters combine.self="override"></filters>}' \
         "${shipped_consumer}/pom.xml"

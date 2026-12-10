@@ -343,6 +343,7 @@ XML
     expect_match artifact_repackaged 'artifact: the final repackaged archive is the one inspected' \
         'Source or development files packaged in the JAR'
     run_vendored_artifact_boundary
+    run_resource_overlap_boundary
 }
 
 # A dependency's own published bytes, which a shade copies into the archive unchanged, are that dependency's
@@ -400,6 +401,81 @@ XML
     expect_exit vendored_accept 'artifact: a dependency entry the shade copied unchanged is not rejected' 0
     expect_no_match vendored_accept 'artifact: the vendored entry is not reported as development material' \
         'Source or development files packaged in the JAR|[.]idea/workspace[.]xml'
+}
+
+# Two dependencies that carry one resource with different bytes. The shade keeps the copy it reads first and
+# only warns, so the archive check names the dropped copy, and a transformer that merges both passes. A
+# manifest without the product's identity is refused by the same check.
+run_resource_overlap_boundary() {
+    new_consumer resource-overlap
+    overlap_consumer="${consumer_directory}"
+    for overlap_part in first:red second:blue; do
+        overlap_name="${overlap_part%%:*}"
+        mkdir -p "${overlap_consumer}/${overlap_name}/config"
+        printf 'colour=%s\n' "${overlap_part#*:}" > "${overlap_consumer}/${overlap_name}/config/defaults.properties"
+        jar --create --file "${overlap_consumer}/${overlap_name}.jar" \
+            -C "${overlap_consumer}/${overlap_name}" config/defaults.properties
+        prepare_maven "overlap_install_${overlap_name}" setup "${repository}" --non-recursive install:install-file \
+            "-Dfile=${overlap_consumer}/${overlap_name}.jar" -DgroupId=org.sample \
+            "-DartifactId=airness-it-overlap-${overlap_name}" -Dversion=1.0.0 -Dpackaging=jar
+    done
+    overlap_block="$(cat <<'XML'
+  <dependencies>
+    <dependency>
+      <groupId>org.sample</groupId>
+      <artifactId>airness-it-overlap-first</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.sample</groupId>
+      <artifactId>airness-it-overlap-second</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>repackage</id>
+            <phase>package</phase>
+            <goals>
+                <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+XML
+)"
+    OVERLAP_BLOCK="${overlap_block}" perl -0pi -e \
+        's{</project>}{"\n".$ENV{OVERLAP_BLOCK}."\n</project>"}e' "${overlap_consumer}/pom.xml"
+    prepare_maven overlap_build repository "${overlap_consumer}" --quiet jar:jar shade:shade@repackage -DskipTests
+    run_maven overlap_kept repository "${overlap_consumer}" airness:artifact-content
+    expect_exit overlap_kept 'artifact: a resource of which the shade kept one of two different copies is refused' 1
+    expect_match overlap_kept 'artifact: the refusal names the resource and the dropped copy' \
+        'config/defaults[.]properties: the archive keeps the copy of .* and drops the different one of'
+
+    perl -0pi -e 's{<createDependencyReducedPom>false</createDependencyReducedPom>}{$&<transformers><transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer"><resource>config/defaults.properties</resource></transformer></transformers>}' \
+        "${overlap_consumer}/pom.xml"
+    prepare_maven overlap_merged_build repository "${overlap_consumer}" --quiet jar:jar shade:shade@repackage -DskipTests
+    run_maven overlap_merged repository "${overlap_consumer}" airness:artifact-content
+    expect_exit overlap_merged 'artifact: a resource a transformer merged from both copies is accepted' 0
+
+    perl -0pi -e 's{<plugins>}{$&<plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><configuration><archive><manifest><addDefaultImplementationEntries>false</addDefaultImplementationEntries></manifest></archive></configuration></plugin>}' \
+        "${overlap_consumer}/pom.xml"
+    prepare_maven overlap_unnamed_build repository "${overlap_consumer}" --quiet jar:jar shade:shade@repackage -DskipTests
+    run_maven overlap_unnamed repository "${overlap_consumer}" airness:artifact-content
+    expect_exit overlap_unnamed 'artifact: a manifest that does not name the product is refused' 1
+    expect_match overlap_unnamed 'artifact: the refusal names the missing identity line' \
+        'Implementation-Title is missing'
 }
 
 # A versioned class that reaches the archive after its manifest was written. The plugin that packages

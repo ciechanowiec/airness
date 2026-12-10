@@ -12,6 +12,7 @@ import { MANIFEST, readJson } from '#src/project'
 
 /** The notices file the Java goal writes and the standalone output carries at its root. */
 const NOTICES_FILE: string = 'THIRD-PARTY-NOTICES.txt'
+const PRODUCT_LICENSE_FILE: string = 'PRODUCT-LICENSE.txt'
 
 const COMPONENTS_FILE: string = 'components.json'
 const CONTRACT: number = 1
@@ -115,14 +116,17 @@ export const packedOutputsOf = (location: NoticesLocation): readonly string[] =>
 }
 
 /**
- * Copy the module's notices to the root of a standalone output, when the module has notices.
+ * Copy the module's notices and the product license written beside them to the root of a standalone output, when the
+ * module has them.
  * @param location the module's notices.
  * @param standalone the standalone output directory.
  */
 export const carryNotices = (location: NoticesLocation, standalone: string): void => {
-  const notices: string = path.join(location.directory, NOTICES_FILE)
-  if (existsSync(notices) && existsSync(standalone)) {
-    copyFileSync(notices, path.join(standalone, NOTICES_FILE))
+  for (const file of [NOTICES_FILE, PRODUCT_LICENSE_FILE]) {
+    const generated: string = path.join(location.directory, file)
+    if (existsSync(generated) && existsSync(standalone)) {
+      copyFileSync(generated, path.join(standalone, file))
+    }
   }
 }
 

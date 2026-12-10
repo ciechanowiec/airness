@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -53,5 +54,19 @@ class SpdxLicensesTest {
         assertTrue(SpdxLicenses.current().identifiers().containsAll(List.of("MIT-0", "Unlicense", "GPL-2.0-only")));
         assertFalse(SpdxLicenses.current().identifiers().contains("GPL-2.0"), "a deprecated identifier is left out");
         assertTrue(SpdxLicenses.current().version().matches("\\d+\\.\\d+(\\.\\d+)?"));
+    }
+
+    @Test
+    void readsTheCanonicalTextOfALicenseOnTheList() {
+        assertEquals(
+            Optional.of("MIT No Attribution"),
+            SpdxLicenses.text("MIT-0").map(text -> text.lines().findFirst().orElse(""))
+        );
+    }
+
+    @Test
+    void readsNoTextOfANameOffTheListOrOutsideIt() {
+        assertEquals(Optional.empty(), SpdxLicenses.text("LicenseRef-Proprietary"));
+        assertEquals(Optional.empty(), SpdxLicenses.text("../licenses"));
     }
 }

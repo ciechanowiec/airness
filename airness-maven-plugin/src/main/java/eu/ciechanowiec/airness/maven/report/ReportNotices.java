@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.report;
 
+import eu.ciechanowiec.airness.governance.artifact.ForeignFiles;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -48,9 +49,15 @@ final class ReportNotices {
         }
     }
 
+    /*
+     * A legal file is read wherever the archive keeps it, under the names a license file is usually given and under
+     * every name the repackaging filter leaves out, so that no text the filter drops is missing from the notices.
+     */
     private static boolean notice(ZipEntry entry) {
         String name = entry.getName();
-        boolean candidate = !entry.isDirectory() && entry.getSize() <= MAX_BYTES && NAME.matcher(name).matches();
+        String file = name.substring(name.lastIndexOf('/') + 1);
+        boolean named = NAME.matcher(name).matches() || ForeignFiles.legalName(file);
+        boolean candidate = !entry.isDirectory() && entry.getSize() <= MAX_BYTES && named;
         return candidate && safe(name);
     }
 

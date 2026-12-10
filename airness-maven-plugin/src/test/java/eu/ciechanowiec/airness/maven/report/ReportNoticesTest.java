@@ -41,6 +41,28 @@ class ReportNoticesTest {
         assertEquals(Map.of("META-INF/LICENSE", "Published license", "NOTICE.txt", "Notice"), ReportNotices.read(jar));
     }
 
+    /*
+     * Each of these names is one the repackaging filter leaves out of a product, so its text reaches the reader
+     * through the notices or not at all.
+     */
+    @Test
+    void readsEveryLegalFileTheRepackagingFilterLeavesOut() {
+        Path jar = this.archive(
+            Map.of(
+                "META-INF/AL2.0", bytes("Apache"), "META-INF/LGPL2.1", bytes("Lesser"), "META-INF/BSDL", bytes("BSD"),
+                "META-INF/LEGAL", bytes("Legal"), "ThirdPartyNotices.txt", bytes("Notices"),
+                "THIRD-PARTY.txt", bytes("Third party"), "README.md", bytes("Readme")
+            )
+        );
+        assertEquals(
+            Map.of(
+                "META-INF/AL2.0", "Apache", "META-INF/LGPL2.1", "Lesser", "META-INF/BSDL", "BSD", "META-INF/LEGAL",
+                "Legal", "ThirdPartyNotices.txt", "Notices", "THIRD-PARTY.txt", "Third party"
+            ),
+            ReportNotices.read(jar)
+        );
+    }
+
     @Test
     @SneakyThrows
     void refusesExternalLinksAndIgnoresNonArchives() {

@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.governance.artifact;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
+import eu.ciechanowiec.airness.governance.notices.ProductLicense;
 import eu.ciechanowiec.airness.governance.notices.ThirdPartyNotices;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,6 +20,7 @@ import java.util.jar.JarFile;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The license obligations a finished archive meets for the dependencies it embeds.
@@ -26,12 +28,15 @@ import java.util.stream.IntStream;
  * <p>A packaging plugin that copies dependencies into the archive copies their license files without understanding
  * them. One dependency's {@code META-INF/LICENSE} then sits where a reader looks for the product's own license, two
  * of them overwrite each other, and a dependency's leftover {@code THIRD-PARTY.txt} states what is no longer true. A
- * dependency's license file at the archive root or directly in {@code META-INF} is therefore refused: the generated
- * notices carry each of those texts under the component that supplied it.
+ * dependency's legal file at the archive root or directly in {@code META-INF}, under a name {@link ForeignFiles}
+ * lists, is therefore refused: the generated notices carry each of those texts under the component that supplied
+ * it. A dependency's documentation there, such as its {@code README.md}, describes that dependency as though it were
+ * the product, and is refused as well.
  *
  * <p>An archive that embeds dependency bytes, whether as whole nested archives or as their entries, carries the
  * generated notices, byte for byte, at {@code META-INF/THIRD-PARTY-NOTICES.txt}, under Spring Boot's
- * {@code BOOT-INF/classes/} or not.
+ * {@code BOOT-INF/classes/} or not, and the product's own license generated beside them at
+ * {@code META-INF/PRODUCT-LICENSE.txt}, so that a reader finds what the product itself is licensed under.
  *
  * <p>A dependency the GNU Lesser General Public License binds may ship only as its own unmodified file, which a
  * recipient can replace with a modified version. A nested archive is one. Its entries merged into this archive are
@@ -41,14 +46,10 @@ import java.util.stream.IntStream;
  */
 public final class ArtifactLicensing {
 
-    private static final String META = "META-INF/";
+    private static final String META = ForeignFiles.META;
     private static final String NOTICES = ThirdPartyNotices.FILE;
     private static final String BOOT = ArtifactContentCheck.BOOT_CLASSES;
-    private static final List<String> NOTICE_ENTRIES = List.of(META + NOTICES, BOOT + META + NOTICES);
-    private static final Pattern LICENSE_FILE = Pattern.compile(
-        "(?i)(?:licen[cs]e|notice|copying|third[-_]?party|dependencies)(?:[-_][a-z0-9]{1,20}){0,3}"
-            + "(?:\\.(?:txt|md|markdown|rst|html|mit|bsd|apache))?"
-    );
+    private static final String LICENSE = ProductLicense.FILE;
     private static final Pattern UNRELOCATED = Pattern.compile("BOOT-INF/classes/|META-INF/versions/\\d+/");
     private static final String SEPARATOR = "/";
 
@@ -105,26 +106,27 @@ public final class ArtifactLicensing {
     }
 
     private List<Findings> judged(Collection<ShippedEntry> files, ArtifactDependencies supplied) {
-        List<ShippedEntry> vendored = files.stream().filter(entry -> !entry.own())
-            .filter(entry -> supplied.supplies(entry.name(), entry.content())).toList();
+        List<String> vendored = files.stream().filter(entry -> !entry.own())
+            .filter(entry -> supplied.supplies(entry.name(), entry.content())).map(ShippedEntry::name).toList();
         return List.of(
             new Findings(
                 "Third-party license files at a generic archive path (exclude them from repackaging; the generated "
                     + NOTICES + " carries their texts)",
-                vendored.stream().map(ShippedEntry::name).filter(ArtifactLicensing::generic).toList()
+                vendored.stream().filter(ForeignFiles::legal).toList()
             ),
             new Findings(
-                "Embedded dependencies without the generated third-party notices", this.unnoticed(files, supplied)
+                "Third-party documentation at a generic archive path (exclude it from repackaging; it describes a"
+                    + " dependency rather than the product)",
+                vendored.stream().filter(name -> ForeignFiles.foreign(name) && !ForeignFiles.legal(name)).toList()
+            ),
+            new Findings(
+                "Embedded dependencies without the generated third-party notices and product license",
+                this.unnoticed(files, supplied)
             ),
             new Findings(
                 "LGPL code merged into the archive rather than shipped as its own unmodified file", this.merged(files)
             )
         );
-    }
-
-    private static boolean generic(String name) {
-        String local = name.startsWith(META) ? name.substring(META.length()) : name;
-        return !local.contains(SEPARATOR) && LICENSE_FILE.matcher(local).matches();
     }
 
     private List<String> unnoticed(Collection<ShippedEntry> files, ArtifactDependencies supplied) {
@@ -138,8 +140,21 @@ public final class ArtifactLicensing {
                     + " which it does for a module that repackages with the shade, assembly or Spring Boot plugin"
             );
         }
-        return this.carried(files) ? List.of() : List.of(
-            META + NOTICES + " is missing or differs from the generated target/airness/notices/" + NOTICES
+        return Stream.of(
+            missing(files, this.notices.notices(), NOTICES, embedded),
+            missing(files, this.notices.productLicense(), LICENSE, embedded)
+        ).flatMap(Optional::stream).toList();
+    }
+
+    // A generated file the archive does not carry byte for byte. A build that generated no such file requires none.
+    private static Optional<String> missing(
+        Collection<ShippedEntry> files, String generated, String file, String embedded
+    ) {
+        if (generated.isEmpty() || carried(files, List.of(META + file, BOOT + META + file), generated)) {
+            return Optional.empty();
+        }
+        return Optional.of(
+            META + file + " is missing or differs from the generated target/airness/notices/" + file
                 + ", though the archive embeds dependencies such as " + embedded
         );
     }
@@ -150,13 +165,9 @@ public final class ArtifactLicensing {
             .map(ShippedEntry::name).findFirst();
     }
 
-    private boolean carried(Collection<ShippedEntry> files) {
-        String expected = new String(
-            this.notices.notices().getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1
-        );
-        return files.stream().anyMatch(
-            entry -> NOTICE_ENTRIES.contains(entry.name()) && entry.content().equals(expected)
-        );
+    private static boolean carried(Collection<ShippedEntry> files, List<String> entries, String generated) {
+        String expected = new String(generated.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+        return files.stream().anyMatch(entry -> entries.contains(entry.name()) && entry.content().equals(expected));
     }
 
     private static boolean dependencyCode(ShippedEntry entry, ArtifactDependencies supplied) {

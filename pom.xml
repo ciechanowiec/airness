@@ -260,6 +260,19 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-jar-plugin</artifactId>
                     <version>${maven-jar-plugin.version}</version>
+                    <!--
+                        Every archive names the product it is in its manifest: Implementation-Title,
+                        Implementation-Version and, where the model names an organization,
+                        Implementation-Vendor, from the project's model. The shade and Spring Boot plugins keep
+                        this manifest, and artifact-content holds the finished archive to it.
+                    -->
+                    <configuration>
+                        <archive>
+                            <manifest>
+                                <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                            </manifest>
+                        </archive>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -276,12 +289,16 @@
                     <artifactId>maven-shade-plugin</artifactId>
                     <version>${maven-shade-plugin.version}</version>
                     <!--
-                        A dependency's license and notice files at a generic path would read as the product's
-                        own and overwrite each other, so they are left out of every shaded archive. The notices
-                        airness:third-party-notices generates carry each of their texts under its component, and
-                        artifact-content refuses one that reaches the archive by another way. The patterns spare
-                        META-INF/THIRD-PARTY-NOTICES.txt, which the filter would otherwise strip from the
-                        project's own output as well.
+                        A dependency's legal and documentation files at the archive root or directly in META-INF
+                        would read as the product's own and overwrite each other, so they are left out of every
+                        shaded archive. The notices airness:third-party-notices generates carry each legal text
+                        under its component, and artifact-content refuses one that reaches the archive by another
+                        way. The patterns are those of ForeignFiles in airness-governance, in its order, which a
+                        self test holds this list to. They spare META-INF/THIRD-PARTY-NOTICES.txt and
+                        META-INF/PRODUCT-LICENSE.txt, which the filter would otherwise strip from the project's own
+                        output as well, and a legal file named after its component. A project that declares
+                        filters of its own declares them with combine.children="append", or Maven merges its first
+                        filter over this one and the build fails at validate.
                     -->
                     <configuration>
                         <filters>
@@ -289,19 +306,97 @@
                                 <artifact>*:*</artifact>
                                 <excludes>
                                     <exclude>LICENSE*</exclude>
+                                    <exclude>License*</exclude>
+                                    <exclude>license*</exclude>
                                     <exclude>LICENCE*</exclude>
+                                    <exclude>Licence*</exclude>
+                                    <exclude>licence*</exclude>
                                     <exclude>NOTICE*</exclude>
+                                    <exclude>Notice*</exclude>
+                                    <exclude>notice*</exclude>
                                     <exclude>COPYING*</exclude>
+                                    <exclude>Copying*</exclude>
+                                    <exclude>copying*</exclude>
+                                    <exclude>COPYRIGHT*</exclude>
+                                    <exclude>Copyright*</exclude>
+                                    <exclude>copyright*</exclude>
+                                    <exclude>LEGAL*</exclude>
+                                    <exclude>Legal*</exclude>
+                                    <exclude>legal*</exclude>
                                     <exclude>THIRD-PARTY.*</exclude>
                                     <exclude>THIRD-PARTY-LICENSE*</exclude>
+                                    <exclude>THIRD_PARTY*</exclude>
+                                    <exclude>ThirdParty*</exclude>
+                                    <exclude>Third-Party*</exclude>
+                                    <exclude>third-party*</exclude>
+                                    <exclude>third_party*</exclude>
+                                    <exclude>thirdparty*</exclude>
                                     <exclude>DEPENDENCIES*</exclude>
+                                    <exclude>AL2.0</exclude>
+                                    <exclude>ASL2.0</exclude>
+                                    <exclude>LGPL2.1</exclude>
+                                    <exclude>BSDL</exclude>
+                                    <exclude>*.md</exclude>
+                                    <exclude>*.markdown</exclude>
+                                    <exclude>*.rst</exclude>
+                                    <exclude>README*</exclude>
+                                    <exclude>Readme*</exclude>
+                                    <exclude>readme*</exclude>
+                                    <exclude>CHANGELOG*</exclude>
+                                    <exclude>Changelog*</exclude>
+                                    <exclude>changelog*</exclude>
+                                    <exclude>CHANGES*</exclude>
+                                    <exclude>HISTORY*</exclude>
+                                    <exclude>AUTHORS*</exclude>
+                                    <exclude>CONTRIBUTORS*</exclude>
+                                    <exclude>about.html</exclude>
+                                    <exclude>GIT_COMMIT_ID</exclude>
                                     <exclude>META-INF/LICENSE*</exclude>
+                                    <exclude>META-INF/License*</exclude>
+                                    <exclude>META-INF/license*</exclude>
                                     <exclude>META-INF/LICENCE*</exclude>
+                                    <exclude>META-INF/Licence*</exclude>
+                                    <exclude>META-INF/licence*</exclude>
                                     <exclude>META-INF/NOTICE*</exclude>
+                                    <exclude>META-INF/Notice*</exclude>
+                                    <exclude>META-INF/notice*</exclude>
                                     <exclude>META-INF/COPYING*</exclude>
+                                    <exclude>META-INF/Copying*</exclude>
+                                    <exclude>META-INF/copying*</exclude>
+                                    <exclude>META-INF/COPYRIGHT*</exclude>
+                                    <exclude>META-INF/Copyright*</exclude>
+                                    <exclude>META-INF/copyright*</exclude>
+                                    <exclude>META-INF/LEGAL*</exclude>
+                                    <exclude>META-INF/Legal*</exclude>
+                                    <exclude>META-INF/legal*</exclude>
                                     <exclude>META-INF/THIRD-PARTY.*</exclude>
                                     <exclude>META-INF/THIRD-PARTY-LICENSE*</exclude>
+                                    <exclude>META-INF/THIRD_PARTY*</exclude>
+                                    <exclude>META-INF/ThirdParty*</exclude>
+                                    <exclude>META-INF/Third-Party*</exclude>
+                                    <exclude>META-INF/third-party*</exclude>
+                                    <exclude>META-INF/third_party*</exclude>
+                                    <exclude>META-INF/thirdparty*</exclude>
                                     <exclude>META-INF/DEPENDENCIES*</exclude>
+                                    <exclude>META-INF/AL2.0</exclude>
+                                    <exclude>META-INF/ASL2.0</exclude>
+                                    <exclude>META-INF/LGPL2.1</exclude>
+                                    <exclude>META-INF/BSDL</exclude>
+                                    <exclude>META-INF/*.md</exclude>
+                                    <exclude>META-INF/*.markdown</exclude>
+                                    <exclude>META-INF/*.rst</exclude>
+                                    <exclude>META-INF/README*</exclude>
+                                    <exclude>META-INF/Readme*</exclude>
+                                    <exclude>META-INF/readme*</exclude>
+                                    <exclude>META-INF/CHANGELOG*</exclude>
+                                    <exclude>META-INF/Changelog*</exclude>
+                                    <exclude>META-INF/changelog*</exclude>
+                                    <exclude>META-INF/CHANGES*</exclude>
+                                    <exclude>META-INF/HISTORY*</exclude>
+                                    <exclude>META-INF/AUTHORS*</exclude>
+                                    <exclude>META-INF/CONTRIBUTORS*</exclude>
+                                    <exclude>META-INF/about.html</exclude>
+                                    <exclude>META-INF/GIT_COMMIT_ID</exclude>
                                 </excludes>
                             </filter>
                         </filters>

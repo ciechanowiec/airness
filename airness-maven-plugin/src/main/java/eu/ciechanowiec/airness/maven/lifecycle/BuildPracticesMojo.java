@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.lifecycle;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.artifact.ShadeFilterCheck;
 import eu.ciechanowiec.airness.governance.commit.FirstCommit;
 import eu.ciechanowiec.airness.governance.maven.BuildPracticesCheck;
 import eu.ciechanowiec.airness.governance.maven.ModuleIdentityCheck;
@@ -11,6 +12,7 @@ import eu.ciechanowiec.airness.governance.metadata.MetadataBounds;
 import eu.ciechanowiec.airness.governance.metadata.RootMetadataCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
+import eu.ciechanowiec.airness.maven.java.ShadeFilters;
 import eu.ciechanowiec.airness.maven.report.evidence.SpdxLicenses;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -51,6 +53,7 @@ public final class BuildPracticesMojo extends AbstractGovernanceMojo {
             new PomLayoutCheck(pom).findings(),
             new PomPortabilityCheck(pom, repository).findings(),
             new ModuleIdentityCheck(ProjectFacts.identity(this.project(), root)).findings(),
+            new ShadeFilterCheck(ShadeFilters.of(this.project())).findings(),
             root ? this.rootMetadata(repository) : this.inheritedMetadata(repository)
         ).flatMap(List::stream).toList();
     }

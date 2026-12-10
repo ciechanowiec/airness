@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactNotices;
+import eu.ciechanowiec.airness.governance.notices.ProductLicense;
 import eu.ciechanowiec.airness.governance.notices.ThirdPartyNotices;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
 import java.io.IOException;
@@ -65,6 +66,15 @@ public final class GeneratedNotices {
     }
 
     /**
+     * The generated product license, written beside the notices.
+     *
+     * @return its path, which exists only when the notices do
+     */
+    public Path productLicense() {
+        return this.directory.resolve(ProductLicense.FILE);
+    }
+
+    /**
      * What the finished-archive check reads: the notices and the LGPL-only Maven archives.
      *
      * @param thirdParty  the archives of the module's resolved dependencies outside its own group
@@ -75,7 +85,7 @@ public final class GeneratedNotices {
     public ArtifactNotices artifactNotices(List<Path> thirdParty, List<String> relocations) {
         Path components = this.directory.resolve(COMPONENTS);
         if (!Files.isRegularFile(this.notices()) || !Files.isRegularFile(components)) {
-            return new ArtifactNotices("", Map.of(), thirdParty, relocations);
+            return new ArtifactNotices("", Map.of(), thirdParty, relocations, "");
         }
         try {
             JsonNode document = JSON.readTree(components.toFile());
@@ -86,28 +96,39 @@ public final class GeneratedNotices {
                         entry -> Path.of(entry.path(ARCHIVE).asText()), entry -> entry.path(NAME).asText()
                     )
                 );
-            return new ArtifactNotices(Files.readString(this.notices()), lgplOnly, thirdParty, relocations);
+            return new ArtifactNotices(
+                Files.readString(this.notices()), lgplOnly, thirdParty, relocations, textOf(this.productLicense())
+            );
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read the generated notices in " + this.directory, exception);
         }
     }
 
+    // A generated file that a build of an earlier harness, which wrote none, leaves absent reads as empty.
+    private static String textOf(Path file) throws IOException {
+        return Files.isRegularFile(file) ? Files.readString(file) : "";
+    }
+
     /**
-     * Writes the notices and the components file, or removes both when the module ships no component.
+     * Writes the notices, the product license and the components file, or removes all three when the module ships no
+     * component.
      *
      * @param text       the notices, empty when there are none
+     * @param license    the product license
      * @param components the components file's entries, each a JSON object
      * @param outputs    the directories the module's archive packs whole
      */
     @SneakyThrows
-    void write(String text, List<ObjectNode> components, List<Path> outputs) {
+    void write(String text, String license, List<ObjectNode> components, List<Path> outputs) {
         if (components.isEmpty()) {
             Files.deleteIfExists(this.notices());
+            Files.deleteIfExists(this.productLicense());
             Files.deleteIfExists(this.directory.resolve(COMPONENTS));
             return;
         }
         Files.createDirectories(this.directory);
         Files.writeString(this.notices(), text);
+        Files.writeString(this.productLicense(), license);
         ObjectNode document = JSON.createObjectNode().put(NpmEvidence.CONTRACT_FIELD, 1);
         ArrayNode list = document.putArray(LIST);
         components.forEach(list::add);

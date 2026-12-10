@@ -28,7 +28,10 @@ class ArtifactLicensingTest {
 
     private static final String GENERIC = "Third-party license files at a generic archive path (exclude them from "
         + "repackaging; the generated THIRD-PARTY-NOTICES.txt carries their texts)";
-    private static final String UNNOTICED = "Embedded dependencies without the generated third-party notices";
+    private static final String DOCUMENTATION = "Third-party documentation at a generic archive path (exclude it from "
+        + "repackaging; it describes a dependency rather than the product)";
+    private static final String UNNOTICED
+        = "Embedded dependencies without the generated third-party notices and product license";
     private static final String MERGED
         = "LGPL code merged into the archive rather than shipped as its own unmodified file";
     private static final String NOTICES = "META-INF/THIRD-PARTY-NOTICES.txt";
@@ -56,6 +59,32 @@ class ArtifactLicensingTest {
             offences(this.check(this.archive(shipped), vendor, GENERATED, Map.of()), GENERIC).stream().sorted()
                 .toList(),
             "a license file in a directory of its own names its component, and one at a generic path does not"
+        );
+    }
+
+    /*
+     * The names a library gives the license it holds, a camel-cased notices file and a documentation file all read as
+     * the product's own at the root or directly in META-INF. A legal file named after its component, and a library's
+     * documentation inside a directory of its own, say whose they are.
+     */
+    @Test
+    void refusesEveryForeignLegalAndDocumentationNameAtAGenericPath() {
+        Map<String, String> published = foreignAndAttributed();
+        Path vendor = this.archive(published);
+        Map<String, String> shipped = new LinkedHashMap<>(published);
+        shipped.put(NOTICES, GENERATED);
+        List<Findings> findings = this.check(this.archive(shipped), vendor, GENERATED, Map.of());
+        assertAll(
+            () -> assertEquals(
+                List.of(
+                    "META-INF/AL2.0", "META-INF/BSDL", "META-INF/LEGAL", "META-INF/LGPL2.1", "ThirdPartyNotices.txt"
+                ),
+                offences(findings, GENERIC).stream().sorted().toList()
+            ),
+            () -> assertEquals(
+                List.of("GIT_COMMIT_ID", "Privacy.md", "README.md"),
+                offences(findings, DOCUMENTATION).stream().sorted().toList()
+            )
         );
     }
 
@@ -91,6 +120,28 @@ class ArtifactLicensingTest {
             ),
             () -> assertEquals(1, offences(this.check(stale, vendor, GENERATED, Map.of()), UNNOTICED).size()),
             () -> assertEquals(List.of(), offences(this.check(carried, vendor, GENERATED, Map.of()), UNNOTICED))
+        );
+    }
+
+    @Test
+    void requiresTheGeneratedProductLicenseBesideTheNotices() {
+        String license = "consumer 1.0\n\nLicensed under MIT-0.\n";
+        String path = "META-INF/PRODUCT-LICENSE.txt";
+        Path vendor = this.archive(Map.of(CLASS, BYTECODE));
+        ArtifactNotices generated = new ArtifactNotices(GENERATED, Map.of(), List.of(vendor), List.of(), license);
+        Path bare = this.archive(Map.of(CLASS, BYTECODE, NOTICES, GENERATED));
+        Path stale = this.archive(Map.of(CLASS, BYTECODE, NOTICES, GENERATED, path, "consumer 0.9\n"));
+        Path carried = this.archive(Map.of(CLASS, BYTECODE, NOTICES, GENERATED, path, license));
+        Path boot = this.nesting(
+            vendor, Map.of("BOOT-INF/classes/" + NOTICES, GENERATED, "BOOT-INF/classes/" + path, license)
+        );
+        String offence = path + " is missing or differs from the generated target/airness/notices/PRODUCT-LICENSE.txt,"
+            + " though the archive embeds dependencies such as " + CLASS;
+        assertAll(
+            () -> assertEquals(List.of(offence), offences(this.check(bare, List.of(vendor), generated), UNNOTICED)),
+            () -> assertEquals(List.of(offence), offences(this.check(stale, List.of(vendor), generated), UNNOTICED)),
+            () -> assertEquals(List.of(), offences(this.check(carried, List.of(vendor), generated), UNNOTICED)),
+            () -> assertEquals(List.of(), offences(this.check(boot, List.of(vendor), generated), UNNOTICED))
         );
     }
 
@@ -150,6 +201,24 @@ class ArtifactLicensingTest {
             new ArtifactNotices("", Map.of(library, LGPL), List.of(library))
         ).findings();
         assertEquals(List.of(), offences(findings, MERGED));
+    }
+
+    // What a library publishes beside its classes: files that read as the product's own, and attributed ones.
+    private static Map<String, String> foreignAndAttributed() {
+        Map<String, String> published = new LinkedHashMap<>();
+        published.put(CLASS, BYTECODE);
+        published.put("ThirdPartyNotices.txt", "notices of the runtime");
+        published.put("META-INF/AL2.0", "Apache License 2.0");
+        published.put("META-INF/LGPL2.1", "Lesser General Public License");
+        published.put("META-INF/BSDL", "BSD License");
+        published.put("META-INF/LEGAL", "legal notes");
+        published.put("README.md", "about the library");
+        published.put("Privacy.md", "privacy of the library");
+        published.put("GIT_COMMIT_ID", "abc123");
+        published.put("META-INF/FastDoubleParser-LICENSE", "MIT");
+        published.put("gems/library/README.md", "about the gem");
+        published.put("en-token.bin", "model");
+        return published;
     }
 
     // The vendor is a third-party dependency, resolved and so offered to the packaging plugin.

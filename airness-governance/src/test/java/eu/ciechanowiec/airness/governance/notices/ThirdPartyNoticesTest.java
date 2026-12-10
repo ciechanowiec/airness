@@ -111,4 +111,23 @@ class ThirdPartyNoticesTest {
     private static int occurrences(String text, String part) {
         return text.split(Pattern.quote(part), -1).length - 1;
     }
+
+    @Test
+    void opensWithTheProductAndWhereItsOwnLicenseIs() {
+        String named = new ThirdPartyNotices(POLICY, List.of(PLAIN), "sample-tool 1.0 is licensed under MIT-0").text();
+        String unnamed = new ThirdPartyNotices(POLICY, List.of(PLAIN)).text();
+        assertEquals(
+            """
+                THIRD-PARTY NOTICES
+
+                sample-tool 1.0 is licensed under MIT-0, as PRODUCT-LICENSE.txt beside this file states.
+
+                This product includes the third-party components listed below.""",
+            named.substring(0, named.indexOf(" Each is named"))
+        );
+        assertEquals(
+            "THIRD-PARTY NOTICES\n\nThis product includes the third-party components listed below.",
+            unnamed.substring(0, unnamed.indexOf(" Each is named"))
+        );
+    }
 }

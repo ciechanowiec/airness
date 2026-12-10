@@ -19,7 +19,6 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 @UtilityClass
 final class ShadeRelocations {
 
-    private static final String SHADE = "org.apache.maven.plugins:maven-shade-plugin";
     private static final String SEPARATOR = "/";
 
     /**
@@ -29,7 +28,7 @@ final class ShadeRelocations {
      * @return the prefixes, in configuration order
      */
     static List<String> of(MavenProject module) {
-        return module.getBuildPlugins().stream().filter(plugin -> SHADE.equals(plugin.getKey()))
+        return module.getBuildPlugins().stream().filter(plugin -> ShadeFilters.SHADE.equals(plugin.getKey()))
             .flatMap(ShadeRelocations::configurations)
             .flatMap(configuration -> children(configuration, "relocations"))
             .flatMap(relocations -> children(relocations, "relocation"))

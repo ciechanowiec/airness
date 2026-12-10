@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 class GeneratedNoticesTest {
 
     private static final String TEXT = "THIRD-PARTY NOTICES\n";
+    private static final String LICENSE = "consumer 1.0\n\nLicensed under MIT-0.\n";
 
     @TempDir
     private Path build;
@@ -32,7 +33,7 @@ class GeneratedNoticesTest {
         Path lgpl = this.build.resolve("lgpl.jar");
         String mit = this.build.resolve("mit.jar").toString();
         notices.write(
-            TEXT, List.of(
+            TEXT, LICENSE, List.of(
                 GeneratedNotices.location(GeneratedNotices.MAVEN).put(GeneratedNotices.ARCHIVE, lgpl.toString())
                     .put(GeneratedNotices.NAME, "org.lgpl:lgpl:jar:1").put(GeneratedNotices.LGPL, true),
                 GeneratedNotices.location(GeneratedNotices.MAVEN).put(GeneratedNotices.ARCHIVE, mit)
@@ -42,7 +43,7 @@ class GeneratedNoticesTest {
             ), List.of()
         );
         assertEquals(
-            new ArtifactNotices(TEXT, Map.of(lgpl, "org.lgpl:lgpl:jar:1"), List.of()),
+            new ArtifactNotices(TEXT, Map.of(lgpl, "org.lgpl:lgpl:jar:1"), List.of(), List.of(), LICENSE),
             notices.artifactNotices(List.of(), List.of()),
             "an npm package is the node build gate's to read"
         );
@@ -53,7 +54,9 @@ class GeneratedNoticesTest {
     void namesTheOutputsTheArchivePacksForTheNodeBuildGate() {
         Path classes = this.build.resolve("classes");
         new GeneratedNotices(this.build).write(
-            TEXT, List.of(GeneratedNotices.location("file").put(GeneratedNotices.NAME, "a.wasm")), List.of(classes)
+            TEXT, LICENSE, List.of(GeneratedNotices.location("file").put(GeneratedNotices.NAME, "a.wasm")), List.of(
+                classes
+            )
         );
         JsonNode document = new ObjectMapper().readTree(
             this.build.resolve(GeneratedNotices.DIRECTORY).resolve("components.json").toFile()
@@ -62,14 +65,15 @@ class GeneratedNoticesTest {
     }
 
     @Test
-    void removesBothFilesWhenTheModuleShipsNothing() {
+    void removesEveryFileWhenTheModuleShipsNothing() {
         GeneratedNotices notices = new GeneratedNotices(this.build);
         notices.write(
-            TEXT, List.of(GeneratedNotices.location("file").put(GeneratedNotices.NAME, "a.wasm")), List.of()
+            TEXT, LICENSE, List.of(GeneratedNotices.location("file").put(GeneratedNotices.NAME, "a.wasm")), List.of()
         );
-        notices.write("", List.of(), List.of(this.build));
+        notices.write("", LICENSE, List.of(), List.of(this.build));
         assertAll(
             () -> assertFalse(Files.exists(notices.notices())),
+            () -> assertFalse(Files.exists(notices.productLicense())),
             () -> assertEquals(ArtifactNotices.NONE, notices.artifactNotices(List.of(), List.of()))
         );
     }

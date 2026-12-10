@@ -70,7 +70,13 @@ record PackagedManifest(Optional<Manifest> declared) {
         return this.attribute(NATIVE_ACCESS).filter(value -> !ALL_UNNAMED.equals(value)).isPresent();
     }
 
-    private Optional<String> attribute(String name) {
+    /**
+     * The value of one main attribute of the manifest.
+     *
+     * @param name the attribute name
+     * @return its value, or an empty result where the manifest or the attribute is absent
+     */
+    Optional<String> attribute(String name) {
         return this.declared()
             .map(Manifest::getMainAttributes)
             .map(values -> values.getValue(name));

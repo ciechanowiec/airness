@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -83,6 +84,30 @@ public final class SpdxLicenses {
      */
     public static LicenseCatalogue current() {
         return CURRENT;
+    }
+
+    /**
+     * The canonical text of a license on the list, as the list publishes it.
+     *
+     * @param identifier the SPDX identifier, spelt as the list spells it
+     * @return the text, or an empty result for an identifier the list publishes no text for
+     */
+    public static Optional<String> text(String identifier) {
+        return Optional.of(identifier).filter(IDENTIFIERS::containsValue).flatMap(SpdxLicenses::published);
+    }
+
+    // Only an identifier of the list reaches here, so the resource name is one the list itself spells.
+    private static Optional<String> published(String identifier) {
+        try (InputStream stream = SpdxLicenses.class.getResourceAsStream("/licenses/" + identifier + ".txt")) {
+            return Optional.ofNullable(stream).map(SpdxLicenses::read);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the SPDX text of " + identifier, exception);
+        }
+    }
+
+    @SneakyThrows
+    private static String read(InputStream stream) {
+        return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
     }
 
     private static JsonNode list() {

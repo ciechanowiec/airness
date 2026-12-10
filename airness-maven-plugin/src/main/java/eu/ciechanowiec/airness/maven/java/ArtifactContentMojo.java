@@ -3,8 +3,10 @@ package eu.ciechanowiec.airness.maven.java;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactContentCheck;
+import eu.ciechanowiec.airness.governance.artifact.ArtifactIdentity;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactLicensing;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactNotices;
+import eu.ciechanowiec.airness.governance.artifact.ArtifactOverlaps;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.report.GeneratedNotices;
 import java.io.File;
@@ -79,10 +81,12 @@ public final class ArtifactContentMojo extends AbstractGovernanceMojo {
         ModuleOutput output = new ModuleOutput(Path.of(this.mainOutput()), Path.of(this.testOutput()));
         ArtifactNotices notices = new GeneratedNotices(Path.of(this.project().getBuild().getDirectory()))
             .artifactNotices(this.thirdParty(), ShadeRelocations.of(this.project()));
-        return Stream.concat(
+        return Stream.of(
             new ArtifactContentCheck(jar, output, this.repositoryRoot(), this.vendored()).findings().stream(),
-            new ArtifactLicensing(jar, output, notices).findings().stream()
-        ).toList();
+            new ArtifactLicensing(jar, output, notices).findings().stream(),
+            new ArtifactIdentity(jar, this.project().getVersion()).findings().stream(),
+            new ArtifactOverlaps(jar, output, this.vendored()).findings().stream()
+        ).flatMap(findings -> findings).toList();
     }
 
     private Path shipped() {

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.content.ProvenanceCheck;
 import eu.ciechanowiec.airness.governance.notices.NoticeComponent;
+import eu.ciechanowiec.airness.governance.notices.ProductLicense;
 import eu.ciechanowiec.airness.governance.notices.ThirdPartyNotices;
 import eu.ciechanowiec.airness.governance.report.LicenseClass;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
@@ -28,7 +29,9 @@ import java.util.stream.Stream;
 import javax.inject.Inject;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Developer;
 import org.apache.maven.model.License;
+import org.apache.maven.model.Organization;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -46,13 +49,15 @@ import org.jspecify.annotations.Nullable;
  * npm packages its node projects reach through their dependencies, and the binaries beneath it that declare a
  * provenance other than the project's own. Each is named with the license the product takes it under, the license
  * files it carries and, for a copyleft one, where its source is obtained. They are written under
- * {@code target/airness/notices} with a components file the checks of the finished product read.
+ * {@code target/airness/notices} with a components file the checks of the finished product read, and with the
+ * product's own license, which the notices open by pointing to, so that a product that carries every license but its
+ * own does not read as a product under none.
  *
  * <p>A module that repackages, as one declaring the shade, assembly or Spring Boot plugin does and as a web archive
- * is, gets the notices in its compiled output at {@code META-INF/THIRD-PARTY-NOTICES.txt}, which every one of those
- * plugins packs into the archive it builds. A library's archive is left without them, because it embeds nothing, and a
- * notices file
- * in it would reach every archive that shades it as a claim about components that archive does not hold.
+ * is, gets the notices and the product license in its compiled output at {@code META-INF/THIRD-PARTY-NOTICES.txt}
+ * and {@code META-INF/PRODUCT-LICENSE.txt}, which every one of those plugins packs into the archive it builds. A
+ * library's archive is left without them, because it embeds nothing, and a notices file in it would reach every
+ * archive that shades it as a claim about components that archive does not hold.
  *
  * <p>The goal runs whatever {@code skipTests} says, because it writes what the product ships rather than judging
  * anything: a build that skips the checks still produces a product that must carry its notices.
@@ -125,7 +130,10 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
             )
         );
         files(module).forEach(component -> located.add(Map.entry(component, GeneratedNotices.location("file"))));
-        ThirdPartyNotices notices = new ThirdPartyNotices(policy, located.stream().map(Map.Entry::getKey).toList());
+        ProductLicense license = product(module);
+        ThirdPartyNotices notices = new ThirdPartyNotices(
+            policy, located.stream().map(Map.Entry::getKey).toList(), license.described()
+        );
         List<ObjectNode> entries = located.stream().map(
             entry -> entry.getValue().put(GeneratedNotices.NAME, entry.getKey().name())
                 .put("license", notices.license(entry.getKey()))
@@ -133,8 +141,9 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
         ).toList();
         String text = located.isEmpty() ? "" : notices.text();
         List<Path> outputs = POM.equals(module.getPackaging()) ? List.of() : List.of(Path.of(this.mainOutput()));
-        new GeneratedNotices(Path.of(module.getBuild().getDirectory())).write(text, entries, outputs);
-        this.place(text, repackages(module));
+        new GeneratedNotices(Path.of(module.getBuild().getDirectory())).write(text, license.text(), entries, outputs);
+        this.place(ThirdPartyNotices.FILE, text, repackages(module));
+        this.place(ProductLicense.FILE, text.isEmpty() ? "" : license.text(), repackages(module));
         this.getLog().info("Third-party notices name " + notices.components().size() + " component(s)");
     }
 
@@ -192,8 +201,34 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
         return policy.classification(licenses) == LicenseClass.WEAK_COPYLEFT;
     }
 
-    private void place(String text, boolean repackages) {
-        Path placed = Path.of(this.mainOutput()).resolve(META).resolve(ThirdPartyNotices.FILE);
+    /**
+     * The license of the module's product, from what its model states: its name and version, the licenses of the
+     * project, the year the project began, and its organization or, when it names none, its developers.
+     *
+     * @param module the module
+     * @return the product license
+     */
+    static ProductLicense product(MavenProject module) {
+        List<String> licenses = module.getLicenses().stream().map(License::getName).filter(Objects::nonNull).toList();
+        String holder = Optional.ofNullable(module.getOrganization()).map(Organization::getName)
+            .filter(name -> !name.isBlank())
+            .orElseGet(
+                () -> module.getDevelopers().stream().map(Developer::getName).filter(Objects::nonNull)
+                    .collect(Collectors.joining(", "))
+            );
+        Map<String, String> texts = licenses.stream().distinct()
+            .flatMap(id -> SpdxLicenses.text(id).map(text -> Map.entry(id, text)).stream())
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+        String name = Optional.ofNullable(module.getName()).filter(value -> !value.isBlank())
+            .orElse(module.getArtifactId());
+        return new ProductLicense(
+            name + ' ' + module.getVersion(), licenses, holder,
+            Optional.ofNullable(module.getInceptionYear()).orElse(""), texts
+        );
+    }
+
+    private void place(String file, String text, boolean repackages) {
+        Path placed = Path.of(this.mainOutput()).resolve(META).resolve(file);
         try {
             if (text.isEmpty() || !repackages) {
                 Files.deleteIfExists(placed);
@@ -202,7 +237,7 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
             Files.createDirectories(placed.getParent());
             Files.writeString(placed, text);
         } catch (IOException exception) {
-            throw new UncheckedIOException("Could not place the third-party notices at " + placed, exception);
+            throw new UncheckedIOException("Could not place " + file + " at " + placed, exception);
         }
     }
 
