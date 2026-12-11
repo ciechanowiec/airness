@@ -146,12 +146,16 @@ record WebSweepLaunch(Map<String, String> environment, List<String> problems) {
         try {
             Files.createDirectories(copy.getParent());
             Files.copy(artifact, copy, StandardCopyOption.REPLACE_EXISTING);
-            try (FileSystem archive = FileSystems.newFileSystem(copy, Map.of("compressionMethod", "STORED"))) {
-                Files.copy(counter, archive.getPath(LIBRARIES, counter.getFileName().toString()));
-            }
+            nest(counter, copy);
             return copy;
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not write the swept copy " + copy, exception);
+        }
+    }
+
+    private static void nest(Path counter, Path copy) throws IOException {
+        try (FileSystem archive = FileSystems.newFileSystem(copy, Map.of("compressionMethod", "STORED"))) {
+            Files.copy(counter, archive.getPath(LIBRARIES, counter.getFileName().toString()));
         }
     }
 

@@ -158,6 +158,15 @@ class StatementCountTest {
             }
         );
         request.startAsync();
+        assertHeldThroughTimeoutAndError(request, response);
+        Objects.requireNonNull(request.getAsyncContext()).complete();
+        assertEquals(BODY, response.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @SneakyThrows
+    private static void assertHeldThroughTimeoutAndError(
+        MockHttpServletRequest request, MockHttpServletResponse response
+    ) {
         MockAsyncContext again = assertInstanceOf(MockAsyncContext.class, request.getAsyncContext());
         assertEquals(1, again.getListeners().size(), "the release registered itself again");
         AsyncListener release = again.getListeners().getFirst();
@@ -167,8 +176,6 @@ class StatementCountTest {
         assertEquals(
             "", response.getContentAsString(StandardCharsets.UTF_8), "neither a timeout nor an error sends it"
         );
-        again.complete();
-        assertEquals(BODY, response.getContentAsString(StandardCharsets.UTF_8));
     }
 
     @Test

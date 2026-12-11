@@ -140,16 +140,16 @@ class WebSweepLaunchTest {
         Path artifact = this.archive(
             "target/shop.jar", Map.of("BOOT-INF/lib/spring-core.jar", "core", "BOOT-INF/classes/app/Shop.class", "app")
         );
-        byte[] packaged = Files.readAllBytes(artifact);
         Path counter = this.archive(
             "repository/airness-spring-evidence-1.0.jar", Map.of("META-INF/spring.factories", "x")
         );
         this.write(EVIDENCE, "html-route\t/\tapp.Home#index\n");
+        byte[] packaged = Files.readAllBytes(artifact);
         WebSweepLaunch launch = this.prepare(artifact, Optional.of(counter));
+        assertArrayEquals(packaged, Files.readAllBytes(artifact), "the archive that ships is left as it was packaged");
         Path copy = this.module.resolve("target/airness/sweep/shop.jar");
         assertEquals(copy.toAbsolutePath().toString(), launch.environment().get(WebInterface.ARTIFACT));
         assertEquals("true", launch.environment().get(WebSweepLaunch.STATEMENTS));
-        assertArrayEquals(packaged, Files.readAllBytes(artifact), "the archive that ships is left as it was packaged");
         try (ZipFile swept = new ZipFile(copy.toFile())) {
             ZipEntry nested = swept.getEntry("BOOT-INF/lib/airness-spring-evidence-1.0.jar");
             assertEquals(ZipEntry.STORED, nested.getMethod(), "the launcher reads a nested archive stored");
