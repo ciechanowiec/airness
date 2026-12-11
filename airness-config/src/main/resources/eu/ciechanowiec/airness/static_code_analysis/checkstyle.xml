@@ -1680,6 +1680,25 @@
                       value="This annotation installs a substitute in place of a real collaborator. Wire the real component, or a local implementation of the protocol it speaks."/>
             <property name="illegalPattern" value="true"/>
         </module>
+        <module name="MatchXpath">
+            <!--
+                The form that needs no mocking library: a class the test tree writes by hand, registered as a
+                bean marked @Primary, usually inside a @TestConfiguration. The container then injects it
+                wherever the application asks for the real bean of that type, so every test that starts the
+                context runs against answers the fake declares. In production code @Primary chooses between two
+                real beans, so the filter below keeps the rule inside src/test. The query reads the
+                annotation's own name node, bare or qualified, so a mention in a comment or a string and a
+                longer name that begins with Primary are passed over.
+            -->
+            <property name="id" value="AirnessNeverPrimesSubstitutes"/>
+            <property name="query" value="//ANNOTATION[(IDENT|DOT/IDENT)[last()][@text='Primary']]"/>
+            <message key="matchxpath.match"
+                     value="A @Primary bean in test code installs a substitute in place of a real bean. Wire the real component, or a local implementation of the protocol it speaks."/>
+        </module>
+        <module name="SuppressionXpathSingleFilter">
+            <property name="id" value="AirnessNeverPrimesSubstitutes"/>
+            <property name="files" value="^(?!.*[/\\]src[/\\]test[/\\])"/>
+        </module>
 
         <!--
         Lombok
