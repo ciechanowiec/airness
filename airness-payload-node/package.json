@@ -1,6 +1,6 @@
 {
   "name": "@airness/payload",
-  "version": "1.0.16",
+  "version": "1.0.17-SNAPSHOT",
   "description": "The Payload gates of the Airness Payload stack, the stack defaults the node gates read, and the Payload ESLint configuration.",
   "keywords": [
     "payload",
@@ -49,7 +49,7 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@airness/node": "1.0.16",
+    "@airness/node": "1.0.17-SNAPSHOT",
     "tsx": "4.23.15"
   },
   "peerDependencies": {
