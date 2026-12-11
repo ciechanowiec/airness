@@ -9,7 +9,7 @@ import { harnessDirectory, type Member, readJson, resolvedVersion, resolveTool, 
 import { workingTreeFiles } from '#src/working-tree'
 import { isOxlintConfig } from './jsx-accessibility-scope.js'
 import { oxlintConfig, oxlintRuleNames } from './oxlint-policy.js'
-import { type OxlintLegacySite, oxlintArguments, oxlintReportProblems } from './oxlint-report.js'
+import { type OxlintLegacySite, oxlintArguments, oxlintEnvironment, oxlintReportProblems } from './oxlint-report.js'
 import { type OxlintGroup, oxlintGroups, oxlintSourceFiles } from './oxlint-scope.js'
 import { isEslintOwnedSuppression, oxlintSuppressionProblems, type SourceComment } from './oxlint-suppressions.js'
 import { sourceComments } from './source-comments.js'
@@ -47,9 +47,15 @@ const legacySitesIn = (member: Member, files: readonly string[]): readonly Oxlin
       .map((comment: SourceComment): OxlintLegacySite => ({ file, line: comment.line }))
   })
 
-const nativeVerdict = (result: RunResult, group: OxlintGroup, legacy: readonly OxlintLegacySite[]): GateResult => {
+const nativeVerdict = (
+  result: RunResult,
+  group: OxlintGroup,
+  root: string,
+  legacy: readonly OxlintLegacySite[],
+): GateResult => {
   const findings: readonly string[] = oxlintReportProblems(result.stdout, group.files.length, group.rules.length, {
     exitCode: result.code,
+    root,
     output: result.output,
     legacy,
   })
@@ -67,8 +73,12 @@ const analyze = (member: Member, group: OxlintGroup): GateResult => {
     const config: string = path.join(directory, 'oxlint.json')
     writeJson(config, oxlintConfig(group.rules))
     return nativeVerdict(
-      runNode(resolveTool('oxlint'), [...oxlintArguments(config, group.files)], { cwd: member.root }),
+      runNode(resolveTool('oxlint'), [...oxlintArguments(config, group.files)], {
+        cwd: member.root,
+        env: oxlintEnvironment,
+      }),
       group,
+      member.root,
       legacySitesIn(member, group.files),
     )
   } finally {

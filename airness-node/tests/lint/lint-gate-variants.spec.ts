@@ -108,4 +108,24 @@ describe('oxlint', PROCESS_TIME, () => {
       },
     )
   })
+
+  // A JetBrains terminal sets TERMINAL_EMULATOR, under which Oxlint writes each report path as a file:// URL.
+  it('passes a suppression ESLint owns under a JetBrains terminal', () => {
+    const previous: string | undefined = process.env['TERMINAL_EMULATOR']
+    process.env['TERMINAL_EMULATOR'] = 'JetBrains-JediTerm'
+    try {
+      withProject(
+        { 'src/total.ts': '// eslint-disable-next-line no-console -- the command prints\nconsole.info(1)\n' },
+        (root: string): void => {
+          expect(oxlint(memberAt(root)).ok).toBe(true)
+        },
+      )
+    } finally {
+      if (previous === undefined) {
+        delete process.env['TERMINAL_EMULATOR']
+      } else {
+        process.env['TERMINAL_EMULATOR'] = previous
+      }
+    }
+  })
 })
