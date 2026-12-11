@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class ToolchainManifestTest {
 
     private static final String SHIPPED = "/airness/files/generic/";
-    private static final List<String> PLATFORMS = List.of("macos-arm64");
+    private static final List<String> PLATFORMS = List.of("linux-x64", "linux-arm64", "macos-arm64");
     private static final List<String> TOOLS = List.of("jdk", "maven");
 
     @Test

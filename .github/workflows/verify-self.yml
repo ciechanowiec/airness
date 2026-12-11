@@ -116,6 +116,34 @@ jobs:
               ;;
           esac
 
+  # The toolchain manifest names an archive for every platform, and only the platform itself can install it, so
+  # each one installs the toolchain natively here and holds the installed versions to the manifest. Nothing is
+  # built: a broken address or checksum fails this job rather than the first machine that needs the toolchain.
+  toolchain:
+    strategy:
+      matrix:
+        runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 'Install the pinned toolchain and hold it to its manifest'
+        run: |
+          set -eu
+          manifest='.airness/toolchain.properties'
+          jdk="$(sed -n 's/^jdk[.]version=//p' "${manifest}")"
+          maven="$(sed -n 's/^maven[.]version=//p' "${manifest}")"
+          sh .airness/toolchain.sh install
+          sh .airness/toolchain.sh run java -version > "${RUNNER_TEMP}/java.txt" 2>&1
+          sh .airness/toolchain.sh run mvn --version > "${RUNNER_TEMP}/maven.txt"
+          cat "${RUNNER_TEMP}/java.txt" "${RUNNER_TEMP}/maven.txt"
+          grep -F "Temurin-${jdk} " "${RUNNER_TEMP}/java.txt"
+          grep -F "Apache Maven ${maven} " "${RUNNER_TEMP}/maven.txt"
+          # Maven runs on the pinned JDK rather than on one the runner image provides.
+          grep -F "runtime: ${HOME}/.airness/toolchain/" "${RUNNER_TEMP}/maven.txt"
+
   geometry:
     strategy:
       matrix:
