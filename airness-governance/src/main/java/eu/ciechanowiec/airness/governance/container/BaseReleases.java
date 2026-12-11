@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.governance.container;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -12,7 +13,6 @@ import java.util.Optional;
  */
 public final class BaseReleases {
 
-    private static final String OFFICIAL_NAMESPACE = "library";
     private static final char PATH_SEPARATOR = '/';
     private static final char TAG_SEPARATOR = ':';
 
@@ -45,14 +45,10 @@ public final class BaseReleases {
             return Optional.empty();
         }
         VariantTag held = current.orElseThrow();
-        int slash = image.repository().indexOf(PATH_SEPARATOR);
-        DockerReference hubImage = new DockerReference(
-            "", image.repository(), slash < 0 ? OFFICIAL_NAMESPACE : image.repository().substring(0, slash),
-            image.repository().substring(slash + 1), held.raw(), image.digest().orElse("")
-        );
-        return this.hub.tags(hubImage).stream().map(VariantTag::from).flatMap(Optional::stream)
+        List<String> tags = this.hub.tags(DockerReference.of(image, held.raw()));
+        return tags.stream().map(VariantTag::from).flatMap(Optional::stream)
             .filter(held::replacedBy).max(VariantTag::compareVersion)
-            .map(newest -> written(reference, held.raw()) + TAG_SEPARATOR + newest.raw());
+            .map(newest -> image.written() + TAG_SEPARATOR + newest.raw());
     }
 
     // Docker Hub keeps no host in the normalised repository, and any other registry keeps its own.
@@ -60,12 +56,5 @@ public final class BaseReleases {
         int slash = repository.indexOf(PATH_SEPARATOR);
         String first = slash < 0 ? "" : repository.substring(0, slash);
         return ImageReference.isHost(first);
-    }
-
-    // The repository as the Dockerfile wrote it: the reference up to the tag it names.
-    private static String written(String reference, String tag) {
-        int at = reference.indexOf('@');
-        String named = at < 0 ? reference : reference.substring(0, at);
-        return named.substring(0, named.length() - tag.length() - 1);
     }
 }

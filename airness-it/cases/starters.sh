@@ -69,6 +69,11 @@ verify_starter() {
         "starters: the application made from the ${verified_starter} starter passes mvn clean verify -Pextended" 0
     expect_match "starter_verify_${verified_id}" \
         "starters: the node gates run on the ${verified_starter} application" 'Node gate knip in [.] passed'
+    # The starters name their services in compose.yaml and in the services wrapper, Keycloak from Quay among them,
+    # so the update report reads images from Docker Hub and from another registry.
+    expect_match "starter_verify_${verified_id}" \
+        "starters: the update report reads the images the ${verified_starter} application names" \
+        'Version checking asked image registries about [1-9][0-9]* project container image[(]s[)]'
     expect_match "starter_verify_${verified_id}" \
         "starters: Dependency-Check reads the dependencies of the ${verified_starter} application" \
         'dependency-check:[^ ]+:check [(]airness-known-vulnerabilities[)]'

@@ -63,4 +63,29 @@ class VariantTagTest {
             () -> assertTrue(tag("25.0.5_8-jre").replacedBy(tag("25.0.5_9-jre")))
         );
     }
+
+    @Test
+    void keepsALineOfTagsInOneScheme() {
+        VariantTag held = tag("7.2.5-alpine");
+        assertAll(
+            () -> assertTrue(held.sameScheme(tag("8.0.1-alpine")), "a later major is the same scheme"),
+            () -> assertTrue(held.sameScheme(tag("7.2.4-alpine"))),
+            () -> assertFalse(held.sameScheme(tag("7.4-alpine")), "a moving minor tag is not a release of it"),
+            () -> assertFalse(held.sameScheme(tag("7.2.6")), "another variant ships another system"),
+            () -> assertFalse(tag("v1.34.1").sameScheme(tag("1.35.0")), "a v prefix is part of the scheme"),
+            () -> assertTrue(tag("25.0.5_8-jre").sameScheme(tag("25.0.6_10-jre"))),
+            () -> assertFalse(tag("25.0.5_8-jre").sameScheme(tag("25.0.6-jre")), "a build number is too"),
+            () -> assertFalse(tag("2026.1.0").sameScheme(tag("26.1.0")), "a leading year is a scheme of its own"),
+            () -> assertTrue(tag("2026.1.0").sameScheme(tag("2027.2.1")))
+        );
+    }
+
+    @Test
+    void comparesMajorVersionsWhateverThePrefix() {
+        assertAll(
+            () -> assertTrue(tag("7.0.1").sameMajor(tag("7.9.0"))),
+            () -> assertFalse(tag("7.0.1").sameMajor(tag("8.0.0"))),
+            () -> assertTrue(tag("v7.0.1").sameMajor(tag("v7.2.0")))
+        );
+    }
 }

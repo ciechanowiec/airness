@@ -16,6 +16,7 @@ record DockerReference(
 
     private static final String DOCKER = "docker.io/";
     private static final String REGISTRY = "registry-1.docker.io/";
+    private static final String OFFICIAL_NAMESPACE = "library";
 
     static DockerReference from(DeclaredContainerImage declared) {
         Matcher matched = DigestPin.PATTERN.matcher(declared.reference());
@@ -31,6 +32,28 @@ record DockerReference(
         return new DockerReference(
             declared.property(), name, path.substring(0, separator), path.substring(separator + 1),
             matched.group("tag"), matched.group("digest")
+        );
+    }
+
+    /**
+     * The parts the registry API names an image a project writes by, read from its one spelling.
+     *
+     * <p>An official Docker Hub image keeps its name alone, which the API serves under {@code library}. Another
+     * registry keeps its host first, and the path after it, which may hold one segment, is the repository.
+     *
+     * @param reference the reference as the project wrote it
+     * @param tag       the tag it names
+     * @return the image, with no owning property
+     */
+    static DockerReference of(ImageReference reference, String tag) {
+        String name = reference.repository();
+        int slash = name.indexOf('/');
+        boolean hosted = slash > 0 && ImageReference.isHost(name.substring(0, slash));
+        String path = hosted ? name.substring(slash + 1) : name;
+        int separator = path.indexOf('/');
+        String namespace = separator >= 0 ? path.substring(0, separator) : rootNamespace(hosted);
+        return new DockerReference(
+            "", name, namespace, path.substring(separator + 1), tag, reference.digest().orElse("")
         );
     }
 
@@ -51,6 +74,11 @@ record DockerReference(
 
     String pinned(String heldTag, String heldDigest) {
         return this.name + ':' + heldTag + '@' + heldDigest;
+    }
+
+    // A one-segment name is an official image on Docker Hub, and a repository at the root of any other registry.
+    private static String rootNamespace(boolean hosted) {
+        return hosted ? "" : OFFICIAL_NAMESPACE;
     }
 
     // The repository path the registry API names: the name without Docker Hub's aliases or another host.

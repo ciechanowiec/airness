@@ -26,6 +26,9 @@ record VariantTag(String raw, String version, String variant) {
     private static final Pattern MAJOR = Pattern.compile("^v?(?<major>[0-9]+)");
     private static final char LEVEL = '.';
     private static final char BUILD = '_';
+    private static final String PREFIX = "v";
+    private static final String CENTURY = "20";
+    private static final int YEAR_LENGTH = 4;
 
     /**
      * Reads a tag that starts with a version.
@@ -57,8 +60,38 @@ record VariantTag(String raw, String version, String variant) {
      * @return whether it can replace this one as a repair
      */
     boolean replacedBy(VariantTag other) {
-        return this.variant.equals(other.variant()) && this.major().equals(other.major())
-            && this.version.startsWith("v") == other.version().startsWith("v") && this.compareVersion(other) < 0;
+        return this.variant.equals(other.variant()) && this.sameMajor(other)
+            && this.prefixed() == other.prefixed() && this.compareVersion(other) < 0;
+    }
+
+    /**
+     * Whether the other tag is written in this tag's scheme: the same variant, the same {@code v} prefix, as many
+     * version levels, a build number where this one has one, and a leading year where this one leads with one.
+     *
+     * <p>The scheme keeps a release apart from the moving tags a registry publishes beside it: {@code 7.2} moves
+     * with every {@code 7.2.x}, so it is no release that replaces {@code 7.2.5}.
+     *
+     * @param other a tag the registry holds
+     * @return whether the two are releases of one line of tags
+     */
+    boolean sameScheme(VariantTag other) {
+        return this.variant.equals(other.variant()) && this.prefixed() == other.prefixed() && this.sameDigits(other);
+    }
+
+    // Whether the version numbers of the two tags are written alike: as many levels, a build number or none, and
+    // a calendar year or none.
+    private boolean sameDigits(VariantTag other) {
+        return this.levels() == other.levels() && this.built() == other.built() && this.calendar() == other.calendar();
+    }
+
+    /**
+     * Whether the other tag shares this tag's major version.
+     *
+     * @param other a tag the registry holds
+     * @return whether both lead with the same major version
+     */
+    boolean sameMajor(VariantTag other) {
+        return this.major().equals(other.major());
     }
 
     /**
@@ -69,6 +102,24 @@ record VariantTag(String raw, String version, String variant) {
      */
     int compareVersion(VariantTag other) {
         return comparable(this.version).compareTo(comparable(other.version()));
+    }
+
+    private boolean prefixed() {
+        return this.version.startsWith(PREFIX);
+    }
+
+    private long levels() {
+        String numbered = this.built() ? this.version.substring(0, this.version.indexOf(BUILD)) : this.version;
+        return numbered.chars().filter(character -> character == LEVEL).count();
+    }
+
+    private boolean built() {
+        return this.version.indexOf(BUILD) >= 0;
+    }
+
+    private boolean calendar() {
+        String major = this.major();
+        return major.length() == YEAR_LENGTH && major.startsWith(CENTURY);
     }
 
     private String major() {

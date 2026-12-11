@@ -60,7 +60,7 @@ public final class Blocklist {
      * @param raw the reference as written
      * @return the refusal, or nothing when the image is not one Airness refuses
      */
-    static Optional<Refusal> image(String raw) {
+    public static Optional<Refusal> image(String raw) {
         ImageReference reference = ImageReference.parse(raw);
         return BlocklistEntries.image(reference.repository())
             .filter(entry -> refuses(entry, reference.tag()))

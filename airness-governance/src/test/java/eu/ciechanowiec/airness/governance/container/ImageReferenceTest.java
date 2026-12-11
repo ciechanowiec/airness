@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.governance.container;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,5 +64,20 @@ class ImageReferenceTest {
     void reportsAVariableNothingSubstituted() {
         assertTrue(ImageReference.parse("redis:${REDIS_TAG}").unresolved(), "a variable leaves the tag unknown");
         assertFalse(ImageReference.parse("redis:7.2.4").unresolved(), "a literal reference is resolved");
+    }
+
+    @Test
+    void keepsTheRepositoryAsTheReferenceWroteIt() {
+        assertAll(
+            () -> assertEquals(
+                "docker.io/library/redis", ImageReference.parse("docker.io/library/redis:7.4.1").written()
+            ),
+            () -> assertEquals(
+                "localhost:5000/tool",
+                ImageReference.parse("localhost:5000/tool:1.0@sha256:" + "a".repeat(64)).written()
+            ),
+            () -> assertEquals("redis", ImageReference.parse("redis@sha256:" + "a".repeat(64)).written()),
+            () -> assertEquals("redis", ImageReference.parse("redis").written())
+        );
     }
 }

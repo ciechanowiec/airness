@@ -23,24 +23,34 @@ public final class ContainerFreshnessCheck {
      * @param declarations digest-pinned image declarations
      */
     public ContainerFreshnessCheck(Collection<DeclaredContainerImage> declarations) {
-        this(declarations, RegistryTags.HUB);
+        this(declarations, new ImageRegistries());
+    }
+
+    /**
+     * Reads every declared image through registries the run shares, so an image read for another report is not
+     * read again.
+     *
+     * @param declarations digest-pinned image declarations
+     * @param registries   the registries of the run
+     */
+    public ContainerFreshnessCheck(Collection<DeclaredContainerImage> declarations, ImageRegistries registries) {
+        List<Inspection> inspected = declarations.stream()
+            .map(DockerReference::from)
+            .map(image -> inspect(image, registries.registry()))
+            .toList();
+        this.scanned = inspected.size();
+        this.updates = inspected.stream().map(Inspection::update).flatMap(Optional::stream).toList();
+        this.drifts = inspected.stream().map(Inspection::drift).flatMap(Optional::stream).toList();
     }
 
     ContainerFreshnessCheck(Collection<DeclaredContainerImage> declarations, String registry) {
-        this(declarations, registry, host -> new RegistryTags("https://" + host, "https://" + host));
+        this(declarations, new ImageRegistries(registry));
     }
 
     ContainerFreshnessCheck(
         Collection<DeclaredContainerImage> declarations, String registry, Function<String, ImageRegistry> hosted
     ) {
-        DockerHub hub = new DockerHub(registry);
-        List<Inspection> inspected = declarations.stream()
-            .map(DockerReference::from)
-            .map(image -> inspect(image, image.host().map(hosted).orElse(hub)))
-            .toList();
-        this.scanned = inspected.size();
-        this.updates = inspected.stream().map(Inspection::update).flatMap(Optional::stream).toList();
-        this.drifts = inspected.stream().map(Inspection::drift).flatMap(Optional::stream).toList();
+        this(declarations, new ImageRegistries(registry, hosted));
     }
 
     /**
@@ -70,11 +80,11 @@ public final class ContainerFreshnessCheck {
         return List.copyOf(this.drifts);
     }
 
-    private static Inspection inspect(DockerReference image, ImageRegistry hub) {
+    private static Inspection inspect(DockerReference image, ImageRegistry registry) {
         DockerTag current = DockerTag.from(image.tag()).orElseThrow(
             () -> new IllegalStateException("Container image tag is not a stable numeric version: " + image.tag())
         );
-        List<DockerTag> candidates = hub.tags(image).stream()
+        List<DockerTag> candidates = registry.tags(image).stream()
             .map(DockerTag::from)
             .flatMap(Optional::stream)
             .filter(current::sameScheme)
@@ -82,20 +92,20 @@ public final class ContainerFreshnessCheck {
         DockerTag latest = candidates.stream()
             .max(DockerTag::compareVersion)
             .orElseThrow(() -> new IllegalStateException("The registry returned no stable tags for " + image.name()));
-        String currentDigest = hub.digest(image, image.tag());
+        String currentDigest = registry.digest(image, image.tag());
         return new Inspection(
-            update(image, current, latest, hub),
+            update(image, current, latest, registry),
             drift(image, currentDigest)
         );
     }
 
     private static Optional<String> update(
-        DockerReference image, DockerTag current, DockerTag latest, ImageRegistry hub
+        DockerReference image, DockerTag current, DockerTag latest, ImageRegistry registry
     ) {
         if (current.compareVersion(latest) >= 0) {
             return Optional.empty();
         }
-        String latestDigest = hub.digest(image, latest.raw());
+        String latestDigest = registry.digest(image, latest.raw());
         return Optional.of(
             image.property() + " " + image.pinned(image.tag(), image.digest())
                 + " -> " + image.pinned(latest.raw(), latestDigest)

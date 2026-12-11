@@ -89,13 +89,19 @@ class DockerfileTextTest {
 
     @Test
     void skipsStagesAndScratchAndThePlatformOption() {
+        String digest = "sha256:" + "a".repeat(64);
         String text = """
             FROM --platform=linux/amd64 eclipse-temurin:25-jdk AS build
             FROM scratch
             FROM build
             FROM eclipse-temurin:25-jre
-            """;
-        assertEquals(List.of("eclipse-temurin:25-jdk", "eclipse-temurin:25-jre"), images(text));
+            FROM --platform=linux/arm64 quay.io/keycloak/keycloak:26.8.2@%s AS identity
+            FROM identity
+            """.formatted(digest);
+        assertEquals(
+            List.of("eclipse-temurin:25-jdk", "eclipse-temurin:25-jre", "quay.io/keycloak/keycloak:26.8.2@" + digest),
+            images(text)
+        );
     }
 
     @Test

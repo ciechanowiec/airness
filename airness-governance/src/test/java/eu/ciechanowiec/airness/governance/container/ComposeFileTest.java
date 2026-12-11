@@ -39,6 +39,25 @@ class ComposeFileTest {
     }
 
     @Test
+    void readsAnImageWithARegistryHostAndADigestAsWritten() {
+        String digest = "sha256:" + "a".repeat(64);
+        String yaml = """
+            services:
+              oidc:
+                image: ghcr.io/example-org/oidc-mock:7.0.1
+              db:
+                image: docker.io/library/postgres:18.1@%s
+            """.formatted(digest);
+        assertEquals(
+            List.of(
+                new PulledImage("oidc", "ghcr.io/example-org/oidc-mock:7.0.1"),
+                new PulledImage("db", "docker.io/library/postgres:18.1@" + digest)
+            ),
+            images(yaml)
+        );
+    }
+
+    @Test
     void skipsAServiceThatExplicitlyBuildsItsImage() {
         String yaml = """
             services:

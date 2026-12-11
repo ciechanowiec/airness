@@ -119,4 +119,18 @@ class JavaImageLiteralsTest {
             """;
         assertEquals(List.of(), in(source), "a constant holding a sentence names no image");
     }
+
+    @Test
+    void readsAHostedReferenceAndOnePinnedByItsDigest() {
+        String digest = "sha256:" + "a".repeat(64);
+        String source = """
+            import org.testcontainers.utility.DockerImageName;
+
+            class Images {
+                static final DockerImageName OIDC = DockerImageName.parse("ghcr.io/example-org/oidc-mock:7.0.1");
+                static final DockerImageName DATABASE = DockerImageName.parse("postgres:18.1@%s");
+            }
+            """.formatted(digest);
+        assertEquals(List.of("ghcr.io/example-org/oidc-mock:7.0.1", "postgres:18.1@" + digest), in(source));
+    }
 }

@@ -32,8 +32,9 @@ import lombok.experimental.UtilityClass;
  * name beside it.
  */
 @UtilityClass
-final class JavaImageLiterals {
+public final class JavaImageLiterals {
 
+    static final Pattern REFERENCE = Pattern.compile("^[a-z0-9][a-z0-9._/:-]*(?:@sha256:[0-9a-f]{64})?$");
     private static final Pattern PARSE = Pattern.compile(
         "DockerImageName\\s*\\.\\s*parse\\s*\\(\\s*(?:\"(?<value>[^\"]*)\"|(?<name>\\w+)\\s*\\))"
     );
@@ -43,7 +44,6 @@ final class JavaImageLiterals {
     private static final Pattern CONSTANT = Pattern.compile(
         "static\\s+final\\s+String\\s+(?<name>\\w+)\\s*=\\s*\"(?<value>[^\"]*)\"\\s*;"
     );
-    private static final Pattern REFERENCE = Pattern.compile("^[a-z0-9][a-z0-9._/:-]*(?:@sha256:[0-9a-f]{64})?$");
     private static final String TESTCONTAINERS = "import org.testcontainers";
     private static final String VALUE = "value";
     private static final String NAME = "name";
@@ -54,7 +54,7 @@ final class JavaImageLiterals {
      * @param source the Java source
      * @return the references with the lines of the calls that pull them, in source order
      */
-    static List<Located<String>> in(CharSequence source) {
+    public static List<Located<String>> in(CharSequence source) {
         String code = JavaCode.withoutComments(source);
         Map<String, String> declared = constants(code);
         Stream<MatchResult> parsed = PARSE.matcher(code).results();

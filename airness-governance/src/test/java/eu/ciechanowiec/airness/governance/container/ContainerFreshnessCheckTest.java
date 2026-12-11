@@ -148,7 +148,7 @@ class ContainerFreshnessCheckTest {
         ContainerFreshnessCheck check = new ContainerFreshnessCheck(
             List.of(image), hub, host -> {
                 hosts.add(host);
-                return new RegistryTags(hosted, hosted);
+                return new RegistryTags(hosted);
             }
         );
 

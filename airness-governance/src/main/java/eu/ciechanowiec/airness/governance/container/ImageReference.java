@@ -27,6 +27,7 @@ public record ImageReference(String raw, String repository, Optional<String> tag
     private static final Set<String> DOCKER_HUB_HOSTS = Set.of("docker.io", "index.docker.io");
     private static final String OFFICIAL_NAMESPACE = "library/";
     private static final String LOCAL_HOST = "localhost";
+    private static final String LOOPBACK = "127.";
     private static final String MUTABLE_TAG = "latest";
     private static final String VARIABLE = "$";
     private static final char DIGEST_SEPARATOR = '@';
@@ -63,6 +64,19 @@ public record ImageReference(String raw, String repository, Optional<String> tag
     }
 
     /**
+     * The repository as the reference wrote it, before its tag and its digest, so a replacement keeps the
+     * spelling the file chose.
+     *
+     * @return the written repository, such as {@code docker.io/library/redis} for {@code
+     *         docker.io/library/redis:7.4.1@sha256:...}
+     */
+    public String written() {
+        int at = this.raw.indexOf(DIGEST_SEPARATOR);
+        String named = at < 0 ? this.raw : this.raw.substring(0, at);
+        return this.tag.map(held -> named.substring(0, named.length() - held.length() - 1)).orElse(named);
+    }
+
+    /**
      * Whether the reference still carries a variable nothing substituted, so no rule can say what it
      * pulls.
      *
@@ -93,6 +107,16 @@ public record ImageReference(String raw, String repository, Optional<String> tag
      */
     static boolean isHost(String segment) {
         return segment.contains(DOT) || segment.contains(PORT) || LOCAL_HOST.equals(segment);
+    }
+
+    /**
+     * Whether a registry host is this machine, which no public catalogue describes.
+     *
+     * @param host the host an image name starts with, with any port
+     * @return whether it is {@code localhost} or a loopback address
+     */
+    static boolean onThisMachine(String host) {
+        return LOCAL_HOST.equals(host) || host.startsWith(LOCAL_HOST + PORT) || host.startsWith(LOOPBACK);
     }
 
     private static String withoutOfficialNamespace(String path) {

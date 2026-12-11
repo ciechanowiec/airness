@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.governance.container;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -100,5 +101,36 @@ class DockerReferenceTest {
                 new DeclaredContainerImage("scanner.image", "scanner:1.2@" + DIGEST)
             )
         );
+    }
+
+    @Test
+    void readsTheRegistryPartsOfAReferenceAProjectWrites() {
+        assertAll(
+            () -> assertEquals(
+                new DockerReference("", "redis", "library", "redis", "7.4.1", ""),
+                DockerReference.of(ImageReference.parse("docker.io/library/redis:7.4.1"), "7.4.1")
+            ),
+            () -> assertEquals(
+                new DockerReference("", "bitnami/redis", "bitnami", "redis", "7.4.1", ""),
+                DockerReference.of(ImageReference.parse("bitnami/redis:7.4.1"), "7.4.1")
+            ),
+            () -> assertEquals(
+                new DockerReference("", "ghcr.io/example/oidc-mock", "example", "oidc-mock", "7.0.1", ""),
+                DockerReference.of(ImageReference.parse("ghcr.io/example/oidc-mock:7.0.1"), "7.0.1")
+            ),
+            () -> assertEquals(
+                new DockerReference("", "gcr.io/project/team/tool", "project", "team/tool", "1.0.0", ""),
+                DockerReference.of(ImageReference.parse("gcr.io/project/team/tool:1.0.0"), "1.0.0")
+            ),
+            () -> assertEquals(
+                new DockerReference("", "registry.test/tool", "", "tool", "1.0.0", ""),
+                DockerReference.of(ImageReference.parse("registry.test/tool:1.0.0"), "1.0.0")
+            )
+        );
+        DockerReference pinned = DockerReference.of(
+            ImageReference.parse("quay.io/keycloak/keycloak:26.8.2@sha256:" + "a".repeat(64)), "26.8.2"
+        );
+        assertEquals("sha256:" + "a".repeat(64), pinned.digest());
+        assertEquals(Optional.of("quay.io"), pinned.host());
     }
 }

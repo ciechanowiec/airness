@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.governance.container;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -37,6 +38,15 @@ class DockerHubTest {
     @AfterEach
     void stopRegistries() {
         this.started.forEach(server -> server.stop(0));
+    }
+
+    @Test
+    void refusesARepositoryItWillNotShowAnAnonymousReader() {
+        try (LocalRegistry registry = new LocalRegistry()) {
+            DockerReference image = DockerReference.of(ImageReference.parse("private/tool:1.0.0"), "1.0.0");
+            assertThrows(RegistryRefusalException.class, () -> new DockerHub(registry.origin()).tags(image));
+            assertThrows(RegistryRefusalException.class, () -> new DockerHub(registry.origin()).digest(image, "1.0.0"));
+        }
     }
 
     @Test

@@ -10,10 +10,14 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
  * Reads public tag metadata from Docker Hub's versioned HTTP API.
+ *
+ * <p>A repository Docker Hub will not show an anonymous reader, private or absent, raises a
+ * {@link RegistryRefusalException}.
  */
 final class DockerHub implements ImageRegistry {
 
@@ -29,6 +33,8 @@ final class DockerHub implements ImageRegistry {
     private static final int ANONYMOUS_TAG_LIMIT = 1000;
     private static final int MAX_PAGES = ANONYMOUS_TAG_LIMIT / PAGE_SIZE;
     private static final int OK = 200;
+    // A private repository is answered as an unknown one, or as one that needs credentials.
+    private static final Set<Integer> REFUSALS = Set.of(401, 403, 404);
 
     private final String base;
 
@@ -107,6 +113,11 @@ final class DockerHub implements ImageRegistry {
     }
 
     private static String body(URI uri, HttpResponse<String> response) {
+        if (REFUSALS.contains(response.statusCode())) {
+            throw new RegistryRefusalException(
+                "Docker Hub refused an anonymous read with " + response.statusCode() + " for " + uri
+            );
+        }
         if (response.statusCode() != OK) {
             throw new IllegalStateException(
                 "Docker Hub returned " + response.statusCode() + " for " + uri
