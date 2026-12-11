@@ -1,6 +1,7 @@
 // IntersectionObserver supplies the painted intersection after ancestor clipping, transforms and
 // scrolling. Visibility alone treats a zero-opacity element as visible and cannot establish this.
 import { expect, type Locator } from '@playwright/test'
+import { isRevealedWithin } from '#src/browser/scan/reveal-window'
 
 interface ElementInPage {
   readonly parentElement: ElementInPage | null
@@ -45,19 +46,31 @@ const isPerceivableInPage = async (element: ElementInPage): Promise<boolean> => 
   })
 }
 
-const REVEAL_TIMEOUT_MS: number = 1500
+// One look at the control. The control has to be found within what remains of the reveal window, and the look
+// then waits for the browser's next frame, however long the host takes to render it.
+const lookAt =
+  (control: Locator) =>
+  async (remainingMs: number): Promise<boolean> =>
+    await control.evaluate(isPerceivableInPage, undefined, { timeout: remainingMs })
+
+// Whether the control showed within the reveal window; a control that cannot be read did not.
+const isRevealed = async (control: Locator): Promise<boolean> => {
+  try {
+    return await isRevealedWithin(lookAt(control))
+  } catch {
+    return false
+  }
+}
 
 /**
  * Assert a control becomes perceivable without scrolling or focusing it on the test's behalf.
  * @param control the element whose own interaction must leave it visible.
  */
 export const expectPerceivable = async (control: Locator): Promise<void> => {
-  await expect
-    .poll(async (): Promise<boolean> => await control.evaluate(isPerceivableInPage), {
-      timeout: REVEAL_TIMEOUT_MS,
-      message: 'the control must have painted area in the viewport, nonzero ancestor opacity and no inert ancestor',
-    })
-    .toBe(true)
+  expect(
+    await isRevealed(control),
+    'the control must have painted area in the viewport, nonzero ancestor opacity and no inert ancestor',
+  ).toBe(true)
 }
 
 /**
@@ -65,11 +78,4 @@ export const expectPerceivable = async (control: Locator): Promise<void> => {
  * @param control the control being judged.
  * @returns whether it met the bounded visibility assertion.
  */
-export const isPerceivableWithin = async (control: Locator): Promise<boolean> => {
-  try {
-    await expectPerceivable(control)
-    return true
-  } catch {
-    return false
-  }
-}
+export const isPerceivableWithin = async (control: Locator): Promise<boolean> => await isRevealed(control)

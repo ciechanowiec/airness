@@ -12,6 +12,7 @@
 // WHY PINNING IS NOT A FINDING. A section that holds still while the reader scrolls past it is `sticky`
 // positioning or a scroll-driven animation, and neither moves the document: the scroll position still
 // advances exactly as far as the gesture asked. Only a page that rewrites the scroll position is judged.
+import { REVEAL_WINDOW_MS } from '#src/browser/scan/reveal-window'
 
 /**
  * The rules the scrolling pass judges, on one route per template rather than on every route: its own, and the
@@ -36,7 +37,7 @@ export const REST_CEILING_MS: number = 5000
  * How long text scrolled into view may stay fully transparent once the document rests, in milliseconds: the
  * bound `expectPerceivable` holds a control to.
  */
-export const REVEAL_MS: number = 1500
+export const REVEAL_MS: number = REVEAL_WINDOW_MS
 
 /**
  * The upper share of the viewport text must start in before it is judged. A reveal fired once its block is a
