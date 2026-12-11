@@ -76,3 +76,16 @@ export const judgeFragments = (answers: readonly FragmentAnswer[]): FragmentVerd
   ],
   problems: answers.flatMap((answer: FragmentAnswer): readonly string[] => problemOf(answer)),
 })
+
+const DOCUMENT_ELEMENT: RegExp = /<html[\s>]/iu
+
+/**
+ * Whether an answer is a fragment rather than a page: HTML that writes no `<html>` element, which every page writes
+ * and no part an htmx page loads in place does. A part loaded on load and swapped with `outerHTML` has removed the
+ * element naming it before the page is read, so the inventory route that renders it is told apart by its answer.
+ * @param contentType the answer's content type.
+ * @param body the answer's text.
+ * @returns whether the answer is an HTML fragment.
+ */
+export const isFragmentDocument = (contentType: string | undefined, body: string): boolean =>
+  contentType?.toLowerCase().includes('text/html') === true && !DOCUMENT_ELEMENT.test(body)

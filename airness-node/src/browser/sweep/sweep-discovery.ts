@@ -11,6 +11,7 @@ import {
 } from '#src/browser/scan/browser-discovery'
 import { type BrowserFinding, findingAt } from '#src/browser/scan/browser-findings'
 import { breakpointEdges } from '#src/browser/scan/browser-viewports'
+import { isFragmentDocument } from '#src/browser/scan/htmx-fragments'
 import { clearCompletedScans } from '#src/browser/scan/scan-evidence'
 import { engineOf } from '#src/browser/scan/scanner'
 import { settledUnrequested } from '#src/browser/sweep/interaction/sweep-unrequested'
@@ -152,6 +153,22 @@ const unanswered = (page: Page, next: CrawlState, queued: Queued, response: Resp
     : { ...next, findings: [...next.findings, linkFinding(queued, page, reason)] }
 }
 
+// A seed that answers a fragment, such as a part a page loads in place, covers its route as a fragment and is not
+// swept as a page it never was.
+const isSeededFragment = async (queued: Queued, response: Response): Promise<boolean> =>
+  queued.from === INVENTORY_SOURCE && isFragmentDocument(response.headers()['content-type'], await response.text())
+
+const crawledFragment = (state: CrawlState, route: string): CrawlState =>
+  answeredSeed(
+    {
+      ...state,
+      answered: new Set<string>([...state.answered, route]),
+      fragments: new Set<string>([...state.fragments, route]),
+    },
+    route,
+    undefined,
+  )
+
 // One route of the crawl: visited, judged, and its links queued.
 const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise<CrawlState> => {
   const response: Response | null = await visited(page, `${origin}${queued.route}`)
@@ -159,6 +176,9 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
     return unanswered(page, next, queued, response)
   }
   const isCredited: boolean = await coversItsRoute(response, queued.route, page)
+  if (isCredited && (await isSeededFragment(queued, response))) {
+    return crawledFragment(next, queued.route)
+  }
   const landed: URL = new URL(page.url())
   const answered: CrawlState = answeredSeed(
     {

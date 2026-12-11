@@ -1,6 +1,6 @@
 // The htmx fragments a page names: which addresses are requested, and what their answers prove.
 import { describe, expect, it } from 'vitest'
-import { type FragmentAnswer, fragmentUrls, judgeFragments } from '@/browser/scan/htmx-fragments.js'
+import { type FragmentAnswer, fragmentUrls, isFragmentDocument, judgeFragments } from '@/browser/scan/htmx-fragments.js'
 
 const ORIGIN: string = 'https://localhost:8443'
 
@@ -49,5 +49,18 @@ describe('judgeFragments', () => {
       `htmx fragment ${ORIGIN}/board/row answered 500`,
       `htmx fragment ${ORIGIN}/board/cell did not answer`,
     ])
+  })
+})
+
+describe('isFragmentDocument', () => {
+  it('tells a fragment from a page by the html element only a page writes', () => {
+    expect(isFragmentDocument('text/html;charset=UTF-8', '<section id="notes"><h2>Notes</h2></section>')).toBe(true)
+    expect(isFragmentDocument('text/html', '<!DOCTYPE html>\n<HTML lang="en"><head></head></HTML>')).toBe(false)
+    expect(isFragmentDocument('text/html', '<html><body></body></html>')).toBe(false)
+  })
+
+  it('judges no answer that is not HTML a fragment', () => {
+    expect(isFragmentDocument('application/json', '{"rows":[]}')).toBe(false)
+    expect(isFragmentDocument(undefined, '<p>row</p>')).toBe(false)
   })
 })
