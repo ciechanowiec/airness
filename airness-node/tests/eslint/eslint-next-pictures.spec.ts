@@ -7,6 +7,9 @@ import nodeConfig from '@/eslint/eslint.js'
 import { nextBlocks } from '@/eslint/eslint-next.js'
 import { asRecord, isArray } from '@/json-shapes.js'
 
+// The cases lint through the type-aware configuration, which builds a TypeScript program for each file it reads.
+const TOOL_TIMEOUT_MS: number = 60_000
+
 // A picture that bypasses the Next.js image optimizer, linted on its own: every spelling that switches the
 // optimizer off is reported once, and every spelling that leaves it on is passed over.
 
@@ -55,7 +58,7 @@ describe('a picture that bypasses the image optimizer', () => {
   })
 })
 
-describe('the Next.js facet', () => {
+describe('the Next.js facet', { timeout: TOOL_TIMEOUT_MS }, () => {
   const eslint: ESLint = new ESLint({
     overrideConfigFile: true,
     overrideConfig: defineConfig([...nodeConfig, ...nextBlocks]),

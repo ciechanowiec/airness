@@ -13,6 +13,9 @@ import { cloudFrontBlock } from '@/eslint/eslint-runtime.js'
 // the same file declared `node` is linted as it always was. The block is composed exactly as the shipped
 // configurations compose it, after the general JavaScript block.
 
+// Each case lints its own file through the type-aware configuration, which builds a TypeScript program for it.
+const TOOL_TIMEOUT_MS: number = 60_000
+
 const CLOUDFRONT: readonly string[] = ['^edge/']
 const NODE: readonly string[] = ['^tools/']
 const ALLOWLIST: readonly string[] = [...CLOUDFRONT, ...NODE]
@@ -163,7 +166,7 @@ const SUPPORTED: readonly (readonly [string, string])[] = [
   ].map((body: string): readonly [string, string] => [body, `module.exports = async (invoke, value) => { ${body}\n }`]),
 ]
 
-describe('the cloudfront-js-2.0 runtime', () => {
+describe('the cloudfront-js-2.0 runtime', { timeout: TOOL_TIMEOUT_MS }, () => {
   it.each(REJECTED)('rejects %s', async (_: string, body: string, expected: string) => {
     const findings: readonly string[] = await runtimeFindings('edge', body)
     expect(findings).toHaveLength(1)
@@ -226,7 +229,7 @@ describe('the cloudfront-js-2.0 runtime', () => {
   })
 })
 
-describe('the node runtime', () => {
+describe('the node runtime', { timeout: TOOL_TIMEOUT_MS }, () => {
   it.each(REJECTED)('leaves %s to the Node.js rules', async (_: string, body: string) => {
     expect(await runtimeFindings('tools', body)).toEqual([])
   })

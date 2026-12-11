@@ -17,6 +17,9 @@ import { SECURITY_RESTRICTIONS } from '@/eslint/eslint-security.js'
 import { TIME_ZONE_RESTRICTIONS } from '@/eslint/eslint-time-zone.js'
 import { asRecord } from '@/json-shapes.js'
 
+// The cases lint through the type-aware configuration, which builds a TypeScript program for each file it reads.
+const TOOL_TIMEOUT_MS: number = 60_000
+
 const eslint: ESLint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: defineConfig([...nodeConfig, ...nextBlocks, ...endToEndBlocks, ...componentTestBlocks]),
@@ -27,7 +30,7 @@ const rulesAt = async (file: string): Promise<Record<string, unknown>> => {
   return asRecord(asRecord(config)['rules'])
 }
 
-describe('the application lint scopes', () => {
+describe('the application lint scopes', { timeout: TOOL_TIMEOUT_MS }, () => {
   it('ignores a copy in Maven build output without excluding the corresponding authored source', async () => {
     expect(await eslint.isPathIgnored(path.resolve('target/generated-sources/copy/src/page.ts'))).toBe(true)
     expect(await eslint.isPathIgnored(path.resolve('src/page.ts'))).toBe(false)
