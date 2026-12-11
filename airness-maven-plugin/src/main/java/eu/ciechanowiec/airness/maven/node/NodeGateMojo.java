@@ -46,7 +46,7 @@ import org.jspecify.annotations.Nullable;
  * inventory of routes the sweep must cover. Such an interface left unassessed fails the gate.
  */
 @Mojo(
-    name = "node-gate", defaultPhase = LifecyclePhase.VERIFY, requiresDependencyResolution = ResolutionScope.COMPILE,
+    name = "node-gate", defaultPhase = LifecyclePhase.VERIFY, requiresDependencyResolution = ResolutionScope.TEST,
     threadSafe = true
 )
 public final class NodeGateMojo extends AbstractGovernanceMojo {
@@ -157,7 +157,8 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
         WebSweepLaunch.Packaged build = new WebSweepLaunch.Packaged(
             Optional.ofNullable(module.getArtifact().getFile()).map(File::toPath),
             Path.of(module.getBuild().getDirectory()),
-            this.session().getStartTime().toInstant().toEpochMilli()
+            this.session().getStartTime().toInstant().toEpochMilli(),
+            WebSweepLaunch.counter(module.getArtifacts())
         );
         return WebSweepLaunch.prepare(
             module.getArtifactId(), build,

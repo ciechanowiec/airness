@@ -1,19 +1,31 @@
 package eu.ciechanowiec.airness.maven.node;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import java.util.zip.ZipFile;
+import org.apache.maven.artifact.Artifact;
 
 /**
  * What the {@code e2e} gate is handed to sweep a web interface the module serves itself: the artifact this
  * invocation packaged, the Java runtime of the build, and the inventory of the HTML routes it serves.
+ *
+ * <p>A Spring Boot archive is handed over as a copy that also holds {@code airness-spring-evidence}, the library
+ * the module's tests run with, together with the setting that turns its statement count on: each page the sweep
+ * visits then answers how many SQL statements it ran, and the sweep fails a page above its budget. The archive
+ * that ships is left as it was packaged, and holds neither.
  *
  * <p>The routes come from the Spring context evidence the module's tests record when the application starts,
  * one {@code html-route} line per mapping that renders a view, and from the HTML files under the locations
@@ -30,6 +42,17 @@ record WebSweepLaunch(Map<String, String> environment, List<String> problems) {
      * The variable naming the route inventory file, one {@code pattern<TAB>source} line per route.
      */
     static final String INVENTORY = "AIRNESS_ROUTE_INVENTORY";
+
+    /**
+     * The variable that turns the statement count of the swept copy on, which Spring Boot reads as
+     * {@code airness.sweep.statements}.
+     */
+    static final String STATEMENTS = "AIRNESS_SWEEP_STATEMENTS";
+
+    // The library that counts, as the module's test class path resolves it.
+    private static final String COUNTER = "eu.ciechanowiec:airness-spring-evidence";
+    // Where a Spring Boot archive keeps the libraries its launcher puts on the class path, the index or not.
+    private static final String LIBRARIES = "BOOT-INF/lib/";
 
     private static final String ROUTE = "html-route";
     private static final String TAB = "\t";
@@ -80,14 +103,56 @@ record WebSweepLaunch(Map<String, String> environment, List<String> problems) {
             return new WebSweepLaunch(Map.of(), problems);
         }
         write(inventory, routes);
-        return new WebSweepLaunch(
+        Path artifact = packaged.orElseThrow();
+        Optional<Path> counted = build.counter().filter(_ -> isSpringBoot(artifact))
+            .map(counter -> counted(artifact, counter, build.directory()));
+        Map<String, String> environment = new HashMap<>(
             Map.of(
                 INVENTORY, inventory.toString(),
-                WebInterface.ARTIFACT, packaged.orElseThrow().toAbsolutePath().toString(),
+                WebInterface.ARTIFACT, counted.orElse(artifact).toAbsolutePath().toString(),
                 "JAVA_HOME", javaHome
-            ),
-            List.of()
+            )
         );
+        counted.ifPresent(_ -> environment.put(STATEMENTS, "true"));
+        return new WebSweepLaunch(environment, List.of());
+    }
+
+    /**
+     * The library that counts the statements of a page, among the artifacts the module resolved.
+     *
+     * @param artifacts the artifacts the module resolved, test scope included
+     * @return the library's archive, or nothing where the module does not resolve it
+     */
+    static Optional<Path> counter(Collection<Artifact> artifacts) {
+        return artifacts.stream()
+            .filter(artifact -> COUNTER.equals(artifact.getGroupId() + ':' + artifact.getArtifactId()))
+            .flatMap(artifact -> Optional.ofNullable(artifact.getFile()).stream())
+            .map(File::toPath)
+            .findFirst();
+    }
+
+    private static boolean isSpringBoot(Path artifact) {
+        try (ZipFile archive = new ZipFile(artifact.toFile())) {
+            return archive.stream().anyMatch(entry -> entry.getName().startsWith(LIBRARIES));
+        } catch (IOException _) {
+            return false;
+        }
+    }
+
+    // A copy of the archive beside the build's other evidence, holding the counter among its libraries, stored
+    // rather than compressed, as the launcher reads a nested archive.
+    private static Path counted(Path artifact, Path counter, Path directory) {
+        Path copy = directory.resolve("airness").resolve("sweep").resolve(artifact.getFileName());
+        try {
+            Files.createDirectories(copy.getParent());
+            Files.copy(artifact, copy, StandardCopyOption.REPLACE_EXISTING);
+            try (FileSystem archive = FileSystems.newFileSystem(copy, Map.of("compressionMethod", "STORED"))) {
+                Files.copy(counter, archive.getPath(LIBRARIES, counter.getFileName().toString()));
+            }
+            return copy;
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not write the swept copy " + copy, exception);
+        }
     }
 
     /**
@@ -173,8 +238,9 @@ record WebSweepLaunch(Map<String, String> environment, List<String> problems) {
      * @param artifact  the artifact this invocation packaged, or nothing when it packaged none
      * @param directory the module's build directory
      * @param started   when this invocation started, in epoch milliseconds
+     * @param counter   the library that counts the statements of a page, where the module resolves it
      */
-    public record Packaged(Optional<Path> artifact, Path directory, long started) {
+    public record Packaged(Optional<Path> artifact, Path directory, long started, Optional<Path> counter) {
 
         /**
          * The Spring context evidence the module's startup tests write.

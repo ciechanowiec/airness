@@ -35,8 +35,8 @@ import java.util.stream.Stream;
 record WebInterface(List<String> evidence, String absence) {
 
     /**
-     * The variable the {@code e2e} gate exports with the module's packaged artifact, which the serve script of a
-     * Java web interface launches.
+     * The variable the {@code e2e} gate exports with the module's packaged artifact, or with the copy of it that
+     * counts the statements of each page, which the serve script of a Java web interface launches.
      */
     static final String ARTIFACT = "AIRNESS_APPLICATION_ARTIFACT";
 

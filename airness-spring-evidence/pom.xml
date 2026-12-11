@@ -18,10 +18,11 @@
         Test-scope runtime support that records when Spring Boot makes a consuming project's production
         application ready, and fails a Spring test when the application logs an error the test did not
         declare. Spring Boot and Spring Test load the listeners from spring.factories, so a project receives
-        both without declaring an extension or listener of its own.
+        both without declaring an extension or listener of its own. It also counts the SQL statements each page
+        runs, where the browser sweep turns the count on.
 
-        The Spring parent supplies this artifact at test scope. It never belongs in the application
-        archive that ships.
+        The Spring parent supplies this artifact at test scope, and the e2e gate adds it to the copy of the
+        application the browser sweep launches. It never belongs in the application archive that ships.
     </description>
 
     <dependencyManagement>
@@ -143,6 +144,14 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>jul-to-slf4j</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!--
+            A real database in memory, which the tests of the statement count run their statements against.
+        -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

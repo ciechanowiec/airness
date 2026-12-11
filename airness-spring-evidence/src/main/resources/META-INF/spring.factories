@@ -1,5 +1,6 @@
 org.springframework.boot.SpringApplicationRunListener=\
 eu.ciechanowiec.airness.spring.SpringContextEvidence,\
-eu.ciechanowiec.airness.spring.ServerErrorCapture
+eu.ciechanowiec.airness.spring.ServerErrorCapture,\
+eu.ciechanowiec.airness.spring.sweep.SweepStatements
 org.springframework.test.context.TestExecutionListener=\
 eu.ciechanowiec.airness.spring.ServerErrorListener

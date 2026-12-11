@@ -1,10 +1,12 @@
 package eu.ciechanowiec.airness.maven.node;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -12,7 +14,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 import lombok.SneakyThrows;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.DefaultArtifactHandler;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -41,10 +49,33 @@ class WebSweepLaunchTest {
     }
 
     private WebSweepLaunch prepare(@Nullable Path artifact) {
+        return this.prepare(artifact, Optional.empty());
+    }
+
+    private WebSweepLaunch prepare(@Nullable Path artifact, Optional<Path> counter) {
         return WebSweepLaunch.prepare(
-            "shop", new WebSweepLaunch.Packaged(Optional.ofNullable(artifact), this.module.resolve("target"), STARTED),
+            "shop",
+            new WebSweepLaunch.Packaged(Optional.ofNullable(artifact), this.module.resolve("target"), STARTED, counter),
             List.of(this.module.resolve(RESOURCES)), "/opt/java"
         );
+    }
+
+    // An archive holding the given entries, each compressed.
+    @SneakyThrows
+    private Path archive(String file, Map<String, String> entries) {
+        Path path = this.module.resolve(file);
+        Files.createDirectories(path.getParent());
+        try (ZipOutputStream archive = new ZipOutputStream(Files.newOutputStream(path))) {
+            new TreeMap<>(entries).forEach((name, content) -> put(archive, name, content));
+        }
+        return path;
+    }
+
+    @SneakyThrows
+    private static void put(ZipOutputStream archive, String name, String content) {
+        archive.putNextEntry(new ZipEntry(name));
+        archive.write(content.getBytes(StandardCharsets.UTF_8));
+        archive.closeEntry();
     }
 
     @Test
@@ -101,5 +132,69 @@ class WebSweepLaunchTest {
             Optional.empty(), WebSweepLaunch.unassessed("api", new WebInterface(List.of(), "none"), List.of(skipped)),
             "a module serving no page has nothing to assess"
         );
+    }
+
+    @Test
+    @SneakyThrows
+    void handsTheSweepACopyOfASpringBootArchiveThatCountsTheStatementsOfEachPage() {
+        Path artifact = this.archive(
+            "target/shop.jar", Map.of("BOOT-INF/lib/spring-core.jar", "core", "BOOT-INF/classes/app/Shop.class", "app")
+        );
+        byte[] packaged = Files.readAllBytes(artifact);
+        Path counter = this.archive(
+            "repository/airness-spring-evidence-1.0.jar", Map.of("META-INF/spring.factories", "x")
+        );
+        this.write(EVIDENCE, "html-route\t/\tapp.Home#index\n");
+        WebSweepLaunch launch = this.prepare(artifact, Optional.of(counter));
+        Path copy = this.module.resolve("target/airness/sweep/shop.jar");
+        assertEquals(copy.toAbsolutePath().toString(), launch.environment().get(WebInterface.ARTIFACT));
+        assertEquals("true", launch.environment().get(WebSweepLaunch.STATEMENTS));
+        assertArrayEquals(packaged, Files.readAllBytes(artifact), "the archive that ships is left as it was packaged");
+        try (ZipFile swept = new ZipFile(copy.toFile())) {
+            ZipEntry nested = swept.getEntry("BOOT-INF/lib/airness-spring-evidence-1.0.jar");
+            assertEquals(ZipEntry.STORED, nested.getMethod(), "the launcher reads a nested archive stored");
+            assertArrayEquals(Files.readAllBytes(counter), swept.getInputStream(nested).readAllBytes());
+            assertEquals(
+                "app", new String(
+                    swept.getInputStream(swept.getEntry("BOOT-INF/classes/app/Shop.class")).readAllBytes(),
+                    StandardCharsets.UTF_8
+                )
+            );
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void handsOverAnyOtherArchiveAsItWasPackaged() {
+        Path artifact = this.archive("target/shop.jar", Map.of("app/Shop.class", "app"));
+        Path counter = this.archive(
+            "repository/airness-spring-evidence-1.0.jar", Map.of("META-INF/spring.factories", "x")
+        );
+        this.write(EVIDENCE, "html-route\t/\tapp.Home#index\n");
+        WebSweepLaunch launch = this.prepare(artifact, Optional.of(counter));
+        assertEquals(artifact.toAbsolutePath().toString(), launch.environment().get(WebInterface.ARTIFACT));
+        assertFalse(launch.environment().containsKey(WebSweepLaunch.STATEMENTS), "nothing counts in a plain archive");
+        Path unreadable = this.write("target/broken.jar", "not an archive");
+        WebSweepLaunch broken = this.prepare(unreadable, Optional.of(counter));
+        assertEquals(unreadable.toAbsolutePath().toString(), broken.environment().get(WebInterface.ARTIFACT));
+    }
+
+    @Test
+    void findsTheCounterAmongTheResolvedArtifacts() {
+        DefaultArtifact evidence = artifact("eu.ciechanowiec", "airness-spring-evidence");
+        evidence.setFile(this.module.resolve("evidence.jar").toFile());
+        DefaultArtifact unresolved = artifact("eu.ciechanowiec", "airness-spring-evidence");
+        DefaultArtifact other = artifact("org.example", "airness-spring-evidence");
+        other.setFile(this.module.resolve("other.jar").toFile());
+        assertEquals(
+            Optional.of(this.module.resolve("evidence.jar")), WebSweepLaunch.counter(
+                List.of(unresolved, other, evidence)
+            )
+        );
+        assertEquals(Optional.empty(), WebSweepLaunch.counter(List.of(other)), "a namesake of another group");
+    }
+
+    private static DefaultArtifact artifact(String group, String name) {
+        return new DefaultArtifact(group, name, "1.0", "test", "jar", "", new DefaultArtifactHandler("jar"));
     }
 }

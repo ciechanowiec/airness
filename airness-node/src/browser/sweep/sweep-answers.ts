@@ -1,7 +1,7 @@
 // What one crawled navigation answered beyond the page it showed: the redirects it followed, which decide
-// whether it covers the address the crawl asked for, the security headers it carried, the caching decisions of
-// every answer of the application the page loaded, and the htmx fragments the page names, which are routes no link
-// reaches.
+// whether it covers the address the crawl asked for, the security headers it carried, the SQL statements the
+// application reports it ran, the caching decisions of every answer of the application the page loaded, and the htmx
+// fragments the page names, which are routes no link reaches.
 import type { Page, Request, Response } from '@playwright/test'
 import { BROKEN_LINK_RULE } from '#src/browser/browser-health'
 import { servedByOf } from '#src/browser/browser-server-policy'
@@ -12,6 +12,7 @@ import { type BrowserFinding, findingAt } from '#src/browser/scan/browser-findin
 import type { FragmentVerdict } from '#src/browser/scan/htmx-fragments'
 import { engineOf, lastNavigationIndex } from '#src/browser/scan/scanner'
 import { securityHeaderProblems } from '#src/browser/security-headers'
+import { STATEMENT_RULE, statementProblems } from '#src/browser/statement-budget'
 import { origin } from './sweep-shared.js'
 
 // The status of every redirect a navigation followed before its final answer.
@@ -61,6 +62,13 @@ const headerFindings = async (response: Response, location: string, page: Page):
       : cachingProblems(exchange)
   return problems.map((problem: string): BrowserFinding => headerFinding(page, location, problem))
 }
+
+// The page's SQL statements over the budget, where the application reports them.
+const statementFindings = (response: Response, location: string, page: Page): readonly BrowserFinding[] =>
+  statementProblems(response.headers(), location).map(
+    (problem: string): BrowserFinding =>
+      findingAt({ location, state: 'discovery', engine: engineOf(page), viewport: undefined }, STATEMENT_RULE, problem),
+  )
 
 /**
  * The caching findings of one answer the page navigated to, without the rest of the baseline.
@@ -206,7 +214,7 @@ export const NO_ANSWERS: AnswersSoFar = {
 
 /** The crawl's answers once one more page added its own. */
 export interface PageAnswers extends AnswersSoFar {
-  /** This page's fragment and security-header findings. */
+  /** This page's fragment, security-header and statement findings. */
   readonly findings: readonly BrowserFinding[]
 }
 
@@ -221,9 +229,9 @@ export interface CrawledPage {
 }
 
 /**
- * Judge what one crawled page answered beyond what it showed: the security headers of its document, the caching
- * decisions of every answer of the application it loaded that no earlier page did, and the fragments it names that
- * no earlier page did.
+ * Judge what one crawled page answered beyond what it showed: the security headers of its document, the SQL
+ * statements it ran, the caching decisions of every answer of the application it loaded that no earlier page did,
+ * and the fragments it names that no earlier page did.
  * @param page the crawled page.
  * @param soFar what the crawl gathered before this page.
  * @param crawled the page's navigation, route and fragments.
@@ -239,6 +247,7 @@ export const pageAnswers = async (page: Page, soFar: AnswersSoFar, crawled: Craw
     findings: [
       ...fragments.findings,
       ...(await headerFindings(crawled.response, crawled.route, page)),
+      ...statementFindings(crawled.response, crawled.route, page),
       ...loaded.findings,
     ],
   }
