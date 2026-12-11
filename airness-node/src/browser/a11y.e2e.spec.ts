@@ -19,6 +19,8 @@
 // same discovery and passes, each test tagged as signed in, which keeps its files apart from the anonymous
 // visit's. The setup runs before discovery, and the storage state reaches these tests alone, so the
 // harness's, the stack layers' and the project's own specifications still start without a session.
+// A member that also holds `tests/e2e/unprivileged-sign-in.setup.ts` has the signed-in discovery ask every page it
+// opened again as the account that setup signed in, which needs no pass of its own.
 import { existsSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import {

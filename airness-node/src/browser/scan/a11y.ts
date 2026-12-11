@@ -39,7 +39,7 @@ import { findUnsweptRoutes, type UnsweptRoute } from '#src/browser/routes/route-
 import { isSkippedRoute } from '#src/browser/routes/route-exclusions'
 import { inventoryRoutes } from '#src/browser/routes/route-inventory'
 import { appRootOf, type DeclaredRoute, declaredRoutesOf } from '#src/browser/routes/route-map'
-import { SIGN_IN_SETUP, sessionFile } from '#src/browser/sweep/sweep-visitors'
+import { SIGN_IN_SETUP, sessionFileOf, UNPRIVILEGED_SETUP } from '#src/browser/sweep/sweep-visitors'
 import { projectSettings } from '#src/project-settings'
 import { accessibilityLevels } from '#src/settings'
 import { findDefiniteIncomplete } from './a11y-incomplete.js'
@@ -125,17 +125,25 @@ export const expectSweptPage = async (page: Page): Promise<void> => {
  *
  * The one call the project's sign-in setup, `tests/e2e/sign-in.setup.ts`, makes after it signed in as the
  * account that may open the most pages. Every pass then judges, in every engine, the pages that account
- * reaches and a visitor without it does not, and the pages whose structure signing in changes.
+ * reaches and a visitor without it does not, and the pages whose structure signing in changes. The unprivileged
+ * sign-in setup, `tests/e2e/unprivileged-sign-in.setup.ts`, makes the same call after it signed in as the account
+ * that may do least, and every page the first account opened is then asked again as that one.
  * @param page the page, signed in.
- * @returns nothing; the session is written where the sweep's signed-in tests open it.
+ * @returns nothing; the session is written where the sweep opens it.
  */
 export const saveSweepSession = async (page: Page): Promise<void> => {
   const info: TestInfo = test.info()
-  expect(
+  const file: string | undefined = sessionFileOf(
     path.relative(process.cwd(), info.file).split(path.sep).join('/'),
-    `saveSweepSession is called from ${SIGN_IN_SETUP}, which the sweep runs before it visits signed in`,
-  ).toBe(SIGN_IN_SETUP)
-  await page.context().storageState({ path: sessionFile(info.project.outputDir) })
+    info.project.outputDir,
+  )
+  expect(
+    file,
+    `saveSweepSession is called from ${SIGN_IN_SETUP} or ${UNPRIVILEGED_SETUP}, which the sweep runs before it visits`,
+  ).toBeDefined()
+  if (file !== undefined) {
+    await page.context().storageState({ path: file })
+  }
 }
 
 /**

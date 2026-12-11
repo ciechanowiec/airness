@@ -53,6 +53,24 @@
     "serverUrlVariables": [
       "APP_ORIGIN"
     ],
+    "unprivilegedRoutes": [
+      {
+        "pattern": "/account",
+        "reason": "every signed-in person sees their own account"
+      },
+      {
+        "pattern": "/tasks",
+        "reason": "every signed-in person lists the tasks they keep"
+      },
+      {
+        "pattern": "/tasks/new",
+        "reason": "every signed-in person writes tasks of their own"
+      },
+      {
+        "pattern": "/tasks/board",
+        "reason": "every signed-in person sees the board of the tasks they keep"
+      }
+    ],
     "productionEntries": [
       {
         "pattern": "src/main/frontend/entries/*.ts",

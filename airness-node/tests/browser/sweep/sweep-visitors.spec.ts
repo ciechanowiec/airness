@@ -4,7 +4,9 @@ import {
   distinctLocations,
   e2eOutputDirectory,
   endedSessionProblems,
+  type GuardedAnswer,
   hasSignedInVisitor,
+  hasUnprivilegedVisitor,
   isAtRouteCeiling,
   isOwnAnswer,
   locationsToRevisit,
@@ -12,8 +14,13 @@ import {
   SIGN_IN_SETUP,
   SIGNED_IN_TAG,
   sessionFile,
+  sessionFileOf,
   sessionProblems,
   structureOf,
+  UNPRIVILEGED_SETUP,
+  unprivilegedProblems,
+  unprivilegedSessionFile,
+  unprivilegedSetupProblems,
   visitorDirectory,
   visitorOfTags,
 } from '@/browser/sweep/sweep-visitors'
@@ -161,5 +168,78 @@ describe('the signed-in session', () => {
       expect.stringContaining('no longer opened /account once the sweep finished'),
     ])
     expect(endedSessionProblems('/account', undefined)).toHaveLength(1)
+  })
+})
+
+// A page the signed-in visit opened, as a visitor without a session and the unprivileged account found it.
+const answered = (route: string, anonymous: number | undefined, unprivileged: number | undefined): GuardedAnswer => ({
+  route,
+  anonymous,
+  unprivileged,
+})
+
+describe('the unprivileged account', () => {
+  it('asks again only for a member that holds the unprivileged sign-in setup', () => {
+    const setup: string = path.join(MEMBER, UNPRIVILEGED_SETUP)
+    const signIn: string = path.join(MEMBER, SIGN_IN_SETUP)
+    expect(hasUnprivilegedVisitor(MEMBER, (file: string): boolean => file === setup)).toBe(true)
+    expect(hasUnprivilegedVisitor(MEMBER, (file: string): boolean => file === signIn)).toBe(false)
+  })
+
+  it('leaves each session where the setup that signed it in saves it', () => {
+    const output: string = e2eOutputDirectory(MEMBER)
+    expect(unprivilegedSessionFile(output)).toBe(path.join(output, 'airness-sweep', 'unprivileged', 'session.json'))
+    expect(sessionFileOf(SIGN_IN_SETUP, output)).toBe(sessionFile(output))
+    expect(sessionFileOf(UNPRIVILEGED_SETUP, output)).toBe(unprivilegedSessionFile(output))
+    expect(sessionFileOf('tests/e2e/orders.e2e.spec.ts', output)).toBeUndefined()
+  })
+
+  it('fails a guarded page that opens for the unprivileged account, by its address', () => {
+    const problems: readonly string[] = unprivilegedProblems(
+      [answered('/orders', 302, 200), answered('/users', 302, 403), answered('/account', 302, 200)],
+      ['/account'],
+    )
+    expect(problems).toEqual([expect.stringMatching(/^\/orders opened to the unprivileged account /u)])
+  })
+
+  it('passes a public page, and a guarded one refused by any answer but its own', () => {
+    const answers: readonly GuardedAnswer[] = [
+      answered('/', 200, 200),
+      answered('/users', 302, 403),
+      answered('/orders/7', 302, 404),
+    ]
+    expect(unprivilegedProblems(answers, [])).toEqual([])
+  })
+
+  it('fails a named page that refused the account, and a named page the signed-in visit never opened', () => {
+    const problems: readonly string[] = unprivilegedProblems(
+      [answered('/users', 302, 403), answered('/account', 302, undefined), answered('/', 200, 200)],
+      ['/account', '/', '/reports'],
+    )
+    expect(problems).toEqual([
+      expect.stringMatching(/^unprivilegedRoutes names \/account, which refused the unprivileged account with no /u),
+      expect.stringMatching(/^unprivilegedRoutes entry "\/" names no page /u),
+      expect.stringMatching(/^unprivilegedRoutes entry "\/reports" names no page /u),
+    ])
+    const refused: readonly GuardedAnswer[] = [answered('/account', 302, 403), answered('/users', 401, 302)]
+    expect(unprivilegedProblems(refused, ['/account'])).toEqual([
+      expect.stringMatching(/^unprivilegedRoutes names \/account, which refused the unprivileged account with 403;/u),
+    ])
+  })
+
+  it('distrusts a visit in which the account was answered as a visitor without a session everywhere', () => {
+    const unchanged: readonly GuardedAnswer[] = [answered('/users', 302, 302), answered('/orders', 302, 302)]
+    expect(unprivilegedProblems(unchanged, ['/orders'])).toEqual([
+      expect.stringContaining(`check that ${UNPRIVILEGED_SETUP} signs in before it calls saveSweepSession`),
+    ])
+    expect(unprivilegedProblems([answered('/', 200, 200)], [])).toEqual([])
+  })
+
+  it('reports a setup that has no page to ask, or that saved no session', () => {
+    expect(unprivilegedSetupProblems(true, true)).toEqual([])
+    expect(unprivilegedSetupProblems(false, false)).toEqual([
+      expect.stringContaining(`the sweep asks the pages ${SIGN_IN_SETUP} opens`),
+      `${UNPRIVILEGED_SETUP} finished without calling saveSweepSession`,
+    ])
   })
 })

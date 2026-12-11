@@ -134,6 +134,7 @@ describe('the application settings', () => {
       serverUrl: 'http://localhost:3000',
       bundleBudgetBytes: BUNDLE_BUDGET_BYTES,
       accessibilitySkipRoutes: [],
+      unprivilegedRoutes: [],
       accessibilityRouteBudget: ACCESSIBILITY_ROUTE_BUDGET,
       layerAreaBudget: LAYER_AREA_BUDGET,
       layoutMinimumGap: LAYOUT_MINIMUM_GAP,
@@ -203,6 +204,7 @@ describe('the application settings', () => {
           { width: 0, height: 1 },
         ],
         accessibilitySkipRoutes: [{ pattern: '/drafts', reason: 'unpublished pages' }, '/silent'],
+        unprivilegedRoutes: [{ pattern: '/account', reason: 'every account sees its own' }, { pattern: '/silent' }],
         pureLogicRoots: [{ pattern: 'src/domain/', reason: 'the pricing rules' }],
       },
     })
@@ -212,6 +214,7 @@ describe('the application settings', () => {
       layoutViewports: [{ width: 768, height: 1024 }],
       accessibilitySkipRoutes: ['/drafts'],
       accessibilityCustomSkipRoutes: ['/drafts'],
+      unprivilegedRoutes: ['/account'],
       pureLogicRoots: ['src/domain'],
     })
   })

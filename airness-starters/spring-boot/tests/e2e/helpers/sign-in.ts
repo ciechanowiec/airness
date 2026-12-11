@@ -10,6 +10,12 @@ export const ADMINISTRATOR: string = 'administrator@example.test'
 export const READER: string = 'tomasz.nowak@example.test'
 
 /**
+ * A user of the realm who holds the role that may do least and keeps no task, so every page beyond the ones each
+ * signed-in person opens refuses them.
+ */
+export const MEMBER: string = 'member@example.test'
+
+/**
  * Sign in the way a person does: the sign-in page's link leads to the identity provider, its form takes the
  * credentials, and the provider sends the browser back signed in. Wait until the page offers to sign out.
  * @param page the page to sign in on.

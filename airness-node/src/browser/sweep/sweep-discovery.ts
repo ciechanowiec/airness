@@ -1,4 +1,5 @@
 // The sweep's discovery pass: what the later passes scan, read from the running application.
+import { existsSync } from 'node:fs'
 import { expect, type Page, type Response, type TestInfo, test } from '@playwright/test'
 import { BROKEN_LINK_RULE } from '#src/browser/browser-health'
 import type { DeclaredRoute } from '#src/browser/routes/route-map'
@@ -17,6 +18,7 @@ import { engineOf } from '#src/browser/scan/scanner'
 import { settledUnrequested } from '#src/browser/sweep/interaction/sweep-unrequested'
 import { routeReason, storyReason } from '#src/change/change-scope-policy'
 import { writeJson } from '#src/project'
+import { projectDirectory, projectSettings } from '#src/project-settings'
 import { type AnswersSoFar, coversItsRoute, NO_ANSWERS, type PageAnswers, pageAnswers } from './sweep-answers.js'
 import { parseUrl, sitemapPages, storiesOf, storyLocations } from './sweep-discovery-sources.js'
 import { discoverNotFound, type NotFoundDiscovery } from './sweep-not-found.js'
@@ -44,6 +46,7 @@ import {
 import {
   type EarlierVisit,
   earlierVisit,
+  guardedAnswers,
   guardedSession,
   NO_EARLIER_VISIT,
   pageStructure,
@@ -65,9 +68,14 @@ import {
 } from './sweep-shared.js'
 import {
   distinctLocations,
+  hasSignedInVisitor,
+  hasUnprivilegedVisitor,
   locationsToRevisit,
   sessionProblems,
   structureOf,
+  unprivilegedProblems,
+  unprivilegedSessionFile,
+  unprivilegedSetupProblems,
   type Visitor,
   visitorOfTags,
 } from './sweep-visitors.js'
@@ -346,6 +354,25 @@ const visitFinds = async (page: Page, visitor: Visitor, declared: readonly Decla
 const visitProblems = (visitor: Visitor, { crawled, revisited }: VisitFinds): readonly string[] =>
   visitor === 'anonymous' ? [] : sessionProblems({ ...crawled, revisited: revisited.length })
 
+// The unprivileged account asks again every page the signed-in visit opened, once that visit has crawled. The
+// anonymous visit, which runs once and first, reports a setup it cannot honour.
+const unprivilegedVisitProblems = async (
+  visitor: Visitor,
+  crawled: CrawlState,
+  info: TestInfo,
+): Promise<readonly string[]> => {
+  if (!hasUnprivilegedVisitor(projectDirectory, existsSync)) {
+    return []
+  }
+  const session: string = unprivilegedSessionFile(info.project.outputDir)
+  if (visitor === 'anonymous') {
+    return unprivilegedSetupProblems(hasSignedInVisitor(projectDirectory, existsSync), existsSync(session))
+  }
+  return existsSync(session)
+    ? unprivilegedProblems(await guardedAnswers([...crawled.credited], session), projectSettings.unprivilegedRoutes)
+    : []
+}
+
 /**
  * Discover every page the sweep scans, and record it with whatever made the discovery incomplete.
  *
@@ -361,7 +388,9 @@ const visitProblems = (visitor: Visitor, { crawled, revisited }: VisitFinds): re
  *
  * The signed-in visit crawls again in the session the sign-in setup left, after the anonymous visit, and
  * hands its passes only the pages that are new to it: those the anonymous visit did not reach and those
- * whose structure signing in changed. It watches its session as it goes, and stops at a visit that ends it.
+ * whose structure signing in changed. It watches its session as it goes, and stops at a visit that ends it. Where
+ * the member names an unprivileged account, every page it opened that a visitor without a session cannot is then
+ * asked again as that account, and each that opens for it is a problem unless the member names it.
  * @param page the test's page.
  */
 export const expectDiscoveredSite = async (page: Page): Promise<void> => {
@@ -398,6 +427,7 @@ export const expectDiscoveredSite = async (page: Page): Promise<void> => {
       ...problemsOf(crawled),
       ...(problem === undefined ? [] : [problem]),
       ...visitProblems(visitor, found),
+      ...(await unprivilegedVisitProblems(visitor, crawled, info)),
     ],
     places: crawled.answered.size + discovery.stories.length,
     locations: discovery.locations.map((location: SweepLocation): string => location.location),

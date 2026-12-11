@@ -117,6 +117,26 @@
       }
     },
     {
+      "username": "member",
+      "email": "member@example.test",
+      "firstName": "Demo",
+      "lastName": "Member",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "web": [
+          "user"
+        ]
+      }
+    },
+    {
       "username": "maja.kowalska",
       "email": "maja.kowalska@example.test",
       "firstName": "Maja",

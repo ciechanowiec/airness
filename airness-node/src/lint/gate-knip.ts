@@ -19,7 +19,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SIGN_IN_SETUP } from '#src/browser/sweep/sweep-visitors'
+import { SIGN_IN_SETUP, UNPRIVILEGED_SETUP } from '#src/browser/sweep/sweep-visitors'
 import { analysisEnvironment } from '#src/environment-files'
 import { fromRun, type RunResult, runNode } from '#src/exec'
 import { matchesGlob, NON_PRODUCTION_ROOTS, productionSourceRoots, SCRIPT_EXTENSIONS } from '#src/file-roles'
@@ -284,9 +284,9 @@ const knipConfigs = (member: Member, layers: readonly string[]): RenderedConfigs
   const config: Readonly<Record<string, unknown>> = {
     ...shipped,
     // A file a framework runs in production of its own accord is an entry point of every run, not only of the
-    // production one: nothing imports it, so without this the run would report it unused. The sign-in setup is a
-    // test the e2e gate runs by its name, which no test runner's plugin matches, so it is an entry of this run.
-    entry: [...entries, SIGN_IN_SETUP, ...member.settings.productionEntries],
+    // production one: nothing imports it, so without this the run would report it unused. The sign-in setups are
+    // tests the e2e gate runs by their names, which no test runner's plugin matches, so they are entries of this run.
+    entry: [...entries, SIGN_IN_SETUP, UNPRIVILEGED_SETUP, ...member.settings.productionEntries],
     ignoreDependencies: [
       ...texts(shipped['ignoreDependencies']),
       ...ownDependencies(member),

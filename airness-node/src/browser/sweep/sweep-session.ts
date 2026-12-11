@@ -3,7 +3,8 @@
 //
 // A visit that ends the session would leave the rest of the crawl signed out without saying so, so the crawl
 // proves its session on the first route that opens only with it, and asks that route again after every later
-// visit; the decisions are the pure ones of `sweep-visitors.ts`.
+// visit; the decisions are the pure ones of `sweep-visitors.ts`. Once it has crawled, the pages it opened are asked
+// again as the unprivileged account, whose answers the same module judges.
 import { type APIRequestContext, type APIResponse, type Page, request, type TestInfo } from '@playwright/test'
 import {
   type Discovery,
@@ -18,7 +19,7 @@ import {
   readJson,
   type SweepLocation,
 } from './sweep-shared.js'
-import { isOwnAnswer, opensOnlyWithSession } from './sweep-visitors.js'
+import { type GuardedAnswer, isOwnAnswer, opensOnlyWithSession } from './sweep-visitors.js'
 
 // The browser surface the page function below touches, declared for the reason `settle.ts` records.
 declare const document: DomDocument
@@ -144,5 +145,49 @@ export const withSessionWatch = async <Result>(
     return await crawlWith({ withoutSession })
   } finally {
     await withoutSession.dispose()
+  }
+}
+
+// As a browser navigating to a page asks, so the application answers each visitor as it answers a reader: one without
+// a session is sent to sign in, and an account the page refuses is refused.
+const NAVIGATION: Readonly<Record<string, string>> = { accept: 'text/html,application/xhtml+xml' }
+
+const answerOf = async (
+  route: string,
+  withoutSession: APIRequestContext,
+  unprivileged: APIRequestContext,
+): Promise<GuardedAnswer> => ({
+  route,
+  anonymous: await statusOf(withoutSession, route),
+  unprivileged: await statusOf(unprivileged, route),
+})
+
+/**
+ * Ask each page again as a visitor without a session and as the unprivileged account, one page after the other and
+ * without following a redirect.
+ * @param routes the pages the signed-in visit opened.
+ * @param session the file the unprivileged sign-in setup left its session in.
+ * @returns what each page answered the two.
+ */
+export const guardedAnswers = async (routes: readonly string[], session: string): Promise<readonly GuardedAnswer[]> => {
+  const withoutSession: APIRequestContext = await request.newContext({
+    storageState: { cookies: [], origins: [] },
+    extraHTTPHeaders: NAVIGATION,
+  })
+  const unprivileged: APIRequestContext = await request.newContext({
+    storageState: session,
+    extraHTTPHeaders: NAVIGATION,
+  })
+  try {
+    return await routes.reduce(
+      async (earlier: Promise<readonly GuardedAnswer[]>, route: string): Promise<readonly GuardedAnswer[]> => [
+        ...(await earlier),
+        await answerOf(route, withoutSession, unprivileged),
+      ],
+      Promise.resolve<readonly GuardedAnswer[]>([]),
+    )
+  } finally {
+    await withoutSession.dispose()
+    await unprivileged.dispose()
   }
 }

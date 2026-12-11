@@ -4,6 +4,11 @@
 // than by the one resting scan a project specification runs. The setup signs in by the project's own means,
 // because only the project knows how it signs in, and leaves the session where the signed-in tests open it.
 //
+// A member may also name the account that may do least, in `tests/e2e/unprivileged-sign-in.setup.ts`. Once the
+// signed-in visit has crawled, every page it opened that a visitor without a session cannot is asked again as that
+// account, and a page that opens for it fails unless the member names it among the pages every signed-in account
+// opens, because a page that forgot its permission check passes every other check.
+//
 // The second visit costs what is new to it. A page both visitors reach is judged again only when signing in
 // changed its structure, and the passes that sample one page per template sample the signed-in pages on
 // their own, so a public site whose pages look the same signed in adds little more than its crawl. The
@@ -12,6 +17,7 @@
 // Everything here is pure, so the signed-in visit's decisions are unit-tested; the sweep modules do the I/O.
 import { createHash } from 'node:crypto'
 import path from 'node:path'
+import { UNPRIVILEGED_ROUTES } from '#src/settings'
 
 /** Whom the sweep visits as. */
 export type Visitor = 'anonymous' | 'signed-in'
@@ -203,3 +209,113 @@ export const endedSessionProblems = (probe: string, status: number | undefined):
           'signed-in pages it visited afterwards were judged without it; find the control that ends the session ' +
           'on a GET or on hover and make it a POST',
       ]
+
+/** The setup a member writes to have the sweep ask every guarded page again as the account that may do least. */
+export const UNPRIVILEGED_SETUP: string = 'tests/e2e/unprivileged-sign-in.setup.ts'
+
+const UNPRIVILEGED_DIRECTORY: string = 'unprivileged'
+
+/**
+ * Whether the sweep asks the signed-in visit's pages again as the account that may do least.
+ * @param projectDirectory the member's directory.
+ * @param isExistingFile whether a file exists.
+ * @returns true when the member holds the unprivileged sign-in setup.
+ */
+export const hasUnprivilegedVisitor = (projectDirectory: string, isExistingFile: (file: string) => boolean): boolean =>
+  isExistingFile(path.join(projectDirectory, UNPRIVILEGED_SETUP))
+
+/**
+ * The file the unprivileged sign-in setup leaves its session in, as Playwright's storage state.
+ * @param outputDirectory the run's output directory.
+ * @returns the file.
+ */
+export const unprivilegedSessionFile = (outputDirectory: string): string =>
+  path.join(outputDirectory, SWEEP_DIRECTORY, UNPRIVILEGED_DIRECTORY, 'session.json')
+
+/**
+ * Where a setup leaves the session it signed in, by the setup that saves it.
+ * @param setup the setup's file, relative to the member.
+ * @param outputDirectory the run's output directory.
+ * @returns the session file, or nothing for a file that is no sweep's sign-in setup.
+ */
+export const sessionFileOf = (setup: string, outputDirectory: string): string | undefined => {
+  if (setup === SIGN_IN_SETUP) {
+    return sessionFile(outputDirectory)
+  }
+  return setup === UNPRIVILEGED_SETUP ? unprivilegedSessionFile(outputDirectory) : undefined
+}
+
+/** What one page the signed-in visit opened answered the two other visitors, without following a redirect. */
+export interface GuardedAnswer {
+  readonly route: string
+  /** What it answered a visitor without a session, or undefined when it did not answer. */
+  readonly anonymous: number | undefined
+  /** What it answered the unprivileged account, or undefined when it did not answer. */
+  readonly unprivileged: number | undefined
+}
+
+const isOpenAnswer = (status: number | undefined): boolean => status !== undefined && isOwnAnswer(status)
+
+const openedProblem = (route: string): string =>
+  `${route} opened to the unprivileged account ${UNPRIVILEGED_SETUP} signs in; check the permission the page ` +
+  `needs where the application serves it, or, when every signed-in account may open it, name it in ` +
+  `${UNPRIVILEGED_ROUTES} with the reason`
+
+const refusedProblem = (answer: GuardedAnswer): string =>
+  `${UNPRIVILEGED_ROUTES} names ${answer.route}, which refused the unprivileged account with ` +
+  `${answer.unprivileged === undefined ? 'no answer' : String(answer.unprivileged)}; remove the entry, or let ` +
+  'every signed-in account open the page'
+
+const unreachedProblem = (route: string): string =>
+  `${UNPRIVILEGED_ROUTES} entry "${route}" names no page the signed-in visit opened and a visitor without a ` +
+  'session cannot, so it records a decision with no effect'
+
+/**
+ * Why the unprivileged visit finds a page that forgot its permission check, or cannot be trusted. Only the pages a
+ * visitor without a session cannot open are asked, because a public page needs no permission. Each must refuse the
+ * unprivileged account, by any answer but its own, unless the member names it among the pages every signed-in
+ * account opens. A visit in which no page answered the unprivileged account differently from a visitor without a
+ * session most likely never signed in, and proves nothing.
+ * @param answers what each page the signed-in visit opened answered the two other visitors.
+ * @param open the pages the member names as open to every signed-in account.
+ * @returns the problems, ready to be shown as failures.
+ */
+export const unprivilegedProblems = (answers: readonly GuardedAnswer[], open: readonly string[]): readonly string[] => {
+  const guarded: readonly GuardedAnswer[] = answers.filter(
+    (answer: GuardedAnswer): boolean => !isOpenAnswer(answer.anonymous),
+  )
+  if (
+    guarded.length > 0 &&
+    guarded.every((answer: GuardedAnswer): boolean => answer.unprivileged === answer.anonymous)
+  ) {
+    return [
+      'signing in as the unprivileged account changed nothing: every guarded page answered it as it answers a ' +
+        `visitor without a session; check that ${UNPRIVILEGED_SETUP} signs in before it calls saveSweepSession`,
+    ]
+  }
+  return [
+    ...guarded
+      .filter((answer: GuardedAnswer): boolean => isOpenAnswer(answer.unprivileged) && !open.includes(answer.route))
+      .map((answer: GuardedAnswer): string => openedProblem(answer.route)),
+    ...guarded
+      .filter((answer: GuardedAnswer): boolean => !isOpenAnswer(answer.unprivileged) && open.includes(answer.route))
+      .map((answer: GuardedAnswer): string => refusedProblem(answer)),
+    ...open
+      .filter((route: string): boolean => !guarded.some((answer: GuardedAnswer): boolean => answer.route === route))
+      .map((route: string): string => unreachedProblem(route)),
+  ]
+}
+
+/**
+ * Why the unprivileged setup cannot be honoured: the sweep asks the pages the signed-in visit opened, which a member
+ * without the sign-in setup has none of, and a setup that never saved its session left nothing to ask them with.
+ * @param hasSignedIn whether the member holds the sign-in setup.
+ * @param hasSession whether the unprivileged setup left its session.
+ * @returns the problems, ready to be shown as failures.
+ */
+export const unprivilegedSetupProblems = (hasSignedIn: boolean, hasSession: boolean): readonly string[] => [
+  ...(hasSignedIn
+    ? []
+    : [`${UNPRIVILEGED_SETUP} has no page to ask: the sweep asks the pages ${SIGN_IN_SETUP} opens, so add it`]),
+  ...(hasSession ? [] : [`${UNPRIVILEGED_SETUP} finished without calling saveSweepSession`]),
+]

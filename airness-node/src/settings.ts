@@ -79,6 +79,8 @@ export interface Settings extends InvocationSettings {
   readonly accessibilitySkipRoutes: readonly string[]
   /** The prefixes the project itself declared, apart from a layer's. */
   readonly accessibilityCustomSkipRoutes: readonly string[]
+  /** The pages every signed-in account opens, each an exact address, which the unprivileged account may open. */
+  readonly unprivilegedRoutes: readonly string[]
   /** How many routes the accessibility crawl may discover before it fails; a project may only lower it. */
   readonly accessibilityRouteBudget: number
   /** The level a pointer target is measured at: AA's 24 CSS pixels, or AAA's 44 when the project raises it. */
@@ -426,6 +428,20 @@ const sourceRootsOf = (declared: unknown): readonly string[] => [
   ]),
 ]
 
+const SKIP_ROUTES: string = 'accessibilitySkipRoutes'
+/** The setting that names the pages every signed-in account opens, which the unprivileged account may open. */
+export const UNPRIVILEGED_ROUTES: string = 'unprivilegedRoutes'
+
+// The addresses a project declares with their reasons: the prefixes the sweep skips, and the pages every signed-in
+// account opens, which the sweep's unprivileged account may open.
+const declaredRoutes = (raw: Readonly<Record<string, unknown>>): readonly DeclaredExclusion[] => [
+  ...asDeclaredExclusions(raw[SKIP_ROUTES], SKIP_ROUTES, 'route'),
+  ...asDeclaredExclusions(raw[UNPRIVILEGED_ROUTES], UNPRIVILEGED_ROUTES, 'route'),
+]
+
+const routesOf = (routes: readonly DeclaredExclusion[], setting: string): readonly DeclaredExclusion[] =>
+  routes.filter((entry: DeclaredExclusion): boolean => entry.setting === setting)
+
 /**
  * Read the `airness` key of a parsed package.json into fully defaulted settings. A malformed value falls
  * back to the strict policy default. Malformed process declarations are refused, because ignoring one
@@ -446,11 +462,7 @@ export const readSettings = (packageJson: unknown, layers: readonly LayerDefault
   const coverage: readonly DeclaredExclusion[] = globExclusions(raw, 'coverageExclude')
   const entries: readonly DeclaredExclusion[] = globExclusions(raw, PRODUCTION_ENTRIES_SETTING)
   const floor: readonly DeclaredExclusion[] = asDeclaredExclusions(raw['pureLogicRoots'], 'pureLogicRoots', 'directory')
-  const routes: readonly DeclaredExclusion[] = asDeclaredExclusions(
-    raw['accessibilitySkipRoutes'],
-    'accessibilitySkipRoutes',
-    'route',
-  )
+  const routes: readonly DeclaredExclusion[] = declaredRoutes(raw)
   const layerRuntimes: readonly RuntimeRole[] = layers.flatMap(
     (layer: LayerDefaults): readonly RuntimeRole[] => layer.javascriptRuntimes,
   )
@@ -469,6 +481,7 @@ export const readSettings = (packageJson: unknown, layers: readonly LayerDefault
     ],
     coverageExclude: honoured(coverage),
     declaredExclusions: [...javascript, ...glue, ...generated, ...coverage, ...floor, ...routes, ...entries],
+    unprivilegedRoutes: honoured(routesOf(routes, UNPRIVILEGED_ROUTES)),
     javascriptAllowlist: [
       ...DEFAULT_JAVASCRIPT_ALLOWLIST,
       ...layerRuntimes.map((role: RuntimeRole): RolePattern => role.role),
@@ -478,7 +491,7 @@ export const readSettings = (packageJson: unknown, layers: readonly LayerDefault
     pureLogicRoots: floorOf(floor, layers),
     ...deadCodeSettings(layers, entries),
     imageProbes: imageProbesOf(layers),
-    ...appSettings(raw, layers, honouredRoutes(routes)),
+    ...appSettings(raw, layers, honouredRoutes(routesOf(routes, SKIP_ROUTES))),
     ...browserSettings(raw),
   }
 }

@@ -17,7 +17,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 import { DEVICE_SCALE_FACTOR } from '#src/browser/layout/media-rules'
-import { e2eOutputDirectory, hasSignedInVisitor, SIGN_IN_SETUP } from '#src/browser/sweep/sweep-visitors'
+import { e2eOutputDirectory, SIGN_IN_SETUP, UNPRIVILEGED_SETUP } from '#src/browser/sweep/sweep-visitors'
 import { SWEEP_WORKERS } from '#src/browser/sweep/sweep-workers'
 import { coversEveryEngine } from '#src/change/change-scope-policy'
 import { portOf, runEnvironmentFiles } from '#src/environment-files'
@@ -162,27 +162,32 @@ const SWEEP_SPEC: RegExp = /a11y\.e2e\.spec\.js$/u
 const SWEEP_SIGN_IN: string = 'sweep-sign-in'
 const SWEEP_DISCOVERY: string = 'sweep-discovery'
 const SWEEP_SUMMARY: string = 'sweep-summary'
-// The member's sign-in setup runs before discovery, so the signed-in visit finds the session it left. It is
-// the member's own file, run as its specifications run, and the only one of them every pass waits for.
-const isSignedInVisit: boolean = hasSignedInVisitor(projectDirectory, existsSync)
+// One of the member's sign-in setups, by the project it runs as.
+interface SignInSetup {
+  readonly name: string
+  readonly file: string
+}
+// The member's sign-in setups run before discovery, so each visit finds the session its setup left: the signed-in
+// visit's, and the unprivileged account's, whose answers the signed-in discovery reads. They are the member's own
+// files, run as its specifications run, and the only ones of them every pass waits for.
+const signInSetups: readonly SignInSetup[] = [
+  { name: SWEEP_SIGN_IN, file: SIGN_IN_SETUP },
+  { name: 'sweep-unprivileged-sign-in', file: UNPRIVILEGED_SETUP },
+].filter((setup: SignInSetup): boolean => existsSync(path.join(projectDirectory, setup.file)))
 const sweepProjects: NonNullable<ReturnType<typeof defineConfig>['projects']> = [
-  ...(isSignedInVisit
-    ? [
-        {
-          name: SWEEP_SIGN_IN,
-          testDir: PROJECT_SPECS,
-          testMatch: path.join(projectDirectory, SIGN_IN_SETUP),
-          use: browser,
-        },
-      ]
-    : []),
+  ...signInSetups.map((setup: SignInSetup) => ({
+    name: setup.name,
+    testDir: PROJECT_SPECS,
+    testMatch: path.join(projectDirectory, setup.file),
+    use: browser,
+  })),
   {
     name: SWEEP_DISCOVERY,
     testDir: here,
     testMatch: SWEEP_SPEC,
     grep: /@airness-discovery/u,
     teardown: SWEEP_SUMMARY,
-    ...(isSignedInVisit && { dependencies: [SWEEP_SIGN_IN] }),
+    ...(signInSetups.length > 0 && { dependencies: signInSetups.map((setup: SignInSetup): string => setup.name) }),
     use: sweepBrowser,
   },
   {
