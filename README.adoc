@@ -320,7 +320,17 @@ The rules of Airness cover the whole state of a repository, not only its code. x
 [[getting-started]]
 == Getting Started
 
-. Airness needs exactly https://dev.java[Java^] `25`, https://maven.apache.org[Maven^] `3.10.2` or later, a https://git-scm.com[Git^] working tree, and network access. xref:#docker-needs[Some levels of verification] also need https://www.docker.com[Docker^] and a pinned https://www.chromium.org[Chromium^].
+. The [[toolchain]]_toolchain_ is the set of tools that develops and builds a xref:#governed-repository[governed repository]: the https://adoptium.net/temurin/[Temurin^] build of https://dev.java[Java^] `25` and https://maven.apache.org[Maven^] `3.10.2`. The pinned xref:#managed-file[managed file] `.airness/toolchain.properties` names the exact release of each tool and, for each platform, the address of its archive and the SHA-256 checksum of that archive. The platforms are https://www.kernel.org[Linux^] on x64 and arm64 processors and https://www.apple.com/macos/[macOS^] on arm64 processors.
+. The pinned xref:#managed-file[managed file] `.airness/toolchain.sh` installs the xref:#toolchain[toolchain] in the home directory without administrator rights. It checks each archive against its checksum before unpacking it, so a changed or damaged download fails instead of being installed. The `run` command runs any command with the toolchain:
++
+[source,bash]
+----
+sh .airness/toolchain.sh install
+sh .airness/toolchain.sh run mvn clean verify
+----
++
+The command `eval "$(sh .airness/toolchain.sh env)"` activates the xref:#toolchain[toolchain] in the current shell instead.
+. Besides the xref:#toolchain[toolchain], Airness needs a https://git-scm.com[Git^] working tree and network access. xref:#docker-needs[Some levels of verification] also need https://www.docker.com[Docker^] and a pinned https://www.chromium.org[Chromium^].
 . A [[starter-application]]_starter application_ is a working application that already passes xref:#extended-verification[Extended verification] and is the starting point of a new application. Airness ships two starter applications:
 .. `spring-boot`, a multi-user task tracker built with https://spring.io/projects/spring-boot[Spring Boot^], https://www.thymeleaf.org[Thymeleaf^], https://htmx.org[htmx^], https://tailwindcss.com[Tailwind CSS^], https://www.postgresql.org[PostgreSQL^], and https://aws.amazon.com/s3/[S3^]-compatible storage,
 .. `payload-cms`, a content site built with https://payloadcms.com[Payload CMS^], https://nextjs.org[Next.js^], https://www.postgresql.org[PostgreSQL^], and https://aws.amazon.com/s3/[S3^]-compatible storage.

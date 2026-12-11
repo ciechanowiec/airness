@@ -11,3 +11,4 @@ SBOM
 EUR
 Payload CMS
 OpenTofu
+Temurin

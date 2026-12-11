@@ -1,0 +1,30 @@
+# The toolchain that develops and builds every repository Airness governs. `sh .airness/toolchain.sh install`
+# installs each tool below, in the order listed, after checking its archive against the SHA-256 pinned here.
+# The platforms are linux-x64, linux-arm64 and macos-arm64.
+#
+# The keys of a tool, where a key suffixed with a platform applies on that platform and replaces the unsuffixed
+# one there:
+#   <tool>.version    the exact release
+#   <tool>.license    the SPDX license expression of the release
+#   <tool>.base       the address of the directory that holds the archives of the release
+#   <tool>.archive    the file name of the archive under the base, a gzipped tar whose top directory is dropped
+#   <tool>.sha256     the SHA-256 of the archive
+#   <tool>.home       the directory inside the unpacked archive that is the tool's home, its top when absent
+#   <tool>.variable   the environment variable that names the tool's home, when the tool reads one
+# The bin directory of each tool's home joins PATH.
+#
+# Temurin is Adoptium's release archive, and its SHA-256 values are the ones Adoptium publishes beside each archive.
+# Maven is the binary distribution on Maven Central, and its SHA-256 is computed over the archive whose SHA-512
+# Maven Central publishes as apache-maven-3.10.2-bin.tar.gz.sha512.
+jdk.version=25.0.5.1+2
+jdk.license=GPL-2.0-only WITH Classpath-exception-2.0
+jdk.base=https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/
+jdk.archive.macos-arm64=OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5.1_2.tar.gz
+jdk.sha256.macos-arm64=248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b
+jdk.home.macos-arm64=Contents/Home
+jdk.variable=JAVA_HOME
+maven.version=3.10.2
+maven.license=Apache-2.0
+maven.base=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.2/
+maven.archive=apache-maven-3.10.2-bin.tar.gz
+maven.sha256=8ba13121794243e604dbca50439f6ae649ce602675a167129556fd502947b249

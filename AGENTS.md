@@ -27,7 +27,7 @@ Each directory a module lists in `airness.node.projects` is a node project. In i
 
 ## Project Goal
 
-Airness gives the owners of Maven-built software projects whose code AI agents write a harness they inherit from one parent: it enforces `README-guideline-software-project.adoc` for the project's technology stack, so changes can merge without human code review.
+Airness gives the owners of Maven-built software projects whose code AI agents write a harness they inherit from one parent: it declares and verifies the toolchain that develops and builds the project, and enforces `README-guideline-software-project.adoc` for the project's technology stack, so changes can merge without human code review.
 
 ## Project Structure & Module Organization
 
@@ -41,6 +41,7 @@ A stack layer above the node layer joins the node gates through the `airness.lay
 
 ### Commands
 
+- `sh .airness/toolchain.sh install` installs the JDK and Maven that `.airness/toolchain.properties` pins. Run every command below with that toolchain, through `sh .airness/toolchain.sh run <command>` or in a shell where `eval "$(sh .airness/toolchain.sh env)"` activated it.
 - `sh airness-it/report-browser.sh` installs the pinned Chromium used by report tests. Add `--with-deps` on Linux to install its system libraries. Run this as toolchain setup before the first build.
 - `mvn clean install` runs Default verification, reports stable updates across the complete parent chain, and installs all reactor modules for consumer tests into this clone's own local Maven repository, which Local Harness Builds below describes. The integration suite installs its node fixtures from `registry.npmjs.org`.
 - Create each parallel worktree beside the clone, for example `git worktree add ../airness-<name>`, never inside it: the harness reads every project file beneath the repository root, so a worktree under `.claude/worktrees` fails the main clone's build.
