@@ -62,9 +62,6 @@ class ConstantLocationTest {
         new Exemption(
             GOVERNANCE, "description", "a field of the secret scan configuration and a field of a skill manifest"
         ),
-        new Exemption(
-            PLUGIN, "airness", "the artifactId of the aggregator and a directory name in the build output"
-        ),
         new Exemption(PLUGIN, "failed", "a summary field of a Checkov report and a verdict of a node gate result"),
         new Exemption(PLUGIN, "version", "a key of a node toolchain pin and a field of an SBOM component"),
         new Exemption(

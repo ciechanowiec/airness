@@ -161,7 +161,6 @@
         <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
         <versions-maven-plugin.version>2.25.3</versions-maven-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
-        <editorconfig-maven-plugin.version>0.2.0</editorconfig-maven-plugin.version>
         <prettier-maven-plugin.version>0.22</prettier-maven-plugin.version>
         <airness.plugin.compress.version>1.28.0</airness.plugin.compress.version>
         <airness.plugin.okio.version>3.18.2</airness.plugin.okio.version>
@@ -205,6 +204,7 @@
         <attoparser.version>2.0.10.RELEASE</attoparser.version>
         <commonmark.version>0.33.0</commonmark.version>
         <ec4j-core.version>1.2.0</ec4j-core.version>
+        <editorconfig-linters.version>2.2.2</editorconfig-linters.version>
         <jspecify.version>1.0.1</jspecify.version>
         <spotbugs-annotations.version>4.10.5</spotbugs-annotations.version>
         <!--
@@ -828,11 +828,6 @@
                     </dependencies>
                 </plugin>
                 <plugin>
-                    <groupId>org.ec4j.maven</groupId>
-                    <artifactId>editorconfig-maven-plugin</artifactId>
-                    <version>${editorconfig-maven-plugin.version}</version>
-                </plugin>
-                <plugin>
                     <groupId>com.hubspot.maven.plugins</groupId>
                     <artifactId>prettier-maven-plugin</artifactId>
                     <version>${prettier-maven-plugin.version}</version>
@@ -1427,120 +1422,6 @@
                 makes the processor a declared input, so its absence is a build failure rather than a
                 quietly weaker build.
             -->
-            <!--
-                Line endings, encoding, indentation and trailing whitespace over the whole repository, in
-                one pass from the aggregator. inherited=false because this pom is an ancestor of every
-                consumer and a second execution would check a consumer's tree twice; excludeSubmodules
-                =false because the plugin otherwise stops at the aggregator's own directory and would
-                leave every module, the workflows, the scripts and the documentation unread.
-            -->
-            <plugin>
-                <groupId>org.ec4j.maven</groupId>
-                <artifactId>editorconfig-maven-plugin</artifactId>
-                <inherited>false</inherited>
-                <configuration>
-                    <skip>${skipTests}</skip>
-                    <failOnFormatViolation>${airness.enforce}</failOnFormatViolation>
-                    <failOnNoMatchingProperties>true</failOnNoMatchingProperties>
-                    <excludeSubmodules>false</excludeSubmodules>
-                    <excludes>
-                        <exclude>**/target/**</exclude>
-                        <!--
-                            The installed packages, the compiled output and the TypeScript build cache of the
-                            npm package modules, all of which git ignores. airness-node links to itself, so its
-                            node_modules would never end being walked.
-                        -->
-                        <exclude>**/node_modules/**</exclude>
-                        <exclude>airness-node/dist/**</exclude>
-                        <exclude>airness-payload-node/dist/**</exclude>
-                        <exclude>**/*.tsbuildinfo</exclude>
-                        <exclude>.git/**</exclude>
-                        <exclude>.idea/**</exclude>
-                        <exclude>**/*.png</exclude>
-                        <exclude>**/*.ttf</exclude>
-                        <exclude>**/*.docx</exclude>
-                        <!--
-                            A picture like the ones above it, but WEBP postdates the binary suffixes the
-                            linter passes over of its own accord, so without this it reads the file as
-                            text and reports every carriage return in it as a line ending to repair. The
-                            five below it are the same case, reached the same way: a newer picture, the
-                            font format the web ships and the one a designer hands over, and video.
-                        -->
-                        <exclude>**/*.webp</exclude>
-                        <exclude>**/*.avif</exclude>
-                        <exclude>**/*.woff2</exclude>
-                        <exclude>**/*.otf</exclude>
-                        <exclude>**/*.mp4</exclude>
-                        <exclude>**/*.webm</exclude>
-                        <!-- RIFF audio has binary samples and no text line-ending requirements. -->
-                        <exclude>**/*.wav</exclude>
-                        <!-- WebAssembly, binary Type 1 fonts and compressed character maps carry bytes, not lines. -->
-                        <exclude>**/*.wasm</exclude>
-                        <exclude>**/*.pfb</exclude>
-                        <exclude>**/*.bcmap</exclude>
-                        <!--
-                            What the linter's own suffix list does not reach. That list belongs to a dependency and
-                            answers for the formats it knew about, which is why a committed .jpg passes and a
-                            committed .jpeg does not. The gap closes a suffix at a time and no project can close it
-                            from inside itself, so what a gap actually buys is a workaround invented locally, and a
-                            media file committed as encoded text is worse than the finding it answered. The suffixes
-                            above are kept even where that list already names them, because a list carried by a
-                            dependency can change underneath this one and a policy worth having is stated here.
-                        -->
-                        <exclude>**/*.jpeg</exclude>
-                        <exclude>**/*.heic</exclude>
-                        <exclude>**/*.heif</exclude>
-                        <exclude>**/*.psd</exclude>
-                        <exclude>**/*.svgz</exclude>
-                        <!-- Encoded sound: samples rather than lines, and none of them a line ending. -->
-                        <exclude>**/*.mp3</exclude>
-                        <exclude>**/*.m4a</exclude>
-                        <exclude>**/*.aac</exclude>
-                        <exclude>**/*.ogg</exclude>
-                        <exclude>**/*.oga</exclude>
-                        <exclude>**/*.opus</exclude>
-                        <exclude>**/*.flac</exclude>
-                        <exclude>**/*.wma</exclude>
-                        <!-- Moving pictures, beside the two forms above them that a browser plays. -->
-                        <exclude>**/*.mov</exclude>
-                        <exclude>**/*.m4v</exclude>
-                        <exclude>**/*.avi</exclude>
-                        <exclude>**/*.mkv</exclude>
-                        <exclude>**/*.wmv</exclude>
-                        <exclude>**/*.flv</exclude>
-                        <!-- Compressed archives and a loadable object, which carry bytes rather than lines. -->
-                        <exclude>**/*.tgz</exclude>
-                        <exclude>**/*.bz2</exclude>
-                        <exclude>**/*.xz</exclude>
-                        <exclude>**/*.7z</exclude>
-                        <exclude>**/*.zst</exclude>
-                        <exclude>**/*.dylib</exclude>
-                        <!-- Tab-separated data: a tab is the format there, not an indentation choice. -->
-                        <exclude>**/*.tsv</exclude>
-                        <!--
-                            Exported copies of the documentation. The managed .gitignore asset already
-                            keeps them out of every consumer's tree, and the exporter writes them without
-                            a final newline, so they are excluded by role rather than repaired by hand.
-                        -->
-                        <exclude>**/README*.html</exclude>
-                        <exclude>**/README*.pdf</exclude>
-                        <!--
-                            The types the CMS generates for its starter, which the starter's generated-file gate
-                            compares byte for byte with what the CMS writes, so they keep its formatting.
-                        -->
-                        <exclude>airness-starters/payload-cms/src/payload-types.ts</exclude>
-                    </excludes>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>airness-self-editorconfig-check</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>check</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -1723,6 +1604,16 @@
                 <groupId>org.ec4j.core</groupId>
                 <artifactId>ec4j-core</artifactId>
                 <version>${ec4j-core.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ec4j.linters</groupId>
+                <artifactId>editorconfig-lint-api</artifactId>
+                <version>${editorconfig-linters.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.ec4j.linters</groupId>
+                <artifactId>editorconfig-linters</artifactId>
+                <version>${editorconfig-linters.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.jspecify</groupId>

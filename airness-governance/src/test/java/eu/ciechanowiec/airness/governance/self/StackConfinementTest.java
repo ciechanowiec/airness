@@ -82,9 +82,12 @@ class StackConfinementTest {
 
     private static final List<Entry> REGISTRATION_POINTS = List.of(
         new Entry(
-            "pom.xml", Set.of(ASSETS_MODULE, PARENT, NODE_MODULE, STARTER, "payload-types.ts"),
-            "the reactor modules, the npm-only module kept out of Central, its dist and the types generated for the"
-                + " stack's starter, both kept from the editor check"
+            "pom.xml", Set.of(ASSETS_MODULE, PARENT, NODE_MODULE),
+            "the reactor modules, the npm-only one kept out of Central"
+        ),
+        new Entry(
+            PLUGIN + "repository/EditorconfigMojo.java", Set.of(STARTER, "payload-types.ts"),
+            "the types generated for the stack's starter, which keep the formatting their generator gives them"
         ),
         new Entry(".gitignore", Set.of(NODE_MODULE), "the .npmrc the stack's local registry writes"),
         new Entry("airness-starters/pom.xml", Set.of(STARTER), "the stack's starter, packed beside the others"),

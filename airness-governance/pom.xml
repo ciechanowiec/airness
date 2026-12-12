@@ -83,14 +83,36 @@
             <scope>compile</scope>
         </dependency>
         <!--
-            The EditorConfig parser the file linter of the same build reads .editorconfig files with, so the
-            indentation check resolves a file's properties exactly as the linter does. Like the parser above,
-            it carries no dependency of its own beyond its tests.
+            The reference EditorConfig parser, which resolves the properties of a file for the editorconfig and
+            indentation checks alike. Like the parser above, it carries no dependency of its own beyond its tests.
         -->
         <dependency>
             <groupId>org.ec4j.core</groupId>
             <artifactId>ec4j-core</artifactId>
             <scope>compile</scope>
+        </dependency>
+        <!--
+            The text linter the editorconfig check runs on every committable file: line endings, the final newline
+            and trailing whitespace. The check chooses the files itself, from git, rather than through a directory
+            walk, which is all the Maven plugin around these linters added. The parser runtime the XML linter beside
+            it needs is left out: that linter's parser was generated for a runtime release the later ones the
+            analyzers need cannot load, and the indentation check measures XML nesting itself.
+        -->
+        <dependency>
+            <groupId>org.ec4j.linters</groupId>
+            <artifactId>editorconfig-lint-api</artifactId>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.ec4j.linters</groupId>
+            <artifactId>editorconfig-linters</artifactId>
+            <scope>compile</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.antlr</groupId>
+                    <artifactId>antlr4-runtime</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>
@@ -275,11 +297,6 @@
                                     <groupId>org.jacoco</groupId>
                                     <artifactId>jacoco-maven-plugin</artifactId>
                                     <version>${jacoco-maven-plugin.version}</version>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.ec4j.maven</groupId>
-                                    <artifactId>editorconfig-maven-plugin</artifactId>
-                                    <version>${editorconfig-maven-plugin.version}</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>com.hubspot.maven.plugins</groupId>

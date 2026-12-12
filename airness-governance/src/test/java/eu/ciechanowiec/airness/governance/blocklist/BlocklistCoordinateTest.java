@@ -69,6 +69,21 @@ class BlocklistCoordinateTest {
     }
 
     @Test
+    void refusesTheEditorconfigPluginForTheGoalThatReplacesIt() {
+        Optional<Refusal> plugin = Blocklist.coordinate(
+            coordinate("org.ec4j.maven", "editorconfig-maven-plugin", "0.2.0")
+        );
+        assertTrue(
+            plugin.map(Refusal::replacement).orElse("").contains("airness:editorconfig"),
+            "the refusal names the goal that lints the committable files without walking the tree"
+        );
+        assertTrue(
+            Blocklist.coordinate(coordinate("org.ec4j.linters", "editorconfig-linters", "2.2.2")).isEmpty(),
+            "the linters the goal runs stay open to a project"
+        );
+    }
+
+    @Test
     void refusesABuildExtensionWithNoVersionToPlace() {
         assertTrue(Blocklist.coordinate(coordinate("com.gradle", "develocity-maven-extension", "")).isPresent());
     }

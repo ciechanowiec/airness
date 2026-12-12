@@ -7,7 +7,6 @@ import eu.ciechanowiec.airness.governance.ProjectFiles;
 import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -36,18 +35,6 @@ class ParentPlacementTest {
     private static final String AIRNESS_PLUGIN = "airness-maven-plugin";
     private static final String AIRNESS = AIRNESS_PLUGIN + ':';
     private static final String PROFILE = "profile";
-    private static final String PACKAGE = "package";
-    /*
-     * The Airness goals a profile or a child parent binds at package. They merge after the generic build's own
-     * executions, so each runs after the linter's exclusions are listed again and before the linter reads the
-     * tree, and one that wrote an ignored file outside the build directory would put it in front of the linter.
-     * A project's own Airness executions are refused at prepare-package and later, so none of them can join.
-     */
-    private static final Map<String, String> BETWEEN_LISTING_AND_LINTER = Map.of(
-        "extended:airness-governance-extended@package",
-        "the history and secret checks read the repository, the scanner through a read-only mount",
-        "extended:airness-qodana@package", "the inspection engine writes its results under target/qodana"
-    );
 
     @Test
     void bindsOnlyRepositoryRulesInTheGenericParent() {
@@ -57,7 +44,7 @@ class ParentPlacementTest {
                     "action-runtimes", "actions", "assets-check", "blocklist", "build-inputs", "build-practices",
                     "checkov", "commit-history", "commit-typography", "completion-order", "compose-isolation",
                     "container-hardening",
-                    "dependency-freshness", "docker", "dockerfile-upgrades", "editorconfig-excludes", "encoding",
+                    "dependency-freshness", "docker", "dockerfile-upgrades", "editorconfig", "encoding",
                     "entry-files",
                     "environment",
                     "generated-denial", "ignore-patterns", "image-assets", "indentation", "instruction-references",
@@ -77,7 +64,7 @@ class ParentPlacementTest {
                     "coverage-evidence", "artifact-content"
                 ).map(AIRNESS::concat),
                 Stream.of(
-                    "dependency-check-maven", "dependency-check-maven:check", "editorconfig-maven-plugin:check",
+                    "dependency-check-maven", "dependency-check-maven:check",
                     "license-maven-plugin:add-third-party", "maven-enforcer-plugin:enforce"
                 )
             ).toList()
@@ -180,56 +167,9 @@ class ParentPlacementTest {
         );
     }
 
-    @Test
-    void listsTheIgnoredFilesAgainBeforeTheLinterReadsTheTree() {
-        List<String> packaged = ProjectFiles.elementChildren(
-            ProjectFiles.child(ProjectFiles.document(ProjectFiles.parentPom()), "build", "plugins")
-        ).flatMap(ParentPlacementTest::packagedGoals).toList();
-        assertEquals(
-            List.of(AIRNESS + "editorconfig-excludes", "editorconfig-maven-plugin:check"),
-            packaged.subList(Math.max(0, packaged.size() - 2), packaged.size()),
-            "Maven runs the goals of one phase in the order of the plugins that bind them, and an inherited plugin "
-                + "keeps the parent's place whatever a child declares, so with the linter declared after the Airness "
-                + "plugin and the listing last among its package executions here, the check follows the listing"
-        );
-    }
-
-    @Test
-    void runsOnlyNamedAirnessGoalsBetweenTheIgnoredListAndTheLinter() {
-        Set<String> between = ProjectFiles.parentFiles().stream()
-            .flatMap(ParentPlacementTest::mergedAfterTheListing)
-            .map(ParentPlacementTest::idAtPhase)
-            .collect(Collectors.toCollection(TreeSet::new));
-        assertEquals(
-            new TreeSet<>(BETWEEN_LISTING_AND_LINTER.keySet()),
-            between,
-            "an Airness goal a profile or a child parent binds at package runs after the ignored files are listed "
-                + "again and before the linter reads the tree, so each is named with why it writes no ignored file "
-                + "outside the build directory: " + BETWEEN_LISTING_AND_LINTER
-        );
-    }
-
-    // The Airness executions one project file binds at package that Maven merges after the generic build's own:
-    // every one a child parent binds, and every one a profile binds, the generic parent's profiles included.
-    private static Stream<Element> mergedAfterTheListing(Path pom) {
-        boolean generic = pom.equals(ProjectFiles.parentPom());
-        return plugins(ProjectFiles.document(pom))
-            .filter(plugin -> Xml.text(plugin, "artifactId").map(AIRNESS_PLUGIN::equals).orElse(false))
-            .flatMap(plugin -> ProjectFiles.descendants(plugin, "execution"))
-            .filter(ParentPlacementTest::packaged)
-            .filter(execution -> !generic || profileOf(execution).isPresent());
-    }
-
-    private static Stream<String> packagedGoals(Element plugin) {
-        String artifact = Xml.text(plugin, "artifactId").orElseThrow();
-        return ProjectFiles.descendants(plugin, "execution")
-            .filter(ParentPlacementTest::packaged)
-            .flatMap(execution -> ProjectFiles.descendants(execution, "goal"))
-            .map(goal -> artifact + ':' + goal.getTextContent().strip());
-    }
-
-    private static boolean packaged(Element execution) {
-        return Xml.text(execution, "phase").map(PACKAGE::equals).orElse(false);
+    private static boolean runsNodeGate(Element execution) {
+        return ProjectFiles.descendants(execution, "goal")
+            .anyMatch(goal -> "node-gate".equals(goal.getTextContent().strip()));
     }
 
     private static String idAtPhase(Element execution) {
@@ -243,11 +183,6 @@ class ParentPlacementTest {
                 ? Xml.text(element, "id")
                 : profileOf(parent)
         );
-    }
-
-    private static boolean runsNodeGate(Element execution) {
-        return ProjectFiles.descendants(execution, "goal")
-            .anyMatch(goal -> "node-gate".equals(goal.getTextContent().strip()));
     }
 
     private static Set<String> bound(Path pom) {

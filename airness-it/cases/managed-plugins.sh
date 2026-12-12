@@ -30,10 +30,11 @@ prepare_managed_plugin_consumer() {
     mkdir -p "${plugins_consumer}/src/assembly" "${plugins_consumer}/src/additional-resources"
     cp "${plugins_fixture}/distribution.xml" "${plugins_consumer}/src/assembly/distribution.xml"
     printf 'Managed Build Helper resource.\n' > "${plugins_consumer}/src/additional-resources/plugin-resource.txt"
-    plugins_xml="$(cat "${plugins_fixture}/plugins.xml")"
+    # The fixture is a document of its own, so it is indented one level to sit inside the project element.
+    plugins_xml="$(sed 's/^\(.\)/    \1/' "${plugins_fixture}/plugins.xml")"
     PLUGINS_XML="${plugins_xml}" perl -0pi -e \
         's{</project>}{"\n".$ENV{PLUGINS_XML}."\n</project>"}e' "${plugins_consumer}/pom.xml"
-    prepare_maven setup_plugins setup "${plugins_consumer}" --quiet process-resources -Pformat editorconfig:format
+    prepare_maven setup_plugins setup "${plugins_consumer}" --quiet process-resources -Pformat
 }
 
 run_integration_failure_cases() {
@@ -71,7 +72,6 @@ XML
     INTEGRATION_PLUGIN="${integration_plugin}" perl -0pi -e \
         's{(<plugins>\n)}{$1.$ENV{INTEGRATION_PLUGIN}."\n"}e' \
         "${integration_spring}/pom.xml"
-    prepare_maven setup_failsafe_spring_format setup "${integration_spring}" --quiet validate editorconfig:format
     run_maven integration_spring maven "${integration_spring}" clean verify
     expect_exit integration_spring 'plugins: Spring startup evidence can come solely from an integration test' 0
     expect_before integration_spring 'plugins: Spring runtime evidence is checked after integration tests' \

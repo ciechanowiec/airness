@@ -419,6 +419,12 @@
             <artifactId>plexus-utils</artifactId>
             <scope>compile</scope>
         </dependency>
+        <!-- The non-source file patterns the EditorConfig linters name, which the editorconfig goal exempts. -->
+        <dependency>
+            <groupId>org.ec4j.linters</groupId>
+            <artifactId>editorconfig-lint-api</artifactId>
+            <scope>compile</scope>
+        </dependency>
         <dependency>
             <groupId>org.codehaus.plexus</groupId>
             <artifactId>plexus-xml</artifactId>

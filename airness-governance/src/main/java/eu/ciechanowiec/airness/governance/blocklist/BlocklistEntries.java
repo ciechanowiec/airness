@@ -366,7 +366,13 @@ final class BlocklistEntries {
         BlockedCoordinate.of(
             "com.hazelcast", "hazelcast-enterprise*", "Hazelcast Enterprise is proprietary", "com.hazelcast:hazelcast"
         ),
-        BlockedCoordinate.of("com.github.eirslett", ANY, FRONTEND_PLUGIN, NODE_RUN)
+        BlockedCoordinate.of("com.github.eirslett", ANY, FRONTEND_PLUGIN, NODE_RUN),
+        BlockedCoordinate.of(
+            "org.ec4j.maven", "editorconfig-maven-plugin",
+            "walks every directory below the module, ignored ones and the links inside them included, and lints "
+                + "a second time what the harness already lints",
+            "the airness:editorconfig goal, which lints every committable file against its .editorconfig"
+        )
     );
 
     /**

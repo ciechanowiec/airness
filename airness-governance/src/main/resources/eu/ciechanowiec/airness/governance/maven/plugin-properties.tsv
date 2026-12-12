@@ -22,16 +22,6 @@ jacoco-maven-plugin	jacoco.port	RESERVED
 jacoco-maven-plugin	jacoco.propertyName	RESERVED
 jacoco-maven-plugin	jacoco.sessionId	RESERVED
 jacoco-maven-plugin	jacoco.skip	RESERVED
-editorconfig-maven-plugin	editorconfig.addLintersFromClassPath	RESERVED
-editorconfig-maven-plugin	editorconfig.encoding	RESERVED
-editorconfig-maven-plugin	editorconfig.excludeNonSourceFiles	RESERVED
-editorconfig-maven-plugin	editorconfig.excludeSubmodules	RESERVED
-editorconfig-maven-plugin	editorconfig.excludes	RESERVED
-editorconfig-maven-plugin	editorconfig.excludesFile	RESERVED
-editorconfig-maven-plugin	editorconfig.failOnFormatViolation	RESERVED
-editorconfig-maven-plugin	editorconfig.failOnNoMatchingProperties	RESERVED
-editorconfig-maven-plugin	editorconfig.includes	RESERVED
-editorconfig-maven-plugin	editorconfig.skip	RESERVED
 prettier-maven-plugin	prettier.diffGenerator	RESERVED
 prettier-maven-plugin	prettier.disableGenericsLinebreaks	RESERVED
 prettier-maven-plugin	prettier.endOfLine	RESERVED

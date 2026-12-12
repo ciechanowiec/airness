@@ -20,20 +20,22 @@ import org.junit.jupiter.api.Test;
  */
 class BinaryFilesTest {
 
-    private static final Pattern EXCLUDED_SUFFIX = Pattern.compile("<exclude>\\*\\*/\\*\\.([a-z0-9]+)</exclude>");
+    private static final Pattern EXCLUDED_SUFFIX = Pattern.compile("\"\\*\\*/\\*\\.([a-z0-9]+)\"");
+    private static final String ROLES
+        = "airness-maven-plugin/src/main/java/eu/ciechanowiec/airness/maven/repository/FileRoles.java";
     // Excluded from the editorconfig check for its tabs, which are its format, and read as text everywhere else.
     private static final Set<String> TEXT = Set.of("tsv");
 
     @Test
     @SneakyThrows
-    void passesOverEveryBinaryFormatTheParentExcludesFromTheEditorconfigCheck() {
-        String parent = Files.readString(SelfModules.repository().resolve("airness-parent/pom.xml"));
-        Set<String> excluded = EXCLUDED_SUFFIX.matcher(parent).results().map(match -> match.group(1))
+    void passesOverEveryBinaryFormatTheEditorconfigCheckExempts() {
+        String roles = Files.readString(SelfModules.repository().resolve(ROLES));
+        Set<String> excluded = EXCLUDED_SUFFIX.matcher(roles).results().map(match -> match.group(1))
             .filter(suffix -> !TEXT.contains(suffix)).collect(Collectors.toCollection(TreeSet::new));
         Set<String> missing = new TreeSet<>(excluded);
         missing.removeAll(BinaryFiles.SUFFIXES);
         assertEquals(Set.of(), missing, "a suffix the editorconfig check excludes as binary");
-        assertTrue(excluded.contains("png"), "the parent's excludes were read");
+        assertTrue(excluded.contains("png"), "the roles were read");
     }
 
     @Test

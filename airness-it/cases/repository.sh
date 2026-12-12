@@ -67,7 +67,7 @@ run_binary_formatting_boundary() {
     cp "${document_fixtures}/map.bcmap" "${audio_consumer}/src/main/resources/map.bcmap"
     cp "${media_fixtures}/tone.mp3" "${audio_consumer}/src/main/resources/tone.mp3"
     cp "${media_fixtures}/clip.mov" "${audio_consumer}/src/main/resources/clip.mov"
-    run_maven audio_binary repository "${audio_consumer}" validate editorconfig:check
+    run_maven audio_binary repository "${audio_consumer}" airness:editorconfig
     expect_exit audio_binary 'formatting: audio, video, WebAssembly, fonts and character maps are binary' 0
     if cmp -s "${audio_fixture}" "${audio_consumer}/src/main/resources/silence.wav"; then
         pass 'formatting: checking audio preserves its exact bytes'
@@ -86,7 +86,7 @@ run_binary_formatting_boundary() {
     printf 'Readable notes' > "${audio_consumer}/src/main/resources/notes.txt"
     # A file a generator owns is written as the generator writes it, without the final newline the style asks for.
     printf 'Generated notes' > "${audio_consumer}/src/main/resources/generated.txt"
-    run_maven audio_text repository "${audio_consumer}" validate editorconfig:check \
+    run_maven audio_text repository "${audio_consumer}" airness:editorconfig \
         -Dairness.generated.files=src/main/resources/generated.txt
     expect_exit audio_text 'formatting: ordinary text still needs its final newline' 1
     expect_match audio_text 'formatting: the text file is the offending file' \
@@ -98,7 +98,7 @@ run_binary_formatting_boundary() {
 
 # Indentation is held to the managed .editorconfig in every tracked text file: the whitespace indent_style names,
 # and in YAML each nesting step at indent_size. A format whose syntax is a tab, such as a make recipe, indents with
-# one, and tab-separated data is exempt by role, as the file linter's configuration exempts it.
+# one, and tab-separated data is exempt by role, as the editorconfig check exempts it.
 run_indentation_boundary() {
     new_consumer indentation
     indentation_consumer="${consumer_directory}"
@@ -151,9 +151,9 @@ run_ignore_pattern_boundary() {
         '!.vscode/settings[.]json - '
 }
 
-# Output a build writes after validate to a path git ignores outside the build directory, as a compiled package
-# writes its output. The linter's exclusions are first listed at validate, when that output does not exist yet, so
-# only their second listing, which the check follows, keeps it out of the first build from a clean tree.
+# Output a build writes to a path git ignores outside the build directory, as a compiled package writes its output.
+# The editorconfig check reads the files git lists as committable, so that output is never read, whenever the
+# build writes it, and a file git carries is still held to its .editorconfig.
 run_ignored_output_boundary() {
     new_consumer ignored-output
     ignored_consumer="${consumer_directory}"
@@ -190,11 +190,8 @@ XML
     expect_file_match "${ignored_consumer}/dist/notes.txt" \
         'formatting: the build wrote an ignored file with trailing whitespace' ' $'
     expect_exit ignored_output 'formatting: ignored output the build writes is not read on the first build' 0
-    expect_before ignored_output 'formatting: the exclusions are listed again before the check' \
-        '--- airness:[^ ]+:editorconfig-excludes [(]airness-editorconfig-excludes[)]' \
-        '--- editorconfig:[^ ]+:check [(]airness-editorconfig-check[)]'
-    expect_file_match "${ignored_consumer}/target/airness/editorconfig-excludes.txt" \
-        'formatting: the exclusions the check read name the ignored output' '^dist/[*][*]$'
+    expect_match ignored_output 'formatting: the check read the committable tree' \
+        'Editorconfig read [1-9][0-9]* committable file'
     expect_no_match ignored_output 'formatting: the ignored output is named nowhere' 'dist/notes[.]txt'
 
     printf 'Committed notes.   \n' > "${ignored_consumer}/notes.txt"
@@ -210,40 +207,39 @@ run_tree_boundary() {
     new_consumer tree-state
     tree_consumer="${consumer_directory}"
     tree_profile="$(cat <<'XML'
-  <profiles>
-    <profile>
-      <id>tree-drift</id>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-antrun-plugin</artifactId>
-            <version>${maven-antrun-plugin.version}</version>
-            <executions>
-              <execution>
-                <id>mutate-after-snapshot</id>
-                <phase>process-resources</phase>
-                <goals>
-                    <goal>run</goal>
-                </goals>
-                <configuration>
-                  <target>
-                    <echo file="${project.basedir}/AGENTS.md" append="true">lifecycle drift</echo>
-                  </target>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-  </profiles>
+    <profiles>
+        <profile>
+            <id>tree-drift</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>${maven-antrun-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>mutate-after-snapshot</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <echo file="${project.basedir}/AGENTS.md" append="true">lifecycle drift</echo>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 XML
 )"
     TREE_PROFILE="${tree_profile}" perl -0pi -e \
         's{</project>}{"\n".$ENV{TREE_PROFILE}."\n</project>"}e' "${tree_consumer}/pom.xml"
     declare_property "${tree_consumer}/pom.xml" maven-antrun-plugin.version 3.2.0
-    prepare_maven tree_fixture_format repository "${tree_consumer}" validate editorconfig:format
     run_maven tree_mutation repository "${tree_consumer}" clean verify -Ptree-drift
     expect_exit tree_mutation 'tree: a mutation after the same lifecycle snapshot fails verification' 1
     expect_match tree_mutation 'tree: the changed tracked file is named' \

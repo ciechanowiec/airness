@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  * Every committable text file indents as the {@code .editorconfig} it answers to declares: with the whitespace
  * {@code indent_style} names, and in a YAML file by steps of {@code indent_size}. A file a generator owns, as the
  * stack layers, the {@code airness.generated.files} property or a node project's {@code airness.generatedArtefacts}
- * declare it, is left unread, and so is a path the file linter's configuration exempts by role.
+ * declare it, is left unread, and so is a path {@link FileRoles} exempts by role.
  */
 @Mojo(name = "indentation", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class IndentationMojo extends AbstractRepositoryMojo {
@@ -51,11 +51,11 @@ public final class IndentationMojo extends AbstractRepositoryMojo {
             root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
             CommaList.entries(this.generated)
         );
-        LinterExemptions exemptions = LinterExemptions.from(this.project());
+        FileRoles exemptions = FileRoles.indented();
         IndentationCheck check = new IndentationCheck(root, owned, exemptions::exempts);
         this.getLog().info("Indentation left " + check.generated() + " generated file(s) unread");
         this.getLog().info(
-            "Indentation exempts the " + exemptions.patterns().size() + " role pattern(s) the file linter excludes"
+            "Indentation exempts " + exemptions.patterns().size() + " role pattern(s)"
         );
         this.getLog().info("Indentation read " + check.scanned() + " tracked file(s)");
         Scope.requireRead(check.scanned(), "files", exemptions.patterns());

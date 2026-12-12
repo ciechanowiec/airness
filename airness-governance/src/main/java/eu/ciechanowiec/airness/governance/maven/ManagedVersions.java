@@ -75,7 +75,6 @@ public final class ManagedVersions {
         allowedPlugin(MAVEN_PLUGIN_GROUP, "maven-enforcer-plugin", "maven-enforcer-plugin.version"),
         allowedPlugin("org.codehaus.mojo", "versions-maven-plugin", "versions-maven-plugin.version"),
         suppliedPlugin("org.jacoco", "jacoco-maven-plugin", "jacoco-maven-plugin.version"),
-        suppliedPlugin("org.ec4j.maven", "editorconfig-maven-plugin", "editorconfig-maven-plugin.version"),
         suppliedPlugin(
             "com.hubspot.maven.plugins",
             "prettier-maven-plugin",
@@ -123,6 +122,8 @@ public final class ManagedVersions {
         suppliedDependency("org.commonmark", "commonmark-ext-gfm-tables", "commonmark.version"),
         suppliedDependency("org.commonmark", "commonmark-ext-yaml-front-matter", "commonmark.version"),
         suppliedDependency("org.ec4j.core", "ec4j-core", "ec4j-core.version"),
+        suppliedDependency("org.ec4j.linters", "editorconfig-lint-api", "editorconfig-linters.version"),
+        suppliedDependency("org.ec4j.linters", "editorconfig-linters", "editorconfig-linters.version"),
         suppliedDependency("org.jspecify", "jspecify", "jspecify.version"),
         suppliedDependency(
             "com.github.spotbugs",
