@@ -6,8 +6,8 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Every test in the sources it reads asserts an observable outcome, and no assertion is settled before
- * the code under test runs.
+ * Every test in the sources it reads asserts an observable outcome, more than that a value is present, and
+ * no assertion is settled before the code under test runs.
  *
  * <p>The coverage floor answers which lines ran, and nothing else in the harness answers which
  * behaviours were judged. A suite can hold both coverage floors and still assert nothing, because a
@@ -23,11 +23,14 @@ public final class AssertionCheck {
         = "A test reaches no assertion, so it can only fail by throwing and reports a pass either way";
     private static final String SETTLED
         = "An assertion over literals alone cannot fail, so no change to the code under test can move it";
+    private static final String EXISTENCE_ONLY
+        = "A test asserts only that values are not null, which passes whatever value the code under test produced"
+            + " (assert the value itself, a property it must have, its size or its content)";
 
     private final ScannedSources sources;
 
     /**
-     * Reads the sources once, so both rules are answered from one pass over the tree.
+     * Reads the sources once, so every rule is answered from one pass over the tree.
      *
      * @param root      the working tree root
      * @param testRoots the test source directories whose Java sources are read
@@ -46,14 +49,15 @@ public final class AssertionCheck {
     }
 
     /**
-     * Both rules, each reported separately so a failure names which one was broken.
+     * Every rule, each reported separately so a failure names which one was broken.
      *
      * @return one verdict per rule
      */
     public List<Findings> findings() {
         return List.of(
             new Findings(UNPROVEN, this.sources.offences(AssertionRules::unproven)),
-            new Findings(SETTLED, this.sources.offences(AssertionRules::settled))
+            new Findings(SETTLED, this.sources.offences(AssertionRules::settled)),
+            new Findings(EXISTENCE_ONLY, this.sources.offences(AssertionRules::existenceOnly))
         );
     }
 }

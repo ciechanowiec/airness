@@ -23,6 +23,122 @@ class AssertionCheckTest {
     private static final String SOURCE = "src/test/java/sample/SubjectTest.java";
     private static final String UNPROVEN = "reaches no assertion";
     private static final String SETTLED = "literals alone";
+    private static final String EXISTENCE_ONLY = "only that values are not null";
+
+    private static final String PRESENCE_ONLY = """
+        package sample;
+
+        import static org.hamcrest.MatcherAssert.assertThat;
+        import static org.hamcrest.Matchers.is;
+        import static org.hamcrest.Matchers.notNullValue;
+        import static org.junit.jupiter.api.Assertions.assertAll;
+        import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+        import org.assertj.core.api.Assertions;
+        import org.junit.jupiter.api.Test;
+
+        class SubjectTest {
+
+            @Test
+            void findsTheRecord() {
+                assertNotNull(new Subject().find());
+            }
+
+            @Test
+            void findsTheRecordWithAMessage() {
+                assertNotNull(new Subject().find(), "the record was found");
+            }
+
+            @Test
+            void findsTheRecordThroughTheQualifiedName() {
+                org.junit.jupiter.api.Assertions.assertNotNull(new Subject().find());
+            }
+
+            @Test
+            void findsTheRecordFluently() {
+                Assertions.assertThat(new Subject().find()).isNotNull();
+            }
+
+            @Test
+            void findsTheDescribedRecordFluently() {
+                Assertions.assertThat(new Subject().find()).as("the record").describedAs("found").isNotNull();
+            }
+
+            @Test
+            void findsTheRecordByAMatcher() {
+                assertThat(new Subject().find(), notNullValue());
+            }
+
+            @Test
+            void findsTheRecordByAWrappedMatcher() {
+                assertThat("the record", new Subject().find(), is(notNullValue()));
+            }
+
+            @Test
+            void findsBothRecords() {
+                assertAll(() -> assertNotNull(new Subject().find()), () -> assertNotNull(new Subject().next()));
+            }
+
+            @Test
+            void findsTheRecordThroughAHelper() {
+                checkFound(new Subject());
+            }
+
+            @Test
+            void findsTheRecordThroughAnAssertingHelper() {
+                assertFound(new Subject());
+            }
+
+            private void checkFound(Subject subject) {
+                assertNotNull(subject.find());
+            }
+
+            private void assertFound(Subject subject) {
+                assertNotNull(subject.find());
+            }
+        }
+        """;
+
+    private static final String PRESENCE_BESIDE_AN_OUTCOME = """
+        package sample;
+
+        import static org.assertj.core.api.Assertions.assertThat;
+        import static org.junit.jupiter.api.Assertions.assertEquals;
+        import static org.junit.jupiter.api.Assertions.assertNotNull;
+        import static org.junit.jupiter.api.Assertions.assertThrows;
+
+        import org.junit.jupiter.api.Test;
+
+        class SubjectTest {
+
+            @Test
+            void findsTheRecordItWasGiven() {
+                Record found = new Subject().find();
+                assertNotNull(found);
+                assertEquals("alice", found.name());
+            }
+
+            @Test
+            void findsTheRecordItWasGivenFluently() {
+                assertThat(new Subject().find()).isNotNull().extracting(Record::name).isEqualTo("alice");
+            }
+
+            @Test
+            void findsTheRecordAndJudgesItInAHelper() {
+                assertThat(new Subject().find()).isNotNull();
+                checkName(new Subject());
+            }
+
+            @Test
+            void refusesAMissingRecord() {
+                assertThrows(IllegalStateException.class, () -> new Subject().require());
+            }
+
+            private void checkName(Subject subject) {
+                assertEquals("alice", subject.find().name());
+            }
+        }
+        """;
 
     private static final String PROVEN = """
         package sample;
@@ -259,6 +375,30 @@ class AssertionCheckTest {
             0,
             Verdicts.offences(new AssertionCheck(root, TESTS).findings(), SETTLED).size(),
             "a message written before the operands is not a second operand"
+        );
+    }
+
+    @Test
+    void reportsEachTestWhoseEveryAssertionAsksOnlyForPresence() {
+        Path root = new GitFixture("assertion-presence").write(SOURCE, PRESENCE_ONLY).root();
+        List<String> offences = Verdicts.offences(new AssertionCheck(root, TESTS).findings(), EXISTENCE_ONLY);
+        assertEquals(
+            10,
+            offences.size(),
+            "JUnit, AssertJ and Hamcrest spellings, grouped or reached through a helper, each pass whatever was found"
+        );
+        assertTrue(
+            offences.stream().anyMatch(offence -> offence.contains("findsTheRecordThroughAnAssertingHelper")),
+            "a helper named as an assertion is followed into rather than taken for a judgement by its name"
+        );
+    }
+
+    @Test
+    void leavesAPresenceCheckBesideAnOutcomeAlone() {
+        Path root = new GitFixture("assertion-presence-guard").write(SOURCE, PRESENCE_BESIDE_AN_OUTCOME).root();
+        assertTrue(
+            Verdicts.clean(new AssertionCheck(root, TESTS).findings()),
+            "a presence check guarding an assertion that judges the value is the guard it usually is"
         );
     }
 

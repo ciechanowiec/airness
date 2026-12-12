@@ -11,10 +11,11 @@ import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 
 /**
- * Reads a test source and reports the two ways a test can pass while proving nothing.
+ * Reads a test source and reports the three ways a test can pass while proving nothing.
  *
  * <p>The first is a test that reaches no assertion. Such a test drives the code and then declines to
  * judge what came back, so it can only fail by throwing. It is worse than an absent test, because the
@@ -24,6 +25,11 @@ import lombok.experimental.UtilityClass;
  * <p>The second is an assertion whose operands are literals alone. Its verdict is settled the moment it
  * is written, so no change to the code under test can move it. That is the same absence of evidence as
  * the first, dressed as its opposite.
+ *
+ * <p>The third is a test whose every assertion asks only that a value is not null. Such a test passes
+ * whatever value the code under test produced, an empty list, the wrong record and an error object alike,
+ * so it judges no outcome either. Beside an assertion that judges the value, the same check stays as the
+ * guard it usually is.
  *
  * <p>An assertion reached through a helper counts, because a suite that names its assertions reads
  * better than one that inlines them. The search follows a call to any method the same file declares and
@@ -96,6 +102,27 @@ final class AssertionRules {
             + "|" + FLUENT_SUBJECT + "(?:" + LITERAL + ")\\s*\\)" + DESCRIPTION
             + "is(?:Not)?(?:EqualTo|SameAs)\\s*\\(\\s*(?:" + LITERAL + ")\\s*\\)"
     );
+    /*
+     * The assertions that ask only for presence. JUnit's assertNotNull with or without a message, and the
+     * start of an assertThat whose chain or matcher is read further on.
+     */
+    private static final Pattern NOT_NULL = Pattern.compile("assertNotNull\\s*\\(");
+    private static final Pattern FLUENT = Pattern.compile("assertThat\\s*\\(");
+    // An AssertJ chain that describes its subject at most, then asks only that it is not null.
+    private static final Pattern FLUENT_NOT_NULL = Pattern.compile(
+        "(?:\\s*\\.\\s*(?:as|describedAs)\\s*\\([^()]*+\\))*+\\s*\\.\\s*isNotNull\\s*\\(\\s*\\)\\s*"
+    );
+    // A Hamcrest matcher, last among the operands, asking only that the subject is not null, also in is(...).
+    private static final String NOT_NULL_VALUE = "(?:\\w+\\s*\\.\\s*)?notNullValue\\s*\\(\\s*\\)";
+    private static final Pattern MATCHER_NOT_NULL = Pattern.compile(
+        ",\\s*(?:" + NOT_NULL_VALUE + "|(?:\\w+\\s*\\.\\s*)?is\\s*\\(\\s*" + NOT_NULL_VALUE + "\\s*\\))\\s*$"
+    );
+    // A call that only groups the assertions handed to it, which judge for themselves.
+    private static final Set<String> GROUPING = Set.of("assertAll");
+    private static final Pattern NAME = Pattern.compile("\\w+");
+    private static final char STATEMENT_END = ';';
+    private static final char OPENING_PARENTHESIS = '(';
+    private static final char CLOSING_PARENTHESIS = ')';
     private static final char OPENING = '{';
     private static final char CLOSING = '}';
 
@@ -113,6 +140,37 @@ final class AssertionRules {
             .filter(unit -> !reaches(unit.in(code), assertion, bodies, new TreeSet<>(Set.of(unit.name()))))
             .map(unit -> "line %d: %s".formatted(JavaCode.lineOf(code, unit.start()), unit.name()))
             .toList();
+    }
+
+    /**
+     * Every test in the source that asserts, directly or through a helper beside it, and whose every
+     * assertion asks only that a value is not null.
+     *
+     * <p>A presence assertion is {@code assertNotNull}, an AssertJ {@code assertThat} chain that ends in
+     * {@code isNotNull()} after at most a description, and a Hamcrest {@code assertThat} whose matcher is
+     * {@code notNullValue()}, also inside {@code is(...)}. A call that groups assertions, such as
+     * {@code assertAll}, judges nothing of its own, and a helper the file declares is followed rather than
+     * judged by its name. Every other assertion judges an outcome.
+     *
+     * @param source the decoded text of a Java source
+     * @return one entry per test that asks only for presence, naming its line and its name
+     */
+    static List<String> existenceOnly(CharSequence source) {
+        String code = JavaCode.blanked(source);
+        Map<String, String> bodies = bodies(code);
+        Pattern assertion = AssertionLibrary.assertions(code);
+        return cases(code).stream()
+            .filter(unit -> asksOnlyPresence(presence(unit.in(code), assertion, bodies, visitedFrom(unit))))
+            .map(unit -> "line %d: %s".formatted(JavaCode.lineOf(code, unit.start()), unit.name()))
+            .toList();
+    }
+
+    private static Set<String> visitedFrom(CaseBody unit) {
+        return new TreeSet<>(Set.of(unit.name()));
+    }
+
+    private static boolean asksOnlyPresence(List<Boolean> presence) {
+        return !presence.isEmpty() && presence.stream().allMatch(Boolean::booleanValue);
     }
 
     /**
@@ -153,6 +211,68 @@ final class AssertionRules {
             .filter(visited::add)
             .filter(bodies::containsKey)
             .anyMatch(called -> reaches(bodies.getOrDefault(called, ""), assertion, bodies, visited));
+    }
+
+    // Whether each assertion a body reaches, its helpers' included, asks only for presence, in source order.
+    private static List<Boolean> presence(
+        CharSequence body, Pattern assertion, Map<String, String> bodies, Set<String> visited
+    ) {
+        Stream<Boolean> own = assertion.matcher(body).results()
+            .map(hit -> body.subSequence(hit.start(), statementEnd(body, hit.start())).toString())
+            .filter(statement -> isJudged(statement, bodies))
+            .map(AssertionRules::isPresence);
+        Stream<Boolean> helpers = CALL.matcher(body).results()
+            .map(call -> call.group(1))
+            .filter(visited::add)
+            .filter(bodies::containsKey)
+            .flatMap(called -> presence(bodies.getOrDefault(called, ""), assertion, bodies, visited).stream());
+        return Stream.concat(own, helpers).toList();
+    }
+
+    // An assertion judges by itself unless it only groups others or is a helper the file declares and the
+    // search follows into.
+    private static boolean isJudged(String statement, Map<String, String> bodies) {
+        Matcher name = NAME.matcher(statement);
+        if (!name.lookingAt()) {
+            return true;
+        }
+        boolean isGrouping = GROUPING.contains(name.group());
+        boolean isFollowed = bodies.containsKey(name.group());
+        return !isGrouping && !isFollowed;
+    }
+
+    private static boolean isPresence(String statement) {
+        return NOT_NULL.matcher(statement).lookingAt() || isFluentPresence(statement);
+    }
+
+    private static boolean isFluentPresence(String statement) {
+        Matcher fluent = FLUENT.matcher(statement);
+        if (!fluent.lookingAt()) {
+            return false;
+        }
+        int opening = fluent.end() - 1;
+        return closing(statement, opening, OPENING_PARENTHESIS, CLOSING_PARENTHESIS).stream()
+            .anyMatch(closing -> asksPresence(statement, opening, closing));
+    }
+
+    // The AssertJ chain after the subject asks only for presence, or the subject is followed by nothing and its
+    // last operand is a Hamcrest matcher that asks only that.
+    private static boolean asksPresence(String statement, int opening, int closing) {
+        String chain = statement.substring(closing + 1);
+        if (FLUENT_NOT_NULL.matcher(chain).matches()) {
+            return true;
+        }
+        String operands = statement.substring(opening + 1, closing);
+        return chain.isBlank() && MATCHER_NOT_NULL.matcher(operands).find();
+    }
+
+    private static int statementEnd(CharSequence code, int from) {
+        for (int index = from; index < code.length(); index += 1) {
+            if (code.charAt(index) == STATEMENT_END) {
+                return index;
+            }
+        }
+        return code.length();
     }
 
     private static List<CaseBody> cases(CharSequence code) {
@@ -197,9 +317,13 @@ final class AssertionRules {
      * the ones the compiler pairs.
      */
     private static OptionalInt closingBrace(CharSequence code, int opening) {
+        return closing(code, opening, OPENING, CLOSING);
+    }
+
+    private static OptionalInt closing(CharSequence code, int opening, char open, char close) {
         int depth = 0;
         for (int index = opening; index < code.length(); index += 1) {
-            depth += step(code.charAt(index));
+            depth += step(code.charAt(index), open, close);
             if (depth == 0) {
                 return OptionalInt.of(index);
             }
@@ -207,11 +331,10 @@ final class AssertionRules {
         return OptionalInt.empty();
     }
 
-    private static int step(char character) {
-        return switch (character) {
-            case OPENING -> 1;
-            case CLOSING -> -1;
-            default -> 0;
-        };
+    private static int step(char character, char open, char close) {
+        if (character == open) {
+            return 1;
+        }
+        return character == close ? -1 : 0;
     }
 }
