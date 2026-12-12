@@ -1,6 +1,9 @@
 package eu.ciechanowiec.airness.maven.scanner;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.util.DefaultIndenter;
+import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
+import com.fasterxml.jackson.core.util.Separators;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -34,6 +37,16 @@ record TestPackageFindings(List<Path> production, List<Path> tests) {
     private static final String RULE = "ExceptionPackage";
     private static final Pattern PACKAGE = Pattern.compile("^Package '([^']+)' contains only exception classes");
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    // The layout Qodana writes the report in, two spaces a level and a space after each colon only, so that a
+    // rewritten report reads, and is searched, as the one the scan left.
+    private static final DefaultIndenter INDENT = new DefaultIndenter("  ", "\n");
+    private static final Separators SEPARATORS = Separators.createDefaultInstance()
+        .withObjectFieldValueSpacing(Separators.Spacing.AFTER)
+        .withObjectEmptySeparator("")
+        .withArrayEmptySeparator("");
+    private static final DefaultPrettyPrinter LAYOUT = new DefaultPrettyPrinter().withSeparators(SEPARATORS)
+        .withObjectIndenter(INDENT)
+        .withArrayIndenter(INDENT);
 
     TestPackageFindings {
         production = List.copyOf(production);
@@ -87,7 +100,7 @@ record TestPackageFindings(List<Path> production, List<Path> tests) {
 
     private static void write(Path report, JsonNode root) {
         try {
-            Files.writeString(report, MAPPER.writeValueAsString(root));
+            Files.writeString(report, MAPPER.writer(LAYOUT).writeValueAsString(root));
         } catch (JsonProcessingException exception) {
             throw new UncheckedIOException("Could not serialize the Qodana report " + report, exception);
         } catch (IOException exception) {

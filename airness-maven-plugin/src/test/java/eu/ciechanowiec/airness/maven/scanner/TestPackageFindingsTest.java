@@ -46,12 +46,14 @@ class TestPackageFindingsTest {
     }
 
     @Test
+    @SneakyThrows
     void keepsEveryOtherFindingBesideTheOnesSetAside(@TempDir Path directory) {
         TestPackageFindings findings = findings(directory, List.of(), List.of(PROBE));
         String questionable = """
             {"ruleId": "QuestionableName", "message": {"text": "Package 'org.sample.probe' is questionable"}}""";
         Path report = report(directory, exceptionPackage(PROBE) + ",\n" + questionable);
         assertTrue(findings.remain(report));
+        assertTrue(Files.readString(report).contains("\"ruleId\": \"QuestionableName\""), "Qodana's layout");
         assertEquals(
             List.of("unknown file QuestionableName: Package 'org.sample.probe' is questionable"),
             new SarifFindings(report).listed()
