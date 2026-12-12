@@ -178,6 +178,20 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
         return new SarifFindings(root.resolve(OUTPUT).resolve(REPORT)).listed();
     }
 
+    /**
+     * Sets aside the ExceptionPackage findings on packages that only test sources hold, which IntelliJ reads as
+     * packages of exceptions alone, and removes them from the report.
+     */
+    @Override
+    boolean findingsRemain() throws MojoExecutionException {
+        Path report = this.repositoryRoot().resolve(OUTPUT).resolve(REPORT);
+        try {
+            return !Files.isReadable(report) || TestPackageFindings.of(this.session().getProjects()).remain(report);
+        } catch (IOException exception) {
+            throw new MojoExecutionException("Could not read or rewrite the Qodana report " + report, exception);
+        }
+    }
+
     @Override
     protected int findingsCode() {
         return FINDINGS;
