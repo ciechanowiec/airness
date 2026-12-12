@@ -1,6 +1,6 @@
 {
   "name": "Airness",
-  "image": "ghcr.io/ciechanowiec/airness-devcontainer:8b04742ed0553f71",
+  "image": "ghcr.io/ciechanowiec/airness-devcontainer:14de40c1c31bfd14",
   "initializeCommand": "sh .devcontainer/build.sh",
   "privileged": true,
   "init": true,
