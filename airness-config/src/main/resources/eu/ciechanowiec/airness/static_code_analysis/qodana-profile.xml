@@ -301,7 +301,12 @@
     <inspection_tool class="ErrorRethrown" enabled="true" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="ExceptionFromCatchWhichDoesntWrap" enabled="true" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="ExceptionNameDoesntEndWithException" enabled="true" level="WARNING" enabled_by_default="true" />
-    <inspection_tool class="ExceptionPackage" enabled="true" level="WARNING" enabled_by_default="true" />
+    <!-- ExceptionPackage counts no test class as one that is not an exception, so a test package holding only
+         test classes, the shape a package split along the package-size cap gives a test tree, reads as a package
+         of exceptions alone. Production packages keep the inspection. -->
+    <inspection_tool class="ExceptionPackage" enabled="true" level="WARNING" enabled_by_default="true">
+        <scope name="Tests" level="WARNING" enabled="false" />
+    </inspection_tool>
     <inspection_tool class="ExpectedExceptionNeverThrownTestNG" enabled="true" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="ExtendsConcreteCollection" enabled="true" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="ExtendsThread" enabled="true" level="WARNING" enabled_by_default="false" />

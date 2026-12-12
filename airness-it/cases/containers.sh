@@ -64,6 +64,16 @@ run_qodana_profile() {
                 pass "qodana: QuestionableName leaves the domain word ${named} alone"
             fi
         done
+        if grep -q "Package 'org.sample.failure' contains only exception classes" "${qodana_sarif}"; then
+            pass 'qodana: ExceptionPackage still reports a production package of exceptions alone'
+        else
+            fail 'qodana: ExceptionPackage stopped reporting a production package of exceptions alone'
+        fi
+        if grep -q "Package 'org.sample.probe' contains only exception classes" "${qodana_sarif}"; then
+            fail 'qodana: ExceptionPackage read a test package holding only tests as a package of exceptions'
+        else
+            pass 'qodana: ExceptionPackage leaves a test package holding only tests alone'
+        fi
         if grep -q "Questionable name 'foo'" "${qodana_sarif}"; then
             pass 'qodana: QuestionableName still reports a placeholder'
         else

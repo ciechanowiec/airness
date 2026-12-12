@@ -781,6 +781,42 @@ public final class IncompleteDispatch {
     }
 }
 JAVA
+    # A test package holding only tests, which ExceptionPackage leaves alone, and a production package holding
+    # only an exception, which it still reports.
+    mkdir -p "${qodana_consumer}/src/test/java/org/sample/probe" "${qodana_consumer}/src/main/java/org/sample/failure"
+    cat > "${qodana_consumer}/src/test/java/org/sample/probe/ProbeTest.java" <<'JAVA'
+package org.sample.probe;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+class ProbeTest {
+
+    @Test
+    void addsTwoNumbers() {
+        assertEquals(3, Math.addExact(1, 2));
+    }
+}
+JAVA
+    cat > "${qodana_consumer}/src/main/java/org/sample/failure/RefusedRequestException.java" <<'JAVA'
+package org.sample.failure;
+
+/**
+ * Reports a request the run refused.
+ */
+public final class RefusedRequestException extends RuntimeException {
+
+    /**
+     * Reports the refusal.
+     *
+     * @param message why the request was refused
+     */
+    public RefusedRequestException(String message) {
+        super(message);
+    }
+}
+JAVA
     git -C "${qodana_consumer}" add --all
     git -C "${qodana_consumer}" commit --quiet \
         --message 'test(it): carry the shapes the dropped inspections reported' \
