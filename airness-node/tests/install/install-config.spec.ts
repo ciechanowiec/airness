@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { type InstallConfigInputs, layoutFindings, rewriteFindings } from '@/install/install-config.js'
+import {
+  type InstallConfigInputs,
+  layoutFindings,
+  rewriteFindings,
+  workspaceCycleFindings,
+} from '@/install/install-config.js'
 
 const NONE: InstallConfigInputs = { workspace: undefined, manifest: {}, npmrc: new Map(), files: [] }
 
@@ -39,6 +44,36 @@ describe('the install configuration', () => {
     expect(rewriteFindings({ ...NONE, workspace: { configDependencies: { 'is-number': '7.0.0' } } })).toEqual([
       'pnpm-workspace.yaml configDependencies: pnpm installs these packages outside the resolved set every ' +
         'supply-chain gate judges, and may load pnpmfile hooks from them; remove it',
+    ])
+  })
+
+  it('accepts a workspace that has pnpm refuse a cycle among its members', () => {
+    expect(workspaceCycleFindings({ ...NONE, workspace: { disallowWorkspaceCycles: true } })).toEqual([])
+  })
+
+  it.each([undefined, {}, { disallowWorkspaceCycles: false }, { disallowWorkspaceCycles: 'true' }])(
+    'refuses a workspace %j that leaves a cycle to pnpm',
+    (workspace: unknown) => {
+      expect(workspaceCycleFindings({ ...NONE, workspace })).toEqual([
+        expect.stringMatching(/^pnpm-workspace\.yaml disallowWorkspaceCycles: must be true; /u),
+      ])
+    },
+  )
+
+  it('refuses every setting that silences or overrides the refusal, in either file', () => {
+    expect(
+      workspaceCycleFindings({
+        ...NONE,
+        workspace: { disallowWorkspaceCycles: true, ignoreWorkspaceCycles: true },
+        npmrc: new Map([
+          ['disallow-workspace-cycles', 'false'],
+          ['ignore-workspace-cycles', 'true'],
+        ]),
+      }),
+    ).toEqual([
+      'pnpm-workspace.yaml ignoreWorkspaceCycles: silences the cycle pnpm refuses; remove it',
+      '.npmrc disallow-workspace-cycles: overrides the cycle setting of pnpm-workspace.yaml; remove it',
+      '.npmrc ignore-workspace-cycles: overrides the cycle setting of pnpm-workspace.yaml; remove it',
     ])
   })
 })

@@ -66,6 +66,29 @@ export const rewriteFindings = (
   ),
 ]
 
+/**
+ * Every way the project leaves pnpm to install a cycle among its workspace members rather than refuse it.
+ * @param inputs the project's configuration.
+ * @returns one finding per defect.
+ */
+export const workspaceCycleFindings = (inputs: InstallConfigInputs): readonly string[] => {
+  const workspace: Record<string, unknown> = asRecord(inputs.workspace)
+  return [
+    ...(workspace['disallowWorkspaceCycles'] === true
+      ? []
+      : [
+          `${WORKSPACE_FILE} disallowWorkspaceCycles: must be true; without it pnpm installs members that depend ` +
+            'on each other in a cycle, whose build order and caching no tool can decide',
+        ]),
+    ...(workspace['ignoreWorkspaceCycles'] === undefined
+      ? []
+      : [`${WORKSPACE_FILE} ignoreWorkspaceCycles: silences the cycle pnpm refuses; remove it`]),
+    ...['disallow-workspace-cycles', 'ignore-workspace-cycles']
+      .filter((key: string): boolean => inputs.npmrc.has(key))
+      .map((key: string): string => `.npmrc ${key}: overrides the cycle setting of ${WORKSPACE_FILE}; remove it`),
+  ]
+}
+
 // Each setting that moves or reshapes the virtual store, and the value that leaves it where it belongs.
 const LAYOUT: readonly { readonly workspace: string; readonly npmrc: string; readonly allowed?: string | boolean }[] = [
   { workspace: 'nodeLinker', npmrc: 'node-linker', allowed: 'isolated' },

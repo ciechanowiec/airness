@@ -15,7 +15,7 @@ import { accessibilityLevelFindings } from '#src/settings-findings'
 import { coverageCandidates } from '#src/vitest/coverage-policy'
 import { presentWorkingTreeFiles } from '#src/working-tree'
 import { shippedResolutions } from './harness-resolutions.js'
-import { type InstallConfigInputs, rewriteFindings } from './install-config.js'
+import { type InstallConfigInputs, rewriteFindings, workspaceCycleFindings } from './install-config.js'
 import { installConfigOf } from './install-config-files.js'
 import { LOCKFILE, type Lockfile, lockfileDefect, type ResolvedPackage, readLockfile } from './lockfile.js'
 import { isFromItsRegistry, type NpmConfig, npmConfigOf } from './npmrc.js'
@@ -48,6 +48,7 @@ export const wiring = (member: Member): GateResult => {
     lockfileDefect: lockfile === undefined ? lockfileDefect(text) : undefined,
     rewrites: [
       ...rewriteFindings(installation, approved),
+      ...workspaceCycleFindings(installation),
       ...(member.path === '.' || readKey(readKey(member.packageJson, 'airness'), 'vulnerabilityAllowlist') === undefined
         ? []
         : ['airness.vulnerabilityAllowlist belongs in the root package.json of the declared Node project']),

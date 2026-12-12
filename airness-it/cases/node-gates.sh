@@ -209,6 +209,8 @@ PY
         'allowBuilds[.]left-pad names no installed dependency that runs an install script'
     expect_match node_library_report 'node gates: release-age reports the lenient floor' \
         'minimumReleaseAgeStrict: must be true'
+    expect_match node_library_report 'node gates: wiring reports a workspace that leaves cycles to pnpm' \
+        'disallowWorkspaceCycles: must be true'
     expect_match node_library_report 'node gates: generated reports the file its command writes uncommitted' \
         'src/generated/routes[.]ts (is not tracked by git|changed when regenerated)'
     expect_match node_library_report 'npm evidence: an inventory written past a failing wiring is named as such' \

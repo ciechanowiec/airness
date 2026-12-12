@@ -46,7 +46,8 @@ const lockfileWith = (packages: readonly string[]): string =>
 const AGED: string = '  aged@1.0.0:\n    resolution: {integrity: sha512-def}'
 const LOCKFILE: string = lockfileWith([AGED])
 
-const WORKSPACE: string = 'allowBuilds: {}\nminimumReleaseAge: 1440\nminimumReleaseAgeStrict: true\n'
+const WORKSPACE: string =
+  'allowBuilds: {}\nminimumReleaseAge: 1440\nminimumReleaseAgeStrict: true\ndisallowWorkspaceCycles: true\n'
 
 // The harness and aged, as an install places them.
 const INSTALLED: readonly StoredPackage[] = [
@@ -72,7 +73,7 @@ const findingsOf = (result: GateResult): string => result.findings.join('\n')
 
 describe('wiring', PROCESS_TIME, () => {
   it('reads the parent versions airness:node-gate supplies, and fails a harness at another version', async () => {
-    await withProject({ 'pnpm-lock.yaml': LOCKFILE }, (root: string): void => {
+    await withProject({ 'pnpm-lock.yaml': LOCKFILE, 'pnpm-workspace.yaml': WORKSPACE }, (root: string): void => {
       process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.0'
       expect(wiring(memberAt(root)).findings).toEqual([])
       process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.1'

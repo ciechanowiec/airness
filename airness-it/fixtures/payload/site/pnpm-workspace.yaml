@@ -5,6 +5,8 @@ minimumReleaseAge: 1440
 
 minimumReleaseAgeStrict: true
 
+disallowWorkspaceCycles: true
+
 minimumReleaseAgeExclude:
   - "@airness/node"
   - "@airness/payload"
