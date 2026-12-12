@@ -459,6 +459,16 @@ XML
     expect_match overlap_kept 'artifact: the refusal names the resource and the dropped copy' \
         'config/defaults[.]properties: the archive keeps the copy of .* and drops the different one of'
 
+    # A dependency the shade's artifact set leaves out supplies no copy, so there is nothing to lose.
+    perl -0pi -e 's{<createDependencyReducedPom>false</createDependencyReducedPom>}{$&<artifactSet><excludes><exclude>org.sample:airness-it-overlap-second</exclude></excludes></artifactSet>}' \
+        "${overlap_consumer}/pom.xml"
+    prepare_maven overlap_excluded_build repository "${overlap_consumer}" --quiet jar:jar shade:shade@repackage -DskipTests
+    run_maven overlap_excluded repository "${overlap_consumer}" airness:artifact-content
+    expect_exit overlap_excluded 'artifact: a dependency the artifact set leaves out is not reported as dropped' 0
+    expect_no_match overlap_excluded 'artifact: the left-out dependency is not named as a dropped copy' \
+        'airness-it-overlap-second'
+    perl -0pi -e 's{<artifactSet>.*?</artifactSet>}{}s' "${overlap_consumer}/pom.xml"
+
     perl -0pi -e 's{<createDependencyReducedPom>false</createDependencyReducedPom>}{$&<transformers><transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer"><resource>config/defaults.properties</resource></transformer></transformers>}' \
         "${overlap_consumer}/pom.xml"
     prepare_maven overlap_merged_build repository "${overlap_consumer}" --quiet jar:jar shade:shade@repackage -DskipTests

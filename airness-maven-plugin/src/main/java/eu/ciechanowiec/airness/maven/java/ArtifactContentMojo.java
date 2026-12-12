@@ -96,8 +96,10 @@ public final class ArtifactContentMojo extends AbstractGovernanceMojo {
             .orElseGet(() -> Path.of(this.artifact()));
     }
 
+    // Only what the shade plugin copies supplies bytes to the archive: a dependency its artifact set leaves out
+    // supplies none, so a resource of it the archive lacks was left out with it rather than lost to a merge.
     private List<Path> vendored() {
-        return archives(this.project().getArtifacts().stream());
+        return archives(ShadeArtifacts.copied(this.project(), this.project().getArtifacts().stream()));
     }
 
     // A sibling module's archive is the project's own code, which needs no third-party notices.
