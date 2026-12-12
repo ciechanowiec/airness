@@ -262,7 +262,7 @@ jobs:
         if: steps.release_state.outputs.central_published != 'true' || steps.npm_state.outputs.npm_published != 'true'
         uses: ./.github/actions/pull-check-images
 
-      - name: 'Install the pinned report browser and its system libraries'
+      - name: 'Install the pinned report browser'
         uses: ./.github/actions/install-report-browser
 
       - name: 'Pull the pinned sweep browsers'
@@ -521,7 +521,7 @@ jobs:
       - name: 'Pull the pinned check images while the build runs'
         uses: ./.github/actions/pull-check-images
 
-      - name: 'Install the pinned report browser and its system libraries'
+      - name: 'Install the pinned report browser'
         uses: ./.github/actions/install-report-browser
 
       - name: 'Pull the pinned sweep browsers'

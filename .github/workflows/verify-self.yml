@@ -79,7 +79,7 @@ jobs:
           restore-keys: |
             dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-
 
-      - name: 'Install the pinned report browser and its system libraries'
+      - name: 'Install the pinned report browser'
         uses: ./.github/actions/install-report-browser
 
       - name: 'Pull the pinned sweep browsers'
