@@ -79,11 +79,9 @@ record TestPackageFindings(List<Path> production, List<Path> tests) {
 
     private static JsonNode read(Path report) {
         try {
-            return MAPPER.readTree(Files.readString(report));
-        } catch (JsonProcessingException exception) {
-            throw new UncheckedIOException("The Qodana report " + report + " is no JSON", exception);
+            return MAPPER.readTree(report.toFile());
         } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read the Qodana report " + report, exception);
+            throw new UncheckedIOException("Could not read the Qodana report " + report + " as JSON", exception);
         }
     }
 
