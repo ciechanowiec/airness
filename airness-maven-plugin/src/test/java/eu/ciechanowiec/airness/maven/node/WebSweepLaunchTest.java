@@ -181,10 +181,10 @@ class WebSweepLaunchTest {
 
     @Test
     void findsTheCounterAmongTheResolvedArtifacts() {
-        DefaultArtifact evidence = artifact("eu.ciechanowiec", "airness-spring-evidence");
+        DefaultArtifact evidence = artifact("eu.ciechanowiec");
         evidence.setFile(this.module.resolve("evidence.jar").toFile());
-        DefaultArtifact unresolved = artifact("eu.ciechanowiec", "airness-spring-evidence");
-        DefaultArtifact other = artifact("org.example", "airness-spring-evidence");
+        DefaultArtifact unresolved = artifact("eu.ciechanowiec");
+        DefaultArtifact other = artifact("org.example");
         other.setFile(this.module.resolve("other.jar").toFile());
         assertEquals(
             Optional.of(this.module.resolve("evidence.jar")), WebSweepLaunch.counter(
@@ -194,7 +194,9 @@ class WebSweepLaunchTest {
         assertEquals(Optional.empty(), WebSweepLaunch.counter(List.of(other)), "a namesake of another group");
     }
 
-    private static DefaultArtifact artifact(String group, String name) {
-        return new DefaultArtifact(group, name, "1.0", "test", "jar", "", new DefaultArtifactHandler("jar"));
+    private static DefaultArtifact artifact(String group) {
+        return new DefaultArtifact(
+            group, "airness-spring-evidence", "1.0", "test", "jar", "", new DefaultArtifactHandler("jar")
+        );
     }
 }

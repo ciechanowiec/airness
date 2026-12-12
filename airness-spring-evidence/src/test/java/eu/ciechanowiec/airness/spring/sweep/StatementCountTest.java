@@ -223,7 +223,7 @@ class StatementCountTest {
         Object first = jdbc.postProcessAfterInitialization(driver, "first");
         assertEquals(first, jdbc.postProcessAfterInitialization(driver, "second"), "two wrappers of one object");
         assertNotEquals(first, driver, "a wrapper and the object it wraps");
-        assertNotEquals(first, "driver", "a wrapper and an object of another kind");
+        assertNotEquals("driver", first, "a wrapper and an object of another kind");
         assertEquals(driver.hashCode(), first.hashCode(), "a wrapper hashes as the object it wraps");
         try (
             Connection connection = database.getConnection();

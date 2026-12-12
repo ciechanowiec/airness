@@ -58,7 +58,7 @@ class ToolchainManifestTest {
     @Test
     @SneakyThrows
     void pinsTheJdkOfTheJavaVersionTheHarnessManages() {
-        String major = text(".java-version.asset").strip();
+        String major = javaVersion().strip();
         String version = manifest().getProperty("jdk.version", "");
         assertTrue(version.startsWith(major + "."), version);
     }
@@ -79,8 +79,8 @@ class ToolchainManifestTest {
     }
 
     @SneakyThrows
-    private static String text(String path) {
-        try (InputStream file = shipped(path)) {
+    private static String javaVersion() {
+        try (InputStream file = shipped(".java-version.asset")) {
             return new String(file.readAllBytes(), UTF_8);
         }
     }

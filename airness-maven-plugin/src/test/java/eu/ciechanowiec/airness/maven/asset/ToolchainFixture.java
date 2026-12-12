@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.SneakyThrows;
 
@@ -47,8 +48,12 @@ final class ToolchainFixture implements AutoCloseable {
         );
         this.archive = ArchiveServer.archive(entries);
         this.server.serve(ARCHIVE, this.archive);
-        try (InputStream script = ToolchainFixture.class.getResourceAsStream(INSTALLER)) {
-            Files.write(this.installer(), Optional.ofNullable(script).orElseThrow().readAllBytes());
+        try (
+            InputStream script = Objects.requireNonNull(
+                ToolchainFixture.class.getResourceAsStream(INSTALLER), "the installer is missing from the classpath"
+            )
+        ) {
+            Files.write(this.installer(), script.readAllBytes());
         }
         this.pin(this.archiveSha256());
         this.platform("Linux", "x86_64");
@@ -121,13 +126,13 @@ final class ToolchainFixture implements AutoCloseable {
         return this.home.resolve(".airness/toolchain").resolve(digest);
     }
 
-    Run run(String... arguments) {
+    InstallerRun run(String... arguments) {
         List<String> command = new ArrayList<>(List.of("sh", this.installer().toString()));
         command.addAll(List.of(arguments));
         return this.execute(command);
     }
 
-    Run shell(String script) {
+    InstallerRun shell(String script) {
         return this.execute(List.of("sh", "-c", script));
     }
 
@@ -137,7 +142,7 @@ final class ToolchainFixture implements AutoCloseable {
     }
 
     @SneakyThrows
-    private Run execute(List<String> command) {
+    private InstallerRun execute(List<String> command) {
         ProcessBuilder builder = new ProcessBuilder(command).directory(this.repository.toFile());
         Map<String, String> environment = builder.environment();
         environment.put("HOME", this.home.toString());
@@ -149,16 +154,6 @@ final class ToolchainFixture implements AutoCloseable {
             process.destroyForcibly();
             throw new IllegalStateException("The installer did not finish within " + TIMEOUT + ": " + command);
         }
-        return new Run(process.exitValue(), Files.readString(output), Files.readString(error));
-    }
-
-    /**
-     * One run of a command.
-     *
-     * @param status its exit status
-     * @param output what it printed on its standard output
-     * @param error  what it printed on its standard error
-     */
-    record Run(int status, String output, String error) {
+        return new InstallerRun(process.exitValue(), Files.readString(output), Files.readString(error));
     }
 }

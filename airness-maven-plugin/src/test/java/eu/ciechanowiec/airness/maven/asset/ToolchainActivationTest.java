@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.maven.asset.ToolchainFixture.Run;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import lombok.SneakyThrows;
@@ -35,7 +34,7 @@ class ToolchainActivationTest {
 
     @Test
     void runsACommandWithTheToolsItInstalled() {
-        Run run = this.fixture.run("run", "kit", "first", "second");
+        InstallerRun run = this.fixture.run("run", "kit", "first", "second");
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertEquals("kit first second\n", run.output()),
@@ -45,14 +44,14 @@ class ToolchainActivationTest {
 
     @Test
     void passesTheCommandsExitStatusThrough() {
-        Run run = this.fixture.run("run", "sh", "-c", "exit " + PASSED_THROUGH);
+        InstallerRun run = this.fixture.run("run", "sh", "-c", "exit " + PASSED_THROUGH);
         assertEquals(PASSED_THROUGH, run.status(), run.error());
     }
 
     @Test
     void printsSettingsAShellActivatesTheToolchainWith() {
-        Run run = this.fixture.run("env");
-        Run activated = this.fixture.shell(
+        InstallerRun run = this.fixture.run("env");
+        InstallerRun activated = this.fixture.shell(
             "eval \"$(sh '" + this.fixture.installer() + "' env)\" && kit activated && printf '%s' \"${KIT_HOME}\""
         );
         Path tool = this.fixture.toolchain().resolve("kit/home");
@@ -69,7 +68,7 @@ class ToolchainActivationTest {
     void refusesAVariableNameAShellCouldNotSet() {
         Path manifest = this.fixture.manifest();
         Files.writeString(manifest, Files.readString(manifest).replace("KIT_HOME", "KIT-HOME"));
-        Run run = this.fixture.run("env");
+        InstallerRun run = this.fixture.run("env");
         assertAll(
             () -> assertEquals(FAILURE, run.status()),
             () -> assertTrue(run.error().contains("names KIT-HOME as kit.variable"), run.error()),
@@ -79,8 +78,8 @@ class ToolchainActivationTest {
 
     @Test
     void namesItsCommandsWhenGivenNone() {
-        Run none = this.fixture.run();
-        Run bare = this.fixture.run("run");
+        InstallerRun none = this.fixture.run();
+        InstallerRun bare = this.fixture.run("run");
         assertAll(
             () -> assertEquals(USAGE, none.status()),
             () -> assertEquals(USAGE, bare.status()),

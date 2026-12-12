@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.maven.ArchiveServer;
-import eu.ciechanowiec.airness.maven.asset.ToolchainFixture.Run;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -44,7 +43,7 @@ class ToolchainInstallerTest {
     void takesTheGeneralEntryWhereThePlatformHasNoneOfItsOwn() {
         this.fixture.platform("Darwin", "arm64");
         this.fixture.server().serve("/dist/kit-1.0.0-macos.tar.gz", "a macOS archive".getBytes(UTF_8));
-        Run run = this.fixture.run(INSTALL);
+        InstallerRun run = this.fixture.run(INSTALL);
         assertAll(
             () -> assertEquals(FAILURE, run.status()),
             () -> assertTrue(run.error().contains("/dist/kit-1.0.0-macos.tar.gz has SHA-256"), run.error())
@@ -53,7 +52,7 @@ class ToolchainInstallerTest {
 
     @Test
     void takesThePlatformsOwnEntryOverTheGeneralOne() {
-        Run run = this.fixture.run(INSTALL);
+        InstallerRun run = this.fixture.run(INSTALL);
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertTrue(run.error().contains(this.fixture.server().uri(ToolchainFixture.ARCHIVE).toString())),
@@ -64,7 +63,7 @@ class ToolchainInstallerTest {
     @Test
     void refusesAnArchiveWhoseChecksumDiffers() {
         this.fixture.pin(ArchiveServer.sha256("another archive".getBytes(UTF_8)));
-        Run run = this.fixture.run(INSTALL);
+        InstallerRun run = this.fixture.run(INSTALL);
         Path toolchain = this.fixture.toolchain();
         assertAll(
             () -> assertEquals(FAILURE, run.status()),
@@ -76,8 +75,8 @@ class ToolchainInstallerTest {
 
     @Test
     void downloadsNothingOnceTheToolchainIsInstalled() {
-        Run first = this.fixture.run(INSTALL);
-        Run second = this.fixture.run("run", "kit");
+        InstallerRun first = this.fixture.run(INSTALL);
+        InstallerRun second = this.fixture.run("run", "kit");
         assertAll(
             () -> assertEquals(0, first.status(), first.error()),
             () -> assertEquals(0, second.status(), second.error()),
@@ -90,10 +89,10 @@ class ToolchainInstallerTest {
     @SneakyThrows
     void installsAToolchainOfItsOwnForAChangedManifest() {
         Path first = this.fixture.toolchain();
-        Run before = this.fixture.run(INSTALL);
+        InstallerRun before = this.fixture.run(INSTALL);
         Files.writeString(this.fixture.manifest(), "# A changed manifest\n", StandardOpenOption.APPEND);
         Path second = this.fixture.toolchain();
-        Run after = this.fixture.run(INSTALL);
+        InstallerRun after = this.fixture.run(INSTALL);
         assertAll(
             () -> assertEquals(0, before.status(), before.error()),
             () -> assertEquals(0, after.status(), after.error()),
@@ -106,7 +105,7 @@ class ToolchainInstallerTest {
     @Test
     void refusesAPlatformItDoesNotSupport() {
         this.fixture.platform("Darwin", "x86_64");
-        Run run = this.fixture.run(INSTALL);
+        InstallerRun run = this.fixture.run(INSTALL);
         assertAll(
             () -> assertEquals(FAILURE, run.status()),
             () -> assertTrue(run.error().contains("not Darwin x86_64"), run.error()),
@@ -121,7 +120,7 @@ class ToolchainInstallerTest {
         assertTrue(gone.waitFor(Duration.ofMinutes(1)));
         Path lock = Files.createDirectories(Path.of(this.fixture.toolchain() + ".lock"));
         Files.writeString(lock.resolve("pid"), gone.pid() + "\n");
-        Run run = this.fixture.run(INSTALL);
+        InstallerRun run = this.fixture.run(INSTALL);
         assertAll(
             () -> assertEquals(FAILURE, run.status()),
             () -> assertTrue(run.error().contains("process " + gone.pid() + ", left the lock " + lock), run.error()),

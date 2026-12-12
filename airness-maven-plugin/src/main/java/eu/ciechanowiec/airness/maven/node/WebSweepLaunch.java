@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import org.apache.maven.artifact.Artifact;
 
@@ -131,11 +132,14 @@ record WebSweepLaunch(Map<String, String> environment, List<String> problems) {
             .findFirst();
     }
 
+    // A file that is no archive at all is no Spring Boot one, while an archive that cannot be read is a failure.
     private static boolean isSpringBoot(Path artifact) {
         try (ZipFile archive = new ZipFile(artifact.toFile())) {
             return archive.stream().anyMatch(entry -> entry.getName().startsWith(LIBRARIES));
-        } catch (IOException _) {
+        } catch (ZipException _) {
             return false;
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the archive " + artifact, exception);
         }
     }
 

@@ -44,34 +44,22 @@ final class CountedJdbc implements BeanPostProcessor {
 
     private Object wrapped(Class<?> type, Object target) {
         return Proxy.newProxyInstance(
-            CountedJdbc.class.getClassLoader(), new Class<?>[] {type}, new Counted(target, this)
+            CountedJdbc.class.getClassLoader(), new Class<?>[] {type}, new Counted(target, this, this.count)
         );
-    }
-
-    // A connection a data source opens, or a statement a connection prepares, typed as the method declares it.
-    private @Nullable Object next(Object target, Method method, @Nullable Object result) {
-        Class<?> type = method.getReturnType();
-        boolean opened = target instanceof DataSource && type == Connection.class;
-        boolean prepared = target instanceof Connection && Statement.class.isAssignableFrom(type);
-        return Optional.ofNullable(result)
-            .filter(_ -> opened || prepared)
-            .map(handed -> this.wrapped(type, handed))
-            .orElse(result);
     }
 
     /**
      * One wrapped data source, connection or statement.
      *
      * @param target what it wraps
-     * @param jdbc   what counts its statements and wraps what it hands out
+     * @param jdbc   what wraps what it hands out
+     * @param count  the count of the request each statement belongs to
      */
-    private record Counted(Object target, CountedJdbc jdbc) implements InvocationHandler {
+    private record Counted(Object target, CountedJdbc jdbc, StatementCount count) implements InvocationHandler {
 
         // The JDBC interfaces declare no other equals or hashCode, so the name alone tells the two apart.
         @Override
-        public @Nullable Object invoke(
-            Object proxy, Method method, @Nullable Object @Nullable [] arguments
-        ) throws Throwable {
+        public @Nullable Object invoke(Object proxy, Method method, @Nullable Object @Nullable [] arguments) {
             return switch (method.getName()) {
                 case EQUALS -> this.wrapsTheSame(Objects.requireNonNull(arguments)[0]);
                 case HASH_CODE -> this.target.hashCode();
@@ -83,13 +71,24 @@ final class CountedJdbc implements BeanPostProcessor {
         @SneakyThrows
         private @Nullable Object forwarded(Method method, @Nullable Object @Nullable... arguments) {
             if (this.target instanceof Statement && method.getName().startsWith(EXECUTE)) {
-                this.jdbc.count.counted();
+                this.count.counted();
             }
             try {
-                return this.jdbc.next(this.target, method, method.invoke(this.target, arguments));
+                return this.next(method, method.invoke(this.target, arguments));
             } catch (InvocationTargetException exception) {
                 throw Objects.requireNonNullElse(exception.getCause(), exception);
             }
+        }
+
+        // A connection a data source opens, or a statement a connection prepares, typed as the method declares it.
+        private @Nullable Object next(Method method, @Nullable Object result) {
+            Class<?> type = method.getReturnType();
+            boolean opened = this.target instanceof DataSource && type == Connection.class;
+            boolean prepared = this.target instanceof Connection && Statement.class.isAssignableFrom(type);
+            return Optional.ofNullable(result)
+                .filter(_ -> opened || prepared)
+                .map(handed -> this.jdbc.wrapped(type, handed))
+                .orElse(result);
         }
 
         // Two wrappers are equal when they wrap the same object, whatever the object it wraps says of a wrapper.

@@ -83,9 +83,7 @@ final class StatementCount implements Filter, Ordered {
         }
     }
 
-    private void counting(
-        HttpServletRequest page, HttpServletResponse answer, FilterChain chain
-    ) throws IOException, ServletException {
+    private void counting(HttpServletRequest page, HttpServletResponse answer, FilterChain chain) throws IOException {
         AtomicInteger statements = new AtomicInteger();
         ContentCachingResponseWrapper held = new ContentCachingResponseWrapper(answer);
         ScopedValue.where(this.current, statements).run(() -> passedOn(chain, page, held));
