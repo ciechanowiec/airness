@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.scanner;
 import eu.ciechanowiec.airness.maven.LocalRepository;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -187,7 +188,7 @@ public final class QodanaMojo extends AbstractDockerCheckMojo {
         Path report = this.repositoryRoot().resolve(OUTPUT).resolve(REPORT);
         try {
             return !Files.isReadable(report) || TestPackageFindings.of(this.session().getProjects()).remain(report);
-        } catch (IOException exception) {
+        } catch (UncheckedIOException exception) {
             throw new MojoExecutionException("Could not read or rewrite the Qodana report " + report, exception);
         }
     }

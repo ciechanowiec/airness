@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.scanner;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -57,10 +58,10 @@ record TestPackageFindings(List<Path> production, List<Path> tests) {
      *
      * @param report the SARIF report of the scan
      * @return true when the report still holds a finding
-     * @throws IOException when the report cannot be read or written
+     * @throws UncheckedIOException when the report cannot be read, parsed or written
      */
-    boolean remain(Path report) throws IOException {
-        JsonNode root = MAPPER.readTree(Files.readString(report));
+    boolean remain(Path report) {
+        JsonNode root = read(report);
         List<ArrayNode> results = root.path("runs")
             .valueStream()
             .map(run -> run.path("results"))
@@ -71,9 +72,29 @@ record TestPackageFindings(List<Path> production, List<Path> tests) {
         results.forEach(this::removeSetAside);
         int remaining = count(results);
         if (remaining < reported) {
-            Files.writeString(report, MAPPER.writeValueAsString(root));
+            write(report, root);
         }
         return remaining > 0;
+    }
+
+    private static JsonNode read(Path report) {
+        try {
+            return MAPPER.readTree(Files.readString(report));
+        } catch (JsonProcessingException exception) {
+            throw new UncheckedIOException("The Qodana report " + report + " is no JSON", exception);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the Qodana report " + report, exception);
+        }
+    }
+
+    private static void write(Path report, JsonNode root) {
+        try {
+            Files.writeString(report, MAPPER.writeValueAsString(root));
+        } catch (JsonProcessingException exception) {
+            throw new UncheckedIOException("Could not serialize the Qodana report " + report, exception);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not write the Qodana report " + report, exception);
+        }
     }
 
     private static int count(Collection<ArrayNode> results) {
