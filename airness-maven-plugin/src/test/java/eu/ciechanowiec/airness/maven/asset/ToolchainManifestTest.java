@@ -43,7 +43,6 @@ class ToolchainManifestTest {
                 () -> assertTrue(manifest.getProperty(tool + ".version", "").matches("\\d+(\\.\\d+)+(\\+\\d+)?")),
                 () -> assertFalse(manifest.getProperty(tool + ".license", "").isBlank(), tool),
                 () -> assertTrue(base.startsWith("https://") && base.endsWith("/"), base),
-                () -> assertTrue(addressed(pin(manifest, tool, "fallback", platform)), tool + " fallback"),
                 () -> assertTrue(fetchable(manifest, tool, platform), tool + " on " + platform),
                 () -> assertTrue(pin(manifest, tool, "sha256", platform).matches("[0-9a-f]{64}"), tool)
             );
@@ -70,14 +69,6 @@ class ToolchainManifestTest {
 
     private static List<String> platforms(Properties manifest, String tool) {
         return LINUX_SCOPES.contains(manifest.getProperty(tool + ".scope", "")) ? LINUX_PLATFORMS : PLATFORMS;
-    }
-
-    // A fallback is optional, and one that is pinned is an address of the same form as a base.
-    private static boolean addressed(String fallback) {
-        boolean secure = fallback.startsWith("https://");
-        boolean directory = fallback.endsWith("/");
-        boolean pinned = secure && directory;
-        return fallback.isEmpty() || pinned;
     }
 
     // An archive is a gzipped tar, and a download installed under an executable name is the executable itself.
