@@ -25,6 +25,7 @@ import type { Member } from '#src/project'
 import { build } from '#src/run/gate-build'
 import { bundle } from '#src/run/gate-bundle'
 import { endToEnd } from '#src/run/gate-e2e'
+import { generated } from '#src/run/gate-generated'
 import { image } from '#src/run/gate-image'
 import { tests } from '#src/run/gate-tests'
 
@@ -71,6 +72,7 @@ export const GATES: readonly Gate[] = [
     title: 'dead code and unused dependencies',
     run: forScripts((member: Member): GateResult => knip(member)),
   },
+  { id: 'generated', title: 'generated files', run: generated },
   { id: 'tests', title: 'suite and coverage', run: tests },
   { id: 'install-scripts', title: 'install-script decisions', run: installScripts },
   { id: 'release-age', title: 'release-age floor', run: releaseAge },

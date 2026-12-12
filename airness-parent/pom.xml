@@ -454,6 +454,17 @@
                         </configuration>
                     </execution>
                     <execution>
+                        <id>node-gate-generated</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>node-gate</goal>
+                        </goals>
+                        <configuration>
+                            <gate>generated</gate>
+                            <command>airness-node gate generated</command>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <id>node-gate-install-scripts</id>
                         <phase>prepare-package</phase>
                         <goals>

@@ -70,6 +70,10 @@
       "types": "./dist/gate-invocation.d.ts",
       "default": "./dist/gate-invocation.js"
     },
+    "./generated-drift": {
+      "types": "./dist/generated-drift.d.ts",
+      "default": "./dist/generated-drift.js"
+    },
     "./exec": {
       "types": "./dist/exec.d.ts",
       "default": "./dist/exec.js"

@@ -6,7 +6,13 @@ export interface InvocationSettings {
   readonly testWrapper: readonly string[]
 }
 
-const command = (raw: unknown, key: string): readonly string[] => {
+/**
+ * Read a command the project declares as its executable and arguments, refusing a malformed one.
+ * @param raw the declared value, or undefined when the project declares none.
+ * @param key the setting's name, which the refusal names.
+ * @returns the executable and its arguments, or nothing when none is declared.
+ */
+export const commandArguments = (raw: unknown, key: string): readonly string[] => {
   if (raw === undefined) {
     return []
   }
@@ -21,6 +27,6 @@ const command = (raw: unknown, key: string): readonly string[] => {
 
 /** Refuse malformed setup rather than silently running tests without the requested isolation. */
 export const invocationSettings = (raw: Readonly<Record<string, unknown>>): InvocationSettings => ({
-  pretest: command(raw['pretest'], 'pretest'),
-  testWrapper: command(raw['testWrapper'], 'testWrapper'),
+  pretest: commandArguments(raw['pretest'], 'pretest'),
+  testWrapper: commandArguments(raw['testWrapper'], 'testWrapper'),
 })

@@ -37,6 +37,7 @@ describe('the gate registry', PROCESS_TIME, () => {
       'arch',
       'type-coverage',
       'knip',
+      'generated',
       'tests',
       'install-scripts',
       'release-age',

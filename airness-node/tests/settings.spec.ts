@@ -265,3 +265,28 @@ describe('the application settings', () => {
     ])
   })
 })
+
+describe('the generated files a project names with their command', () => {
+  it('reads the command of each honoured entry, beside the exclusion every entry still is', () => {
+    const settings: Settings = readSettings({
+      airness: {
+        generatedArtefacts: [
+          { pattern: 'src/client.ts', reason: 'the API client generator writes it', command: ['node', 'gen.ts'] },
+          { pattern: 'src/routes.ts', reason: '', command: ['node', 'routes.ts'] },
+          { pattern: 'src/generated/**', reason: 'the schema generator writes it' },
+          { pattern: 'src/empty.ts', reason: 'a generator writes it', command: [] },
+        ],
+      },
+    })
+    expect(settings.generators).toEqual([{ file: 'src/client.ts', command: ['node', 'gen.ts'] }])
+    expect(settings.generatedArtefacts).toEqual(['src/client.ts', 'src/generated/**', 'src/empty.ts'])
+  })
+
+  it('refuses a command that is no list of arguments, as it refuses a malformed pretest', () => {
+    expect(() =>
+      readSettings({
+        airness: { generatedArtefacts: [{ pattern: 'src/client.ts', reason: 'generated', command: 'node gen.ts' }] },
+      }),
+    ).toThrow('airness.generatedArtefacts[].command must be an array of command arguments')
+  })
+})

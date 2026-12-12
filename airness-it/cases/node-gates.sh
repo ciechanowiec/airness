@@ -147,7 +147,19 @@ document['devDependencies']['tailwindcss'] = '4.3.3'
 document['main'] = 'src/refund.ts'
 document['scripts'] = {'migrate': 'node scripts/migrate.ts', 'start': 'pnpm run migrate && node src/refund.ts'}
 document['airness'] = {
-    'generatedArtefacts': [{'pattern': 'src/generated/**', 'reason': 'the API client generator writes it'}],
+    'generatedArtefacts': [
+        {'pattern': 'src/generated/**', 'reason': 'the API client generator writes it'},
+        # A generator that writes a file nobody committed, which the generated gate refuses.
+        {
+            'pattern': 'src/generated/routes.ts',
+            'reason': 'the route generator writes it',
+            'command': [
+                'node', '-e',
+                "require('node:fs').mkdirSync('src/generated', {recursive: true}); "
+                "require('node:fs').writeFileSync('src/generated/routes.ts', 'export const routes = []\\n')",
+            ],
+        },
+    ],
     # A leftover of the setting that once made the production run optional, which the gate refuses.
     'productionDeadCode': True,
     'productionEntries': [{'pattern': 'scripts/migrate.ts', 'reason': 'the start script runs it before the server'}],
@@ -197,6 +209,8 @@ PY
         'allowBuilds[.]left-pad names no installed dependency that runs an install script'
     expect_match node_library_report 'node gates: release-age reports the lenient floor' \
         'minimumReleaseAgeStrict: must be true'
+    expect_match node_library_report 'node gates: generated reports the file its command writes uncommitted' \
+        'src/generated/routes[.]ts (is not tracked by git|changed when regenerated)'
     expect_match node_library_report 'npm evidence: an inventory written past a failing wiring is named as such' \
         'npm evidence written past a failing wiring gate'
     expect_match node_library_report \
@@ -676,10 +690,11 @@ PY
 }
 
 # Every Default gate airness-parent binds that applies to every node project, in the order the result files are
-# asserted, and the Default facet gates, which a library without their facet reads as not applicable.
+# asserted, and the Default facet gates, which a library without their facet reads as not applicable: generated
+# applies only to a member that names a generated file with the command that writes it.
 node_gates='wiring types biome oxlint eslint source-rules config-refs javascript-allowlist arch type-coverage knip
 tests install-scripts release-age npm-inventory'
-node_facet_gates='css tailwind-tokens'
+node_facet_gates='css tailwind-tokens generated'
 
 # The facets of a Next.js application, run by node-gate in a pure TypeScript module whose parent is
 # airness-parent-node. One clean Default build proves the stylesheet facet applies, the Tailwind facet does

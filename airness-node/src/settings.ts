@@ -16,7 +16,7 @@ import {
 // field that turns a gate off. An exclusion is an exclusion by file role, so an entry that names no role
 // is not honoured, which leaves the gate stricter rather than looser.
 import { normalisedSourceRoot, type RolePattern } from './file-roles.js'
-import { type InvocationSettings, invocationSettings } from './invocation-settings.js'
+import { commandArguments, type InvocationSettings, invocationSettings } from './invocation-settings.js'
 import { isJavascriptRuntime, type RuntimeRole } from './javascript-runtimes.js'
 import { asRecord, asText, isArray, isRecord } from './json-shapes.js'
 import {
@@ -41,6 +41,16 @@ export interface DeclaredExclusion {
   readonly kind: ExclusionKind
   /** The engine a `javascriptAllowlist` entry declares its files run in, as written; absent elsewhere. */
   readonly runtime?: string
+  /** The command a `generatedArtefacts` entry declares regenerates its file; absent elsewhere. */
+  readonly command?: readonly string[]
+}
+
+/** A generated file the project names with the command that regenerates it. */
+export interface ArtefactGenerator {
+  /** The file, relative to the member's root. */
+  readonly file: string
+  /** The executable and its arguments, run from the member's root. */
+  readonly command: readonly string[]
 }
 
 /** The settings a gate reads, every field populated. */
@@ -55,6 +65,8 @@ export interface Settings extends InvocationSettings {
   readonly frameworkGlue: readonly string[]
   /** Paths a generator owns, which no rule may judge. */
   readonly generatedArtefacts: readonly string[]
+  /** The generated files the project names with the command that regenerates each, which the generated gate runs. */
+  readonly generators: readonly ArtefactGenerator[]
   /** Paths the coverage floor does not measure, each by a role the project names. */
   readonly coverageExclude: readonly string[]
   /** Every exclusion the project declared, honoured or not, so a gate can judge them. */
@@ -194,6 +206,8 @@ const DEFAULT_JAVASCRIPT_RUNTIMES: readonly RuntimeRole[] = DEFAULT_JAVASCRIPT_A
 /** The setting a project allowlists hand-written JavaScript under. */
 export const JAVASCRIPT_SETTING: string = 'javascriptAllowlist'
 
+const GENERATED_SETTING: string = 'generatedArtefacts'
+
 const isTextArray = (raw: unknown): raw is readonly string[] =>
   isArray(raw) && raw.every((entry: unknown): boolean => typeof entry === 'string')
 
@@ -216,6 +230,9 @@ const readExclusionFields = (entry: unknown, setting: string, kind: ExclusionKin
 
 const readExclusion = (entry: unknown, setting: string, kind: ExclusionKind): DeclaredExclusion => {
   const read: DeclaredExclusion = readExclusionFields(entry, setting, kind)
+  if (setting === GENERATED_SETTING && isRecord(entry) && entry['command'] !== undefined) {
+    return { ...read, command: commandArguments(entry['command'], `${GENERATED_SETTING}[].command`) }
+  }
   return setting === JAVASCRIPT_SETTING
     ? {
         ...read,
@@ -223,6 +240,14 @@ const readExclusion = (entry: unknown, setting: string, kind: ExclusionKind): De
       }
     : read
 }
+
+// The honoured generated files that name a command, each with the command that regenerates it.
+const generatorsOf = (entries: readonly DeclaredExclusion[]): readonly ArtefactGenerator[] =>
+  entries.flatMap((entry: DeclaredExclusion): readonly ArtefactGenerator[] =>
+    isHonouredExclusion(entry) && entry.command !== undefined && entry.command.length > 0
+      ? [{ file: entry.pattern, command: entry.command }]
+      : [],
+  )
 
 const asDeclaredExclusions = (raw: unknown, setting: string, kind: ExclusionKind): readonly DeclaredExclusion[] =>
   isArray(raw) ? raw.map((entry: unknown): DeclaredExclusion => readExclusion(entry, setting, kind)) : []
@@ -428,7 +453,7 @@ export const readSettings = (packageJson: unknown, layers: readonly LayerDefault
     'regex',
   )
   const glue: readonly DeclaredExclusion[] = globExclusions(raw, 'frameworkGlue')
-  const generated: readonly DeclaredExclusion[] = globExclusions(raw, 'generatedArtefacts')
+  const generated: readonly DeclaredExclusion[] = globExclusions(raw, GENERATED_SETTING)
   const coverage: readonly DeclaredExclusion[] = globExclusions(raw, 'coverageExclude')
   const entries: readonly DeclaredExclusion[] = globExclusions(raw, PRODUCTION_ENTRIES_SETTING)
   const floor: readonly DeclaredExclusion[] = asDeclaredExclusions(raw['pureLogicRoots'], 'pureLogicRoots', 'directory')
@@ -449,6 +474,7 @@ export const readSettings = (packageJson: unknown, layers: readonly LayerDefault
       ...layers.flatMap((layer: LayerDefaults): readonly string[] => layer.generatedArtefacts),
       ...honoured(generated),
     ],
+    generators: generatorsOf(generated),
     coverageExclude: honoured(coverage),
     declaredExclusions: [...javascript, ...glue, ...generated, ...coverage, ...floor, ...routes, ...entries],
     unprivilegedRoutes: honoured(routesOf(routes, UNPRIVILEGED_ROUTES)),

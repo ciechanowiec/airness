@@ -1,13 +1,16 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { findGeneratedDrift, type RegeneratedArtefact } from '@/generated-drift.js'
+import { findGeneratedDrift, isTracked, type RegeneratedArtefact, readIfPresent } from '@/generated-drift.js'
 
-const TYPES: string = 'src/payload-types.ts'
+const TYPES: string = 'src/api-client.ts'
 
 const artefact = (overrides: Partial<RegeneratedArtefact> = {}): RegeneratedArtefact => ({
   target: TYPES,
   isTracked: true,
-  before: 'export interface Booking {}\n',
-  after: 'export interface Booking {}\n',
+  before: 'export interface Order {}\n',
+  after: 'export interface Order {}\n',
   ...overrides,
 })
 
@@ -17,7 +20,7 @@ describe('findGeneratedDrift', () => {
   })
 
   it('reports an artefact the generator changed', () => {
-    const stale: RegeneratedArtefact = artefact({ before: 'export interface Booking {\n' })
+    const stale: RegeneratedArtefact = artefact({ before: 'export interface Order {\n' })
 
     expect(findGeneratedDrift([stale])).toEqual([`${TYPES} changed when regenerated`])
   })
@@ -51,8 +54,8 @@ describe('findGeneratedDrift', () => {
     expect(findGeneratedDrift([both])).toHaveLength(1)
   })
 
-  // A project with no admin panel has no import map. Demanding one would be a rule about the shape of
-  // the project rather than about its generated output.
+  // A project whose configuration leaves a feature out has none of the files it would generate. Demanding one
+  // would be a rule about the shape of the project rather than about its generated output.
   it('ignores an artefact the configuration does not produce at all', () => {
     const absent: RegeneratedArtefact = artefact({
       isTracked: false,
@@ -64,20 +67,42 @@ describe('findGeneratedDrift', () => {
   })
 
   it('reports every drifting artefact, in the order it was given them', () => {
-    const map: RegeneratedArtefact = artefact({
-      target: 'importMap.js',
+    const routes: RegeneratedArtefact = artefact({
+      target: 'src/routes.ts',
       before: 'old\n',
       after: 'new\n',
     })
     const types: RegeneratedArtefact = artefact({ before: 'old\n', after: 'new\n' })
 
-    expect(findGeneratedDrift([map, types])).toEqual([
-      'importMap.js changed when regenerated',
+    expect(findGeneratedDrift([routes, types])).toEqual([
+      'src/routes.ts changed when regenerated',
       `${TYPES} changed when regenerated`,
     ])
   })
 
   it('answers nothing for a project with no generated artefacts', () => {
     expect(findGeneratedDrift([])).toEqual([])
+  })
+})
+
+describe('reading an artefact', () => {
+  it('reads the bytes a file holds, and nothing for a file that is absent', () => {
+    const root: string = mkdtempSync(path.join(tmpdir(), 'airness-generated-'))
+    try {
+      writeFileSync(path.join(root, 'client.ts'), 'export {}\n')
+      expect(readIfPresent(root, 'client.ts')).toBe('export {}\n')
+      expect(readIfPresent(root, 'absent.ts')).toBeUndefined()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('counts a file as tracked where git cannot answer, so the bytes decide alone', () => {
+    const root: string = mkdtempSync(path.join(tmpdir(), 'airness-generated-'))
+    try {
+      expect(isTracked(root, 'client.ts')).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

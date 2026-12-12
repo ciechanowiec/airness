@@ -1,13 +1,11 @@
 // The generated Payload artefacts must match the configuration that produces them: the gate regenerates the
 // types, the admin import map and a database schema the project keeps with its own Payload CLI and fails on any
 // drift.
-import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import path from 'node:path'
 import { type RunResult, runNode } from '@airness/node/exec'
 import { failed, type GateResult, notApplicable, passed, withOutput } from '@airness/node/gate-result'
+import { findGeneratedDrift, isTracked, type RegeneratedArtefact, readIfPresent } from '@airness/node/generated-drift'
 import { memberBin } from '@airness/node/member-tools'
-import { findGeneratedDrift, type RegeneratedArtefact } from '#src/generated-drift'
+import type { ArtefactGenerator } from '@airness/node/settings'
 import { analysisEnvironment, PAYLOAD_PACKAGE, type PayloadMember } from '#src/payload-member'
 import { asFindings } from '#src/tool-findings'
 
@@ -46,21 +44,6 @@ const GENERATORS: readonly Generator[] = [
 // A configuration import opens no socket, but a plugin might, and a hung import must end as a verdict.
 const GENERATOR_TIMEOUT_MS: number = 300_000
 
-const readIfPresent = (root: string, target: string): string | undefined => {
-  const full: string = path.join(root, target)
-  return existsSync(full) ? readFileSync(full, 'utf8') : undefined
-}
-
-// Tracked or about to be: a file git does not know is a drift of its own, since a fresh checkout lacks it.
-// Without git the comparison of the bytes answers alone.
-const isTracked = (root: string, target: string): boolean => {
-  const listed: ReturnType<typeof spawnSync> = spawnSync('git', ['ls-files', '--', target], {
-    cwd: root,
-    encoding: 'utf8',
-  })
-  return listed.status !== 0 || String(listed.stdout).trim().length > 0
-}
-
 const regenerate = (
   target: PayloadMember,
   cli: string,
@@ -82,6 +65,22 @@ const regenerate = (
   return undefined
 }
 
+// Payload's own files, and every single file the member declares as generated, such as an import map it moved,
+// apart from one the member names with a command of its own, which the node layer's generated gate regenerates.
+const targetsOf = (target: PayloadMember): readonly string[] => {
+  const commanded: ReadonlySet<string> = new Set<string>(
+    target.member.settings.generators.map((generator: ArtefactGenerator): string => generator.file),
+  )
+  return [
+    ...new Set<string>([
+      ...PAYLOAD_GENERATED_FILES,
+      ...target.member.settings.generatedArtefacts.filter(
+        (file: string): boolean => !(GLOB_SYNTAX.test(file) || commanded.has(file)),
+      ),
+    ]),
+  ]
+}
+
 /**
  * Regenerate the Payload types, the admin import map and a kept database schema, then fail on any drift.
  * @param target the member being judged.
@@ -98,13 +97,7 @@ export const payloadGenerated = (target: PayloadMember): GateResult => {
     ])
   }
   const root: string = target.member.root
-  // Payload's own files, and every single file the member declares as generated, such as an import map it moved.
-  const targets: readonly string[] = [
-    ...new Set<string>([
-      ...PAYLOAD_GENERATED_FILES,
-      ...target.member.settings.generatedArtefacts.filter((file: string): boolean => !GLOB_SYNTAX.test(file)),
-    ]),
-  ]
+  const targets: readonly string[] = targetsOf(target)
   // Read before the generators run, because they overwrite in place: this is the only moment the previous
   // bytes exist.
   const before: ReadonlyMap<string, string | undefined> = new Map(
