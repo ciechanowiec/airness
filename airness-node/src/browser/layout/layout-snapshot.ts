@@ -55,6 +55,8 @@ export interface LayoutNode {
   readonly textRects: readonly LayoutRect[]
   /** The words of the element's own text, one entry per rect of `textRects`, with the characters each draws. */
   readonly words: readonly LayoutWord[]
+  /** The element's own non-blank text nodes, each trimmed, in document order. */
+  readonly ownTexts: readonly string[]
   /** The computed `line-height` in CSS pixels, or 0 for `normal`. */
   readonly lineHeight: number
   /** The element's whole text, trimmed. Reported only where a clip could hide part of it. */

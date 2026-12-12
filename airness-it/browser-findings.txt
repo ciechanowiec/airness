@@ -1,5 +1,6 @@
 [broken-link] / (chromium, discovery): link to /nowhere answered 404
 [small-text] /small-text @390x844 (chromium, resting): text rendered at 10px, below 12px: p.tiny
+[placeholder-text] /placeholder-text @390x844 (chromium, resting): text shows "undefined", a value that never reached it: p "Total:
 [small-text] /from-sitemap @390x844 (chromium, resting): text rendered at 10px
 [small-text] /pl-locale @390x844 (chromium, resting): text rendered at 10px
 [small-text] story:fixture-story--default @390x844 (chromium, resting): text rendered at 10px
@@ -48,6 +49,7 @@ size-large has no effect: size-small on the same element sets font-size under th
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): 3 of its items are in the Tab sequence
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): ArrowRight, ArrowLeft do not move focus among its items
 [aria-state] /aria-state @390x844 (chromium, resting): button "Details": aria-expanded is "true", but #details-panel, which its aria-controls names, is not rendered
+[aria-state] /aria-empty-region @390x844 (chromium, resting): button "Shipping": aria-expanded is "true", but #shipping-panel, which its aria-controls names, shows nothing
 [aria-current] /aria-current @390x844 (chromium, resting): a "This page": it links to the current page without aria-current="page"
 [text-spacing] /text-spacing @390x844 (chromium, text-spacing): clipped text
 [text-resize] /text-resize @1280x800 (chromium, text-resize): clipped text
@@ -93,3 +95,4 @@ size-large has no effect: size-small on the same element sets font-size under th
 [text-resampled] /text-resampled @390x844 (chromium, rendering): article.note.note-swollen keeps scale: 1.002 at rest
 [security-headers] /answer-caching (chromium, discovery): GET /answers/plain: cache-control must be declared
 [security-headers] /answer-caching (chromium, discovery): GET /answers/shared: cache-control is \"public, max-age=60\" on an answer to a request that carried authorization
+[document-size] /document-size (chromium, discovery): /document-size sends

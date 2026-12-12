@@ -139,7 +139,8 @@ const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): Own
   const range: PageRange = document.createRange()
   // Preserved spaces can hang outside a wrapped line without hiding a glyph. Measure words so a
   // clipped blank space is not reported as lost text, including whitespace at soft line breaks.
-  const words: readonly LayoutWord[] = tools.ownText(element, tools).flatMap((text: PageText): readonly LayoutWord[] =>
+  const texts: readonly PageText[] = tools.ownText(element, tools)
+  const words: readonly LayoutWord[] = texts.flatMap((text: PageText): readonly LayoutWord[] =>
     Array.from((text.textContent ?? '').matchAll(/\S+/gu)).flatMap((match: RegExpExecArray): readonly LayoutWord[] => {
       range.setStart(text, match.index)
       range.setEnd(text, match.index + match[0].length)
@@ -157,6 +158,7 @@ const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): Own
   return {
     textRects: words.map((word: LayoutWord): LayoutRect => word.rect),
     words,
+    ownTexts: texts.map((text: PageText): string => (text.textContent ?? '').trim()),
     textAlign: style.getPropertyValue('text-align'),
     textAlignLast: style.getPropertyValue('text-align-last'),
     whiteSpace: style.getPropertyValue('white-space'),

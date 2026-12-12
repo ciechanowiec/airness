@@ -2,17 +2,17 @@
 // key, and an exclusion that states no role, names no runtime, or reaches no file. Reading the settings into their
 // defaults is settings.ts; judging what was declared is here, so each gate that reports a declaration reads it
 // from one place.
+
+import { CONTRAST_SETTING, TARGET_SIZE_SETTING } from './accessibility-levels.js'
 import { hasExtension, JAVASCRIPT_EXTENSIONS, matchesGlob, matchesRole } from './file-roles.js'
 import { isJavascriptRuntime, JAVASCRIPT_RUNTIMES } from './javascript-runtimes.js'
 import { readKey } from './json-shapes.js'
 import {
-  CONTRAST_SETTING,
   type DeclaredExclusion,
   JAVASCRIPT_SETTING,
   PRODUCTION_ENTRIES_SETTING,
   SETTINGS_KEY,
   settingsBlock,
-  TARGET_SIZE_SETTING,
   withoutTrailingSlash,
 } from './settings.js'
 

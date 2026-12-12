@@ -72,7 +72,7 @@ export interface NodeContext {
 /** An element's own text, and how the block it is set in lays out its lines. */
 export type OwnText = Pick<
   LayoutNode,
-  'textAlign' | 'textAlignLast' | 'textRects' | 'textWrapStyle' | 'whiteSpace' | 'words'
+  'ownTexts' | 'textAlign' | 'textAlignLast' | 'textRects' | 'textWrapStyle' | 'whiteSpace' | 'words'
 >
 
 /** The steps of the page code, each handed the others. */

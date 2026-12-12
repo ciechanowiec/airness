@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
+import type { AccessibilityLevels } from '@/accessibility-levels.js'
 import {
   type AxeRunOptions,
   axeRunOptions,
@@ -9,7 +10,6 @@ import {
   targetSizeHelp,
 } from '@/browser/scan/axe-rules.js'
 import { asRecord, asText, isArray } from '@/json-shapes.js'
-import type { AccessibilityLevels } from '@/settings.js'
 
 // Both costly rules at AA, as every project is held to them, and both raised to AAA, as a project opts in.
 const AA_LEVELS: AccessibilityLevels = { targetSize: 'AA', contrast: 'AA' }

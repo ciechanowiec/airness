@@ -32,6 +32,7 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'text-spacing',
   'text-resize',
   'small-text',
+  'placeholder-text',
   'image-load',
   'image-distorted',
   'image-upscaled',

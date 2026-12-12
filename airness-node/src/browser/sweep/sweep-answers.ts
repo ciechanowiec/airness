@@ -1,11 +1,12 @@
 // What one crawled navigation answered beyond the page it showed: the redirects it followed, which decide
-// whether it covers the address the crawl asked for, the security headers it carried, the SQL statements the
-// application reports it ran, the caching decisions of every answer of the application the page loaded, and the htmx
+// whether it covers the address the crawl asked for, the security headers it carried, the size of its HTML
+// document, the SQL statements the application reports it ran, the caching decisions of every answer of the application the page loaded, and the htmx
 // fragments the page names, which are routes no link reaches.
 import type { Page, Request, Response } from '@playwright/test'
 import { BROKEN_LINK_RULE } from '#src/browser/browser-health'
 import { servedByOf } from '#src/browser/browser-server-policy'
 import { cachingProblems, type Exchange } from '#src/browser/caching-headers'
+import { DOCUMENT_RULE, documentProblems } from '#src/browser/document-budget'
 import { coversRequestedRoute } from '#src/browser/routes/route-coverage'
 import { requestedFragments } from '#src/browser/scan/a11y'
 import { type BrowserFinding, findingAt } from '#src/browser/scan/browser-findings'
@@ -13,6 +14,7 @@ import type { FragmentVerdict } from '#src/browser/scan/htmx-fragments'
 import { engineOf, lastNavigationIndex } from '#src/browser/scan/scanner'
 import { securityHeaderProblems } from '#src/browser/security-headers'
 import { STATEMENT_RULE, statementProblems } from '#src/browser/statement-budget'
+import { projectSettings } from '#src/project-settings'
 import { origin } from './sweep-shared.js'
 
 // The status of every redirect a navigation followed before its final answer.
@@ -69,6 +71,34 @@ const statementFindings = (response: Response, location: string, page: Page): re
     (problem: string): BrowserFinding =>
       findingAt({ location, state: 'discovery', engine: engineOf(page), viewport: undefined }, STATEMENT_RULE, problem),
   )
+
+// The size of a page's HTML document as the browser received it, uncompressed. A body the browser no longer holds,
+// because the page navigated on before it was read, is not judged.
+const documentBytes = async (response: Response): Promise<number> => {
+  try {
+    const body: Buffer = await response.body()
+    return body.byteLength
+  } catch {
+    return 0
+  }
+}
+
+// The page's HTML document over the budget. Only an HTML answer is a document a page is parsed from.
+const documentFindings = async (
+  response: Response,
+  location: string,
+  page: Page,
+): Promise<readonly BrowserFinding[]> =>
+  response.headers()['content-type']?.includes('text/html') === true
+    ? documentProblems(await documentBytes(response), projectSettings.documentBudgetBytes, location).map(
+        (problem: string): BrowserFinding =>
+          findingAt(
+            { location, state: 'discovery', engine: engineOf(page), viewport: undefined },
+            DOCUMENT_RULE,
+            problem,
+          ),
+      )
+    : []
 
 /**
  * The caching findings of one answer the page navigated to, without the rest of the baseline.
@@ -229,8 +259,8 @@ export interface CrawledPage {
 }
 
 /**
- * Judge what one crawled page answered beyond what it showed: the security headers of its document, the SQL
- * statements it ran, the caching decisions of every answer of the application it loaded that no earlier page did,
+ * Judge what one crawled page answered beyond what it showed: the security headers and the size of its
+ * document, the SQL statements it ran, the caching decisions of every answer of the application it loaded that no earlier page did,
  * and the fragments it names that no earlier page did.
  * @param page the crawled page.
  * @param soFar what the crawl gathered before this page.
@@ -248,6 +278,7 @@ export const pageAnswers = async (page: Page, soFar: AnswersSoFar, crawled: Craw
       ...fragments.findings,
       ...(await headerFindings(crawled.response, crawled.route, page)),
       ...statementFindings(crawled.response, crawled.route, page),
+      ...(await documentFindings(crawled.response, crawled.route, page)),
       ...loaded.findings,
     ],
   }

@@ -1,6 +1,12 @@
 import { type AuxiliaryServer, browserSettings } from '#src/browser/browser-settings'
 import { isSubtreePrefix } from '#src/browser/routes/route-exclusions'
 import type { Viewport } from '#src/browser/scan/browser-findings'
+import {
+  type AccessibilityLevel,
+  accessibilityLevelOf,
+  CONTRAST_SETTING,
+  TARGET_SIZE_SETTING,
+} from './accessibility-levels.js'
 // The facts a node project may declare under the `airness` key of its package.json. Every field is
 // optional and every default is strict, so a project that declares nothing still receives the full
 // contract.
@@ -13,6 +19,12 @@ import { normalisedSourceRoot, type RolePattern } from './file-roles.js'
 import { type InvocationSettings, invocationSettings } from './invocation-settings.js'
 import { isJavascriptRuntime, type RuntimeRole } from './javascript-runtimes.js'
 import { asRecord, asText, isArray, isRecord } from './json-shapes.js'
+import {
+  ACCESSIBILITY_ROUTE_BUDGET,
+  BUNDLE_BUDGET_BYTES,
+  DOCUMENT_BUDGET_BYTES,
+  LAYER_AREA_BUDGET,
+} from './settings-ceilings.js'
 
 /** The key of package.json a node project declares its settings under. */
 export const SETTINGS_KEY: string = 'airness'
@@ -75,6 +87,8 @@ export interface Settings extends InvocationSettings {
   readonly imageProbes: readonly string[]
   /** The gzipped client JavaScript ceiling of a Next.js application, which a project may only lower. */
   readonly bundleBudgetBytes: number
+  /** The largest HTML document, uncompressed, a page the browser sweep discovers may send. */
+  readonly documentBudgetBytes: number
   /** Route prefixes the accessibility crawl does not follow. */
   readonly accessibilitySkipRoutes: readonly string[]
   /** The prefixes the project itself declared, apart from a layer's. */
@@ -110,22 +124,6 @@ export interface Settings extends InvocationSettings {
 
 /** The origin the end-to-end suite drives when the project declares none. */
 export const DEFAULT_SERVER_URL: string = 'http://localhost:3000'
-
-const BYTES_PER_KIB: number = 1024
-const BUNDLE_BUDGET_KIB: number = 1100
-
-/** The gzipped client JavaScript ceiling, which a project may lower and never raise. */
-export const BUNDLE_BUDGET_BYTES: number = BUNDLE_BUDGET_KIB * BYTES_PER_KIB
-
-/** How many routes the accessibility crawl may discover, which a project may lower and never raise. */
-export const ACCESSIBILITY_ROUTE_BUDGET: number = 250
-
-/**
- * How many viewports' worth of composited layers a page may keep near what it shows, which a project may lower
- * and never raise. A page whose promoted layers cover more holds that much in the graphics memory of every
- * visitor's device, and on a phone the browser may give up the page to free it.
- */
-export const LAYER_AREA_BUDGET: number = 4
 
 /** The smallest gap between a boxed element and its sibling, which a project may raise and never lower. */
 export const LAYOUT_MINIMUM_GAP: number = 4
@@ -307,6 +305,7 @@ const appSettings = (
   | 'serve'
   | 'serverUrl'
   | 'bundleBudgetBytes'
+  | 'documentBudgetBytes'
   | 'accessibilitySkipRoutes'
   | 'accessibilityCustomSkipRoutes'
   | 'accessibilityRouteBudget'
@@ -322,6 +321,7 @@ const appSettings = (
     serve: serve.length > 0 ? serve : undefined,
     serverUrl: serverUrl.length > 0 ? serverUrl : DEFAULT_SERVER_URL,
     bundleBudgetBytes: clampedCeiling(raw['bundleBudgetBytes'], BUNDLE_BUDGET_BYTES),
+    documentBudgetBytes: clampedCeiling(raw['documentBudgetBytes'], DOCUMENT_BUDGET_BYTES),
     accessibilitySkipRoutes: [
       ...new Set<string>([
         ...layers.flatMap((layer: LayerDefaults): readonly string[] => layer.accessibilitySkipRoutes ?? []),
@@ -337,36 +337,6 @@ const appSettings = (
     layoutViewports: asLayoutViewports(raw['layoutViewports']),
   }
 }
-
-/** The level a project holds one of the two costly accessibility rules to: WCAG's AA, or its enhanced AAA. */
-export type AccessibilityLevel = 'AA' | 'AAA'
-
-/** The levels a project holds the size of a pointer target and the contrast of text to. */
-export interface AccessibilityLevels {
-  readonly targetSize: AccessibilityLevel
-  readonly contrast: AccessibilityLevel
-}
-
-/** The setting a project raises the size of a pointer target to AAA's 44 CSS pixels with. */
-export const TARGET_SIZE_SETTING: string = 'accessibilityTargetSize'
-
-/** The setting a project raises the contrast of text to AAA's 7:1 with. */
-export const CONTRAST_SETTING: string = 'accessibilityContrast'
-
-const RAISED_LEVEL: AccessibilityLevel = 'AAA'
-
-// AA unless the project raised the rule. Any other value is reported by `accessibilityLevelFindings`, so it never
-// reads as the level the project meant.
-const accessibilityLevelOf = (value: unknown): AccessibilityLevel => (value === RAISED_LEVEL ? RAISED_LEVEL : 'AA')
-
-/**
- * The levels the project holds the two costly accessibility rules to.
- * @param settings the project's settings.
- * @returns the levels of the size of a pointer target and of the contrast of text.
- */
-export const accessibilityLevels = (
-  settings: Pick<Settings, 'accessibilityTargetSize' | 'accessibilityContrast'>,
-): AccessibilityLevels => ({ targetSize: settings.accessibilityTargetSize, contrast: settings.accessibilityContrast })
 
 /** The setting a project names the production entry points knip cannot see under. */
 export const PRODUCTION_ENTRIES_SETTING: string = 'productionEntries'

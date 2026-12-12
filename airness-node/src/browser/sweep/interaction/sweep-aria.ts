@@ -12,8 +12,10 @@ import {
   currentLinkDefects,
   type NavigationProbe,
   type NavLink,
+  renderedRegionsOf,
   type TablistState,
   type TabState,
+  withEmptyRegions,
 } from '#src/browser/scan/aria-state-rules'
 import { type FindingPlace, findingAt } from '#src/browser/scan/browser-findings'
 import { type DomDocument, type DomElement, merged, type Visit } from '#src/browser/sweep/sweep-shared'
@@ -22,6 +24,7 @@ import { carried } from './sweep-interaction.js'
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
 declare const document: DomDocument
 declare const location: { readonly href: string }
+declare const getComputedStyle: (element: DomElement, pseudoElement?: string) => CSSStyleDeclaration
 
 const STATE_ATTRIBUTE: string = 'data-airness-aria-state'
 const CURRENT_ATTRIBUTE: string = 'data-airness-aria-current'
@@ -40,7 +43,7 @@ const readStateInPage = (attribute: string): AriaStateProbe => {
   const controlledOf = (element: DomElement): readonly ControlledElement[] =>
     (element.getAttribute('aria-controls') ?? '').split(/\s+/u).flatMap((id: string): readonly ControlledElement[] => {
       const target: DomElement | null = id === '' ? null : document.querySelector(`#${CSS.escape(id)}`)
-      return target === null ? [] : [{ id, isRendered: isRendered(target) }]
+      return target === null ? [] : [{ id, isRendered: isRendered(target), isEmpty: false }]
     })
   const expanded: readonly DomElement[] = Array.from(
     document.querySelectorAll('[aria-expanded="true"][aria-controls]'),
@@ -79,6 +82,30 @@ const readStateInPage = (attribute: string): AriaStateProbe => {
       }),
     ),
   }
+}
+
+// Which of the given ids name an element that shows nothing: no text, no image, media, frame, control or meter, no
+// shadow tree, and nothing a stylesheet draws into it as a background or generated content.
+const readEmptyInPage = (ids: readonly string[]): readonly string[] => {
+  const shownWithoutText: string =
+    'img, svg, canvas, video, audio, iframe, picture, object, embed, input, select, textarea, button, ' +
+    'a[href], [role="img"], meter, progress'
+  return ids.filter((id: string): boolean => {
+    const target: DomElement | null = document.querySelector(`#${CSS.escape(id)}`)
+    return (
+      target !== null &&
+      target.textContent.trim() === '' &&
+      target.querySelector(shownWithoutText) === null &&
+      ![target, ...target.querySelectorAll('*')].some(
+        (element: DomElement): boolean =>
+          element.shadowRoot !== null ||
+          getComputedStyle(element).backgroundImage !== 'none' ||
+          ['::before', '::after'].some(
+            (pseudo: string): boolean => !['none', 'normal', '""'].includes(getComputedStyle(element, pseudo).content),
+          ),
+      )
+    )
+  })
 }
 
 // Marks and reads every rendered link inside a navigation landmark, with the page's URL and languages.
@@ -135,7 +162,8 @@ const defectVisit = async (page: Page, place: FindingPlace, found: RuledDefect):
  * @returns the findings, each judged against the exemptions above its element.
  */
 export const ariaVisit = async (page: Page, place: FindingPlace, isStory: boolean): Promise<Visit> => {
-  const state: AriaStateProbe = await page.evaluate(readStateInPage, STATE_ATTRIBUTE)
+  const read: AriaStateProbe = await page.evaluate(readStateInPage, STATE_ATTRIBUTE)
+  const state: AriaStateProbe = withEmptyRegions(read, await page.evaluate(readEmptyInPage, renderedRegionsOf(read)))
   const navigation: readonly AriaDefect[] = isStory
     ? []
     : currentLinkDefects(await page.evaluate(readNavigationInPage, CURRENT_ATTRIBUTE))

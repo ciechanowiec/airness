@@ -205,6 +205,15 @@ export const ARIA_PAGES: Readonly<Record<string, AriaVariant>> = {
       '<button type="button" aria-expanded="true" aria-controls="details-panel">Details</button>' +
       '<div id="details-panel"><p>More details</p></div>',
   },
+  // A section that opens onto nothing, because what it was meant to show is missing; the repair says so.
+  'aria-empty-region': {
+    defect:
+      '<button type="button" aria-expanded="true" aria-controls="shipping-panel">Shipping</button>' +
+      '<div id="shipping-panel"></div>',
+    valid:
+      '<button type="button" aria-expanded="true" aria-controls="shipping-panel">Shipping</button>' +
+      '<div id="shipping-panel"><p>No shipping details yet</p></div>',
+  },
   'aria-current': {
     defect:
       '<nav aria-label="Sections" className="sections"><a href="/aria-current">This page</a><a href="/">Home</a></nav>',

@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { accessibilityLevels } from '@/accessibility-levels.js'
 import {
-  ACCESSIBILITY_ROUTE_BUDGET,
-  accessibilityLevels,
-  BUNDLE_BUDGET_BYTES,
   DEFAULT_SOURCE_ROOTS,
   type DeclaredExclusion,
   isHonouredExclusion,
-  LAYER_AREA_BUDGET,
   LAYOUT_MINIMUM_GAP,
   readSettings,
   type Settings,
 } from '@/settings.js'
+import {
+  ACCESSIBILITY_ROUTE_BUDGET,
+  BUNDLE_BUDGET_BYTES,
+  DOCUMENT_BUDGET_BYTES,
+  LAYER_AREA_BUDGET,
+} from '@/settings-ceilings.js'
 import {
   accessibilityLevelFindings,
   findConvenienceExclusions,
@@ -133,6 +136,7 @@ describe('the application settings', () => {
       serve: undefined,
       serverUrl: 'http://localhost:3000',
       bundleBudgetBytes: BUNDLE_BUDGET_BYTES,
+      documentBudgetBytes: DOCUMENT_BUDGET_BYTES,
       accessibilitySkipRoutes: [],
       unprivilegedRoutes: [],
       accessibilityRouteBudget: ACCESSIBILITY_ROUTE_BUDGET,
@@ -170,10 +174,17 @@ describe('the application settings', () => {
 
   it('lets a project lower a ceiling and raise a floor, never the reverse', () => {
     const lowered: Settings = readSettings({
-      airness: { bundleBudgetBytes: 1024, accessibilityRouteBudget: 10, layerAreaBudget: 2, layoutMinimumGap: 8 },
+      airness: {
+        bundleBudgetBytes: 1024,
+        documentBudgetBytes: 2048,
+        accessibilityRouteBudget: 10,
+        layerAreaBudget: 2,
+        layoutMinimumGap: 8,
+      },
     })
     expect(lowered).toMatchObject({
       bundleBudgetBytes: 1024,
+      documentBudgetBytes: 2048,
       accessibilityRouteBudget: 10,
       layerAreaBudget: 2,
       layoutMinimumGap: 8,
@@ -181,6 +192,7 @@ describe('the application settings', () => {
     const raised: Settings = readSettings({
       airness: {
         bundleBudgetBytes: BUNDLE_BUDGET_BYTES * 2,
+        documentBudgetBytes: DOCUMENT_BUDGET_BYTES + 1,
         accessibilityRouteBudget: 1e6,
         layerAreaBudget: LAYER_AREA_BUDGET + 1,
         layoutMinimumGap: 1,
@@ -188,6 +200,7 @@ describe('the application settings', () => {
     })
     expect(raised).toMatchObject({
       bundleBudgetBytes: BUNDLE_BUDGET_BYTES,
+      documentBudgetBytes: DOCUMENT_BUDGET_BYTES,
       accessibilityRouteBudget: ACCESSIBILITY_ROUTE_BUDGET,
       layerAreaBudget: LAYER_AREA_BUDGET,
       layoutMinimumGap: LAYOUT_MINIMUM_GAP,

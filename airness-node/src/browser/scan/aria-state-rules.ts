@@ -12,6 +12,11 @@ export interface ControlledElement {
   readonly id: string
   /** Whether the browser renders it: not `display: none`, `hidden`, `visibility: hidden` or in a closed disclosure. */
   readonly isRendered: boolean
+  /**
+   * Whether it shows nothing: no text, no image, media or frame, no control, nothing a stylesheet draws into it and
+   * no shadow tree that may hold any of these.
+   */
+  readonly isEmpty: boolean
 }
 
 /** A rendered element that declares `aria-expanded="true"` and an `aria-controls`. */
@@ -42,21 +47,70 @@ export interface AriaStateProbe {
   readonly tablists: readonly TablistState[]
 }
 
+/**
+ * The ids of every rendered region an expanded control opens, which the sweep then asks whether they show anything.
+ * @param probe what the page declares at rest.
+ * @returns each id once.
+ */
+export const renderedRegionsOf = (probe: AriaStateProbe): readonly string[] => [
+  ...new Set<string>(
+    probe.expanded.flatMap((control: ExpandedControl): readonly string[] =>
+      control.controlled
+        .filter((element: ControlledElement): boolean => element.isRendered)
+        .map((element: ControlledElement): string => element.id),
+    ),
+  ),
+]
+
+/**
+ * The probe with each region an expanded control opens marked empty where the page found it shows nothing.
+ * @param probe what the page declares at rest.
+ * @param empty the ids of the regions that show nothing.
+ * @returns the same probe, its expanded controls' regions marked.
+ */
+export const withEmptyRegions = (probe: AriaStateProbe, empty: readonly string[]): AriaStateProbe => ({
+  ...probe,
+  expanded: probe.expanded.map(
+    (control: ExpandedControl): ExpandedControl => ({
+      ...control,
+      controlled: control.controlled.map(
+        (element: ControlledElement): ControlledElement => ({
+          ...element,
+          isEmpty: element.isRendered && empty.includes(element.id),
+        }),
+      ),
+    }),
+  ),
+})
+
 /** A defect on one marked element. */
 export interface AriaDefect {
   readonly mark: number
   readonly message: string
 }
 
+// An expanded control's region is rendered and shows something: opening a section onto nothing, because the data
+// it was meant to show is missing, leaves the reader before a blank they cannot tell from a broken page. A region
+// with nothing yet to show says so, as "No details yet" does.
 const expandedDefects = (control: ExpandedControl): readonly AriaDefect[] =>
-  control.controlled
-    .filter((element: ControlledElement): boolean => !element.isRendered)
-    .map(
-      (element: ControlledElement): AriaDefect => ({
-        mark: control.mark,
-        message: `aria-expanded is "true", but #${element.id}, which its aria-controls names, is not rendered`,
-      }),
-    )
+  control.controlled.flatMap((element: ControlledElement): readonly AriaDefect[] => {
+    if (!element.isRendered) {
+      return [
+        {
+          mark: control.mark,
+          message: `aria-expanded is "true", but #${element.id}, which its aria-controls names, is not rendered`,
+        },
+      ]
+    }
+    return element.isEmpty
+      ? [
+          {
+            mark: control.mark,
+            message: `aria-expanded is "true", but #${element.id}, which its aria-controls names, shows nothing`,
+          },
+        ]
+      : []
+  })
 
 const selectionDefects = (tablist: TablistState): readonly AriaDefect[] => {
   const selected: number = tablist.tabs.filter((tab: TabState): boolean => tab.isSelected).length

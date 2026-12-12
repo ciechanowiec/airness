@@ -12,9 +12,9 @@
 // to AAA is held to besides, which this module adds to the rule set a scan runs.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import type { AccessibilityLevel, AccessibilityLevels } from '#src/accessibility-levels'
 import { asRecord, isRecord } from '#src/json-shapes'
 import { harnessDirectory } from '#src/project'
-import type { AccessibilityLevel, AccessibilityLevels } from '#src/settings'
 
 // Both rules at AA, the level a project is held to unless it raises one.
 const AA_LEVELS: AccessibilityLevels = { targetSize: 'AA', contrast: 'AA' }

@@ -8,8 +8,8 @@
 // there is nothing to merge.
 import type { Page } from '@playwright/test'
 import axe from 'axe-core'
+import { type AccessibilityLevels, accessibilityLevels } from '#src/accessibility-levels'
 import { projectSettings } from '#src/project-settings'
-import { type AccessibilityLevels, accessibilityLevels } from '#src/settings'
 import { axeRunOptions } from './axe-rules.js'
 import { axeRulesExcludedAt } from './browser-discovery.js'
 import type { BrowserFinding, FindingPlace } from './browser-findings.js'

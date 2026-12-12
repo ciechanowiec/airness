@@ -5,8 +5,10 @@ import {
   currentLinkDefects,
   type NavigationProbe,
   type NavLink,
+  renderedRegionsOf,
   type TablistState,
   type TabState,
+  withEmptyRegions,
 } from '@/browser/scan/aria-state-rules'
 
 const NOTHING: AriaStateProbe = { expanded: [], tablists: [] }
@@ -20,8 +22,8 @@ describe('ariaStateDefects: expanded controls', () => {
           {
             mark: 0,
             controlled: [
-              { id: 'menu', isRendered: true },
-              { id: 'backdrop', isRendered: true },
+              { id: 'menu', isRendered: true, isEmpty: false },
+              { id: 'backdrop', isRendered: true, isEmpty: false },
             ],
           },
         ],
@@ -37,9 +39,9 @@ describe('ariaStateDefects: expanded controls', () => {
           {
             mark: 3,
             controlled: [
-              { id: 'menu', isRendered: false },
-              { id: 'shown', isRendered: true },
-              { id: 'backdrop', isRendered: false },
+              { id: 'menu', isRendered: false, isEmpty: false },
+              { id: 'shown', isRendered: true, isEmpty: false },
+              { id: 'backdrop', isRendered: false, isEmpty: false },
             ],
           },
         ],
@@ -50,15 +52,67 @@ describe('ariaStateDefects: expanded controls', () => {
     ])
   })
 
+  it('reports a rendered region an expanded control opens onto that shows nothing', () => {
+    expect(
+      ariaStateDefects({
+        ...NOTHING,
+        expanded: [
+          {
+            mark: 2,
+            controlled: [
+              { id: 'details', isRendered: true, isEmpty: true },
+              { id: 'summary', isRendered: true, isEmpty: false },
+            ],
+          },
+        ],
+      }),
+    ).toEqual([
+      { mark: 2, message: 'aria-expanded is "true", but #details, which its aria-controls names, shows nothing' },
+    ])
+  })
+
   it('judges nothing an expanded control names that the document lacks, which arrives as no element', () => {
     expect(ariaStateDefects({ ...NOTHING, expanded: [{ mark: 0, controlled: [] }] })).toEqual([])
+  })
+})
+
+describe('the regions an expanded control opens', () => {
+  const opened: AriaStateProbe = {
+    ...NOTHING,
+    expanded: [
+      {
+        mark: 1,
+        controlled: [
+          { id: 'details', isRendered: true, isEmpty: false },
+          { id: 'hidden', isRendered: false, isEmpty: false },
+        ],
+      },
+      { mark: 2, controlled: [{ id: 'details', isRendered: true, isEmpty: false }] },
+    ],
+  }
+
+  it('asks the page about each rendered region once', () => {
+    expect(renderedRegionsOf(opened)).toEqual(['details'])
+  })
+
+  it('marks empty only the rendered regions the page found empty', () => {
+    expect(withEmptyRegions(opened, ['details', 'hidden']).expanded).toEqual([
+      {
+        mark: 1,
+        controlled: [
+          { id: 'details', isRendered: true, isEmpty: true },
+          { id: 'hidden', isRendered: false, isEmpty: false },
+        ],
+      },
+      { mark: 2, controlled: [{ id: 'details', isRendered: true, isEmpty: true }] },
+    ])
   })
 })
 
 const tab = (mark: number, isSelected: boolean, panel: string, isRendered: boolean): TabState => ({
   mark,
   isSelected,
-  panels: [{ id: panel, isRendered }],
+  panels: [{ id: panel, isRendered, isEmpty: false }],
 })
 
 const tabs = (entries: readonly TabState[], overrides: Partial<TablistState> = {}): AriaStateProbe => ({

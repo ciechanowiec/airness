@@ -1,19 +1,26 @@
-// The page of the visual contract whose answers the sweep judges beside its document: once it loads, it asks the
-// application twice, as a page fetching its own data does. In the defects mode one answer declares no caching, and
-// the other lets a shared cache store an answer to a request that carried authorization; repaired, the first
-// declares that nothing may store it and the second keeps to the browser that asked.
+// The pages of the visual contract whose defect lies in what the application answers or the page holds rather than
+// in how it is laid out. The caching page asks the application twice once it loads, as a page fetching its own data
+// does. In the defects mode one answer declares no caching, and the other lets a shared cache store an answer to a
+// request that carried authorization; repaired, the first declares that nothing may store it and the second keeps to
+// the browser that asked. The document page writes a large server object into its HTML, as a server component
+// handing it to a client component does, and the total page shows a value that never reached it.
 
 import path from 'node:path'
 
-/** One page's body, the same in both modes, whose defect lies in the answers it asks for. */
+/** One page's body in both modes, whose defect lies in what it answers or holds. */
 interface AnswerVariant {
   readonly defect: string
   readonly valid: string
 }
 
-/** The page, by its route. */
+/** The pages, by their routes. */
 export const ANSWER_PAGES: Readonly<Record<string, AnswerVariant>> = {
   'answer-caching': { defect: '<Fetches />', valid: '<Fetches />' },
+  'document-size': {
+    defect: "<p data-basket={'0'.repeat(600_000)}>Basket</p>",
+    valid: "<p data-basket={'0'.repeat(16)}>Basket</p>",
+  },
+  'placeholder-text': { defect: '<p>Total: {String(undefined)} EUR</p>', valid: '<p>Total: {String(5)} EUR</p>' },
 }
 
 /** The client component that asks, by its name. */
