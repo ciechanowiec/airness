@@ -228,7 +228,7 @@ PY
 
     expect_match node_library_report 'node gates: a declared generated artefact is denied to agents through assets-sync' \
         'Edit[(]src/generated/[*][*][)]'
-    # The rule assets-sync writes for it, so the enforcing build below stops at the first gate of verify.
+    # The rules assets-sync writes for them, so the enforcing build below stops at the first gate of verify.
     python3 - "${node_library}/.claude/settings.json" <<'PY'
 import json
 import sys
@@ -237,6 +237,7 @@ path = sys.argv[1]
 with open(path, encoding='utf-8') as settings:
     document = json.load(settings)
 document['permissions']['deny'].append('Edit(src/generated/**)')
+document['permissions']['deny'].append('Edit(src/generated/routes.ts)')
 with open(path, 'w', encoding='utf-8') as settings:
     json.dump(document, settings, indent=2)
     settings.write('\n')
