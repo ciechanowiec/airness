@@ -16,7 +16,9 @@ import org.apache.maven.plugins.annotations.Parameter;
  * Boot application declares no public interface, so every class of it has to be reached from what production starts:
  * a {@code main}, a class a framework annotation or a framework interface marks, or a class a file of the module
  * names. A library's public classes are its interface, or only those of the packages its module descriptor exports.
- * The Spring Boot parent sets {@code application} for its modules, and no project setting changes it.
+ * The Spring Boot parent sets {@code application} for its modules, and no project setting changes it. A module whose
+ * archive names a main class in its manifest, as an executable JAR built by the jar, shade or assembly plugin does,
+ * is an application too: what {@code java -jar} starts is its one entry, and nobody else calls its classes.
  */
 @Mojo(name = "unused-classes", defaultPhase = LifecyclePhase.PREPARE_PACKAGE, threadSafe = true)
 public final class UnusedClassesMojo extends AbstractGovernanceMojo {
@@ -36,6 +38,11 @@ public final class UnusedClassesMojo extends AbstractGovernanceMojo {
     protected List<Findings> findings() {
         Path classes = Path.of(this.project().getBuild().getOutputDirectory());
         List<Path> sources = this.project().getCompileSourceRoots().stream().map(Path::of).toList();
-        return List.of(new UnusedClassCheck(classes, sources, this.application).findings());
+        boolean executable = this.application || MainClassDeclaration.declared(this.project());
+        this.getLog().info(
+            executable ? "Unused classes judged as an application, whose entry points alone are roots"
+                : "Unused classes judged as a library, whose public classes are roots"
+        );
+        return List.of(new UnusedClassCheck(classes, sources, executable).findings());
     }
 }

@@ -340,6 +340,7 @@ XML
         'Source or development files packaged in the JAR'
     run_vendored_artifact_boundary
     run_resource_overlap_boundary
+    run_executable_unused_class_boundary
 }
 
 # A dependency's own published bytes, which a shade copies into the archive unchanged, are that dependency's
@@ -482,6 +483,74 @@ XML
     expect_exit overlap_unnamed 'artifact: a manifest that does not name the product is refused' 1
     expect_match overlap_unnamed 'artifact: the refusal names the missing identity line' \
         'Implementation-Title is missing'
+}
+
+# A module whose archive names a main class is an application: what java -jar starts is its one entry, so a public
+# class the launcher never reaches is left behind, while the same class in a library is part of its interface.
+run_executable_unused_class_boundary() {
+    new_consumer executable-unused
+    executable_consumer="${consumer_directory}"
+    cat > "${executable_consumer}/src/main/java/org/sample/Launcher.java" <<'JAVA'
+package org.sample;
+
+/**
+ * Starts the consumer from the command line.
+ */
+public final class Launcher {
+
+    private Launcher() {
+    }
+
+    /**
+     * Names the thread the consumer runs on.
+     *
+     * @param arguments the command-line arguments, which the consumer reads none of
+     */
+    public static void main(String[] arguments) {
+        Thread.currentThread().setName("consumer");
+    }
+}
+JAVA
+    run_maven executable_library repository "${executable_consumer}" compile airness:unused-classes
+    expect_exit executable_library 'unused classes: a public class of a library is its interface' 0
+    expect_match executable_library 'unused classes: a module without a main class is judged as a library' \
+        'Unused classes judged as a library'
+    executable_block="$(cat <<'XML'
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>repackage</id>
+            <phase>package</phase>
+            <goals>
+                <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <mainClass>org.sample.Launcher</mainClass>
+                </transformer>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+XML
+)"
+    EXECUTABLE_BLOCK="${executable_block}" perl -0pi -e \
+        's{</project>}{"\n".$ENV{EXECUTABLE_BLOCK}."\n</project>"}e' "${executable_consumer}/pom.xml"
+    run_maven executable_application repository "${executable_consumer}" compile airness:unused-classes
+    expect_exit executable_application 'unused classes: an executable JAR is judged as an application' 1
+    expect_match executable_application 'unused classes: the public class the launcher never reaches is named' \
+        'org[.]sample[.]Example'
+    expect_no_match executable_application 'unused classes: the launcher the manifest names is an entry point' \
+        'org[.]sample[.]Launcher'
 }
 
 # A versioned class that reaches the archive after its manifest was written. The plugin that packages
