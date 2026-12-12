@@ -8,14 +8,24 @@
 #   <tool>.license    the SPDX license expression of the release
 #   <tool>.base       the address of the directory that holds the archives of the release
 #   <tool>.archive    the file name of the archive under the base, a gzipped tar whose top directory is dropped
+#   <tool>.executable the name the download is installed under when it is a single executable rather than an archive
 #   <tool>.sha256     the SHA-256 of the archive
 #   <tool>.home       the directory inside the unpacked archive that is the tool's home, its top when absent
 #   <tool>.variable   the environment variable that names the tool's home, when the tool reads one
-# The bin directory of each tool's home joins PATH.
+#   <tool>.bin        the directory under the tool's home that joins PATH, bin when absent
+#   <tool>.scope      devcontainer for a tool installed only inside the dev container, image for the system the
+#                     dev container image is built from, which is fetched rather than installed, everywhere when absent
 #
 # Temurin is Adoptium's release archive, and its SHA-256 values are the ones Adoptium publishes beside each archive.
 # Maven is the binary distribution on Maven Central, and its SHA-256 is computed over the archive whose SHA-512
 # Maven Central publishes as apache-maven-3.10.2-bin.tar.gz.sha512.
+# Docker Engine is the static release archive, which Docker publishes without checksums, so its SHA-256 values are
+# computed over the archives. It runs only inside the dev container, as the daemon of the containers a build starts
+# there, so the dev container needs it for Linux alone. Docker Compose and Docker Buildx are the single executables
+# their releases publish, with the SHA-256 values listed in each release's checksums.txt.
+# Ubuntu Base is the minimal Ubuntu the dev container image starts from, with the SHA-256 values Ubuntu publishes
+# in the SHA256SUMS of the release. It is a collection of packages, each under the licenses its copyright file in
+# /usr/share/doc states, so no single license expression names it.
 jdk.version=25.0.5.1+2
 jdk.license=GPL-2.0-only WITH Classpath-exception-2.0
 jdk.base=https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/
@@ -32,3 +42,38 @@ maven.license=Apache-2.0
 maven.base=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.2/
 maven.archive=apache-maven-3.10.2-bin.tar.gz
 maven.sha256=8ba13121794243e604dbca50439f6ae649ce602675a167129556fd502947b249
+docker.version=29.10.2
+docker.license=Apache-2.0
+docker.scope=devcontainer
+docker.base.linux-x64=https://download.docker.com/linux/static/stable/x86_64/
+docker.base.linux-arm64=https://download.docker.com/linux/static/stable/aarch64/
+docker.archive=docker-29.10.2.tgz
+docker.sha256.linux-x64=6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9
+docker.sha256.linux-arm64=99b00c61e432feedd1c723fb95c9d8b639e7d46948d527346764f467611d205f
+docker.bin=.
+compose.version=5.8.1
+compose.license=Apache-2.0
+compose.scope=devcontainer
+compose.base=https://github.com/docker/compose/releases/download/v5.8.1/
+compose.archive.linux-x64=docker-compose-linux-x86_64
+compose.archive.linux-arm64=docker-compose-linux-aarch64
+compose.sha256.linux-x64=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359
+compose.sha256.linux-arm64=e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce
+compose.executable=docker-compose
+buildx.version=0.39.1
+buildx.license=Apache-2.0
+buildx.scope=devcontainer
+buildx.base=https://github.com/docker/buildx/releases/download/v0.39.1/
+buildx.archive.linux-x64=buildx-v0.39.1.linux-amd64
+buildx.archive.linux-arm64=buildx-v0.39.1.linux-arm64
+buildx.sha256.linux-x64=903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4
+buildx.sha256.linux-arm64=05c88e0f9152825e609a1cdb391faf14d5f94d23d071eaecb87bae69d98da8b8
+buildx.executable=docker-buildx
+ubuntu.version=26.04.1
+ubuntu.license=NOASSERTION
+ubuntu.scope=image
+ubuntu.base=https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/
+ubuntu.archive.linux-x64=ubuntu-base-26.04.1-base-amd64.tar.gz
+ubuntu.archive.linux-arm64=ubuntu-base-26.04.1-base-arm64.tar.gz
+ubuntu.sha256.linux-x64=a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a
+ubuntu.sha256.linux-arm64=5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd

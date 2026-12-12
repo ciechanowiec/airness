@@ -1,0 +1,65 @@
+name: 'Publish the dev container image'
+
+# The release calls this workflow, and it runs by hand too. It publishes the image .devcontainer/devcontainer.json
+# names, which every build of the dev container reads as a cache. Nothing requires the image: a build that cannot
+# read it builds every layer itself from the pinned archives.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Each architecture builds on a runner of its own, natively, from the Ubuntu Base archive of that architecture,
+  # and is pushed under a tag naming the architecture until the publish job joins both under the image's own tag.
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            architecture: amd64
+          - runner: ubuntu-26.04-arm
+            architecture: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 'Build the dev container image'
+        run: sh .devcontainer/build.sh
+
+      - name: 'Push the image of this architecture'
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          image="$(jq --exit-status --raw-output '.image' .devcontainer/devcontainer.json)"
+          printf '%s' "${GITHUB_TOKEN}" | docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+          docker tag "${image}" "${image}-${ARCHITECTURE}"
+          docker push "${image}-${ARCHITECTURE}"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 'Publish both architectures under the image'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          image="$(jq --exit-status --raw-output '.image' .devcontainer/devcontainer.json)"
+          printf '%s' "${GITHUB_TOKEN}" | docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+          docker buildx imagetools create --tag "${image}" "${image}-amd64" "${image}-arm64"

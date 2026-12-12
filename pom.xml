@@ -1772,16 +1772,15 @@
                         <!--
                             Signing. The key and its passphrase come from the environment rather than
                             from anything committed, and a release without them fails rather than
-                            publishing unsigned.
+                            publishing unsigned. The Bouncy Castle signer reads the armored key from
+                            MAVEN_GPG_KEY and its passphrase from MAVEN_GPG_PASSPHRASE itself, so signing
+                            needs no GnuPG installation, keyring or agent in the dev container the release
+                            builds in.
                         -->
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
                         <configuration>
-                            <!-- GitHub Actions supplies the passphrase without an interactive terminal. -->
-                            <gpgArguments>
-                                <arg>--pinentry-mode</arg>
-                                <arg>loopback</arg>
-                            </gpgArguments>
+                            <signer>bc</signer>
                         </configuration>
                         <executions>
                             <!--

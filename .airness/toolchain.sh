@@ -7,6 +7,8 @@
 #   sh .airness/toolchain.sh env                  installs, then prints the settings that activate the toolchain,
 #                                                 for eval "$(sh .airness/toolchain.sh env)"
 #   sh .airness/toolchain.sh run <command>...     installs, then runs the command with the toolchain activated
+#   sh .airness/toolchain.sh fetch <tool> <file>  writes the archive of a tool scoped to the dev container image,
+#                                                 for the Linux of this machine's processor, to the file
 set -eu
 
 fail() {
@@ -15,7 +17,7 @@ fail() {
 }
 
 usage() {
-    printf 'Usage: sh .airness/toolchain.sh install | env | run <command>...\n' >&2
+    printf 'Usage: sh .airness/toolchain.sh install | env | run <command>... | fetch <tool> <file>\n' >&2
     exit 2
 }
 
@@ -42,29 +44,73 @@ quote() {
     printf "'%s'\n" "${escaped}"
 }
 
+# Sets applies to whether a tool is installed where the installer runs. A tool scoped to the dev container is
+# installed only inside it, which the marker its Dockerfile writes before running this installer identifies. A tool
+# scoped to the dev container image is never installed: the image is built from it, and fetch writes its archive.
+scope_of() {
+    scope="$(pin "${1}" scope)"
+    applies=true
+    case "${scope}" in
+        '') ;;
+        devcontainer)
+            if [ ! -f /etc/airness/devcontainer ]; then
+                applies=false
+            fi
+            ;;
+        image) applies=false ;;
+        *) fail "The toolchain manifest names ${scope} as ${1}.scope, which is neither devcontainer nor image" ;;
+    esac
+}
+
+# The directory under a tool's home that joins PATH.
+bin_of() {
+    bin="$(pin "${1}" bin)"
+    printf '%s\n' "${bin:-bin}"
+}
+
+# Sets expected to the SHA-256 the manifest pins for a tool's archive on this platform.
+expect() {
+    expected="$(pin "${1}" sha256)"
+    if [ -z "${expected}" ]; then
+        fail "The toolchain manifest ${manifest} pins no ${1} archive for ${platform}"
+    fi
+}
+
+# Downloads a tool's archive for this platform to the file and holds it to its pinned SHA-256.
+download() {
+    expect "${1}"
+    version="$(pin "${1}" version)"
+    base="$(pin "${1}" base)"
+    archive="$(pin "${1}" archive)"
+    if [ -z "${base}" ] || [ -z "${archive}" ]; then
+        fail "The toolchain manifest ${manifest} pins no ${1} archive for ${platform}"
+    fi
+    printf 'Downloading %s %s from %s%s\n' "${1}" "${version}" "${base}" "${archive}" >&2
+    curl --fail --silent --show-error --location --retry 3 --retry-all-errors --output "${2}" "${base}${archive}" \
+        || fail "The ${1} archive could not be downloaded from ${base}${archive}"
+    actual="$(sha256 < "${2}")"
+    if [ "${actual}" != "${expected}" ]; then
+        fail "The ${1} archive from ${base}${archive} has SHA-256 ${actual}, but ${manifest} pins ${expected}"
+    fi
+}
+
 install_tool() {
     tool="${1}"
     if [ -d "${root}/${tool}" ]; then
         return 0
     fi
-    version="$(pin "${tool}" version)"
-    base="$(pin "${tool}" base)"
-    archive="$(pin "${tool}" archive)"
-    expected="$(pin "${tool}" sha256)"
-    if [ -z "${base}" ] || [ -z "${archive}" ] || [ -z "${expected}" ]; then
-        fail "The toolchain manifest ${manifest} pins no ${tool} archive for ${platform}"
-    fi
     staging="$(mktemp -d "${root}/.staging.XXXXXX")"
-    printf 'Installing %s %s from %s%s\n' "${tool}" "${version}" "${base}" "${archive}" >&2
-    curl --fail --silent --show-error --location --retry 3 --retry-all-errors \
-        --output "${staging}/archive" "${base}${archive}" \
-        || fail "The ${tool} archive could not be downloaded from ${base}${archive}"
-    actual="$(sha256 < "${staging}/archive")"
-    if [ "${actual}" != "${expected}" ]; then
-        fail "The ${tool} archive from ${base}${archive} has SHA-256 ${actual}, but ${manifest} pins ${expected}"
+    download "${tool}" "${staging}/archive"
+    executable="$(pin "${tool}" executable)"
+    if [ -n "${executable}" ]; then
+        bin="$(bin_of "${tool}")"
+        mkdir -p "${staging}/${tool}/${bin}"
+        mv "${staging}/archive" "${staging}/${tool}/${bin}/${executable}"
+        chmod 755 "${staging}/${tool}/${bin}/${executable}"
+    else
+        mkdir "${staging}/${tool}"
+        tar -xzf "${staging}/archive" -C "${staging}/${tool}" --strip-components=1
     fi
-    mkdir "${staging}/${tool}"
-    tar -xzf "${staging}/archive" -C "${staging}/${tool}" --strip-components=1
     mv "${staging}/${tool}" "${root}/${tool}"
     rm -rf "${staging}"
 }
@@ -97,7 +143,10 @@ install_toolchain() {
     printf '%s\n' "$$" > "${lock}/pid"
     mkdir -p "${root}"
     while IFS= read -r each; do
-        install_tool "${each}"
+        scope_of "${each}"
+        if [ "${applies}" = true ]; then
+            install_tool "${each}"
+        fi
     done <<TOOLS
 ${tools}
 TOOLS
@@ -106,17 +155,45 @@ TOOLS
     trap - EXIT INT TERM
 }
 
+# Writes the archive of a tool scoped to the dev container image to the file, for the Linux of this machine's
+# processor, which is the Linux the dev container runs whatever the host is. A file that already holds the pinned
+# archive is kept, and a download replaces the file only once it holds the pinned archive.
+fetch_tool() {
+    scope="$(pin "${1}" scope)"
+    if [ "${scope}" != image ]; then
+        fail "Only a tool scoped to the dev container image is fetched, and ${1} is not one"
+    fi
+    platform="linux-${platform#*-}"
+    expect "${1}"
+    if [ -f "${2}" ]; then
+        held="$(sha256 < "${2}")"
+        if [ "${held}" = "${expected}" ]; then
+            return 0
+        fi
+    fi
+    partial="$(mktemp "${2}.XXXXXX")"
+    trap 'rm -f "${partial}"' EXIT
+    download "${1}" "${partial}"
+    mv "${partial}" "${2}"
+    trap - EXIT
+}
+
 # Sets PATH and each tool's home variable in this shell, and keeps the settings as lines a shell can eval.
 activate() {
     tool_path=''
     settings=''
     while IFS= read -r each; do
+        scope_of "${each}"
+        if [ "${applies}" = false ]; then
+            continue
+        fi
         home="${root}/${each}"
         inner="$(pin "${each}" home)"
         if [ -n "${inner}" ]; then
             home="${home}/${inner}"
         fi
-        tool_path="${tool_path}${home}/bin:"
+        bin="$(bin_of "${each}")"
+        tool_path="${tool_path}${home}/${bin}:"
         variable="$(pin "${each}" variable)"
         case "${variable}" in
             '') ;;
@@ -174,6 +251,12 @@ case "${1-}" in
         install_toolchain
         activate
         exec "$@"
+        ;;
+    fetch)
+        if [ "$#" -ne 3 ]; then
+            usage
+        fi
+        fetch_tool "${2}" "${3}"
         ;;
     *)
         usage

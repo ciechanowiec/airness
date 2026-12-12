@@ -38,7 +38,7 @@ class ToolchainActivationTest {
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertEquals("kit first second\n", run.output()),
-            () -> assertTrue(run.error().startsWith("Installing kit 1.0.0 from "), run.error())
+            () -> assertTrue(run.error().startsWith("Downloading kit 1.0.0 from "), run.error())
         );
     }
 

@@ -126,3 +126,9 @@ airness-payload-node/.npmrc
 
 # The public certificate authorities of Amazon RDS, which each starter's image trusts, unlike any other .pem file.
 !airness-starters/*/certs/rds-global-bundle.pem
+
+# The Ubuntu Base archive the dev container fetches before every build of its image, and the certificate
+# authorities a machine adds to the dev container, such as the one of a proxy that inspects TLS.
+.devcontainer/ubuntu-base.tgz
+.devcontainer/ubuntu-base.tgz.*
+.devcontainer/extra-ca-certificates/*.crt

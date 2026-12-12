@@ -93,20 +93,34 @@ jobs:
           test -n "$GPG_PRIVATE_KEY" || { echo 'GPG_PRIVATE_KEY is missing.' >&2; exit 1; }
           test -n "$MAVEN_GPG_PASSPHRASE" || { echo 'GPG_PASSPHRASE is missing.' >&2; exit 1; }
 
-      - name: 'Set up Temurin and Maven Central credentials from .java-version'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: 'Restore the Maven repository'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: 'temurin'
-          java-version-file: '.java-version'
-          cache: 'maven'
-          server-id: central
-          server-username-env-var: MAVEN_CENTRAL_USERNAME
-          server-password-env-var: MAVEN_CENTRAL_PASSWORD
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: 'Install Maven 3.10.2'
-        uses: ./.github/actions/install-maven
+      # The user settings name the Maven Central credentials by their variables, which the publishing step alone
+      # hands the build. The dev container reads them from the Maven directory it shares with the runner.
+      - name: 'Name the Maven Central credentials'
+        run: |
+          set -eu
+          mkdir -p "${HOME}/.m2"
+          cat > "${HOME}/.m2/settings.xml" <<'SETTINGS'
+          <settings>
+            <servers>
+              <server>
+                <id>central</id>
+                <username>${env.MAVEN_CENTRAL_USERNAME}</username>
+                <password>${env.MAVEN_CENTRAL_PASSWORD}</password>
+              </server>
+            </servers>
+          </settings>
+          SETTINGS
+
+      - name: 'Start the dev container'
+        uses: ./.github/actions/start-devcontainer
 
       - name: 'Validate release version and availability'
         id: release_state
@@ -114,7 +128,8 @@ jobs:
           RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -eu
-          declared_version="$(mvn --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
+          declared_version="$(devcontainer exec --workspace-folder . \
+            mvn --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
           if [ "$declared_version" != "$RELEASE_VERSION" ]; then
             echo "pom.xml declares $declared_version, not $RELEASE_VERSION." >&2
             exit 1
@@ -255,7 +270,7 @@ jobs:
 
       - name: 'Run Extended verification and install release artifacts'
         if: steps.release_state.outputs.central_published != 'true' || steps.npm_state.outputs.npm_published != 'true'
-        run: mvn --batch-mode --no-transfer-progress clean install -Pextended
+        run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress clean install -Pextended
 
       - name: 'Build and inspect publication artifacts'
         if: steps.release_state.outputs.central_published != 'true' || steps.npm_state.outputs.npm_published != 'true'
@@ -263,8 +278,8 @@ jobs:
           RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -eu
-          mvn --batch-mode --no-transfer-progress package -Prelease -DskipTests
-          mvn --batch-mode --no-transfer-progress \
+          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress package -Prelease -DskipTests
+          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress \
             "eu.ciechanowiec:airness-maven-plugin:$RELEASE_VERSION:publication-metadata" \
             "eu.ciechanowiec:airness-maven-plugin:$RELEASE_VERSION:publication-content"
 
@@ -302,14 +317,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # The credentials and the signing key reach the build in the dev container by their names alone, so no
+      # value stands on a command line.
       - name: 'Publish signed artifacts'
         id: publish
         if: steps.release_state.outputs.central_published != 'true'
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: mvn --batch-mode --no-transfer-progress deploy -Prelease -DskipTests
+        run: |
+          set -eu
+          docker exec --user airness --workdir "${GITHUB_WORKSPACE}" --env CI --env MAVEN_ARGS \
+            --env MAVEN_CENTRAL_USERNAME --env MAVEN_CENTRAL_PASSWORD --env MAVEN_GPG_KEY --env MAVEN_GPG_PASSPHRASE \
+            "${AIRNESS_DEVCONTAINER}" bash -lc 'mvn --batch-mode --no-transfer-progress deploy -Prelease -DskipTests'
 
       - name: 'Wait for Maven Central availability'
         if: steps.publish.outcome == 'success'
@@ -485,15 +507,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 'Set up Temurin from .java-version'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: 'Restore the Maven repository'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: 'temurin'
-          java-version-file: '.java-version'
-          cache: 'maven'
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: 'Install Maven 3.10.2'
-        uses: ./.github/actions/install-maven
+      - name: 'Start the dev container'
+        uses: ./.github/actions/start-devcontainer
 
       - name: 'Pull the pinned check images while the build runs'
         uses: ./.github/actions/pull-check-images
@@ -505,12 +528,21 @@ jobs:
         uses: ./.github/actions/pull-sweep-browsers
 
       - name: 'Install Airness artifacts for the consumers'
-        run: mvn --batch-mode --no-transfer-progress install -DskipTests
+        run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress install -DskipTests
 
       - name: 'Verify isolated consumers'
         env:
           GROUP: ${{ matrix.group }}
-        run: sh airness-it/verify.sh "$GROUP"
+        run: devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
+
+  # The image of the dev container this release pins, which every build of that dev container reads as a cache.
+  devcontainer-image:
+    needs: release
+    if: needs.release.outputs.central_done == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/devcontainer-image.yml
 
   # The tag and the GitHub Release mark a release both channels hold, whichever run published each.
   finalize:

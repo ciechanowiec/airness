@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+# Every job that runs Maven builds inside the dev container, with the toolchain .airness/toolchain.properties pins,
+# as a build on a developer's machine does, and caches the Maven repository in the runner's home, which the dev
+# container keeps it in.
 jobs:
   # The self-verification build and the consumer suite run side by side, each on its own runner. The consumer
   # suite runs as the groups of its domains that verify.sh defines, which together are the complete suite, and
@@ -49,15 +52,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 'Set up Temurin from .java-version'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: 'Restore the Maven repository'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: 'temurin'
-          java-version-file: '.java-version'
-          cache: 'maven'
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: 'Install Maven 3.10.2'
-        uses: ./.github/actions/install-maven
+      - name: 'Start the dev container'
+        uses: ./.github/actions/start-devcontainer
 
       - name: 'Pull the pinned check images while the build runs'
         uses: ./.github/actions/pull-check-images
@@ -83,26 +87,28 @@ jobs:
 
       - name: 'Build, fully verify, and install Airness artifacts'
         if: ${{ !matrix.group }}
-        run: mvn clean install -Pextended
+        run: devcontainer exec --workspace-folder . mvn clean install -Pextended
 
       - name: 'Install Airness artifacts for the consumers'
         if: ${{ matrix.group }}
-        run: mvn --batch-mode install -DskipTests
+        run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
 
       - name: 'Verify isolated consumers'
         if: ${{ matrix.group }}
+        env:
+          GROUP: ${{ matrix.group }}
         run: |
           set -eu
-          version="$(mvn --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
+          version="$(devcontainer exec --workspace-folder . mvn --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
           case "$version" in
             *-SNAPSHOT)
-              sh airness-it/verify.sh ${{ matrix.group }}
+              devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
               ;;
             *)
               artifact_url="https://repo.maven.apache.org/maven2/eu/ciechanowiec/airness/$version/airness-$version.pom"
               status="$(curl --silent --output /dev/null --write-out '%{http_code}' "$artifact_url")"
               if [ "$status" = '200' ]; then
-                sh airness-it/verify.sh ${{ matrix.group }}
+                devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
               elif [ "$status" = '404' ]; then
                 echo "Airness $version is not published yet; the release workflow verifies consumers after publication."
               else
@@ -152,32 +158,31 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 'Set up Temurin from .java-version'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      # This job packages two modules and finishes long before the verify jobs, so under the key of every pom it
+      # would save the first cache, which lacks what install and the full build need. Its own key, from the poms it
+      # builds, leaves that cache to a verify job.
+      - name: 'Restore the Maven repository'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: 'temurin'
-          java-version-file: '.java-version'
-          cache: 'maven'
-          # This job packages two modules and finishes long before the verify jobs, so under the key of every
-          # pom it would save the first cache, which lacks what install and the full build need. Its own key,
-          # from the poms it builds, leaves that cache to a verify job.
-          cache-dependency-path: |
-            pom.xml
-            airness-error-prone/pom.xml
-            airness-node/pom.xml
+          path: ~/.m2/repository
+          key: maven-geometry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}
+          restore-keys: |
+            maven-geometry-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: 'Install Maven 3.10.2'
-        uses: ./.github/actions/install-maven
+      - name: 'Start the dev container'
+        uses: ./.github/actions/start-devcontainer
 
       - name: 'Build the pinned node harness'
-        run: mvn --batch-mode -pl airness-error-prone,airness-node -am package -DskipTests
+        run: devcontainer exec --workspace-folder . mvn --batch-mode -pl airness-error-prone,airness-node -am package -DskipTests
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers
       - name: 'Measure the same page in the pinned browser'
-        working-directory: airness-node
+        env:
+          RUNNER_LABEL: ${{ matrix.runner }}
         run: |
           set -eu
-          sh ../airness-it/node.sh scripts/browser/geometry-probe.ts "geometry-${{ matrix.runner }}.json"
+          devcontainer exec --workspace-folder . sh -c 'cd airness-node && exec sh ../airness-it/node.sh "$@"' probe \
+            scripts/browser/geometry-probe.ts "geometry-${RUNNER_LABEL}.json"
       - name: 'Keep the measurement'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -197,25 +202,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 'Set up Temurin from .java-version'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      # This job packages two modules and finishes long before the verify jobs, so under the key of every pom it
+      # would save the first cache, which lacks what install and the full build need. Its own key, from the poms it
+      # builds, leaves that cache to a verify job.
+      - name: 'Restore the Maven repository'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: 'temurin'
-          java-version-file: '.java-version'
-          cache: 'maven'
-          # This job packages two modules and finishes long before the verify jobs, so under the key of every
-          # pom it would save the first cache, which lacks what install and the full build need. Its own key,
-          # from the poms it builds, leaves that cache to a verify job.
-          cache-dependency-path: |
-            pom.xml
-            airness-error-prone/pom.xml
-            airness-node/pom.xml
+          path: ~/.m2/repository
+          key: maven-geometry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}
+          restore-keys: |
+            maven-geometry-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: 'Install Maven 3.10.2'
-        uses: ./.github/actions/install-maven
+      - name: 'Start the dev container'
+        uses: ./.github/actions/start-devcontainer
 
       - name: 'Build the comparison against the pinned node harness'
-        run: mvn --batch-mode -pl airness-error-prone,airness-node -am package -DskipTests
+        run: devcontainer exec --workspace-folder . mvn --batch-mode -pl airness-error-prone,airness-node -am package -DskipTests
       - name: 'Fetch both measurements'
         working-directory: airness-node
         env:
@@ -224,10 +226,10 @@ jobs:
           gh run download "${{ github.run_id }}" --name geometry-ubuntu-26.04 --dir target/amd64
           gh run download "${{ github.run_id }}" --name geometry-ubuntu-26.04-arm --dir target/arm64
       - name: 'Require the two architectures to agree'
-        working-directory: airness-node
         run: |
           set -eu
-          sh ../airness-it/node.sh scripts/browser/compare-geometry.ts \
+          devcontainer exec --workspace-folder . sh -c 'cd airness-node && exec sh ../airness-it/node.sh "$@"' compare \
+            scripts/browser/compare-geometry.ts \
             target/amd64/geometry-ubuntu-26.04.json target/arm64/geometry-ubuntu-26.04-arm.json
 
   # A pull request from a fork gets a read-only token whatever the job asks for, so its measurements stay until

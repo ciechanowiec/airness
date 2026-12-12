@@ -1,0 +1,29 @@
+name: 'Start the dev container'
+description: 'Starts the dev container the repository builds in, keeping its Maven repository and Airness caches in the runner directories the cache steps restore.'
+runs:
+  using: 'composite'
+  steps:
+    - name: 'Start the dev container'
+      shell: bash
+      run: |
+        set -eu
+        # The dev container keeps the Maven repository and the Airness caches in volumes it shares with every other
+        # dev container. Here each volume is bound to the runner directory the cache steps restore and save.
+        for volume in "airness-m2:${HOME}/.m2" "airness-cache:${HOME}/.cache/airness"; do
+          mkdir -p "${volume#*:}"
+          docker volume create --driver local --opt type=none --opt o=bind --opt "device=${volume#*:}" \
+            "${volume%%:*}" > /dev/null
+        done
+        # A runner holds a single clone, so it needs none of the isolation that .mvn/maven.config gives each clone
+        # on a developer's machine, and the cache steps save only the Maven repository. The build therefore downloads
+        # into that repository and chains no tail behind it. Maven Central answers the shared addresses of hosted
+        # runners with 429 for longer than the resolver's default three retries wait, so a download is retried
+        # eight times, ten seconds longer each time. The dev container hands MAVEN_ARGS to every build it runs.
+        maven_args='-Dmaven.repo.local=/home/airness/.m2/repository -Dmaven.repo.local.tail='
+        maven_args="${maven_args} -Daether.transport.http.retryHandler.count=8"
+        maven_args="${maven_args} -Daether.transport.http.retryHandler.interval=10000"
+        echo "MAVEN_ARGS=${maven_args}" >> "${GITHUB_ENV}"
+        npm install --global @devcontainers/cli@0.92.0
+        MAVEN_ARGS="${maven_args}" devcontainer up --workspace-folder . > "${RUNNER_TEMP}/devcontainer.json"
+        container="$(tail -n 1 "${RUNNER_TEMP}/devcontainer.json" | jq --exit-status --raw-output '.containerId')"
+        echo "AIRNESS_DEVCONTAINER=${container}" >> "${GITHUB_ENV}"

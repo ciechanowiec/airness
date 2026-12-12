@@ -23,13 +23,17 @@ class ToolchainManifestTest {
 
     private static final String SHIPPED = "/airness/files/generic/";
     private static final List<String> PLATFORMS = List.of("linux-x64", "linux-arm64", "macos-arm64");
-    private static final List<String> TOOLS = List.of("jdk", "maven");
+    // A tool scoped to the dev container runs only inside it, and the image the dev container starts from is
+    // fetched for the Linux it builds, both of which are Linux whatever the host is.
+    private static final List<String> LINUX_PLATFORMS = List.of("linux-x64", "linux-arm64");
+    private static final List<String> LINUX_SCOPES = List.of("devcontainer", "image");
+    private static final List<String> TOOLS = List.of("buildx", "compose", "docker", "jdk", "maven", "ubuntu");
 
     @Test
     void pinsAFetchableArchiveOfEachToolForEveryPlatform() {
         Properties manifest = manifest();
         List<List<String>> pairs = TOOLS.stream()
-            .flatMap(tool -> PLATFORMS.stream().map(platform -> List.of(tool, platform)))
+            .flatMap(tool -> platforms(manifest, tool).stream().map(platform -> List.of(tool, platform)))
             .toList();
         for (List<String> pair : pairs) {
             String tool = pair.getFirst();
@@ -39,7 +43,7 @@ class ToolchainManifestTest {
                 () -> assertTrue(manifest.getProperty(tool + ".version", "").matches("\\d+(\\.\\d+)+(\\+\\d+)?")),
                 () -> assertFalse(manifest.getProperty(tool + ".license", "").isBlank(), tool),
                 () -> assertTrue(base.startsWith("https://") && base.endsWith("/"), base),
-                () -> assertTrue(pin(manifest, tool, "archive", platform).endsWith(".tar.gz"), tool),
+                () -> assertTrue(fetchable(manifest, tool, platform), tool + " on " + platform),
                 () -> assertTrue(pin(manifest, tool, "sha256", platform).matches("[0-9a-f]{64}"), tool)
             );
         }
@@ -61,6 +65,17 @@ class ToolchainManifestTest {
         String major = javaVersion().strip();
         String version = manifest().getProperty("jdk.version", "");
         assertTrue(version.startsWith(major + "."), version);
+    }
+
+    private static List<String> platforms(Properties manifest, String tool) {
+        return LINUX_SCOPES.contains(manifest.getProperty(tool + ".scope", "")) ? LINUX_PLATFORMS : PLATFORMS;
+    }
+
+    // An archive is a gzipped tar, and a download installed under an executable name is the executable itself.
+    private static boolean fetchable(Properties manifest, String tool, String platform) {
+        String archive = pin(manifest, tool, "archive", platform);
+        boolean executable = manifest.containsKey(tool + ".executable");
+        return executable ? !archive.isBlank() : archive.endsWith(".tar.gz") || archive.endsWith(".tgz");
     }
 
     private static String pin(Properties manifest, String tool, String key, String platform) {

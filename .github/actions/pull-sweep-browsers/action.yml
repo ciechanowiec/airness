@@ -1,5 +1,5 @@
 name: 'Pull the pinned sweep browsers'
-description: 'Pulls the Playwright browser image that airness-node pins for the browser sweep.'
+description: 'Pulls the Playwright browser image that airness-node pins for the browser sweep into the Docker daemon of the dev container.'
 runs:
   using: 'composite'
   steps:
@@ -8,4 +8,4 @@ runs:
       run: |
         set -eu
         image="$(jq --exit-status --raw-output '.airness.browserImage' airness-node/package.json)"
-        docker pull "${image}"
+        docker exec "${AIRNESS_DEVCONTAINER}" docker pull "${image}"

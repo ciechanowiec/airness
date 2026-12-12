@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 
 /**
@@ -76,11 +77,16 @@ final class ToolchainFixture implements AutoCloseable {
     }
 
     // Pins the served archive for linux-x64 alone, and an archive no server holds for every other platform.
-    @SneakyThrows
     void pin(String sha256) {
-        String manifest = String.join(
+        this.pin(sha256, List.of());
+    }
+
+    // Pins kit as above, followed by the further manifest lines given, which pin tools of their own.
+    @SneakyThrows
+    void pin(String sha256, List<String> further) {
+        String kit = String.join(
             "\n",
-            "# A toolchain of one tool",
+            "# A toolchain of kit and the tools that follow it",
             "kit.version=1.0.0",
             "kit.license=MIT",
             "kit.base=" + this.server.uri("/dist/"),
@@ -91,7 +97,8 @@ final class ToolchainFixture implements AutoCloseable {
             "kit.variable=KIT_HOME",
             ""
         );
-        Files.writeString(this.manifest(), manifest);
+        String lines = further.stream().map(line -> line + "\n").collect(Collectors.joining());
+        Files.writeString(this.manifest(), kit + lines);
     }
 
     // A uname that prints the given system for `uname -s` and the given machine for `uname -m`.

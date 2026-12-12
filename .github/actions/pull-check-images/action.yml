@@ -1,5 +1,5 @@
 name: 'Pull the pinned check images'
-description: 'Starts pulling every check image the root pom.xml pins, detached, so the pull overlaps the build.'
+description: 'Starts pulling every check image the root pom.xml pins into the Docker daemon of the dev container, detached, so the pull overlaps the build.'
 runs:
   using: 'composite'
   steps:
@@ -11,6 +11,8 @@ runs:
         test -s "$RUNNER_TEMP/images.txt"
         cat "$RUNNER_TEMP/images.txt"
         # Detached on purpose: these have to outlive the step so that a multi-gigabyte pull happens
-        # while Maven compiles rather than when the first check asks for the image.
-        nohup xargs -n 1 docker pull --quiet < "$RUNNER_TEMP/images.txt" \
-          > "$RUNNER_TEMP/image-pull.log" 2>&1 &
+        # while Maven compiles rather than when the first check asks for the image. The images go to the
+        # Docker daemon of the dev container, which runs the checks.
+        docker exec --interactive "${AIRNESS_DEVCONTAINER}" sh -c \
+          'cat > /tmp/images.txt && { nohup xargs -n 1 docker pull --quiet < /tmp/images.txt > /tmp/image-pull.log 2>&1 & }' \
+          < "$RUNNER_TEMP/images.txt"
