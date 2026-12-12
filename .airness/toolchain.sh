@@ -79,21 +79,33 @@ expect() {
 # Downloads a tool's archive for this platform to the file and holds it to its pinned SHA-256. A server that turns
 # requests away for a while, as Maven Central does with 429 when many machines ask at once, or fails for a moment is
 # asked again with a doubling pause, or the pause it names, for about four minutes in all. An archive the server
-# does not have fails at once.
+# does not have fails at once. A tool that pins a fallback is then downloaded from there, and the archive from
+# either address is held to the same SHA-256.
 download() {
     expect "${1}"
     version="$(pin "${1}" version)"
     base="$(pin "${1}" base)"
+    fallback="$(pin "${1}" fallback)"
     archive="$(pin "${1}" archive)"
     if [ -z "${base}" ] || [ -z "${archive}" ]; then
         fail "The toolchain manifest ${manifest} pins no ${1} archive for ${platform}"
     fi
     printf 'Downloading %s %s from %s%s\n' "${1}" "${version}" "${base}" "${archive}" >&2
-    curl --fail --silent --show-error --location --retry 8 --retry-connrefused --output "${2}" "${base}${archive}" \
-        || fail "The ${1} archive could not be downloaded from ${base}${archive}"
+    if curl --fail --silent --show-error --location --retry 8 --retry-connrefused --output "${2}" \
+        "${base}${archive}"; then
+        source="${base}"
+    elif [ -n "${fallback}" ]; then
+        printf 'Downloading %s %s from %s%s instead\n' "${1}" "${version}" "${fallback}" "${archive}" >&2
+        curl --fail --silent --show-error --location --retry 8 --retry-connrefused --output "${2}" \
+            "${fallback}${archive}" \
+            || fail "The ${1} archive could not be downloaded from ${base}${archive} or ${fallback}${archive}"
+        source="${fallback}"
+    else
+        fail "The ${1} archive could not be downloaded from ${base}${archive}"
+    fi
     actual="$(sha256 < "${2}")"
     if [ "${actual}" != "${expected}" ]; then
-        fail "The ${1} archive from ${base}${archive} has SHA-256 ${actual}, but ${manifest} pins ${expected}"
+        fail "The ${1} archive from ${source}${archive} has SHA-256 ${actual}, but ${manifest} pins ${expected}"
     fi
 }
 
