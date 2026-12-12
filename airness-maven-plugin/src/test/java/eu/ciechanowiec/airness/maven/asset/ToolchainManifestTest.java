@@ -74,7 +74,10 @@ class ToolchainManifestTest {
 
     // A fallback is optional, and one that is pinned is an address of the same form as a base.
     private static boolean addressed(String fallback) {
-        return fallback.isEmpty() || (fallback.startsWith("https://") && fallback.endsWith("/"));
+        boolean secure = fallback.startsWith("https://");
+        boolean directory = fallback.endsWith("/");
+        boolean pinned = secure && directory;
+        return fallback.isEmpty() || pinned;
     }
 
     // An archive is a gzipped tar, and a download installed under an executable name is the executable itself.
