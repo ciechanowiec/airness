@@ -332,6 +332,8 @@ sh .airness/toolchain.sh run mvn clean verify
 ----
 +
 The command `eval "$(sh .airness/toolchain.sh env)"` activates the toolchain in the current shell instead.
+. Every build starts by checking its toolchain. The https://dev.java[Java^] and https://maven.apache.org[Maven^] that run the build must be the exact releases `.airness/toolchain.properties` names, or the build fails, even when tests are skipped. How a tool was installed doesn't matter, so a machine with the exact releases from elsewhere passes.
+. A CI system sets the environment variable `CI` to `true`. There the build also fails unless it runs inside the xref:#dev-container[development container], which holds every tool at its pinned release. A build on a developer's machine may run outside it.
 . Besides the toolchain, Airness needs a https://git-scm.com[Git^] working tree and network access. xref:#docker-needs[Some levels of verification] also need https://www.docker.com[Docker^] and a pinned https://www.chromium.org[Chromium^].
 
 === Development Container

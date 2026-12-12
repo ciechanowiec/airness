@@ -50,19 +50,14 @@ class ManagedVersionsPolicyTest {
      */
     @Test
     void everyVersionPropertyIsOwnedOnceAcrossTheHarnessPoms() {
-        Element root = parse(repository().resolve("pom.xml"));
         Element parent = parse(repository().resolve("airness-parent/pom.xml"));
         Element java = parse(repository().resolve("airness-parent-java/pom.xml"));
         List<String> owned = sourcePoms().flatMap(ManagedVersionsPolicyTest::governedProperties).toList();
-        Element mavenRule = elements(root, "requireMavenVersion").findFirst().orElseThrow();
-        Element javaRule = elements(root, "requireJavaVersion").findFirst().orElseThrow();
         assertAll(
             () -> assertEquals(ManagedVersions.protectedProperties(), Set.copyOf(owned)),
             () -> assertEquals(owned.size(), Set.copyOf(owned).size(), "no property is declared twice"),
             () -> assertTrue(governedProperties(parent).findAny().isEmpty()),
-            () -> assertTrue(governedProperties(java).findAny().isEmpty()),
-            () -> assertEquals("[3.10.2,)", Xml.text(mavenRule, VERSION).orElse("")),
-            () -> assertEquals("[25,26)", Xml.text(javaRule, VERSION).orElse(""))
+            () -> assertTrue(governedProperties(java).findAny().isEmpty())
         );
     }
 

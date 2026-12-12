@@ -1,0 +1,57 @@
+package eu.ciechanowiec.airness.maven.toolchain;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.io.ByteArrayInputStream;
+import java.util.List;
+import java.util.Optional;
+import lombok.SneakyThrows;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The manifest names its tools by their version keys, and each tool's release, scope and minimum.
+ */
+class ToolchainManifestTest {
+
+    private static final String TEXT = """
+        # A comment
+        kit.version=1.2.3
+        kit.scope=devcontainer
+        kit.minimum=1.0.0
+        kit.base.linux-x64=https://example.org/
+        app.version=4.5.6
+        """;
+
+    @Test
+    @SneakyThrows
+    void readsEachToolsReleaseScopeAndMinimum() {
+        ToolchainManifest manifest = ToolchainManifest.read(new ByteArrayInputStream(TEXT.getBytes(UTF_8)));
+        assertAll(
+            () -> assertEquals(List.of("app", "kit"), manifest.tools()),
+            () -> assertEquals("1.2.3", manifest.version("kit")),
+            () -> assertEquals(ToolScope.DEVCONTAINER, manifest.scope("kit")),
+            () -> assertEquals(ToolScope.EVERYWHERE, manifest.scope("app")),
+            () -> assertEquals(Optional.of("1.0.0"), manifest.minimum("kit")),
+            () -> assertEquals(Optional.empty(), manifest.minimum("app")),
+            () -> assertThrows(IllegalArgumentException.class, () -> manifest.version("other"))
+        );
+    }
+
+    @Test
+    void readsTheManifestThePluginShips() {
+        ToolchainManifest manifest = ToolchainManifest.shipped();
+        assertAll(
+            () -> assertEquals(ToolScope.EVERYWHERE, manifest.scope("jdk")),
+            () -> assertEquals(ToolScope.IMAGE, manifest.scope("ubuntu")),
+            () -> assertEquals(Optional.of("29.0.0"), manifest.minimum("docker"))
+        );
+    }
+
+    @Test
+    void refusesAScopeItDoesNotKnow() {
+        assertThrows(IllegalArgumentException.class, () -> ToolScope.named("everywhere-else"));
+    }
+}

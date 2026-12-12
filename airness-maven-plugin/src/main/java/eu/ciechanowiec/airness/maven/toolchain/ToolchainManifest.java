@@ -1,0 +1,123 @@
+package eu.ciechanowiec.airness.maven.toolchain;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Properties;
+import java.util.stream.Collectors;
+
+/**
+ * The toolchain one Airness release pins, as {@code .airness/toolchain.properties} declares it.
+ *
+ * <p>It is read from the copy the plugin jar carries, which the assets check holds the repository's own copy to,
+ * so no file of a governed project can change what its build is held to. A key suffixed with a platform belongs
+ * to the installer, which alone reads archives, and is not read here.
+ *
+ * @param pins every key of the manifest with its value
+ */
+public record ToolchainManifest(Map<String, String> pins) {
+
+    private static final String RESOURCE = "/airness/files/generic/.airness/toolchain.properties.asset";
+    private static final String VERSION = ".version";
+
+    /**
+     * Copies the pins, so the manifest cannot change after it was read.
+     *
+     * @param pins every key of the manifest with its value
+     */
+    public ToolchainManifest {
+        pins = Map.copyOf(pins);
+    }
+
+    /**
+     * The manifest the installed Airness release ships.
+     *
+     * @return the manifest
+     * @throws IllegalStateException when the plugin jar carries no manifest
+     * @throws UncheckedIOException  when the manifest cannot be read
+     */
+    public static ToolchainManifest shipped() {
+        URL resource = Optional.ofNullable(ToolchainManifest.class.getResource(RESOURCE)).orElseThrow(
+            () -> new IllegalStateException("The plugin jar carries no toolchain manifest at " + RESOURCE)
+        );
+        try (InputStream input = resource.openStream()) {
+            return read(input);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the toolchain manifest", exception);
+        }
+    }
+
+    /**
+     * Reads a manifest in the format of {@code .airness/toolchain.properties}.
+     *
+     * @param input the manifest, as UTF-8 text
+     * @return the manifest
+     * @throws IOException when the text cannot be read
+     */
+    static ToolchainManifest read(InputStream input) throws IOException {
+        Properties pins = new Properties();
+        try (Reader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
+            pins.load(reader);
+        }
+        return new ToolchainManifest(
+            pins.stringPropertyNames().stream().collect(Collectors.toUnmodifiableMap(key -> key, pins::getProperty))
+        );
+    }
+
+    /**
+     * Every tool the manifest pins a version of, by name in alphabetical order.
+     *
+     * @return the tools
+     */
+    public List<String> tools() {
+        return this.pins.keySet().stream()
+            .filter(key -> key.endsWith(VERSION))
+            .map(key -> key.substring(0, key.length() - VERSION.length()))
+            .sorted()
+            .toList();
+    }
+
+    /**
+     * The exact release of a tool the manifest pins.
+     *
+     * @param tool the tool
+     * @return the release
+     * @throws IllegalArgumentException when the manifest pins no such tool
+     */
+    public String version(String tool) {
+        return this.pin(tool, "version").orElseThrow(
+            () -> new IllegalArgumentException("The toolchain manifest pins no tool named " + tool)
+        );
+    }
+
+    /**
+     * Where a tool is installed.
+     *
+     * @param tool the tool
+     * @return the scope, everywhere when the manifest names none
+     */
+    public ToolScope scope(String tool) {
+        return this.pin(tool, "scope").map(ToolScope::named).orElse(ToolScope.EVERYWHERE);
+    }
+
+    /**
+     * The oldest release of a tool a machine outside the dev container may run.
+     *
+     * @param tool the tool
+     * @return the release, empty when the manifest names none
+     */
+    public Optional<String> minimum(String tool) {
+        return this.pin(tool, "minimum");
+    }
+
+    private Optional<String> pin(String tool, String key) {
+        return Optional.ofNullable(this.pins.get(tool + '.' + key));
+    }
+}

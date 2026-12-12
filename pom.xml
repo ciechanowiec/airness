@@ -639,7 +639,7 @@
                         would attach to consumer modules and enforce twice. Plugin level is what lets one
                         declaration serve both audiences, since it reaches every enforce execution that
                         does not replace it, in this repository and in a consumer alike. An execution
-                        asking a different question, as airness-enforce-runtime does, says so by declaring
+                        asking a different question, as airness-sbom-prerequisites does, says so by declaring
                         rules of its own with combine.self=override. SelfHarnessMirrorTest holds every
                         file below this one to declaring none.
                     -->
@@ -1335,36 +1335,13 @@
                 </executions>
             </plugin>
             <!--
-                Runtime compatibility is unconditional and inherited. It protects Airness itself and
-                every consumer even when tests or report enforcement are disabled. The closed Java
-                range means exactly JDK 25 rather than JDK 25 or newer.
+                The JDK and Maven a build runs on are held to the toolchain manifest by the toolchain goal of
+                airness-parent, which reads the exact releases the manifest pins rather than a range.
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
                 <executions>
-                    <execution>
-                        <id>airness-enforce-runtime</id>
-                        <goals>
-                            <goal>enforce</goal>
-                        </goals>
-                        <configuration>
-                            <!--
-                                combine.self=override, because the pluginManagement above now carries the
-                                dependency rules for the self-executions. Without it Maven appends them
-                                here and this execution reports findings that belong to another one.
-                            -->
-                            <rules combine.self="override">
-                                <requireMavenVersion>
-                                    <version>[3.10.2,)</version>
-                                </requireMavenVersion>
-                                <requireJavaVersion>
-                                    <version>[25,26)</version>
-                                    <message>The harness requires exactly JDK 25</message>
-                                </requireJavaVersion>
-                            </rules>
-                        </configuration>
-                    </execution>
                     <execution>
                         <id>airness-sbom-prerequisites</id>
                         <phase>prepare-package</phase>
@@ -1374,6 +1351,11 @@
                         <configuration>
                             <skip>false</skip>
                             <fail>true</fail>
+                            <!--
+                                combine.self=override, because the pluginManagement above now carries the
+                                dependency rules for the self-executions. Without it Maven appends them
+                                here and this execution reports findings that belong to another one.
+                            -->
                             <rules combine.self="override">
                                 <requireProperty>
                                     <property>session.offline</property>
@@ -1733,7 +1715,7 @@
                                     <goal>enforce</goal>
                                 </goals>
                                 <configuration>
-                                    <!-- combine.self=override, for the reason given at airness-enforce-runtime. -->
+                                    <!-- combine.self=override, for the reason given at airness-sbom-prerequisites. -->
                                     <rules combine.self="override">
                                         <requireReleaseVersion/>
                                         <requireReleaseDeps>

@@ -28,7 +28,10 @@ import lombok.SneakyThrows;
  */
 public record DockerImages(String scanner, HostDocker docker) {
 
-    private static final String DOCKER = "docker";
+    /**
+     * The Docker client, as the path names its executable and the toolchain manifest names the tool.
+     */
+    public static final String DOCKER = "docker";
     private static final String DIGEST_SEPARATOR = "@";
     // What runs inside the scanner image, as the image gate runs it: no vulnerability database is read, and Java
     // archives are left to the dependency scan.
