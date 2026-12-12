@@ -309,7 +309,7 @@ The rules of Airness cover the whole state of a repository, not only its code. x
 | Code | Files of at most 500 lines, methods of at most 50 lines, no https://projectlombok.org[Lombok^] builders, no production class that only tests reach, and the rules of static analyzers, such as https://checkstyle.org[Checkstyle^], https://pmd.github.io[PMD^], https://spotbugs.github.io[SpotBugs^], and https://eslint.org[ESLint^].
 | Tests | Real databases instead of test doubles, 80% line and branch coverage, a shuffled test order, and no network beyond the machine.
 | Security | No secret in the files or the commit history, security headers, and no endpoint open to an unauthenticated caller unless the security configuration names its exact path.
-| Dependencies | Allowed licenses, no known vulnerability, and no declared dependency two major versions behind its latest release.
+| Dependencies | Allowed licenses, no known vulnerability, no declared dependency two major versions behind its latest release, and no tool of the xref:#toolchain[toolchain] two release lines behind its latest release.
 | Licenses of the product | xref:#third-party-notices[Third-party notices] in every product that bundles dependencies, libraries under the https://www.gnu.org/licenses/lgpl-3.0.html[Lesser General Public License^] kept as separate files that can be replaced, and a license note beside every committed binary file, such as a font.
 | Version control | Commit headers of the form `type: subject` or `type(scope): subject`, and a linear history.
 | Repository | Up-to-date xref:#managed-file[managed files], no ignore-file line that repeats an earlier pattern, and workflows that name the runner `ubuntu-26.04` instead of `ubuntu-latest`.
