@@ -188,4 +188,45 @@ run_provenance_cases() {
     expect_exit provenance_declared 'licenses: a declared WebAssembly module is accepted' 0
     expect_file_match "${shipped_consumer}/target/airness/notices/THIRD-PARTY-NOTICES.txt" \
         'licenses: the declared binary is named in the notices' '^src/main/resources/codec[.]wasm$'
+
+    # A file the build downloads lives only in the build directory, so its module declares it under src/main/downloads.
+    download_block="$(cat <<'XML'
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.github.download-maven-plugin</groupId>
+        <artifactId>download-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>model</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>wget</goal>
+            </goals>
+            <configuration>
+              <url>https://models.example.invalid/v1/detection.onnx</url>
+              <outputDirectory>${project.build.directory}/models</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+XML
+)"
+    DOWNLOAD_BLOCK="${download_block}" perl -0pi -e \
+        's{</project>}{"\n".$ENV{DOWNLOAD_BLOCK}."\n</project>"}e' "${shipped_consumer}/pom.xml"
+    run_maven provenance_download_missing repository "${shipped_consumer}" airness:provenance
+    expect_exit provenance_download_missing 'licenses: a downloaded file without provenance is refused' 1
+    expect_match provenance_download_missing 'licenses: the refusal names the declaration and the address' \
+        'src/main/downloads/detection[.]onnx: no src/main/downloads/detection[.]onnx[.]license with both lines [(]downloaded from https://models[.]example[.]invalid/v1/detection[.]onnx[)]'
+    mkdir -p "${shipped_consumer}/src/main/downloads"
+    printf 'SPDX-FileCopyrightText: 2026 Model Authors\nSPDX-License-Identifier: Apache-2.0\n' \
+        > "${shipped_consumer}/src/main/downloads/detection.onnx.license"
+    run_maven provenance_download_declared repository "${shipped_consumer}" \
+        airness:provenance airness:third-party-notices
+    expect_exit provenance_download_declared 'licenses: a declared download is accepted' 0
+    expect_file_match "${shipped_consumer}/target/airness/notices/THIRD-PARTY-NOTICES.txt" \
+        'licenses: the declared download is named in the notices by its address' \
+        '^https://models[.]example[.]invalid/v1/detection[.]onnx$'
 }

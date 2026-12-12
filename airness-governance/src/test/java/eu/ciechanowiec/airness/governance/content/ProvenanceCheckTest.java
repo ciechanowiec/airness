@@ -11,11 +11,15 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A committed binary of a kind that is usually someone else's work declares its copyright and an admitted license
- * beside it, and the declarations beneath a module are what its notices name.
+ * beside it, and the declarations beneath a module are what its notices name. A file the build downloads declares
+ * the same in the module that downloads it.
  */
 class ProvenanceCheckTest {
 
-    private static final String HEADLINE = "without a provenance declaration";
+    private static final String HEADLINE = "Committed third-party binaries without a provenance declaration";
+    private static final String DOWNLOADED = "Downloaded files without a provenance declaration";
+    private static final String MODEL_URL = "https://models.example/v1/det.onnx";
+    private static final String MODEL = "models/src/main/downloads/det.onnx";
     private static final byte[] BYTES = {0, 1, 2};
     private static final String WASM = "src/main/resources/codec.wasm";
     private static final String VENDOR = "SPDX-FileCopyrightText: 2024 Vendor\nSPDX-License-Identifier: Apache-2.0\n";
@@ -83,5 +87,52 @@ class ProvenanceCheckTest {
             List.of(Path.of("web/" + WASM)),
             ProvenanceCheck.declared(root, root.resolve("web")).stream().map(ProvenanceCheck.Declaration::file).toList()
         );
+    }
+
+    @Test
+    void refusesADownloadWithoutACompleteDeclarationInItsModule() {
+        Path root = new GitFixture("provenance-download-missing")
+            .write("models/src/main/downloads/rec.onnx.license", "SPDX-FileCopyrightText: 2024 Vendor\n")
+            .root();
+        List<Download> downloads = List.of(
+            Download.of(root.resolve("models"), MODEL_URL, "det.onnx"),
+            Download.of(root.resolve("models"), "https://models.example/v1/rec.onnx", "rec.onnx")
+        );
+        assertEquals(
+            List.of(
+                MODEL + ": no " + MODEL + ".license with both lines (downloaded from " + MODEL_URL + ")",
+                "models/src/main/downloads/rec.onnx: no models/src/main/downloads/rec.onnx.license with both lines"
+                    + " (downloaded from https://models.example/v1/rec.onnx)"
+            ),
+            Verdicts.offences(new ProvenanceCheck(root, ADMITTED::contains, downloads).findings(), DOWNLOADED)
+        );
+    }
+
+    @Test
+    void refusesADownloadUnderALicenseNeitherAdmittedNorTheProjectsOwn() {
+        Path root = new GitFixture("provenance-download-refused")
+            .write(MODEL + ".license", "SPDX-FileCopyrightText: 2024 Vendor\nSPDX-License-Identifier: SSPL-1.0\n")
+            .root();
+        List<Download> downloads = List.of(Download.of(root.resolve("models"), MODEL_URL, "det.onnx"));
+        assertEquals(
+            List.of(
+                MODEL
+                    + ": SSPL-1.0 is neither admitted by the license allowlist nor the project's own (downloaded from "
+                    + MODEL_URL + ")"
+            ),
+            Verdicts.offences(new ProvenanceCheck(root, ADMITTED::contains, downloads).findings(), DOWNLOADED)
+        );
+    }
+
+    @Test
+    void acceptsADownloadItsModuleDeclaresAndReadsTheDeclaration() {
+        Path root = new GitFixture("provenance-download-declared").write(MODEL + ".license", VENDOR).root();
+        Download download = Download.of(root.resolve("models"), MODEL_URL, "det.onnx");
+        assertEquals(
+            List.of(),
+            Verdicts.offences(new ProvenanceCheck(root, ADMITTED::contains, List.of(download)).findings(), DOWNLOADED)
+        );
+        assertEquals("Apache-2.0", download.declaration().orElseThrow().license());
+        assertEquals(List.of(), offences(root), "a declaration of a download is no committed binary of its own");
     }
 }

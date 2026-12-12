@@ -1,8 +1,6 @@
 package eu.ciechanowiec.airness.maven.report;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import eu.ciechanowiec.airness.governance.Repository;
-import eu.ciechanowiec.airness.governance.content.ProvenanceCheck;
 import eu.ciechanowiec.airness.governance.notices.NoticeComponent;
 import eu.ciechanowiec.airness.governance.notices.ProductLicense;
 import eu.ciechanowiec.airness.governance.notices.ThirdPartyNotices;
@@ -10,6 +8,7 @@ import eu.ciechanowiec.airness.governance.report.LicenseClass;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.npm.ShippedPackage;
+import eu.ciechanowiec.airness.maven.report.evidence.DeclaredFiles;
 import eu.ciechanowiec.airness.maven.report.evidence.MavenReportPolicy;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import eu.ciechanowiec.airness.maven.report.evidence.SpdxLicenses;
@@ -129,7 +128,9 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
                 )
             )
         );
-        files(module).forEach(component -> located.add(Map.entry(component, GeneratedNotices.location("file"))));
+        DeclaredFiles.components(module).forEach(
+            component -> located.add(Map.entry(component, GeneratedNotices.location("file")))
+        );
         ProductLicense license = product(module);
         ThirdPartyNotices notices = new ThirdPartyNotices(
             policy, located.stream().map(Map.Entry::getKey).toList(), license.described()
@@ -181,20 +182,6 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
         String source = copyleft(policy, licenses)
             ? "https://www.npmjs.com/package/" + shipped.name() + "/v/" + shipped.version() : "";
         return new NoticeComponent(shipped.purl(), licenses, source, shipped.notices());
-    }
-
-    private static List<NoticeComponent> files(MavenProject module) {
-        Path root = Repository.rootFrom(module.getBasedir().toPath());
-        // A module states the project's license, inherited from the root pom or declared beside an Airness parent.
-        List<String> own = module.getLicenses().stream().map(License::getName).filter(Objects::nonNull).toList();
-        return ProvenanceCheck.declared(root, module.getBasedir().toPath()).stream()
-            .filter(declaration -> !own.contains(declaration.license()))
-            .map(
-                declaration -> new NoticeComponent(
-                    declaration.file().toString().replace('\\', '/'), SpdxLicenses.alternatives(declaration.license()),
-                    "", Map.of(declaration.file().getFileName() + ProvenanceCheck.SIDECAR, declaration.text())
-                )
-            ).toList();
     }
 
     private static boolean copyleft(ReportLicensePolicy policy, List<String> licenses) {

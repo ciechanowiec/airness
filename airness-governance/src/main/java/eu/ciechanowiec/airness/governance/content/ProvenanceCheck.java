@@ -24,6 +24,11 @@ import java.util.stream.Stream;
  * declared files reach the product's notices like any other component.
  *
  * <p>Images, audio, video and documents are left alone, because they are overwhelmingly the project's own.
+ *
+ * <p>A file the build downloads, rather than a file the project commits, is someone else's work whatever its kind,
+ * and it reaches the product all the same, so it declares its provenance too: the module whose build downloads it
+ * commits the sidecar named after it under {@value #DOWNLOADS}, because the file itself lives only in the build
+ * directory.
  */
 public final class ProvenanceCheck {
 
@@ -31,6 +36,11 @@ public final class ProvenanceCheck {
      * The suffix of the file that declares another file's provenance.
      */
     public static final String SIDECAR = ".license";
+
+    /**
+     * The directory of a module that holds the declaration of each file the module's build downloads.
+     */
+    public static final String DOWNLOADS = "src/main/downloads";
 
     private static final Set<String> SUFFIXES = Set.of(
         "ttf", "otf", "woff", "woff2", "eot", "pfb", "wasm", "bcmap", "so", "dll", "dylib", "exe", "bin", "jar",
@@ -41,6 +51,7 @@ public final class ProvenanceCheck {
 
     private final Path root;
     private final Predicate<String> admitted;
+    private final List<Download> downloads;
 
     /**
      * Names the working tree and the licenses a declaration may name.
@@ -49,22 +60,41 @@ public final class ProvenanceCheck {
      * @param admitted whether a declared license expression is admitted, by the allowlist or as the project's own
      */
     public ProvenanceCheck(Path root, Predicate<String> admitted) {
+        this(root, admitted, List.of());
+    }
+
+    /**
+     * Names the working tree, the licenses a declaration may name, and the files the builds of its modules download.
+     *
+     * @param root      the working tree root
+     * @param admitted  whether a declared license expression is admitted, by the allowlist or as the project's own
+     * @param downloads the files the builds download, each with where its declaration belongs
+     */
+    public ProvenanceCheck(Path root, Predicate<String> admitted, List<Download> downloads) {
         this.root = root;
         this.admitted = admitted;
+        this.downloads = List.copyOf(downloads);
     }
 
     /**
      * The binaries that declare no provenance, or an incomplete or refused one.
      *
-     * @return one verdict
+     * @return one verdict over the committed binaries and one over the downloaded files
      */
     public List<Findings> findings() {
         List<String> offences = binaries(this.root).flatMap(this::offence).toList();
+        List<String> undeclared = this.downloads.stream().flatMap(this::undeclared).toList();
         return List.of(
             new Findings(
                 "Committed third-party binaries without a provenance declaration (add a <file>" + SIDECAR
                     + " beside each with SPDX-FileCopyrightText: and SPDX-License-Identifier: lines)",
                 offences
+            ),
+            new Findings(
+                "Downloaded files without a provenance declaration (commit a <file>" + SIDECAR + " under " + DOWNLOADS
+                    + " of the module that downloads it, with SPDX-FileCopyrightText: and SPDX-License-Identifier:"
+                    + " lines)",
+                undeclared
             )
         );
     }
@@ -80,6 +110,10 @@ public final class ProvenanceCheck {
         Path directory = under.toAbsolutePath().normalize();
         return binaries(root).filter(file -> file.toAbsolutePath().normalize().startsWith(directory))
             .flatMap(file -> declaration(file).stream().map(found -> found.relativeTo(root))).toList();
+    }
+
+    private Stream<String> undeclared(Download download) {
+        return this.offence(download.file()).map(offence -> offence + " (downloaded from " + download.url() + ")");
     }
 
     private Stream<String> offence(Path file) {
@@ -105,7 +139,7 @@ public final class ProvenanceCheck {
         return dot >= 0 && SUFFIXES.contains(name.substring(dot + 1));
     }
 
-    private static Optional<Declaration> declaration(Path file) {
+    static Optional<Declaration> declaration(Path file) {
         return Optional.of(file.resolveSibling(file.getFileName() + SIDECAR))
             .filter(sidecar -> Files.isRegularFile(sidecar, LinkOption.NOFOLLOW_LINKS))
             .map(ProvenanceCheck::read)
