@@ -13,6 +13,7 @@ import { harnessDirectory, type Member } from '#src/project'
 import { matchesAnyGlob, memberFiles } from '#src/source-selection'
 import { misplacedSpecs } from '#src/spec-roles'
 import { coverageCandidates } from '#src/vitest/coverage-policy'
+import { testTimeZoneEnvironment } from '#src/vitest/test-time-zone'
 import { presentWorkingTreeFiles } from '#src/working-tree'
 import { runApp } from './app-process.js'
 import { isolatedGitEnvironment } from './git-isolation.js'
@@ -45,8 +46,13 @@ const suite = (member: Member): GateResult => {
     fromRun(
       runApp(member, [vitest, 'run', '--config', config, '--coverage'], {
         cwd: member.root,
-        // The whole run, its global setup included, reads the managed Git configuration rather than the machine's.
-        env: { ...clockedEnvironment(member, '--no-deprecation'), ...isolatedGitEnvironment(member.root) },
+        // The whole run, its global setup included, reads the managed Git configuration rather than the machine's,
+        // and runs in the test zone rather than the machine's.
+        env: {
+          ...clockedEnvironment(member, '--no-deprecation'),
+          ...isolatedGitEnvironment(member.root),
+          ...testTimeZoneEnvironment(),
+        },
       }),
       'the suite passes and every measured file meets the coverage floor',
       'the suite failed, or a file is below the coverage floor',

@@ -1,6 +1,7 @@
 // Every collected test has its runtime and setup fixed by the harness. Database-backed application
 // suites are serial, while plain library suites retain the ordinary Node worker pool. Every test reads the
-// managed Git configuration, as the tests gate also sets it for the whole run, so a run outside the gate does too.
+// managed Git configuration and runs in the test zone, as the tests gate also sets both for the whole run, so a run
+// outside the gate does too.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +19,7 @@ import { hasOwnRuntime } from '#src/workspace'
 import { coverageExclusions, coverageIncludes } from './coverage-policy.js'
 import { ownSubpathSources, type SubpathPlugin } from './own-subpath-sources.js'
 import { testReporters } from './test-reporters.js'
+import { testTimeZoneEnvironment } from './test-time-zone.js'
 import { TEST_SEQUENCE, type TestSuite, testSuites } from './vitest-policy.js'
 
 /** The per-file floor for lines, branches, functions and statements. */
@@ -80,7 +82,7 @@ export const vitestConfig = (directory: string, layers: readonly string[] = LAYE
       include: [...suite.include],
       exclude: [...suite.exclude],
       setupFiles: [...setup],
-      env: { ...isolatedGitEnvironment(directory) },
+      env: { ...isolatedGitEnvironment(directory), ...testTimeZoneEnvironment() },
       server: { deps: { inline: [...inline] } },
       sequence: TEST_SEQUENCE,
       fileParallelism: !(isBrowser || settings.testWrapper.length > 0),

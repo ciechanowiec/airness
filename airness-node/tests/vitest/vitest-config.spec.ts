@@ -4,6 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { asRecord, isArray } from '@/json-shapes.js'
 import { testReporters } from '@/vitest/test-reporters.js'
+import { testTimeZoneEnvironment } from '@/vitest/test-time-zone.js'
 import config, { COVERAGE_THRESHOLD, vitestConfig } from '@/vitest/vitest.js'
 
 // A layer package this spec names as a layer: a fixture's, so the seam is measured whatever the harness registers.
@@ -86,6 +87,7 @@ describe('the shipped Vitest configuration', () => {
       const suite: Record<string, unknown> = asRecord(asRecord(entry)['test'])
       expect(suite['sequence']).toEqual(expect.objectContaining({ setupFiles: 'list' }))
       expect(suite['setupFiles']).toEqual(expect.arrayContaining([expect.stringContaining('vitest-setup.js')]))
+      expect(suite['env']).toEqual(expect.objectContaining(testTimeZoneEnvironment()))
     }
   })
   it('resolves the project own subpath imports through the plugin every suite carries', () => {

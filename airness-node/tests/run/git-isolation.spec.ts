@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { type RunResult, run } from '@/exec.js'
 import { tests } from '@/run/gate-tests.js'
 import { isolatedGitEnvironment } from '@/run/git-isolation.js'
+import { testTimeZoneEnvironment } from '@/vitest/test-time-zone.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
 import { memberAt, removeProject, temporaryProject } from '../helpers/temporary-project.js'
 
@@ -167,13 +168,15 @@ const memberSpec = (expected: string): string =>
     '  expect(total(1, 2)).toBe(3)',
     `  expect(process.env['${GLOBAL_VARIABLE}']).toBe(${JSON.stringify(expected)})`,
     `  expect(process.env['${NO_SYSTEM_VARIABLE}']).toBe('1')`,
+    `  expect(process.env['TZ']).toBe(${JSON.stringify(testTimeZoneEnvironment()['TZ'])})`,
+    '  expect(new Date(Date.UTC(2100, 0, 1)).getTimezoneOffset()).toBe(210)',
     '})',
     '',
   ].join('\n')
 
 describe('the tests gate', PROCESS_TIME, () => {
   it(
-    'runs a member suite under the managed configuration though the invoking environment names another',
+    'runs a member suite under the managed configuration and the test zone though the invoking environment names others',
     () => {
       const root: string = temporaryProject(MEMBER)
       try {
@@ -184,7 +187,9 @@ describe('the tests gate', PROCESS_TIME, () => {
         )
         withVariable(GLOBAL_VARIABLE, path.join(tmpdir(), 'hostile.gitconfig'), (): void => {
           withVariable(NO_SYSTEM_VARIABLE, undefined, (): void => {
-            expect(tests(memberAt(root)).findings).toEqual([])
+            withVariable('TZ', 'UTC', (): void => {
+              expect(tests(memberAt(root)).findings).toEqual([])
+            })
           })
         })
       } finally {
