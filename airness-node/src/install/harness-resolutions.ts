@@ -4,8 +4,10 @@
 // the harness has moved past it, and with it any advisory the harness's own lockfile left behind. The harness ships
 // these versions in its package, since a packed tarball never carries a lockfile, and the wiring gate compares the
 // project's lockfile against them.
+import path from 'node:path'
 import { HARNESS_PACKAGE } from '#src/harness-packages'
 import { asRecord, asText, isArray } from '#src/json-shapes'
+import { readJson } from '#src/project'
 import { LOCKFILE, type Lockfile, reachableKeys, splitPackageKey } from './lockfile.js'
 
 /** The file under the package's `dist` directory that holds the harness's own resolutions. */
@@ -15,33 +17,45 @@ export const RESOLUTIONS_FILE: string = 'harness-resolutions.json'
 export type HarnessResolutions = ReadonlyMap<string, readonly string[]>
 
 // A plain release, `major.minor.patch`; a prerelease or anything else is never judged stale.
-const RELEASE: RegExp = /^(\d+)\.(\d+)\.(\d+)$/u
+const RELEASE: RegExp = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$/u
 
-const release = (version: string): readonly number[] | undefined => {
-  const parts: RegExpExecArray | null = RELEASE.exec(version)
-  return parts === null ? undefined : parts.slice(1).map(Number)
+/** A plain release's numbers. */
+interface Release {
+  readonly major: number
+  readonly minor: number
+  readonly patch: number
 }
+
+const release = (version: string): Release | undefined => {
+  const parts: Record<string, string> | undefined = RELEASE.exec(version)?.groups
+  return parts === undefined
+    ? undefined
+    : { major: Number(parts['major']), minor: Number(parts['minor']), patch: Number(parts['patch']) }
+}
+
+const compare = (left: Release, right: Release): number =>
+  left.major - right.major || left.minor - right.minor || left.patch - right.patch
 
 const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
 
-const compare = (left: readonly number[], right: readonly number[]): number =>
-  left.reduce(
-    (order: number, part: number, index: number): number => (order === 0 ? part - (right[index] ?? 0) : order),
-    0,
-  )
-
-/**
- * Read the resolutions the harness package ships.
- * @param value the parsed contents of the resolutions file.
- * @returns the versions of each package.
- */
-export const readResolutions = (value: unknown): HarnessResolutions =>
+// The versions of each package, read from the parsed contents of the resolutions file.
+const readResolutions = (value: unknown): HarnessResolutions =>
   new Map(
     Object.entries(asRecord(value)).map(([name, list]: readonly [string, unknown]): readonly [string, string[]] => [
       name,
       isArray(list) ? list.map((version: unknown): string => asText(version)) : [],
     ]),
   )
+
+/**
+ * The resolutions a harness package ships, which its build writes beside its compiled sources.
+ * @param directory the harness package's directory.
+ * @returns the versions of each package, or undefined when the package ships none.
+ */
+export const shippedResolutions = (directory: string): HarnessResolutions | undefined => {
+  const value: unknown = readJson(path.join(directory, 'dist', RESOLUTIONS_FILE))
+  return value === undefined ? undefined : readResolutions(value)
+}
 
 // Every snapshot key the harness package reaches in a project's lockfile, the harness itself included.
 const harnessTree = (lockfile: Lockfile): ReadonlySet<string> =>
@@ -52,14 +66,19 @@ const harnessTree = (lockfile: Lockfile): ReadonlySet<string> =>
 
 // The newest version of one major the harness resolves, when the project's version is older and not one of them.
 const newerOf = (version: string, resolved: readonly string[]): string | undefined => {
-  const own: readonly number[] | undefined = release(version)
+  const own: Release | undefined = release(version)
   if (own === undefined || resolved.includes(version)) {
     return undefined
   }
-  const newest: string | undefined = resolved
-    .filter((candidate: string): boolean => release(candidate)?.[0] === own[0])
-    .sort((left: string, right: string): number => compare(release(right) ?? [], release(left) ?? []))[0]
-  return newest !== undefined && compare(release(newest) ?? [], own) > 0 ? newest : undefined
+  return resolved
+    .flatMap((candidate: string): readonly (readonly [string, Release])[] => {
+      const parsed: Release | undefined = release(candidate)
+      return parsed?.major === own.major && compare(parsed, own) > 0 ? [[candidate, parsed]] : []
+    })
+    .toSorted((left: readonly [string, Release], right: readonly [string, Release]): number =>
+      compare(right[1], left[1]),
+    )
+    .map(([candidate]: readonly [string, Release]): string => candidate)[0]
 }
 
 /**

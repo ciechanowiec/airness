@@ -14,7 +14,7 @@ import { harnessDirectory, type Member, readJson, readText } from '#src/project'
 import { accessibilityLevelFindings } from '#src/settings-findings'
 import { coverageCandidates } from '#src/vitest/coverage-policy'
 import { presentWorkingTreeFiles } from '#src/working-tree'
-import { type HarnessResolutions, RESOLUTIONS_FILE, readResolutions } from './harness-resolutions.js'
+import { shippedResolutions } from './harness-resolutions.js'
 import { type InstallConfigInputs, rewriteFindings } from './install-config.js'
 import { installConfigOf } from './install-config-files.js'
 import { LOCKFILE, type Lockfile, lockfileDefect, type ResolvedPackage, readLockfile } from './lockfile.js'
@@ -30,12 +30,6 @@ import { wiringFindings } from './wiring-policy.js'
 const harnessPins = (): Readonly<Record<string, string>> => {
   const manifest: unknown = readJson(path.join(harnessDirectory(), 'package.json'))
   return asStringRecord(readKey(manifest, 'dependencies'))
-}
-
-// The versions the harness's own lockfile resolves, which its build writes beside the compiled sources.
-const harnessResolutions = (): HarnessResolutions | undefined => {
-  const value: unknown = readJson(path.join(harnessDirectory(), 'dist', RESOLUTIONS_FILE))
-  return value === undefined ? undefined : readResolutions(value)
 }
 
 /** The member resolves the harness at its parents' versions, and the libraries the harness decides at its own. */
@@ -65,7 +59,7 @@ export const wiring = (member: Member): GateResult => {
     moduleVersion: process.env[MODULE_VERSION_VARIABLE],
     module: process.env[MODULE_VARIABLE],
     pins: harnessPins(),
-    harnessResolutions: harnessResolutions(),
+    harnessResolutions: shippedResolutions(harnessDirectory()),
     isFromItsRegistry: (resolved: ResolvedPackage): boolean => isFromItsRegistry(config, resolved),
     // pnpm links every direct dependency of a member into its own node_modules.
     installedManifest: (name: string): unknown =>

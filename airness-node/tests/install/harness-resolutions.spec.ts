@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolutionsOf, writeResolutions } from '#package/harness-resolutions'
-import { type HarnessResolutions, readResolutions, staleHarnessFindings } from '@/install/harness-resolutions.js'
+import { type HarnessResolutions, shippedResolutions, staleHarnessFindings } from '@/install/harness-resolutions.js'
 import type { DirectDependency, Lockfile } from '@/install/lockfile.js'
 import { type WiringInputs, wiringFindings } from '@/install/wiring-policy.js'
 
@@ -34,7 +34,7 @@ const projectLock = (harnessReaches: readonly string[], ownReaches: readonly str
 const HARNESS: HarnessResolutions = new Map([
   ['@airness/node', ['2.0.0']],
   ['eslint', ['10.16.0']],
-  ['minimatch', ['10.2.9', '11.0.10', '9.0.5']],
+  ['minimatch', ['10.2.9', '11.0.10', '11.1.0-rc.1', '9.0.5']],
   ['@typescript-eslint/utils', ['8.74.0']],
 ])
 
@@ -59,14 +59,6 @@ describe('the versions the harness resolves', () => {
       minimatch: ['10.2.9', '11.0.10'],
     })
     expect(Object.keys(resolved)).toStrictEqual(['eslint', 'glob', 'minimatch'])
-    expect(readResolutions(structuredClone(resolved))).toStrictEqual(
-      new Map([
-        ['eslint', ['10.16.0']],
-        ['glob', ['13.0.0']],
-        ['minimatch', ['10.2.9', '11.0.10']],
-      ]),
-    )
-    expect(readResolutions({ eslint: 'not a list' })).toStrictEqual(new Map([['eslint', []]]))
   })
 
   it('writes them beside the compiled sources of the package, and refuses an unreadable lockfile', () => {
@@ -100,6 +92,27 @@ describe('the versions the harness resolves', () => {
       expect((): void => {
         writeResolutions(directory)
       }).toThrow('pnpm-lock.yaml of the harness package is unreadable')
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('reads the resolutions a harness package ships, and none from a package that ships them not', () => {
+    const directory: string = mkdtempSync(path.join(tmpdir(), 'shipped-resolutions-'))
+    try {
+      expect(shippedResolutions(directory)).toBeUndefined()
+      mkdirSync(path.join(directory, 'dist'))
+      writeFileSync(
+        path.join(directory, 'dist', 'harness-resolutions.json'),
+        '{"eslint": ["10.16.0"], "minimatch": ["10.2.9", "11.0.10"], "glob": "not a list"}\n',
+      )
+      expect(shippedResolutions(directory)).toStrictEqual(
+        new Map([
+          ['eslint', ['10.16.0']],
+          ['minimatch', ['10.2.9', '11.0.10']],
+          ['glob', []],
+        ]),
+      )
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }

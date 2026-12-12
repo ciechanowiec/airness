@@ -1,6 +1,6 @@
 // Writes the versions the harness's own lockfile resolves for what it installs into a project, beside the compiled
 // sources, so the package ships them: a packed tarball never carries a lockfile, and the wiring gate compares a
-// project's lockfile against these. The build runs it after the compiler, from the package's own directory.
+// project's lockfile against these. The build runs it through write-harness-resolutions.ts after the compiler.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { RESOLUTIONS_FILE } from '#src/install/harness-resolutions'
@@ -50,8 +50,4 @@ export const writeResolutions = (directory: string): void => {
     throw new Error(`${LOCKFILE} of the harness package is unreadable`)
   }
   writeJson(path.join(directory, 'dist', RESOLUTIONS_FILE), resolutionsOf(lockfile))
-}
-
-if (import.meta.main) {
-  writeResolutions(process.cwd())
 }
