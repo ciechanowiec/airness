@@ -145,6 +145,101 @@ class AirnessThreadIsVirtualTest {
         assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "Executors.newScheduledThreadPool(1, Thread.ofVirtual().factory())",
+            "Executors.newScheduledThreadPool(1, Thread.ofVirtual().name(\"timer\").factory())",
+            "Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory())",
+            "Executors.newSingleThreadScheduledExecutor((Thread.ofVirtual().name(\"timer\").factory()))",
+            "new ScheduledThreadPoolExecutor(1, Thread.ofVirtual().factory())",
+            "new ScheduledThreadPoolExecutor(1, Thread.ofVirtual().name(\"timer\").factory())",
+            "new ScheduledThreadPoolExecutor(1, Thread.ofVirtual().factory(), new AbortPolicy())",
+            "new ScheduledThreadPoolExecutor(1, Thread.ofVirtual().name(\"timer\").factory(), new AbortPolicy())"
+        }
+    )
+    void acceptsAScheduledPoolGivenAVirtualFactoryInPlace(String pool, @TempDir Path directory) {
+        String source = """
+            package example;
+
+            import java.util.concurrent.Executors;
+            import java.util.concurrent.ScheduledThreadPoolExecutor;
+            import java.util.concurrent.ThreadPoolExecutor.AbortPolicy;
+
+            class Pools {
+                Object pool() {
+                    return %s;
+                }
+            }
+            """.formatted(pool);
+        assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
+    @Test
+    void reportsAScheduledPoolWhoseFactoryIsNotProvablyVirtual(@TempDir Path directory) {
+        String source = """
+            package example;
+
+            import java.util.concurrent.Executors;
+            import java.util.concurrent.ScheduledThreadPoolExecutor;
+            import java.util.concurrent.ThreadFactory;
+
+            class Pools {
+                private final ThreadFactory held = Thread.ofVirtual().factory();
+
+                void build() {
+                    ThreadFactory factory = Thread.ofVirtual().factory();
+                    Executors.newScheduledThreadPool(1, Executors.defaultThreadFactory()); /* reported */ /* reported */
+                    Executors.newScheduledThreadPool(1, Thread.ofPlatform().factory()); /* reported */ /* reported */
+                    Executors.newScheduledThreadPool(1, factory); /* reported */
+                    Executors.newSingleThreadScheduledExecutor(this.held); /* reported */
+                    new ScheduledThreadPoolExecutor(1, factory); /* reported */
+                    new ScheduledThreadPoolExecutor(1, Executors.defaultThreadFactory()); /* reported */ /* reported */
+                    Executors.newFixedThreadPool(2, Thread.ofVirtual().factory()); /* reported */
+                    Executors.newCachedThreadPool(Thread.ofVirtual().factory()); /* reported */
+                }
+            }
+            """;
+        assertEquals(ErrorProneRule.marked(source), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
+    @Test
+    void acceptsAThreadBuiltInPlaceAsAShutdownHook(@TempDir Path directory) {
+        String source = """
+            package example;
+
+            class Hooks {
+                void register(Runnable task) {
+                    Runtime.getRuntime().addShutdownHook(new Thread(task));
+                    Runtime.getRuntime().addShutdownHook((new Thread(task, "flush")));
+                    Runtime.getRuntime().addShutdownHook(new Thread(this::flush));
+                    Runtime.getRuntime().addShutdownHook(((new Thread(this::flush, "flush"))));
+                }
+
+                void flush() {
+                    Runtime.getRuntime().gc();
+                }
+            }
+            """;
+        assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
+    @Test
+    void reportsAThreadBuiltBeforeItIsHandedToTheHook(@TempDir Path directory) {
+        String source = """
+            package example;
+
+            class Hooks {
+                void register(Runnable task) {
+                    Thread hook = new Thread(task); /* reported */
+                    Runtime.getRuntime().addShutdownHook(hook);
+                    Runtime.getRuntime().removeShutdownHook(new Thread(task)); /* reported */
+                }
+            }
+            """;
+        assertEquals(ErrorProneRule.marked(source), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
     @Test
     void acceptsAThreadGivenAStackOfAChosenSize(@TempDir Path directory) {
         String source = """
