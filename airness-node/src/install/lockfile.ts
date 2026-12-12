@@ -193,7 +193,21 @@ const productionRootsOf = (importers: Record<string, unknown>): readonly string[
  * @param lockfile the lockfile.
  * @returns the production coordinates.
  */
-export const productionKeys = (lockfile: Lockfile): ReadonlySet<string> => {
+export const productionKeys = (lockfile: Lockfile): ReadonlySet<string> =>
+  new Set(
+    [...reachableKeys(lockfile, lockfile.productionRoots)].map((key: string): string => {
+      const { name, version } = splitPackageKey(key)
+      return `${name}@${version}`
+    }),
+  )
+
+/**
+ * The snapshot keys some starting keys reach through the snapshot edges, the starting keys included.
+ * @param lockfile the lockfile.
+ * @param starts the snapshot keys to start from.
+ * @returns every key reached, peers included.
+ */
+export const reachableKeys = (lockfile: Lockfile, starts: readonly string[]): ReadonlySet<string> => {
   const visit = (level: readonly string[], seen: ReadonlySet<string>): ReadonlySet<string> => {
     const fresh: readonly string[] = [...new Set(level)].filter((key: string): boolean => !seen.has(key))
     if (fresh.length === 0) {
@@ -204,12 +218,7 @@ export const productionKeys = (lockfile: Lockfile): ReadonlySet<string> => {
       new Set([...seen, ...fresh]),
     )
   }
-  return new Set(
-    [...visit(lockfile.productionRoots, new Set())].map((key: string): string => {
-      const { name, version } = splitPackageKey(key)
-      return `${name}@${version}`
-    }),
-  )
+  return visit(starts, new Set())
 }
 
 const rewritesIn = (document: Record<string, unknown>): readonly string[] => [
