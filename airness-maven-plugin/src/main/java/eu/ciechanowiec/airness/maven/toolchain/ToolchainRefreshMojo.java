@@ -52,7 +52,7 @@ public final class ToolchainRefreshMojo extends AbstractMojo {
         }
         Path asset = Repository.rootFrom(top.getBasedir().toPath()).resolve(ASSET);
         try {
-            ToolchainRefresh.Refreshed refreshed = new ToolchainRefresh(
+            RefreshedManifest refreshed = new ToolchainRefresh(
                 ReleaseSources.published()::releases, ArchiveDigest::sha256
             ).refreshed(Files.readString(asset));
             Files.writeString(asset, refreshed.manifest());
@@ -64,7 +64,7 @@ public final class ToolchainRefreshMojo extends AbstractMojo {
         }
     }
 
-    private void report(ToolchainRefresh.Refreshed refreshed) {
+    private void report(RefreshedManifest refreshed) {
         if (refreshed.moves().isEmpty()) {
             this.getLog().info("Every pinned tool is the newest release of its line");
         } else {

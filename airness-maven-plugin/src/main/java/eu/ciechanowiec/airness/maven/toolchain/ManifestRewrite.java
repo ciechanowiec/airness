@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.function.Function;
-import java.util.stream.Collector;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -40,10 +39,10 @@ record ManifestRewrite(String text) {
      * @return the rewritten manifest
      */
     ManifestRewrite moved(String tool, String from, String to, Function<URI, String> digest) {
-        String renamed = lines(this.text).map(line -> renamed(line, tool, from, to)).collect(joined());
+        String renamed = joined(lines(this.text).map(line -> renamed(line, tool, from, to)));
         Properties pins = pins(renamed);
         return new ManifestRewrite(
-            lines(renamed).map(line -> checked(line, tool, pins, digest)).collect(joined())
+            joined(lines(renamed).map(line -> checked(line, tool, pins, digest)))
         );
     }
 
@@ -102,7 +101,7 @@ record ManifestRewrite(String text) {
         return text.lines();
     }
 
-    private static Collector<CharSequence, ?, String> joined() {
-        return Collectors.joining("\n", "", "\n");
+    private static String joined(Stream<String> lines) {
+        return lines.collect(Collectors.joining("\n", "", "\n"));
     }
 }

@@ -1,5 +1,7 @@
 package eu.ciechanowiec.airness.maven.toolchain;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.TransientRetry;
@@ -137,7 +139,11 @@ public record ReleaseSources(Map<String, String> addresses) {
     private static JsonNode json(String text) {
         try {
             return new ObjectMapper().readTree(text);
-        } catch (IOException exception) {
+        } catch (JsonMappingException exception) {
+            throw new IllegalStateException(
+                "A release listing is JSON no tree holds: " + exception.getMessage(), exception
+            );
+        } catch (JsonProcessingException exception) {
             throw new IllegalStateException("A release listing is no JSON: " + exception.getMessage(), exception);
         }
     }

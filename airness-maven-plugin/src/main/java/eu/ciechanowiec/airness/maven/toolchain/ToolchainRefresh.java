@@ -29,7 +29,7 @@ record ToolchainRefresh(BiFunction<String, String, List<String>> releases, Funct
      * @param manifest the text of the manifest
      * @return the refreshed manifest
      */
-    Refreshed refreshed(String manifest) {
+    RefreshedManifest refreshed(String manifest) {
         ToolchainManifest pins = parsed(manifest);
         ManifestRewrite text = new ManifestRewrite(manifest);
         List<String> moves = new ArrayList<>();
@@ -41,7 +41,7 @@ record ToolchainRefresh(BiFunction<String, String, List<String>> releases, Funct
                 moves.add("%s %s -> %s".formatted(tool, pinned, newest.orElseThrow()));
             }
         }
-        return new Refreshed(text.text(), moves);
+        return new RefreshedManifest(text.text(), moves);
     }
 
     private static ToolchainManifest parsed(String manifest) {
@@ -49,25 +49,6 @@ record ToolchainRefresh(BiFunction<String, String, List<String>> releases, Funct
             return ToolchainManifest.read(new ByteArrayInputStream(manifest.getBytes(StandardCharsets.UTF_8)));
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read the toolchain manifest", exception);
-        }
-    }
-
-    /**
-     * A refreshed manifest.
-     *
-     * @param manifest the text of the manifest
-     * @param moves    every tool moved, with the release it left and the one it took
-     */
-    record Refreshed(String manifest, List<String> moves) {
-
-        /**
-         * Copies the moves, so the result cannot change.
-         *
-         * @param manifest the text of the manifest
-         * @param moves    the moves
-         */
-        Refreshed {
-            moves = List.copyOf(moves);
         }
     }
 }

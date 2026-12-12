@@ -29,7 +29,7 @@ class ToolchainRefreshTest {
             (tool, _) -> "docker".equals(tool) ? List.of("29.10.2", "29.11.1", "30.0.0") : List.of("3.10.2"),
             address -> "sum-of-" + address.getPath()
         );
-        ToolchainRefresh.Refreshed refreshed = refresh.refreshed(MANIFEST);
+        RefreshedManifest refreshed = refresh.refreshed(MANIFEST);
         assertAll(
             () -> assertEquals(List.of("docker 29.10.2 -> 29.11.1"), refreshed.moves()),
             () -> assertEquals(
@@ -51,7 +51,7 @@ class ToolchainRefreshTest {
     @Test
     void leavesAManifestWhoseEveryToolIsNewestAsItWas() {
         ToolchainRefresh refresh = new ToolchainRefresh((_, pinned) -> List.of(pinned), _ -> "unused");
-        ToolchainRefresh.Refreshed refreshed = refresh.refreshed(MANIFEST);
+        RefreshedManifest refreshed = refresh.refreshed(MANIFEST);
         assertAll(
             () -> assertEquals(List.of(), refreshed.moves()),
             () -> assertEquals(MANIFEST, refreshed.manifest())
