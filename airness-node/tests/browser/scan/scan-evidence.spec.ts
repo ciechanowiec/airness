@@ -48,7 +48,7 @@ describe('completed browser scan evidence', () => {
       expect(readdirSync(path.join(directory, 'airness-project-scans'))).toHaveLength(3)
       expect(
         completedScanRoutes(directory, 'http://localhost:8080').toSorted((left: string, right: string): number =>
-          left.localeCompare(right),
+          left.localeCompare(right, 'en'),
         ),
       ).toEqual(['/board', '/board', '/board/row'])
     })

@@ -36,25 +36,25 @@ describe('native source coverage', () => {
     ])
   })
 
-  it('partitions application source into disjoint three-rule and 35-rule groups', () => {
+  it('partitions application source into disjoint six-rule and 38-rule groups', () => {
     const files: readonly string[] = ['src/main.ts', 'src/Card.tsx', '.storybook/preview.tsx']
     const groups: readonly OxlintGroup[] = oxlintGroups(files, true)
     expect(groups.map((group) => group.files)).toEqual([['src/main.ts', '.storybook/preview.tsx'], ['src/Card.tsx']])
-    expect(groups.map((group) => group.rules.length)).toEqual([3, 35])
-    expect(groups.flatMap((group) => group.files).toSorted((left, right) => left.localeCompare(right))).toEqual(
-      files.toSorted((left, right) => left.localeCompare(right)),
+    expect(groups.map((group) => group.rules.length)).toEqual([6, 38])
+    expect(groups.flatMap((group) => group.files).toSorted((left, right) => left.localeCompare(right, 'en'))).toEqual(
+      files.toSorted((left, right) => left.localeCompare(right, 'en')),
     )
   })
 
   it('keeps library accessibility with Biome while adding core coverage', () => {
     const groups: readonly OxlintGroup[] = oxlintGroups(['src/Card.tsx'], false)
     expect(groups.map((group) => group.files)).toEqual([['src/Card.tsx']])
-    expect(groups.map((group) => group.rules.length)).toEqual([3])
+    expect(groups.map((group) => group.rules.length)).toEqual([6])
   })
 
   it('omits empty invocations', () => {
     expect(oxlintGroups([], true)).toEqual([])
-    expect(oxlintGroups(['src/Card.tsx'], true).map((group) => group.rules.length)).toEqual([35])
+    expect(oxlintGroups(['src/Card.tsx'], true).map((group) => group.rules.length)).toEqual([38])
   })
 
   it.each([true, false])('holds a framework scaffold to the filename rule with runtime %s', (runtime) => {
@@ -74,6 +74,9 @@ describe('explicit native ownership', () => {
       'eslint/no-promise-executor-return',
       'import/no-absolute-path',
       'react/jsx-filename-extension',
+      'react/set-state-in-effect',
+      'react/refs',
+      'react/purity',
     ])
     expect(oxlintConfig(oxlintRules(false))).toEqual({
       plugins: ['import', 'jsx-a11y', 'react'],
@@ -85,6 +88,9 @@ describe('explicit native ownership', () => {
           'error',
           { allow: 'as-needed', extensions: ['.tsx', '.jsx'], ignoreFilesWithoutCode: false },
         ],
+        'react/set-state-in-effect': 'error',
+        'react/refs': 'error',
+        'react/purity': 'error',
       },
     })
   })
@@ -92,6 +98,6 @@ describe('explicit native ownership', () => {
   it('preserves the existing JSX semantic options beside the core rules', () => {
     const config: Readonly<Record<string, unknown>> = oxlintConfig(oxlintRules(true))
     expect(config['rules']).toHaveProperty('jsx-a11y/no-redundant-roles', ['error', { td: ['gridcell'] }])
-    expect(Object.keys(config['rules'] as Record<string, unknown>)).toHaveLength(35)
+    expect(Object.keys(config['rules'] as Record<string, unknown>)).toHaveLength(38)
   })
 })

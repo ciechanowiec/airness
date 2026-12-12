@@ -33,7 +33,7 @@ export const oversizedDirectoryFindings = (
       counted.filter((file: string): boolean => directoryOf(file) === directory).length,
     ])
     .filter(([, count]: [string, number]): boolean => count > DIRECTORY_LIMIT)
-    .toSorted(([first]: [string, number], [second]: [string, number]): number => first.localeCompare(second))
+    .toSorted(([first]: [string, number], [second]: [string, number]): number => first.localeCompare(second, 'en'))
     .map(
       ([directory, count]: [string, number]): string =>
         `${directory} holds ${String(count)} source files; split it into directories for the specific areas within it`,

@@ -304,7 +304,9 @@ export {
   NO_FAST_CHECK_SEED,
   NO_LITERAL_ASSERTIONS,
   NO_NETWORK_GUARD_ESCAPE,
+  NO_RECORDED_EXPECTATIONS,
   NO_TEST_ORDER_ESCAPE,
+  NO_TEST_RETRY,
 } from './eslint-test-rules.js'
 
 /** CommonJS exports initialize the module interface; mutations of exported values remain governed. */

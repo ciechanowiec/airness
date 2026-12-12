@@ -14,6 +14,7 @@ import type { Rule } from 'eslint'
 import { CLOUDFRONT_RUNTIME } from '#src/javascript-runtimes'
 import { isWithinCallArguments } from '#src/javascript-syntax'
 import { type FileMatcher, type FlatConfigBlock, NO_INHERITANCE, NO_MOCK_SYNTAX } from './eslint-core.js'
+import { LOCALE_RESTRICTIONS } from './eslint-locale.js'
 import { type RestrictedSyntax, SECURITY_RESTRICTIONS } from './eslint-security.js'
 import { TIME_ZONE_RESTRICTIONS } from './eslint-time-zone.js'
 
@@ -108,6 +109,7 @@ export const cloudFrontBlock = (files: readonly FileMatcher[]): FlatConfigBlock 
       ...NO_INHERITANCE,
       ...SECURITY_RESTRICTIONS,
       ...TIME_ZONE_RESTRICTIONS,
+      ...LOCALE_RESTRICTIONS,
       ...NO_MOCK_SYNTAX,
       ...CLOUDFRONT_SYNTAX,
     ],

@@ -11,7 +11,7 @@ const ASSET_DECLARATIONS: URL = new URL(
 const MANIFEST: URL = new URL('../package.json', import.meta.url)
 
 const sorted = (patterns: readonly string[]): readonly string[] =>
-  patterns.toSorted((left: string, right: string): number => left.localeCompare(right))
+  patterns.toSorted((left: string, right: string): number => left.localeCompare(right, 'en'))
 
 const declaredByAssets = (): readonly string[] =>
   readFileSync(ASSET_DECLARATIONS, 'utf8')

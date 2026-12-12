@@ -90,7 +90,7 @@ const documentedNamesOf = (module: string): readonly string[] => {
 }
 
 const uniqueSorted = (names: readonly string[]): readonly string[] =>
-  [...new Set<string>(names)].toSorted((left: string, right: string): number => left.localeCompare(right))
+  [...new Set<string>(names)].toSorted((left: string, right: string): number => left.localeCompare(right, 'en'))
 
 /** A Dockerfile that builds the member, and its text. */
 export interface DockerfileSource {

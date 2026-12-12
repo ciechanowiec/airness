@@ -81,7 +81,7 @@ export interface AccountState {
 }
 
 const rolesText = (roles: readonly string[]): string =>
-  [...roles].toSorted((left: string, right: string): number => left.localeCompare(right)).join(', ')
+  [...roles].toSorted((left: string, right: string): number => left.localeCompare(right, 'en')).join(', ')
 
 /**
  * The roles an account was created with, as an event's detail.

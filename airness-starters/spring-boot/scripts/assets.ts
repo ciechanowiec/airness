@@ -73,7 +73,7 @@ const namedIcons = async (): Promise<readonly string[]> => {
   const names: readonly string[] = texts.flatMap((text: string): readonly string[] =>
     [...text.matchAll(ICON_CALL)].map((call: RegExpExecArray): string => String(call[1])),
   )
-  return [...new Set(names)].toSorted((first: string, second: string): number => first.localeCompare(second))
+  return [...new Set(names)].toSorted((first: string, second: string): number => first.localeCompare(second, 'en'))
 }
 
 const symbol = async (name: string): Promise<string> => {

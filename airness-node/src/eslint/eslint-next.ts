@@ -14,6 +14,7 @@ import {
   testSuiteSyntaxRules,
   withoutWarnings,
 } from './eslint-core.js'
+import { LOCALE_RESTRICTIONS } from './eslint-locale.js'
 import { type RestrictedSyntax, SECURITY_RESTRICTIONS } from './eslint-security.js'
 import { TIME_ZONE_RESTRICTIONS } from './eslint-time-zone.js'
 
@@ -84,6 +85,7 @@ export const nextBlocks: readonly FlatConfigBlock[] = [
         ...NO_INHERITANCE,
         ...SECURITY_RESTRICTIONS,
         ...TIME_ZONE_RESTRICTIONS,
+        ...LOCALE_RESTRICTIONS,
         ...NO_MOCK_SYNTAX,
         ...NO_UNOPTIMIZED_PICTURES,
       ],
@@ -111,6 +113,10 @@ export const componentTestBlocks: readonly FlatConfigBlock[] = [
       'testing-library/prefer-screen-queries': 'error',
       'testing-library/prefer-user-event': 'error',
       'testing-library/render-result-naming-convention': 'error',
+      // A waitFor callback is retried until it passes, so a side effect in it runs an unknown number of times,
+      // and a second assertion in it waits for the first rather than proving anything once the first passes.
+      'testing-library/no-wait-for-side-effects': 'error',
+      'testing-library/no-wait-for-multiple-assertions': 'error',
     },
   },
 ]
@@ -136,6 +142,13 @@ export const endToEndBlocks: readonly FlatConfigBlock[] = [
       'sonarjs/assertions-in-tests': 'off',
       'playwright/no-focused-test': 'error',
       'playwright/no-skipped-test': 'error',
+      // A fixed wait passes on a fast machine and fails on a busy one, and network idleness says nothing about
+      // what the page shows; an assertion that waits for the state it names replaces both. A forced action
+      // skips the checks a person's click would meet, so it passes a control nobody can use.
+      'playwright/no-wait-for-timeout': 'error',
+      'playwright/no-networkidle': 'error',
+      'playwright/prefer-web-first-assertions': 'error',
+      'playwright/no-force-option': 'error',
       'playwright/expect-expect': [
         'error',
         { assertFunctionNames: [...END_TO_END_ASSERTION_HELPERS], assertFunctionPatterns: ['^expect[A-Z]'] },

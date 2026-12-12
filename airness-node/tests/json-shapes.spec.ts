@@ -146,10 +146,8 @@ describe('declaredDependencies and the optional block', () => {
       devDependencies: { vitest: '4.1.11' },
       optionalDependencies: { sharp: '0.35.3' },
     })
-    expect(Object.keys(declared).sort((left: string, right: string): number => left.localeCompare(right))).toEqual([
-      'lodash',
-      'sharp',
-      'vitest',
-    ])
+    expect(
+      Object.keys(declared).sort((left: string, right: string): number => left.localeCompare(right, 'en')),
+    ).toEqual(['lodash', 'sharp', 'vitest'])
   })
 })

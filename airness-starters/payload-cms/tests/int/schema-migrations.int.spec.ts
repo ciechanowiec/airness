@@ -10,7 +10,7 @@ const SNAPSHOT_SUFFIX: string = '.json'
 const MIGRATION_SUFFIX: string = '.ts'
 const BARREL: string = `index${MIGRATION_SUFFIX}`
 
-const byName = (first: string, second: string): number => first.localeCompare(second)
+const byName = (first: string, second: string): number => first.localeCompare(second, 'en')
 
 /** The names in src/migrations carrying the given suffix, oldest first, excluding the barrel. */
 const namesEndingWith = async (suffix: string): Promise<readonly string[]> => {

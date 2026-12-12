@@ -9,9 +9,12 @@ import {
   NO_LITERAL_ASSERTIONS,
   NO_MOCK_SYNTAX,
   NO_NETWORK_GUARD_ESCAPE,
+  NO_RECORDED_EXPECTATIONS,
   NO_TEST_ORDER_ESCAPE,
+  NO_TEST_RETRY,
   type RestrictedSyntax,
 } from '@/eslint/eslint-core.js'
+import { LOCALE_RESTRICTIONS } from '@/eslint/eslint-locale.js'
 import { componentTestBlocks, endToEndBlocks, nextBlocks } from '@/eslint/eslint-next.js'
 import { SECURITY_RESTRICTIONS } from '@/eslint/eslint-security.js'
 import { TIME_ZONE_RESTRICTIONS } from '@/eslint/eslint-time-zone.js'
@@ -43,6 +46,10 @@ describe('the application lint scopes', { timeout: TOOL_TIMEOUT_MS }, () => {
     expect(browser['@typescript-eslint/no-magic-numbers']).toEqual(expect.arrayContaining([0]))
     expect(browser['unicorn/no-top-level-assignment-in-function']).toEqual([0])
     expect(browser['playwright/no-focused-test']).toEqual([2])
+    expect(browser['playwright/no-wait-for-timeout']).toEqual([2])
+    expect(browser['playwright/no-networkidle']).toEqual([2])
+    expect(browser['playwright/prefer-web-first-assertions']).toEqual([2])
+    expect(browser['playwright/no-force-option']).toEqual([2])
     const networkMessage: unknown = expect.stringContaining('network guard')
     expect(browser['no-restricted-syntax']).toEqual(
       expect.arrayContaining([
@@ -79,6 +86,8 @@ describe('the application lint scopes', { timeout: TOOL_TIMEOUT_MS }, () => {
     const component: Record<string, unknown> = await rulesAt('tests/component/form.component.spec.tsx')
     expect(component['testing-library/no-container']).toEqual([2])
     expect(component['testing-library/prefer-user-event']).toEqual([2])
+    expect(component['testing-library/no-wait-for-side-effects']).toEqual([2])
+    expect(component['testing-library/no-wait-for-multiple-assertions']).toEqual([2])
     const config: Record<string, unknown> = await rulesAt('next.config.ts')
     expect(config['unicorn/no-top-level-side-effects']).toEqual(expect.arrayContaining([0]))
     const logic: Record<string, unknown> = await rulesAt('src/logic.ts')
@@ -93,6 +102,7 @@ const BUILD_WIDE_TABLES: Readonly<Record<string, readonly RestrictedSyntax[]>> =
   NO_INHERITANCE: NO_INHERITANCE.filter((entry: unknown): entry is RestrictedSyntax => typeof entry !== 'string'),
   SECURITY_RESTRICTIONS,
   TIME_ZONE_RESTRICTIONS,
+  LOCALE_RESTRICTIONS,
   NO_MOCK_SYNTAX,
 }
 
@@ -102,6 +112,8 @@ const SPEC_TABLES: Readonly<Record<string, readonly RestrictedSyntax[]>> = {
   NO_FAST_CHECK_SEED,
   NO_TEST_ORDER_ESCAPE,
   NO_NETWORK_GUARD_ESCAPE,
+  NO_RECORDED_EXPECTATIONS,
+  NO_TEST_RETRY,
 }
 
 const missingTables = async (

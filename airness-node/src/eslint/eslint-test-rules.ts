@@ -5,6 +5,7 @@ import vitest from '@vitest/eslint-plugin'
 import type { Linter } from 'eslint'
 import { existenceOnlyTest } from './eslint-existence-assertions.js'
 import { MAX_LINES_PER_FUNCTION, NO_INHERITANCE } from './eslint-guideline-rules.js'
+import { LOCALE_RESTRICTIONS } from './eslint-locale.js'
 import { NO_MOCK_SYNTAX } from './eslint-mocks.js'
 import { type RestrictedSyntax, SECURITY_RESTRICTIONS } from './eslint-security.js'
 import { specFunctionLength } from './eslint-spec-length.js'
@@ -263,6 +264,43 @@ export const NO_TEST_ORDER_ESCAPE: readonly RestrictedSyntax[] = [
   },
 ]
 
+// A matcher whose expected value a tool records from the code's own output rather than a person writing it. The
+// first run accepts whatever the code produced, wrong output included, and one command accepts the next change, so
+// nobody ever decides the recorded value is right. Matched on the member name, so `.not`, `.resolves`,
+// `expect.soft` and a bracketed name are all caught, in Vitest and Playwright specs alike.
+const RECORDED_MATCHER: string =
+  '/^(?:toMatchSnapshot|toMatchInlineSnapshot|toMatchFileSnapshot|toThrowErrorMatchingSnapshot|' +
+  'toThrowErrorMatchingInlineSnapshot|toHaveScreenshot|toMatchAriaSnapshot)$/'
+
+export const NO_RECORDED_EXPECTATIONS: readonly RestrictedSyntax[] = [
+  {
+    selector: `MemberExpression:matches([property.name=${RECORDED_MATCHER}], [property.value=${RECORDED_MATCHER}])`,
+    message:
+      'Do not assert against a recorded snapshot or screenshot. Its expected value is whatever the code ' +
+      'produced when it was recorded, so wrong output passes forever. Write the expected value in the spec.',
+  },
+]
+
+// A test, a suite or a whole Playwright file that turns retries on hides a flaky test instead of fixing it: the
+// run passes as soon as one attempt does. Vitest takes `retry` in a test's or suite's options, either before or
+// after its body, also through `.each(...)` or a modifier, and Playwright `retries` in `test.describe.configure`.
+const TEST_FUNCTION: string = '/^(?:it|test|describe|suite)$/'
+
+const RETRY_KEY: string = '/^retr(?:y|ies)$/'
+
+export const NO_TEST_RETRY: readonly RestrictedSyntax[] = [
+  {
+    selector:
+      `CallExpression:matches([callee.name=${TEST_FUNCTION}], [callee.object.name=${TEST_FUNCTION}], ` +
+      `[callee.object.object.name=${TEST_FUNCTION}], [callee.callee.name=${TEST_FUNCTION}], ` +
+      `[callee.callee.object.name=${TEST_FUNCTION}]) > ObjectExpression > ` +
+      `Property:matches([key.name=${RETRY_KEY}], [key.value=${RETRY_KEY}])`,
+    message:
+      'Do not retry a test. A retry passes a test that fails some of the time, which hides the flake rather ' +
+      'than fixing it. Make the test reach the same verdict on every run.',
+  },
+]
+
 /**
  * Everything a Vitest spec is guarded against, as ONE table.
  *
@@ -282,10 +320,13 @@ export const testSuiteSyntaxRules: RuleTable = {
     ...NO_INHERITANCE,
     ...SECURITY_RESTRICTIONS,
     ...TIME_ZONE_RESTRICTIONS,
+    ...LOCALE_RESTRICTIONS,
     ...NO_MOCK_SYNTAX,
     ...NO_LITERAL_ASSERTIONS,
     ...NO_FAST_CHECK_SEED,
     ...NO_TEST_ORDER_ESCAPE,
     ...NO_NETWORK_GUARD_ESCAPE,
+    ...NO_RECORDED_EXPECTATIONS,
+    ...NO_TEST_RETRY,
   ],
 }

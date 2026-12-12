@@ -52,7 +52,7 @@ export const extractLiteralSourcePaths = (content: string): readonly string[] =>
     .map((token: string): string => (token.startsWith('!') ? token.slice(1) : token))
     .filter((candidate: string): boolean => !METACHARACTER.test(candidate))
   const paths: ReadonlySet<string> = new Set<string>(candidates)
-  return [...paths].sort((left: string, right: string): number => left.localeCompare(right))
+  return [...paths].sort((left: string, right: string): number => left.localeCompare(right, 'en'))
 }
 
 /** A config path reference that no longer resolves to a real file. */

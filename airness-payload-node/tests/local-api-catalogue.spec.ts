@@ -63,7 +63,7 @@ const optionsOperations = (): readonly string[] => {
     .map((member: ts.ClassElement): string =>
       member.name !== undefined && ts.isIdentifier(member.name) ? member.name.text : '',
     )
-  return [...new Set(names)].toSorted((left: string, right: string): number => left.localeCompare(right))
+  return [...new Set(names)].toSorted((left: string, right: string): number => left.localeCompare(right, 'en'))
 }
 
 const catalogued: readonly string[] = LOCAL_API_CALLS.map((call: string): string => call.slice(1, -1))

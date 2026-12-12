@@ -1,6 +1,8 @@
 // The rules that carry the governing standard into every TypeScript file a governed project lints: the caps, the
 // explicitness rules, the bans and the mock ban. eslint-core.ts mounts them and derives the JavaScript block from
 // them; the spec blocks of eslint-test-rules.ts add the test idiom beside them.
+
+import { LOCALE_RESTRICTIONS } from './eslint-locale.js'
 import { NO_MOCK_PROPERTIES, NO_MOCK_SYNTAX, NO_MOCKS_MESSAGE } from './eslint-mocks.js'
 import { SECURITY_RESTRICTIONS } from './eslint-security.js'
 import { TIME_ZONE_RESTRICTIONS } from './eslint-time-zone.js'
@@ -203,7 +205,13 @@ export const guidelineRules: RuleTable = {
   // Composition over inheritance. A type inherits only from a base the language or a dependency
   // requires, and the error base is the one such base that appears in ordinary code. Beside it, the
   // output-boundary restrictions and date formatting that names its time zone.
-  'no-restricted-syntax': [...NO_INHERITANCE, ...SECURITY_RESTRICTIONS, ...TIME_ZONE_RESTRICTIONS, ...NO_MOCK_SYNTAX],
+  'no-restricted-syntax': [
+    ...NO_INHERITANCE,
+    ...SECURITY_RESTRICTIONS,
+    ...TIME_ZONE_RESTRICTIONS,
+    ...LOCALE_RESTRICTIONS,
+    ...NO_MOCK_SYNTAX,
+  ],
 
   // Control-flow clarity.
   eqeqeq: ['error', 'always'],

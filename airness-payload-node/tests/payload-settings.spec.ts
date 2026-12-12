@@ -6,7 +6,9 @@ describe('readPayloadSettings', () => {
     const settings: PayloadSettings = readPayloadSettings({})
     expect(settings.publicAccess).toStrictEqual([])
     expect(
-      Object.keys(settings.analysisEnv).toSorted((left: string, right: string): number => left.localeCompare(right)),
+      Object.keys(settings.analysisEnv).toSorted((left: string, right: string): number =>
+        left.localeCompare(right, 'en'),
+      ),
     ).toStrictEqual(['DATABASE_URL', 'PAYLOAD_SECRET'])
   })
 

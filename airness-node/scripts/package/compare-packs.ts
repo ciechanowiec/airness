@@ -136,7 +136,7 @@ export const packDifferences = (first: Buffer, second: Buffer): readonly string[
   const firstEntries: ReadonlyMap<string, TarEntry> = byName(tarEntries(first))
   const secondEntries: ReadonlyMap<string, TarEntry> = byName(tarEntries(second))
   const names: readonly string[] = [...new Set<string>([...firstEntries.keys(), ...secondEntries.keys()])].toSorted(
-    (left: string, right: string): number => left.localeCompare(right),
+    (left: string, right: string): number => left.localeCompare(right, 'en'),
   )
   const differences: readonly string[] = names.flatMap((name: string): string[] =>
     entryDifference(name, firstEntries.get(name), secondEntries.get(name)),

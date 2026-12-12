@@ -98,7 +98,7 @@ interface Block {
 
 const isBlock = (value: unknown): value is Block => typeof value === 'object' && value !== null
 
-const alphabetical = (first: string, second: string): number => first.localeCompare(second)
+const alphabetical = (first: string, second: string): number => first.localeCompare(second, 'en')
 
 const matcherName = (matcher: unknown): unknown => (typeof matcher === 'function' ? '<matcher>' : matcher)
 

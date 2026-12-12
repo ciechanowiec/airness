@@ -309,7 +309,7 @@ const elementCandidates = (index: StyleIndex, element: ClassedElement): readonly
 // toggle answers the same for each: the first stands for all of them.
 const distinctElements = (elements: readonly ClassedElement[]): readonly ClassedElement[] => {
   const keyOf = (element: ClassedElement): string =>
-    `${[...element.classes].sort((first: string, second: string): number => first.localeCompare(second)).join(' ')}|${element.entries.join(',')}`
+    `${[...element.classes].sort((first: string, second: string): number => first.localeCompare(second, 'en')).join(' ')}|${element.entries.join(',')}`
   const keys: readonly string[] = elements.map((element: ClassedElement): string => keyOf(element))
   return elements.filter((element: ClassedElement, at: number): boolean => keys.indexOf(keyOf(element)) === at)
 }

@@ -21,9 +21,22 @@ const OXLINT_CORE_RULES: readonly OxlintRule[] = [
   },
 ]
 
+/**
+ * React's own rules for what a component or hook does while it renders: state set synchronously in an effect,
+ * which shows a stale value and renders twice; a ref read or written during render, which React does not track;
+ * and an impure call during render, such as Date.now() in useMemo, whose value never updates. They recognise a
+ * component or a hook by its shape, so they apply to every file and report nothing in code that is neither.
+ */
+const REACT_RENDER_RULES: readonly OxlintRule[] = [
+  { oxlint: 'react/set-state-in-effect' },
+  { oxlint: 'react/refs' },
+  { oxlint: 'react/purity' },
+]
+
 /** The rules applicable to one disjoint file group. */
 export const oxlintRules = (hasAccessibility: boolean): readonly OxlintRule[] => [
   ...OXLINT_CORE_RULES,
+  ...REACT_RENDER_RULES,
   ...(hasAccessibility ? JSX_ACCESSIBILITY_RULES : []),
 ]
 

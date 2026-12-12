@@ -24,17 +24,18 @@ const MESSAGE: string =
   "date belongs to. Without it the date is formatted in the runtime's zone, so a server render and each " +
   "visitor's browser can show a different day or time."
 
-const union = (selectors: readonly string[]): string => `:matches(${selectors.join(', ')})`
+/** The selectors joined into one that matches any of them. */
+export const union = (selectors: readonly string[]): string => `:matches(${selectors.join(', ')})`
 
-// A member named either way: `a.name` or `a['name']`.
-const memberNamed = (path: string, name: string): string =>
+/** A member named either way: `a.name` or `a['name']`. */
+export const memberNamed = (path: string, name: string): string =>
   union([`[${path}.property.name=${name}]`, `[${path}.property.value=${name}]`])
 
-// `Intl` itself, or `Intl` reached through a global object: `globalThis.Intl`, `window.Intl`.
-const INTL: string = union(["[callee.object.name='Intl']", memberNamed('callee.object', "'Intl'")])
+/** A callee on `Intl` itself, or on `Intl` reached through a global object: `globalThis.Intl`, `window.Intl`. */
+export const INTL: string = union(["[callee.object.name='Intl']", memberNamed('callee.object', "'Intl'")])
 
-// A formatter made but only asked for its resolved options.
-const READ_ONLY: string = ":not(MemberExpression[property.name='resolvedOptions'] > .object)"
+/** Not a formatter made only to be asked for its resolved options. */
+export const READ_ONLY: string = ":not(MemberExpression[property.name='resolvedOptions'] > .object)"
 
 const DATE_TIME_FORMAT: string = `:matches(NewExpression, CallExpression)${INTL}${memberNamed('callee', "'DateTimeFormat'")}${READ_ONLY}`
 
