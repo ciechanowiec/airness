@@ -55,7 +55,7 @@ class ParentPlacementTest {
                     "plugin-inputs", "project-settings",
                     "publication-content", "publication-metadata", "repository-policy", "require-full-history",
                     "require-online", "require-report-browser", "required-profiles", "runner-images", "scan-secrets",
-                    "shellcheck", "skills", "provenance", "third-party-notices",
+                    "shellcheck", "skills", "provenance", "third-party-notices", "toolchain",
                     "tree-snapshot", "tree-verify", "typography",
                     /*
                      * Java checks bound here only for their position: a child parent's verify executions run

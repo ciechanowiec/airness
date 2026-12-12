@@ -104,8 +104,8 @@
             <!--
                 The governance checks are goals rather than tests, so -Dtest=OneClass cannot accidentally
                 deselect them. The explicit -DskipTests contract is implemented inside every goal and
-                bypasses ordinary tests and Airness quality and governance checks. Runtime compatibility
-                remains enforced.
+                bypasses ordinary tests and Airness quality and governance checks. The toolchain goal still
+                holds the JDK and Maven to the toolchain manifest.
 
                 The repository-wide goals run only on the top-level project, so a reactor reports each
                 finding once. The per-module Java goals, here and in airness-parent-java, skip a module
@@ -119,6 +119,7 @@
                         <id>airness-preflight</id>
                         <phase>validate</phase>
                         <goals>
+                            <goal>toolchain</goal>
                             <goal>repository-policy</goal>
                             <goal>required-profiles</goal>
                             <goal>tree-snapshot</goal>

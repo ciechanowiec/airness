@@ -1,0 +1,97 @@
+package eu.ciechanowiec.airness.maven.toolchain;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The JDK and Maven are read from the build itself, and every other tool the manifest installs is asked on the
+ * path and named by the first dotted number it prints.
+ */
+class MachineProbeTest {
+
+    @Test
+    void namesATemurinBuildByItsReleaseAndAnyOtherJdkByItsVendor() {
+        MachineProbe temurin = probe(Map.of("java.vendor.version", "Temurin-25.0.5.1+2"));
+        MachineProbe other = probe(
+            Map.of("java.vendor", "Oracle Corporation", "java.runtime.version", "25.0.1+8-LTS")
+        );
+        assertAll(
+            () -> assertEquals(ToolAnswer.named("25.0.5.1+2"), temurin.version("jdk")),
+            () -> assertEquals(ToolAnswer.named("Oracle Corporation 25.0.1+8-LTS"), other.version("jdk"))
+        );
+    }
+
+    @Test
+    void readsMavenFromTheBuild() {
+        assertAll(
+            () -> assertEquals(ToolAnswer.named("3.10.2"), probe(Map.of("maven.version", "3.10.2")).version("maven")),
+            () -> assertEquals(ToolAnswer.silent(""), probe(Map.of()).version("maven"))
+        );
+    }
+
+    @Test
+    void namesEveryOtherToolByTheFirstDottedNumberItPrints() {
+        Map<List<String>, String> outputs = Map.of(
+            MachineProbe.command("docker"), "29.10.2",
+            MachineProbe.command("compose"), "v5.8.1",
+            MachineProbe.command("buildx"), "github.com/docker/buildx v0.39.1 8a2b3c4"
+        );
+        MachineProbe probe = new MachineProbe(command -> ToolAnswer.named(outputs.getOrDefault(command, "")), Map.of());
+        assertAll(
+            () -> assertEquals(ToolAnswer.named("29.10.2"), probe.version("docker")),
+            () -> assertEquals(ToolAnswer.named("5.8.1"), probe.version("compose")),
+            () -> assertEquals(ToolAnswer.named("0.39.1"), probe.version("buildx"))
+        );
+    }
+
+    @Test
+    void keepsWhyAToolNamedNoRelease() {
+        MachineProbe silent = new MachineProbe(_ -> ToolAnswer.named("no release here"), Map.of());
+        MachineProbe failed = new MachineProbe(_ -> ToolAnswer.silent("Cannot connect"), Map.of());
+        assertAll(
+            () -> assertEquals(ToolAnswer.silent("it printed no release: no release here"), silent.version("docker")),
+            () -> assertEquals(ToolAnswer.silent("Cannot connect"), failed.version("compose")),
+            () -> assertEquals(ToolAnswer.silent("Cannot connect"), failed.daemon())
+        );
+    }
+
+    @Test
+    void asksTheDaemonForItsRelease() {
+        MachineProbe probe = new MachineProbe(
+            command -> ToolAnswer.named(command.contains("{{.Server.Version}}") ? "29.5.2" : "29.7.2"), Map.of()
+        );
+        assertEquals(ToolAnswer.named("29.5.2"), probe.daemon());
+    }
+
+    @Test
+    void knowsHowToAskEveryToolTheShippedManifestInstalls() {
+        ToolchainManifest manifest = ToolchainManifest.shipped();
+        List<String> asked = manifest.tools().stream()
+            .filter(tool -> manifest.scope(tool) == ToolScope.DEVCONTAINER)
+            .toList();
+        assertAll(
+            () -> assertFalse(asked.isEmpty()),
+            () -> asked.forEach(MachineProbe::command),
+            () -> assertThrows(IllegalStateException.class, () -> MachineProbe.command("ubuntu"))
+        );
+    }
+
+    @Test
+    void readsTheJdkRunningThisBuild() {
+        MachineProbe probe = MachineProbe.running(_ -> ToolAnswer.silent(""), "3.10.2");
+        assertAll(
+            () -> assertFalse(probe.version("jdk").release().orElseThrow().isBlank()),
+            () -> assertEquals(ToolAnswer.named("3.10.2"), probe.version("maven"))
+        );
+    }
+
+    private static MachineProbe probe(Map<String, String> runtime) {
+        return new MachineProbe(_ -> ToolAnswer.silent(""), runtime);
+    }
+}
