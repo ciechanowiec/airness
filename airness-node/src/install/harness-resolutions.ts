@@ -8,7 +8,7 @@ import path from 'node:path'
 import { HARNESS_PACKAGE } from '#src/harness-packages'
 import { asRecord, asText, isArray } from '#src/json-shapes'
 import { readJson } from '#src/project'
-import { LOCKFILE, type Lockfile, reachableKeys, splitPackageKey } from './lockfile.js'
+import { type DirectDependency, LOCKFILE, type Lockfile, reachableKeys, splitPackageKey } from './lockfile.js'
 
 /** The file under the package's `dist` directory that holds the harness's own resolutions. */
 export const RESOLUTIONS_FILE: string = 'harness-resolutions.json'
@@ -64,6 +64,16 @@ const harnessTree = (lockfile: Lockfile): ReadonlySet<string> =>
     lockfile.roots.filter((key: string): boolean => splitPackageKey(key).name === HARNESS_PACKAGE),
   )
 
+// The packages a project's own package.json pins exactly, which pnpm update leaves at the pinned version.
+const pinnedNames = (lockfile: Lockfile): ReadonlySet<string> =>
+  new Set(
+    [...lockfile.importers.values()].flatMap((dependencies: readonly DirectDependency[]): readonly string[] =>
+      dependencies
+        .filter((dependency: DirectDependency): boolean => dependency.specifier === dependency.version)
+        .map((dependency: DirectDependency): string => dependency.name),
+    ),
+  )
+
 // The newest version of one major the harness resolves, when the project's version is older and not one of them.
 const newerOf = (version: string, resolved: readonly string[]): string | undefined => {
   const own: Release | undefined = release(version)
@@ -106,13 +116,34 @@ export const staleHarnessFindings = (lockfile: Lockfile, resolutions: HarnessRes
   if (stale.length === 0) {
     return []
   }
-  const names: string = [...new Set(stale.map(([name]: readonly [string, string, string]): string => name))].join(' ')
+  const pinned: ReadonlySet<string> = pinnedNames(lockfile)
+  const names: readonly string[] = [...new Set(stale.map(([name]: readonly [string, string, string]): string => name))]
+  const refreshed: readonly string[] = names.filter((name: string): boolean => !pinned.has(name))
+  const raised: ReadonlyMap<string, string> = new Map(
+    stale
+      .filter(([name]: readonly [string, string, string]): boolean => pinned.has(name))
+      .map(([name, , newer]: readonly [string, string, string]): readonly [string, string] => [name, newer]),
+  )
+  const pins: string = [...raised]
+    .map(([name, newer]: readonly [string, string]): string => `${name} ${newer}`)
+    .join(', ')
   return [
     ...stale.map(
       ([name, version, newer]: readonly [string, string, string]): string =>
         `${LOCKFILE} resolves ${name} ${version} for ${HARNESS_PACKAGE}, older than the ${newer} the harness's own ` +
         'lockfile resolves',
     ),
-    `refresh what ${HARNESS_PACKAGE} installs with pnpm update --lockfile-only ${names}, then run pnpm install`,
+    ...(refreshed.length === 0
+      ? []
+      : [
+          `refresh what ${HARNESS_PACKAGE} installs with pnpm update --lockfile-only ${refreshed.join(' ')}, then run ` +
+            'pnpm install',
+        ]),
+    ...(raised.size === 0
+      ? []
+      : [
+          "raise the exact pins of the project's own package.json, which pnpm update leaves as they are, to what the " +
+            `harness resolves: ${pins}, then run pnpm install`,
+        ]),
   ]
 }

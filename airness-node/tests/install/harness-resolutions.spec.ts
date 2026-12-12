@@ -31,6 +31,12 @@ const projectLock = (harnessReaches: readonly string[], ownReaches: readonly str
   rewrites: [],
 })
 
+// The same lockfile, its root importer also declaring the given dependency.
+const withDirect = (lockfile: Lockfile, dependency: DirectDependency): Lockfile => ({
+  ...lockfile,
+  importers: new Map([['.', [...(lockfile.importers.get('.') ?? []), dependency]]]),
+})
+
 const HARNESS: HarnessResolutions = new Map([
   ['@airness/node', ['2.0.0']],
   ['eslint', ['10.16.0']],
@@ -132,6 +138,37 @@ describe('a project lockfile that keeps what the harness moved past', () => {
       "pnpm-lock.yaml resolves minimatch 11.0.4 for @airness/node, older than the 11.0.10 the harness's own lockfile resolves",
       'refresh what @airness/node installs with pnpm update --lockfile-only @typescript-eslint/utils minimatch, then run pnpm install',
     ])
+  })
+
+  it('names the pin to raise for a package the project pins exactly, which pnpm update cannot move', () => {
+    const lockfile: Lockfile = withDirect(
+      projectLock(['@typescript-eslint/utils@8.72.2(typescript@6.0.3)', 'minimatch@10.2.6']),
+      { name: 'minimatch', specifier: '10.2.6', version: '10.2.6', block: 'devDependencies' },
+    )
+    expect(staleHarnessFindings(lockfile, HARNESS).slice(-2)).toStrictEqual([
+      'refresh what @airness/node installs with pnpm update --lockfile-only @typescript-eslint/utils, then run pnpm install',
+      "raise the exact pins of the project's own package.json, which pnpm update leaves as they are, to what the harness resolves: minimatch 10.2.9, then run pnpm install",
+    ])
+    const pinnedOnly: Lockfile = withDirect(projectLock(['minimatch@10.2.6']), {
+      name: 'minimatch',
+      specifier: '10.2.6',
+      version: '10.2.6',
+      block: 'devDependencies',
+    })
+    expect(staleHarnessFindings(pinnedOnly, HARNESS).at(-1)).toMatch(/^raise the exact pins/u)
+    expect(staleHarnessFindings(pinnedOnly, HARNESS).join('\n')).not.toContain('pnpm update --lockfile-only')
+  })
+
+  it('refreshes a package the project asks for through a range, which pnpm update moves', () => {
+    const lockfile: Lockfile = withDirect(projectLock(['minimatch@10.2.6']), {
+      name: 'minimatch',
+      specifier: '^10.2.6',
+      version: '10.2.6',
+      block: 'devDependencies',
+    })
+    expect(staleHarnessFindings(lockfile, HARNESS).at(-1)).toBe(
+      'refresh what @airness/node installs with pnpm update --lockfile-only minimatch, then run pnpm install',
+    )
   })
 
   it('accepts a version the harness resolves too, a newer one, and a major the harness does not resolve', () => {
