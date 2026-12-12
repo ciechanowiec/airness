@@ -11,6 +11,7 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol;
+import com.sun.tools.javac.code.Type;
 import java.io.Serial;
 import java.util.List;
 import javax.lang.model.element.ElementKind;
@@ -25,6 +26,10 @@ import javax.lang.model.element.ElementKind;
  * {@code Flow.Publisher}, a Reactive Streams {@code Publisher} such as Reactor's {@code Mono} and {@code Flux},
  * or Spring's {@code DeferredResult} or {@code WebAsyncTask}, and a {@code Callable} returned by a Spring
  * request handler, which Spring runs asynchronously.
+ *
+ * <p>A {@link java.net.http.HttpRequest.BodyPublisher} and its subtypes are not reported, although each is a
+ * {@code Flow.Publisher}, because it is no promise of a result: it is the source of a request body that
+ * {@link java.net.http.HttpRequest.Builder#method(String, java.net.http.HttpRequest.BodyPublisher)} requires.
  *
  * <p>A method that overrides another is not reported, because the type it overrides decides its signature. The
  * declaration of the project's own supertype is reported instead. A future a library returns may be held in a
@@ -48,6 +53,8 @@ public final class AirnessResultIsNotAsync extends BugChecker implements MethodT
         "org.springframework.web.context.request.async.WebAsyncTask"
     );
 
+    private static final List<String> BODY_SOURCES = List.of("java.net.http.HttpRequest$BodyPublisher");
+
     private static final List<String> CALLABLE = List.of("java.util.concurrent.Callable");
 
     private static final List<String> HANDLERS = List.of(
@@ -64,9 +71,7 @@ public final class AirnessResultIsNotAsync extends BugChecker implements MethodT
     public Description matchVariable(VariableTree variable, VisitorState state) {
         Symbol.VarSymbol symbol = ASTHelpers.getSymbol(variable);
         boolean field = symbol.getKind() == ElementKind.FIELD;
-        return field && KnownTypes.isAnyOf(symbol.type, PROMISES, state)
-            ? this.describeMatch(variable)
-            : Description.NO_MATCH;
+        return field && promise(symbol.type, state) ? this.describeMatch(variable) : Description.NO_MATCH;
     }
 
     private static boolean declared(Symbol.MethodSymbol symbol, VisitorState state) {
@@ -75,9 +80,12 @@ public final class AirnessResultIsNotAsync extends BugChecker implements MethodT
     }
 
     private static boolean promised(Symbol.MethodSymbol symbol, VisitorState state) {
-        boolean promise = KnownTypes.isAnyOf(symbol.getReturnType(), PROMISES, state);
         boolean handed = handler(symbol, state) && KnownTypes.isAnyOf(symbol.getReturnType(), CALLABLE, state);
-        return promise || handed;
+        return promise(symbol.getReturnType(), state) || handed;
+    }
+
+    private static boolean promise(Type type, VisitorState state) {
+        return KnownTypes.isAnyOf(type, PROMISES, state) && !KnownTypes.isAnyOf(type, BODY_SOURCES, state);
     }
 
     private static boolean handler(Symbol.MethodSymbol symbol, VisitorState state) {

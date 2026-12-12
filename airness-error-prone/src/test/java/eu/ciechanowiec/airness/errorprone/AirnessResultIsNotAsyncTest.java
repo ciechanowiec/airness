@@ -147,6 +147,43 @@ class AirnessResultIsNotAsyncTest {
     }
 
     @Test
+    void acceptsTheSourceOfARequestBody(@TempDir Path directory) {
+        String source = """
+            package example;
+
+            import java.net.http.HttpRequest;
+
+            class Requests {
+                private final HttpRequest.BodyPublisher empty = HttpRequest.BodyPublishers.noBody();
+
+                private static HttpRequest.BodyPublisher publisher(byte[] body) {
+                    boolean blank = body.length == 0;
+                    return blank ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body);
+                }
+
+                record Upload(HttpRequest.BodyPublisher body) {
+                }
+            }
+            """;
+        assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
+    @Test
+    void reportsAPublisherOfBytesThatIsNoRequestBody(@TempDir Path directory) {
+        String source = """
+            package example;
+
+            import java.nio.ByteBuffer;
+            import java.util.concurrent.Flow;
+
+            interface Streams {
+                Flow.Publisher<ByteBuffer> bytes(); /* reported */
+            }
+            """;
+        assertEquals(ErrorProneRule.marked(source), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
+    @Test
     void refusesASuppression(@TempDir Path directory) {
         String source = """
             package example;
