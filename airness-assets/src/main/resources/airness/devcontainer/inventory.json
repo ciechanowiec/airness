@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:084e6f009c9c5bd7",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:f8688814ab6ac050",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -5843,13 +5843,13 @@
     "properties" : [ ]
   }, {
     "name" : "arborist",
-    "version" : "9.9.2",
-    "purl" : "pkg:npm/%40npmcli/arborist@9.9.2",
+    "version" : "9.9.4",
+    "purl" : "pkg:npm/%40npmcli/arborist@9.9.4",
     "properties" : [ ]
   }, {
     "name" : "config",
-    "version" : "10.13.0",
-    "purl" : "pkg:npm/%40npmcli/config@10.13.0",
+    "version" : "10.14.1",
+    "purl" : "pkg:npm/%40npmcli/config@10.14.1",
     "properties" : [ ]
   }, {
     "name" : "fs",
@@ -5893,8 +5893,8 @@
     "properties" : [ ]
   }, {
     "name" : "promise-spawn",
-    "version" : "9.0.1",
-    "purl" : "pkg:npm/%40npmcli/promise-spawn@9.0.1",
+    "version" : "9.0.2",
+    "purl" : "pkg:npm/%40npmcli/promise-spawn@9.0.2",
     "properties" : [ ]
   }, {
     "name" : "query",
@@ -5913,8 +5913,8 @@
     "properties" : [ ]
   }, {
     "name" : "exe.linux-arm64",
-    "version" : "12.23.0",
-    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.23.0",
+    "version" : "12.29.0",
+    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.29.0",
     "properties" : [ ]
   }, {
     "name" : "bundle",
@@ -5983,8 +5983,8 @@
     "properties" : [ ]
   }, {
     "name" : "bin-links",
-    "version" : "6.0.2",
-    "purl" : "pkg:npm/bin-links@6.0.2",
+    "version" : "6.0.3",
+    "purl" : "pkg:npm/bin-links@6.0.3",
     "properties" : [ ]
   }, {
     "name" : "binary-extensions",
@@ -5993,8 +5993,8 @@
     "properties" : [ ]
   }, {
     "name" : "brace-expansion",
-    "version" : "5.0.9",
-    "purl" : "pkg:npm/brace-expansion@5.0.9",
+    "version" : "5.0.12",
+    "purl" : "pkg:npm/brace-expansion@5.0.12",
     "properties" : [ ]
   }, {
     "name" : "cacache",
@@ -6088,8 +6088,8 @@
     "properties" : [ ]
   }, {
     "name" : "http-cache-semantics",
-    "version" : "4.2.0",
-    "purl" : "pkg:npm/http-cache-semantics@4.2.0",
+    "version" : "4.3.0",
+    "purl" : "pkg:npm/http-cache-semantics@4.3.0",
     "properties" : [ ]
   }, {
     "name" : "http-proxy-agent",
@@ -6123,8 +6123,8 @@
     "properties" : [ ]
   }, {
     "name" : "ip-address",
-    "version" : "10.5.0",
-    "purl" : "pkg:npm/ip-address@10.5.0",
+    "version" : "10.7.5",
+    "purl" : "pkg:npm/ip-address@10.7.5",
     "properties" : [ ]
   }, {
     "name" : "is-cidr",
@@ -6168,18 +6168,18 @@
     "properties" : [ ]
   }, {
     "name" : "libnpmdiff",
-    "version" : "8.1.13",
-    "purl" : "pkg:npm/libnpmdiff@8.1.13",
+    "version" : "8.1.15",
+    "purl" : "pkg:npm/libnpmdiff@8.1.15",
     "properties" : [ ]
   }, {
     "name" : "libnpmexec",
-    "version" : "10.3.3",
-    "purl" : "pkg:npm/libnpmexec@10.3.3",
+    "version" : "10.3.6",
+    "purl" : "pkg:npm/libnpmexec@10.3.6",
     "properties" : [ ]
   }, {
     "name" : "libnpmfund",
-    "version" : "7.0.27",
-    "purl" : "pkg:npm/libnpmfund@7.0.27",
+    "version" : "7.0.29",
+    "purl" : "pkg:npm/libnpmfund@7.0.29",
     "properties" : [ ]
   }, {
     "name" : "libnpmorg",
@@ -6188,8 +6188,8 @@
     "properties" : [ ]
   }, {
     "name" : "libnpmpack",
-    "version" : "9.1.14",
-    "purl" : "pkg:npm/libnpmpack@9.1.14",
+    "version" : "9.1.16",
+    "purl" : "pkg:npm/libnpmpack@9.1.16",
     "properties" : [ ]
   }, {
     "name" : "libnpmpublish",
@@ -6343,8 +6343,8 @@
     "properties" : [ ]
   }, {
     "name" : "npm",
-    "version" : "11.20.0",
-    "purl" : "pkg:npm/npm@11.20.0",
+    "version" : "11.21.3",
+    "purl" : "pkg:npm/npm@11.21.3",
     "properties" : [ ]
   }, {
     "name" : "p-map",
@@ -6353,8 +6353,8 @@
     "properties" : [ ]
   }, {
     "name" : "pacote",
-    "version" : "21.5.1",
-    "purl" : "pkg:npm/pacote@21.5.1",
+    "version" : "21.5.2",
+    "purl" : "pkg:npm/pacote@21.5.2",
     "properties" : [ ]
   }, {
     "name" : "parse-conflict-json",
@@ -6373,8 +6373,8 @@
     "properties" : [ ]
   }, {
     "name" : "postcss-selector-parser",
-    "version" : "7.1.4",
-    "purl" : "pkg:npm/postcss-selector-parser@7.1.4",
+    "version" : "7.1.6",
+    "purl" : "pkg:npm/postcss-selector-parser@7.1.6",
     "properties" : [ ]
   }, {
     "name" : "proc-log",
@@ -6423,8 +6423,8 @@
     "properties" : [ ]
   }, {
     "name" : "semver",
-    "version" : "7.8.5",
-    "purl" : "pkg:npm/semver@7.8.5",
+    "version" : "7.8.6",
+    "purl" : "pkg:npm/semver@7.8.6",
     "properties" : [ ]
   }, {
     "name" : "signal-exit",
@@ -6508,8 +6508,8 @@
     "properties" : [ ]
   }, {
     "name" : "undici",
-    "version" : "6.28.0",
-    "purl" : "pkg:npm/undici@6.28.0",
+    "version" : "6.29.1",
+    "purl" : "pkg:npm/undici@6.29.1",
     "properties" : [ ]
   }, {
     "name" : "util-deprecate",
