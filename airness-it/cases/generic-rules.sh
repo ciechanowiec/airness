@@ -77,8 +77,9 @@ YAML
         'generated-denial [(]airness-governance-sources[)]'
     expect_match generic_batch 'generic rules: the Dockerfile is linted by the pinned hadolint' \
         'Dockerfile:3 DL3018 '
+    # The consumer's own Dockerfile and the managed one of the dev container, .devcontainer/Dockerfile.
     expect_match generic_batch 'generic rules: both compose projects are found' \
-        'Docker: 1 Dockerfile[(]s[)] and 2 compose project[(]s[)]'
+        'Docker: 2 Dockerfile[(]s[)] and 2 compose project[(]s[)]'
     expect_match generic_batch 'generic rules: docker compose names the project that does not load' \
         'broken/compose[.]yaml: .*services must be a mapping'
     expect_no_match generic_batch 'generic rules: the loadable compose project is not reported' \

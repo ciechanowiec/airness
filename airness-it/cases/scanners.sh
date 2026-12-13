@@ -6,8 +6,9 @@ run_scanner_cases() {
     printf '#!/bin/sh\nprintf "%%s\\n" ready\n' > "${scanner_consumer}/run.sh"
     run_maven shell_clean scanners "${scanner_consumer}" airness:shellcheck
     expect_exit shell_clean 'scanners: a supported shell script passes the installed goal' 0
-    # The consumer's own script and the managed toolchain installer, .airness/toolchain.sh.
-    expect_match shell_clean 'scanners: the shell report names its selected input count' 'ShellCheck: 2 script'
+    # The consumer's own script, the managed toolchain installer, .airness/toolchain.sh, and the managed scripts of
+    # the dev container, .devcontainer/build.sh and .devcontainer/start-docker.sh.
+    expect_match shell_clean 'scanners: the shell report names its selected input count' 'ShellCheck: 4 script'
 
     printf "#!/bin/sh\nvalue=\"hello world\"\necho \$value\n" > "${scanner_consumer}/run.sh"
     run_maven shell_failure scanners "${scanner_consumer}" airness:shellcheck
