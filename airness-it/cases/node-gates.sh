@@ -89,8 +89,8 @@ POM
         'node gates: npm-inventory records the installed harness with its license' '"name": "@airness/node"'
     expect_match node_library 'npm evidence: the license allowlist and the freshness bound read the inventory' \
         'Version checking asked npm registries about [1-9][0-9]* package[(]s[)]'
-    expect_match node_library 'npm evidence: the pinned Node and pnpm answer to the freshness bound' \
-        'Version checking asked the Node release index and the npm registry about the toolchain'
+    expect_match node_library 'npm evidence: the pinned Node and pnpm answer to the toolchain freshness bound' \
+        'Version checking asked the publishers of the pinned toolchain about its releases'
     expect_match node_library 'npm evidence: closing weighs the node sources against the suppression ceiling' \
         'Node suppressions in force: 0 of 2 allowed'
 
