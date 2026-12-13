@@ -8,6 +8,7 @@ import eu.ciechanowiec.airness.governance.artifact.ArtifactLicensing;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactNotices;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactOverlaps;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
+import eu.ciechanowiec.airness.maven.JarPackaging;
 import eu.ciechanowiec.airness.maven.report.EmbeddedGems;
 import eu.ciechanowiec.airness.maven.report.GeneratedNotices;
 import eu.ciechanowiec.airness.maven.report.ShadeArtifacts;

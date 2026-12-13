@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportUse;
 import eu.ciechanowiec.airness.maven.npm.NpmReportInputs;
 import eu.ciechanowiec.airness.maven.report.evidence.PackageUrl;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
@@ -98,8 +99,9 @@ final class ReportSbom {
         for (ReportPackage entry : dependencies) {
             String[] coordinate = entry.coordinate().split(":", -1);
             String identity = coordinate[0] + ':' + coordinate[1] + ':' + coordinate[coordinate.length - 1];
+            // The SBOM lists a dependency the archive leaves out too, marked excluded.
             boolean included = entry.uses().stream().anyMatch(
-                use -> List.of("compile", "runtime", "provided")
+                use -> List.of("compile", "runtime", "provided", ReportUse.EXCLUDED)
                     .contains(use.scope())
             );
             if (included && !covered.contains(identity)) {

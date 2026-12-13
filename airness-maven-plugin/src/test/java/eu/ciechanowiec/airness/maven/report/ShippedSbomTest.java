@@ -35,6 +35,7 @@ class ShippedSbomTest {
     private static final String JSON_GEM = "pkg:gem/json@2.7.1?platform=java";
     private static final String AFM = "pkg:gem/afm@0.2.2";
     private static final String ROUGE = "pkg:gem/rouge@3.30.0";
+    private static final String APACHE = "Apache License, Version 2.0";
     private static final String SYSTEM = "com.example:system:1.0.0";
     private static final String COMPONENTS = "components";
     private static final String REFERENCE = "bom-ref";
@@ -55,13 +56,13 @@ class ShippedSbomTest {
                 "The SBOM marks 2 component(s) the archive leaves out as excluded and lists 5 component(s) its"
                     + " dependencies carry inside it"
             ),
-            ShippedSbom.rewrite(scenario.module(), scenario.finished(), scenario.bom())
+            this.rewrite(scenario)
         );
         String rewritten = Files.readString(scenario.bom());
         assertEquals(
             List.of(), new JsonParser().validate(rewritten.getBytes(StandardCharsets.UTF_8), Version.VERSION_16)
         );
-        String again = ShippedSbom.rewrite(scenario.module(), scenario.finished(), scenario.bom()).orElseThrow();
+        String again = this.rewrite(scenario).orElseThrow();
         assertTrue(again.contains("lists 0 component(s)"), again);
         assertEquals(rewritten, Files.readString(scenario.bom()), "a second run changes nothing");
     }
@@ -109,9 +110,10 @@ class ShippedSbomTest {
             JSON.readTree(
                 """
                     {"type":"library","bom-ref":"%1$s","group":"org.snakeyaml","name":"snakeyaml-engine",
-                    "version":"2.9","purl":"%1$s"}""".formatted(ShippedFixtures.SNAKEYAML)
+                    "version":"2.9","licenses":[{"license":{"name":"%2$s"}}],"purl":"%1$s"}"""
+                    .formatted(ShippedFixtures.SNAKEYAML, APACHE)
             ),
-            component(document, ShippedFixtures.SNAKEYAML)
+            component(document, ShippedFixtures.SNAKEYAML), "a nested archive takes the licenses its POM declares"
         );
         assertEquals("MIT", component(document, RAKE).path("licenses").path(0).path("license").path("id").asText());
     }
@@ -144,7 +146,9 @@ class ShippedSbomTest {
     void leavesTheSbomOfAModuleThatDoesNotRepackageAlone() {
         Path bom = Files.writeString(this.directory.resolve("bom.json"), ShippedFixtures.BOM);
         MavenProject library = ShippedFixtures.project(ShippedFixtures.module(this.directory), new Plugin());
-        assertEquals(Optional.empty(), ShippedSbom.rewrite(library, this.directory.resolve("missing.jar"), bom));
+        assertEquals(
+            Optional.empty(), this.rewrite(new ShippedScenario(library, this.directory.resolve("missing.jar"), bom))
+        );
         assertEquals(ShippedFixtures.BOM, Files.readString(bom));
     }
 
@@ -176,7 +180,7 @@ class ShippedSbomTest {
             ShippedFixtures.BOM, List.of(ShippedFixtures.artifact(SYSTEM, null)),
             Map.of(
                 "com.example:system:jar:1.0.0",
-                List.of(new EmbeddedComponents.Embedded(ROUGE, "", "rouge", "3.30.0", List.of("MIT")))
+                List.of(new EmbeddedComponents.Embedded(ROUGE, "", "rouge", "3.30.0", List.of("MIT"), Map.of()))
             )
         );
         assertEquals(EXISTING, rewritten.excluded(), "nothing the document lists ships");
@@ -194,7 +198,7 @@ class ShippedSbomTest {
         String other = ShippedFixtures.BOM.replace("\"CycloneDX\"", "\"Other\"");
         Map<String, List<EmbeddedComponents.Embedded>> carried = Map.of(
             "com.example:system:jar:1.0.0",
-            List.of(new EmbeddedComponents.Embedded(ROUGE, "", "rouge", "3.30.0", List.of()))
+            List.of(new EmbeddedComponents.Embedded(ROUGE, "", "rouge", "3.30.0", List.of(), Map.of()))
         );
         IllegalStateException refused = assertThrows(
             IllegalStateException.class, () -> ShippedSbom.rewrite(
@@ -222,11 +226,19 @@ class ShippedSbomTest {
         assertTrue(ShippedSbom.names(named, snapshot), "a snapshot is named by its base version too");
     }
 
+    // The scenario with the published POM of snakeyaml-engine, and none of the Bouncy Castle archive.
     @SneakyThrows
     private JsonNode rewritten() {
         ShippedScenario scenario = ShippedFixtures.scenario(this.directory);
-        ShippedSbom.rewrite(scenario.module(), scenario.finished(), scenario.bom());
+        ShippedFixtures.publishSnakeyaml(this.directory, APACHE);
+        this.rewrite(scenario);
         return JSON.readTree(Files.readString(scenario.bom()));
+    }
+
+    private Optional<String> rewrite(ShippedScenario scenario) {
+        try (ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
+            return ShippedSbomFile.rewrite(scenario.module(), scenario.finished(), maven.builder(), maven.request());
+        }
     }
 
     private static JsonNode component(JsonNode document, String reference) {

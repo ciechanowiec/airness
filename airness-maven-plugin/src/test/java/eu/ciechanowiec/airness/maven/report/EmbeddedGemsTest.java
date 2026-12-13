@@ -26,8 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * A Ruby gem a shipped archive embeds without a license file of its own needs a declaration in the module, a gem
- * with one or a default gem of the runtime needs none, and a declaration no such gem needs is stale.
+ * A Ruby gem a shipped archive embeds without a license file of its own, or a default gem of the runtime whose gemspec
+ * states no license, needs a declaration in the module, a gem with one or a default gem that states its license needs
+ * none, and a declaration no such gem needs is stale.
  */
 class EmbeddedGemsTest {
 
@@ -36,6 +37,15 @@ class EmbeddedGemsTest {
     private static final String HOME = "META-INF/jruby.home/lib/ruby/gems/shared/";
     private static final String PRAWN = "prawn-2.4.0";
     private static final String CODE = "# code\n";
+    private static final String GEMSPEC = ".gemspec";
+    // RubyGems separates the require paths in a gemspec's stub comment with a NUL character.
+    private static final String CGI_GEMSPEC = """
+        # stub: cgi 0.3.7 java lib\0ext/java/lib
+          s.licenses = ["Ruby".freeze, "BSD-2-Clause".freeze]
+        """;
+    private static final String CGI = "cgi-0.3.7-java";
+    private static final String FIXPOSIX = "ffi-bindings-libfixposix-0.5.1.0";
+    private static final String IO_WAIT = "io-wait-0.3.0-java";
 
     @TempDir
     private Path directory;
@@ -44,7 +54,7 @@ class EmbeddedGemsTest {
     void asksForADeclarationOfAGemWithoutALicenseFileOfItsOwn() {
         Path pdf = this.archive(
             "pdf.jar", Map.of(
-                "specifications/" + PRAWN + ".gemspec",
+                "specifications/" + PRAWN + GEMSPEC,
                 "Gem::Specification.new do |s|\n  s.licenses = [\"PRAWN\".freeze, \"GPL-2.0\".freeze]\nend\n",
                 "gems/" + PRAWN + "/lib/prawn.rb", CODE,
                 "gems/" + PRAWN + "/data/fonts/LICENSE", "a font's license, not the gem's",
@@ -87,6 +97,34 @@ class EmbeddedGemsTest {
     }
 
     @Test
+    void asksForADeclarationOfADefaultGemWhoseGemspecStatesNoLicense() {
+        Path stdlib = this.archive(
+            "stdlib.jar", Map.of(
+                HOME + "specifications/default/" + CGI + GEMSPEC,
+                CGI_GEMSPEC,
+                HOME + "specifications/default/" + FIXPOSIX + GEMSPEC,
+                "# stub: ffi-bindings-libfixposix 0.5.1.0 ruby lib\n  s.name = \"ffi-bindings-libfixposix\".freeze\n",
+                HOME + "specifications/default/" + IO_WAIT + GEMSPEC,
+                "# stub: io-wait 0.3.0 java lib\0ext/java/lib\n"
+            )
+        );
+        String undeclared = " in " + STDLIB + ", a default gem whose gemspec states no license";
+        assertEquals(
+            List.of(FIXPOSIX + undeclared, IO_WAIT + undeclared),
+            missing(EmbeddedGems.findings(Map.of(STDLIB, stdlib), List.of(), entries(stdlib))),
+            "a NUL that separates the stub's require paths still lets the gemspec's licenses be read"
+        );
+        List<Findings> declared = EmbeddedGems.findings(
+            Map.of(STDLIB, stdlib), List.of(FIXPOSIX, IO_WAIT, CGI), entries(stdlib)
+        );
+        assertEquals(List.of(), missing(declared));
+        assertEquals(
+            List.of("src/main/embedded/" + CGI + ".gem.license"), declared.getLast().offences(),
+            "a default gem that states its license needs no declaration"
+        );
+    }
+
+    @Test
     void reportsADeclarationThatNoShippedGemRequires() {
         Path stdlib = this.archive(
             "licensed.jar", Map.of(
@@ -108,7 +146,7 @@ class EmbeddedGemsTest {
     void countsOnlyAGemTheFinishedArchiveShipsOrNestsWhole() {
         Path pdf = this.archive(
             "asciidoctorj-pdf-2.3.23.jar", Map.of(
-                "specifications/" + PRAWN + ".gemspec", "s.licenses = [\"PRAWN\"]\n",
+                "specifications/" + PRAWN + GEMSPEC, "s.licenses = [\"PRAWN\"]\n",
                 "gems/" + PRAWN + "/lib/p.rb", CODE,
                 "specifications/haml-5.2.2.gemspec", "s.licenses = [\"MIT\"]\n",
                 "gems/haml-5.2.2/lib/haml.rb", CODE
@@ -116,7 +154,7 @@ class EmbeddedGemsTest {
         );
         List<Findings> filtered = EmbeddedGems.findings(
             Map.of(PDF, pdf), List.of(PRAWN, "haml-5.2.2"),
-            Set.of("specifications/" + PRAWN + ".gemspec", "gems/" + PRAWN + "/lib/p.rb")
+            Set.of("specifications/" + PRAWN + GEMSPEC, "gems/" + PRAWN + "/lib/p.rb")
         );
         assertEquals(List.of(), missing(filtered), "a gem the packaging leaves out needs no declaration");
         assertEquals(List.of("src/main/embedded/haml-5.2.2.gem.license"), filtered.getLast().offences());
@@ -139,7 +177,7 @@ class EmbeddedGemsTest {
         );
         Path pdf = this.archive(
             "asciidoctorj-pdf-2.3.23.jar", Map.of(
-                "specifications/" + PRAWN + ".gemspec", "s.licenses = [\"PRAWN\"]\n",
+                "specifications/" + PRAWN + GEMSPEC, "s.licenses = [\"PRAWN\"]\n",
                 "gems/" + PRAWN + "/lib/p.rb", CODE,
                 "specifications/ttfunk-1.7.0.gemspec", "s.licenses = [\"Nonstandard\"]\n",
                 "gems/ttfunk-1.7.0/lib/ttfunk.rb", CODE

@@ -41,7 +41,7 @@ final class ReportTables {
         <select id="filter-scope" aria-label="Scope"><option value="">All scopes</option>
         <option value="production">Production</option><option value="provided">Provided</option>
         <option value="development">Development</option><option value="test">Test</option>
-        <option value="build">Build</option></select>
+        <option value="build">Build</option><option value="excluded">Left out of the archive</option></select>
         <select id="filter-class" aria-label="License class"><option value="">All license classes</option>
         """ + CLASS_OPTIONS + """
         </select>
@@ -98,7 +98,10 @@ final class ReportTables {
                         + "(<em>transitive</em>). A Java package ships when the product carries it to run, which "
                         + "Maven calls the compile and runtime scopes. A JavaScript package ships when one of the "
                         + "project&#39;s applications depends on it outside its development dependencies, directly "
-                        + "or through other packages.",
+                        + "or through other packages. A module that repackages its dependencies into one archive ships "
+                        + "only what that archive holds: a Java package the archive leaves out is marked <em>Left out "
+                        + "of the archive</em>, and the components its packages carry inside it, such as Ruby gems, "
+                        + "are listed as packages of their own.",
                     where
                 )
             ) + downloads(report.fileStem()) + CONTROLS

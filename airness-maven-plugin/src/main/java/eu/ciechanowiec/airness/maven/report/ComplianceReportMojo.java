@@ -9,12 +9,14 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import javax.inject.Inject;
 import org.apache.maven.plugins.annotations.Execute;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.project.ProjectBuilder;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -28,8 +30,20 @@ import org.jspecify.annotations.Nullable;
 @Execute(phase = LifecyclePhase.PACKAGE)
 public final class ComplianceReportMojo extends AbstractGovernanceMojo {
 
+    private final ProjectBuilder builder;
+
     @Parameter(property = "airness.compliance.output")
     private @Nullable String output;
+
+    /**
+     * Uses Maven's model builder, which reads the published POM of an archive a dependency nests.
+     *
+     * @param builder the Maven project builder
+     */
+    @Inject
+    public ComplianceReportMojo(ProjectBuilder builder) {
+        this.builder = builder;
+    }
 
     @Override
     protected List<Findings> findings() {
@@ -39,7 +53,10 @@ public final class ComplianceReportMojo extends AbstractGovernanceMojo {
         List<MavenProject> projects = ReportProjects.required(this.session().getProjects()).stream()
             .map(ReportProjects::executed).toList();
         Findings unlisted = ModuleImages.listEvery(projects);
-        ReportInputs inputs = new ReportInputs(this.session().getRequest().getStartTime().toInstant());
+        ReportInputs inputs = new ReportInputs(
+            this.session().getRequest().getStartTime().toInstant(), this.builder,
+            this.session().getProjectBuildingRequest()
+        );
         DevContainerReport container = DevContainerReport.read(
             this.repositoryRoot(), RepositoryProjects.selfRepository(this.session().getTopLevelProject()),
             this.getLog()::info

@@ -2,7 +2,7 @@ package eu.ciechanowiec.airness.maven.lifecycle;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.artifact.PublicationContentCheck;
-import eu.ciechanowiec.airness.maven.java.JarPackaging;
+import eu.ciechanowiec.airness.maven.JarPackaging;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;

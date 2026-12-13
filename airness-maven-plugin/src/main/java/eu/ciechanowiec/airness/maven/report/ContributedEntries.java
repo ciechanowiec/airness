@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.report;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -124,14 +125,34 @@ public final class ContributedEntries {
         }
 
         /**
-         * Reads the start of a textual entry.
+         * Reads the start of a Ruby gem specification.
          *
-         * @param entry the entry
+         * @param entry the specification
          * @param limit the most bytes read
          * @return the text, empty when it is not UTF-8 text
          */
-        Optional<String> head(ZipEntry entry, int limit) {
-            return ReportNotices.head(this.zip, entry, limit);
+        Optional<String> specification(ZipEntry entry, int limit) {
+            return ReportNotices.specification(this.zip, entry, limit);
+        }
+
+        /**
+         * Reads a legal file of the dependency archive whole, as the notices read one.
+         *
+         * @param name the legal file's entry name
+         * @return its text, empty when it is not UTF-8 text
+         */
+        Optional<String> legal(String name) {
+            return ReportNotices.text(Path.of(this.zip.getName()), this.zip, this.entry(name));
+        }
+
+        /**
+         * Reads the legal files of an archive the dependency archive nests, as the notices read one.
+         *
+         * @param name the nested archive's entry name
+         * @return the text of each legal file, by its name in the nested archive
+         */
+        Map<String, String> nestedLegal(String name) {
+            return ReportNotices.nested(this.open(name), Path.of(this.zip.getName(), name));
         }
 
         /**
@@ -142,9 +163,12 @@ public final class ContributedEntries {
          */
         @SneakyThrows
         InputStream open(String name) {
-            return this.zip.getInputStream(
-                Objects.requireNonNull(this.zip.getEntry(name), () -> "No entry " + name + " in " + this.zip.getName())
-            );
+            return this.zip.getInputStream(this.entry(name));
+        }
+
+        private ZipEntry entry(String name) {
+            String archive = this.zip.getName();
+            return Objects.requireNonNull(this.zip.getEntry(name), () -> "No entry " + name + " in " + archive);
         }
     }
 }

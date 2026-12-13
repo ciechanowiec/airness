@@ -40,7 +40,8 @@ record ReportLicenseSections(ComplianceReport report) {
                         + " in use: " + production + " " + ReportCounts.agreeing(production, "ships", "ship")
                         + " with the product, marked <em>Production</em>, and " + (total - production) + " "
                         + ReportCounts.agreeing(total - production, "is", "are") + " used only to develop, test or "
-                        + "build it, or supplied by the environment it runs in, and "
+                        + "build it, supplied by the environment it runs in, or left out of the archive a module "
+                        + "builds, and "
                         + ReportCounts.agreeing(total - production, "isn&#39;t", "aren&#39;t")
                         + " part of the delivered product.",
                     "Each license is checked against the policy in " + ReportOutline.reference("policy") + ", and "

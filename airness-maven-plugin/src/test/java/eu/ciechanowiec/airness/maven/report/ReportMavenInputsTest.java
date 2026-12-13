@@ -34,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ReportMavenInputsTest {
 
     private static final String ARCHIVE_TYPE = "jar";
+    private static final Instant STARTED = Instant.parse("2026-10-13T12:00:00Z");
 
     @TempDir
     private Path directory;
@@ -272,37 +273,42 @@ class ReportMavenInputsTest {
     void requiresCurrentToolEvidenceWhenTheModuleBindsTheToolScanner() {
         MavenProject project = this.project();
         project.setResolvedArtifacts(Set.of());
-        Instant started = Instant.parse("2026-10-13T12:00:00Z");
         Path build = Path.of(project.getBuild().getDirectory());
         ReportJson.write(
             build.resolve("airness/compliance/licenses.json"), Map.of(
-                "generatedAt", started.toString(), "packages", List.of()
+                "generatedAt", STARTED.toString(), "packages", List.of()
             )
         );
         ReportJson.write(
             build.resolve("dependency-check-report.json"), Map.of(
-                "projectInfo", Map.of("reportDate", started.toString()),
+                "projectInfo", Map.of("reportDate", STARTED.toString()),
                 "dependencies", List.of(), "scanInfo", Map.of()
             )
         );
         ReportJson.write(build.resolve("bom.json"), Map.of("bomFormat", "CycloneDX", "components", List.of()));
-        ReportModule module = new ReportInputs(started).read(project);
+        ReportModule module = read(project);
         assertTrue(module.packages().isEmpty());
         assertFalse(module.evidence().getOrDefault("SBOM SHA-256", "").isBlank());
         Plugin tools = InputProjects.plugin(project, "airness-maven-plugin", "<configuration/>");
         PluginExecution execution = new PluginExecution();
         execution.addGoal("plugin-inputs");
         tools.addExecution(execution);
-        assertThrows(IllegalStateException.class, () -> new ReportInputs(started).read(project));
+        assertThrows(IllegalStateException.class, () -> read(project));
         ReportJson.write(
             build.resolve("airness/plugin-inputs/report-inventory.json"), Map.of(
-                "generatedAt", started.toString(),
+                "generatedAt", STARTED.toString(),
                 "packages", List.of(), "dependencies", Map.of()
             )
         );
-        assertEquals(module.packages(), new ReportInputs(started).read(project).packages());
-        Files.setLastModifiedTime(build.resolve("bom.json"), FileTime.from(started.minusSeconds(1)));
-        assertThrows(IllegalStateException.class, () -> new ReportInputs(started).read(project));
+        assertEquals(module.packages(), read(project).packages());
+        Files.setLastModifiedTime(build.resolve("bom.json"), FileTime.from(STARTED.minusSeconds(1)));
+        assertThrows(IllegalStateException.class, () -> read(project));
+    }
+
+    private ReportModule read(MavenProject project) {
+        try (ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
+            return new ReportInputs(STARTED, maven.builder(), maven.request()).read(project);
+        }
     }
 
     private MavenProject project() {

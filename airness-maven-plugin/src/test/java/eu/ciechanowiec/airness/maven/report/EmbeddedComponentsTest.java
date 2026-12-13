@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -16,6 +18,14 @@ import org.junit.jupiter.api.io.TempDir;
 class EmbeddedComponentsTest {
 
     private static final String CLASS = "class";
+    // RubyGems separates the require paths in a gemspec's stub comment with a NUL character.
+    private static final String CGI_GEMSPEC = """
+        # stub: cgi 0.3.7 java lib\0ext/java/lib
+          s.licenses = ["Ruby".freeze, "BSD-2-Clause".freeze]
+        """;
+    private static final String RAKE_SPECIFICATION = "specifications/rake-13.0.6.gemspec";
+    private static final String RAKE_LICENSE = "gems/rake-13.0.6/MIT-LICENSE";
+    private static final String MIT_TEXT = "MIT text";
 
     @TempDir
     private Path directory;
@@ -82,6 +92,52 @@ class EmbeddedComponentsTest {
             List.of(List.of(), List.of("MIT")), found.stream().map(EmbeddedComponents.Embedded::licenses).toList(),
             "a declaration without a license leaves the gemspec's licenses"
         );
+    }
+
+    @Test
+    void readsTheLegalFilesAGemOrANestedArchiveCarries() {
+        Path stdlib = ShippedFixtures.archive(
+            this.directory, "legal.jar", Map.of(
+                "specifications/default/cgi-0.3.7-java.gemspec", ShippedFixtures.text(CGI_GEMSPEC),
+                RAKE_SPECIFICATION, ShippedFixtures.text("s.name = \"rake\"\ns.version = \"13.0.6\"\n"),
+                RAKE_LICENSE, ShippedFixtures.text(MIT_TEXT),
+                "gems/rake-13.0.6/lib/rake.rb", ShippedFixtures.text("# code\n"),
+                "gems/rake-13.0.6/doc/LICENSE", ShippedFixtures.text("what the gem bundles"),
+                ShippedFixtures.HOME + "stdlib/org/snakeyaml/snakeyaml-engine/2.9/snakeyaml-engine-2.9.jar",
+                ShippedFixtures.nested(
+                    Map.of(
+                        "META-INF/maven/org.snakeyaml/snakeyaml-engine/pom.properties",
+                        ShippedFixtures.text("groupId=org.snakeyaml\n"), "META-INF/LICENSE.txt",
+                        ShippedFixtures.text("Apache text"), "org/Yaml.class", ShippedFixtures.text(CLASS)
+                    )
+                )
+            )
+        );
+        Map<String, EmbeddedComponents.Embedded> found = read("lib/legal.jar", stdlib).stream()
+            .collect(Collectors.toMap(EmbeddedComponents.Embedded::reference, component -> component));
+        EmbeddedComponents.Embedded cgi = component(found, "pkg:gem/cgi@0.3.7?platform=java");
+        assertEquals(List.of("Ruby", "BSD-2-Clause"), cgi.licenses(), "a NUL in the stub is no binary content");
+        assertEquals(Map.of(), cgi.notices(), "a default gem has no directory of its own");
+        assertEquals(
+            Map.of(RAKE_LICENSE, MIT_TEXT), component(found, "pkg:gem/rake@13.0.6").notices(),
+            "a legal file deeper in the gem belongs to what the gem bundles"
+        );
+        assertEquals(
+            Map.of("META-INF/LICENSE.txt", "Apache text"), component(found, ShippedFixtures.SNAKEYAML).notices()
+        );
+        List<EmbeddedComponents.Embedded> filtered = new ContributedEntries(Set.of(RAKE_SPECIFICATION)).read(
+            stdlib, contribution -> EmbeddedComponents.read(contribution, Map.of())
+        );
+        assertEquals(
+            List.of(Map.of()), filtered.stream().map(EmbeddedComponents.Embedded::notices).toList(),
+            "a legal file the finished archive leaves out is not the gem's in the product"
+        );
+    }
+
+    private static EmbeddedComponents.Embedded component(
+        Map<String, EmbeddedComponents.Embedded> found, String reference
+    ) {
+        return Optional.ofNullable(found.get(reference)).orElseThrow();
     }
 
     private static List<EmbeddedComponents.Embedded> read(String shipped, Path archive) {

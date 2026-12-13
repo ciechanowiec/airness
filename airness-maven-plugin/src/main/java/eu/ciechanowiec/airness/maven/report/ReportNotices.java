@@ -11,10 +11,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 
@@ -97,22 +99,60 @@ final class ReportNotices {
         return !PRIVATE.matcher(file).matches() && !name.contains("..") && !name.startsWith("/");
     }
 
-    /*
-     * A legal text too large to read is not skipped, because the repackaging filter drops it from the product and
-     * the notices would then carry it nowhere.
+    /**
+     * Reads a legal file of an archive whole. A legal text too large to read is not skipped, because the repackaging
+     * filter drops it from the product and the notices would then carry it nowhere.
+     *
+     * @param archive the archive, which a refusal names
+     * @param zip     the open archive
+     * @param entry   the legal file
+     * @return the text, empty when it is not UTF-8 text
+     * @throws IllegalStateException when the file is larger than the notices read
      */
     @SneakyThrows
-    private static Optional<String> text(Path archive, ZipFile zip, ZipEntry entry) {
+    static Optional<String> text(Path archive, ZipFile zip, ZipEntry entry) {
         if (entry.getSize() > MAX_BYTES) {
             throw oversized(archive, entry);
         }
         try (InputStream input = zip.getInputStream(entry)) {
-            byte[] bytes = input.readNBytes(MAX_BYTES + 1);
-            if (bytes.length > MAX_BYTES) {
-                throw oversized(archive, entry);
-            }
-            return decoded(bytes);
+            return bounded(input, archive, entry);
         }
+    }
+
+    /**
+     * Reads the legal files of an archive nested in another one, each as {@link #text(Path, ZipFile, ZipEntry)} reads
+     * one.
+     *
+     * @param nested  the nested archive's bytes, which are closed
+     * @param archive where the nested archive is kept, which a refusal names
+     * @return the text of each legal file, by its name in the nested archive
+     */
+    @SneakyThrows
+    static Map<String, String> nested(InputStream nested, Path archive) {
+        Map<String, String> texts = new TreeMap<>();
+        try (ZipInputStream zip = new ZipInputStream(nested)) {
+            for (Optional<ZipEntry> entry = next(zip); entry.isPresent(); entry = next(zip)) {
+                ZipEntry legal = entry.get();
+                if (notice(legal)) {
+                    bounded(zip, archive, legal).ifPresent(text -> texts.put(legal.getName(), text));
+                }
+            }
+        }
+        return Map.copyOf(texts);
+    }
+
+    @SneakyThrows
+    private static Optional<ZipEntry> next(ZipInputStream zip) {
+        return Optional.ofNullable(zip.getNextEntry());
+    }
+
+    @SneakyThrows
+    private static Optional<String> bounded(InputStream input, Path archive, ZipEntry entry) {
+        byte[] bytes = input.readNBytes(MAX_BYTES + 1);
+        if (bytes.length > MAX_BYTES) {
+            throw oversized(archive, entry);
+        }
+        return decoded(bytes);
     }
 
     private static IllegalStateException oversized(Path archive, ZipEntry entry) {
@@ -131,25 +171,46 @@ final class ReportNotices {
      * @param limit the most bytes read
      * @return the text, empty when it is not UTF-8 text
      */
-    @SneakyThrows
     static Optional<String> head(ZipFile zip, ZipEntry entry, int limit) {
+        return decoded(start(zip, entry, limit));
+    }
+
+    /**
+     * Reads the start of a Ruby gem specification as {@link #head(ZipFile, ZipEntry, int)} reads a text. The stub
+     * comment RubyGems writes at its top separates the require paths with a NUL character, which is read as a space
+     * rather than taken for binary content.
+     *
+     * @param zip   the open archive
+     * @param entry the specification
+     * @param limit the most bytes read
+     * @return the text, empty when it is not UTF-8 text
+     */
+    static Optional<String> specification(ZipFile zip, ZipEntry entry, int limit) {
+        return utf8(start(zip, entry, limit)).map(text -> text.replace('\0', ' '));
+    }
+
+    @SneakyThrows
+    private static byte[] start(ZipFile zip, ZipEntry entry, int limit) {
         try (InputStream input = zip.getInputStream(entry)) {
             byte[] bytes = input.readNBytes(limit + 1);
             if (bytes.length <= limit) {
-                return decoded(bytes);
+                return bytes;
             }
             int end = limit;
             while (end > 0 && bytes[end - 1] != '\n') {
                 end--;
             }
-            return decoded(Arrays.copyOf(bytes, end));
+            return Arrays.copyOf(bytes, end);
         }
     }
 
     private static Optional<String> decoded(byte[] bytes) {
+        return utf8(bytes).filter(text -> text.indexOf('\0') < 0);
+    }
+
+    private static Optional<String> utf8(byte[] bytes) {
         try {
-            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
-            return text.indexOf('\0') >= 0 ? Optional.empty() : Optional.of(text);
+            return Optional.of(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString());
         } catch (CharacterCodingException _) {
             return Optional.empty();
         }

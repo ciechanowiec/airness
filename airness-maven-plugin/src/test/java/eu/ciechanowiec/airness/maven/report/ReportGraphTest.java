@@ -97,6 +97,15 @@ class ReportGraphTest {
         );
         ReportSbom.validate(mapper.readTree("{}"), List.of(test));
         assertFalse(test.production());
+        ReportPackage excluded = new ReportPackage(
+            production.coordinate(), production.licenses(),
+            List.of(new ReportUse("root", ReportUse.EXCLUDED, "Direct")), Map.of()
+        );
+        assertThrows(
+            IllegalStateException.class,
+            () -> ReportSbom.validate(mapper.readTree("{\"components\":[]}"), List.of(excluded)),
+            "the SBOM lists a dependency the archive leaves out, marked excluded"
+        );
     }
 
     @Test

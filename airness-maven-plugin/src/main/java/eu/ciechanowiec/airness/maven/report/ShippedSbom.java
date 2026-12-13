@@ -9,10 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,24 +18,23 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.project.MavenProject;
 
 /**
  * The SBOM of a module that repackages, told what its finished archive ships rather than what Maven resolved.
  *
  * <p>The CycloneDX Maven plugin writes {@code bom.json} from the dependency graph, which a repackaging module's archive
- * departs from two ways. A dependency the shade's artifact set leaves out, or one of provided scope, does not ship, so
- * its component is marked {@code excluded}. A dependency archive can carry components no Maven metadata names, Ruby
- * gems and archives nested in a Maven repository's layout, which {@link EmbeddedComponents} reads from what the
- * archive contributes to the finished one. Each is added once, by its package URL, as a component the dependency that
- * carries it depends on. Everything else of the document, its order and its layout, stays as the plugin wrote it, the
- * new components and dependency entries following the existing ones in the order of their references.
+ * departs from two ways, and {@link ShippedSbomFile} rewrites the file with this. A dependency the shade's artifact set
+ * leaves out, or one of provided scope, does not ship, so its component is marked {@code excluded}. A dependency
+ * archive can carry components no Maven metadata names, Ruby gems and archives nested in a Maven repository's layout,
+ * which {@link EmbeddedComponents} reads from what the archive contributes to the finished one. Each is added once, by
+ * its package URL, as a component the dependency that carries it depends on. Everything else of the document, its
+ * order and its layout, stays as the plugin wrote it, the new components and dependency entries following the existing
+ * ones in the order of their references.
  */
 @UtilityClass
 public final class ShippedSbom {
@@ -51,33 +47,6 @@ public final class ShippedSbom {
     private static final String EXCLUDED = "excluded";
     private static final Pattern CLASSIFIER = Pattern.compile("[?&]classifier=([^&#]*)");
     private static final ObjectMapper JSON = new ObjectMapper();
-
-    /**
-     * Rewrites a repackaging module's SBOM after its archive is finished, and leaves any other module's alone.
-     *
-     * @param module   the module, with its runtime dependencies resolved
-     * @param finished the module's finished archive
-     * @param bom      the SBOM the CycloneDX Maven plugin wrote
-     * @return how many components were marked excluded and how many embedded ones were listed, or empty when the
-     *         module does not repackage
-     */
-    @SneakyThrows
-    public static Optional<String> rewrite(MavenProject module, Path finished, Path bom) {
-        if (!ThirdPartyNoticesMojo.repackages(module)) {
-            return Optional.empty();
-        }
-        List<Artifact> shipped = ShadeArtifacts.shipped(module, module.getArtifacts())
-            .sorted(Comparator.comparing(ModuleArtifacts::identity)).toList();
-        String before = read(bom);
-        Rewritten rewritten = rewrite(before, shipped, EmbeddedComponents.carried(module, shipped, finished));
-        if (!rewritten.json().equals(before)) {
-            Files.writeString(bom, rewritten.json());
-        }
-        return Optional.of(
-            "The SBOM marks " + rewritten.excluded() + " component(s) the archive leaves out as excluded and lists "
-                + rewritten.embedded() + " component(s) its dependencies carry inside it"
-        );
-    }
 
     /**
      * Rewrites an SBOM's text.
@@ -173,8 +142,8 @@ public final class ShippedSbom {
      * @return whether the component names the dependency
      */
     static boolean names(JsonNode component, Artifact artifact) {
-        Matcher classifier = CLASSIFIER.matcher(component.path("purl").asText());
-        String named = classifier.find() ? URLDecoder.decode(classifier.group(1), StandardCharsets.UTF_8) : "";
+        String named = CLASSIFIER.matcher(component.path("purl").asText()).results().findFirst()
+            .map(classifier -> URLDecoder.decode(classifier.group(1), StandardCharsets.UTF_8)).orElse("");
         String version = component.path("version").asText();
         boolean coordinate = component.path("group").asText().equals(artifact.getGroupId())
             && component.path("name").asText().equals(artifact.getArtifactId());
@@ -184,14 +153,6 @@ public final class ShippedSbom {
 
     private static String reference(JsonNode component) {
         return component.path(ReportSbom.REFERENCE).asText();
-    }
-
-    @SneakyThrows
-    private static String read(Path bom) {
-        if (!Files.isRegularFile(bom)) {
-            throw new IllegalStateException("Missing SBOM " + bom + "; run package first");
-        }
-        return Files.readString(bom);
     }
 
     /**

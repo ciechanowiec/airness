@@ -42,6 +42,10 @@ final class ReportGuide {
                 + "copy parts of itself into it, as described under what the report does not cover."
         ),
         List.of(
+            "Left out of the archive", "The package is a dependency of a module that repackages its dependencies into "
+                + "one archive, and that archive leaves it out, so it isn&#39;t part of the delivered product."
+        ),
+        List.of(
             "Direct, transitive", "Direct: the project names the package itself. Transitive: another package the "
                 + "project uses needs it."
         ),

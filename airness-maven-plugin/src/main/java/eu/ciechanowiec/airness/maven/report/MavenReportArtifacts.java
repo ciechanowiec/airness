@@ -2,8 +2,10 @@ package eu.ciechanowiec.airness.maven.report;
 
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
+import eu.ciechanowiec.airness.maven.JarPackaging;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,6 +26,9 @@ import org.apache.maven.project.ProjectBuildingRequest;
  */
 record MavenReportArtifacts(ProjectBuilder builder, ProjectBuildingRequest request) {
 
+    // The scopes of the dependencies a repackaging plugin can copy into the archive.
+    private static final Set<String> RUNTIME = Set.of("compile", "runtime");
+
     ReportPackage tool(Artifact artifact, String module) {
         List<String> licenses = new MavenLicenseMetadata(this.builder, this.request).declarations(artifact);
         Optional<LicenseMetadata> metadata = MavenLicenseMetadata.verified(artifact, licenses);
@@ -36,6 +41,7 @@ record MavenReportArtifacts(ProjectBuilder builder, ProjectBuildingRequest reque
 
     static List<ReportPackage> dependencies(MavenProject project, Map<String, List<String>> licenses) {
         Set<Artifact> artifacts = ModuleArtifacts.resolved(project);
+        Set<Artifact> shipped = Set.copyOf(shipped(project));
         Set<String> coordinates = artifacts.stream().map(MavenReportArtifacts::gav)
             .collect(Collectors.toUnmodifiableSet());
         List<String> absent = licenses.keySet().stream().filter(coordinate -> !coordinates.contains(coordinate))
@@ -47,18 +53,44 @@ record MavenReportArtifacts(ProjectBuilder builder, ProjectBuildingRequest reque
         // inventory, and the report leaves them out alike: a sibling module states the root pom's license.
         return artifacts.stream()
             .filter(artifact -> !artifact.getGroupId().equals(project.getGroupId()))
-            .map(artifact -> dependency(project, artifact, licenses))
+            .map(artifact -> dependency(project, artifact, licenses, shipped))
             .toList();
     }
 
+    /**
+     * Whether the module's SBOM describes the archive it repackages its dependencies into, as the
+     * {@code shipped-sbom} goal rewrites the SBOM of a module that repackages into a JAR.
+     *
+     * @param project the module
+     * @return whether the module repackages into a JAR
+     */
+    static boolean repackaged(MavenProject project) {
+        return JarPackaging.produced(project.getPackaging()) && ThirdPartyNoticesMojo.repackages(project);
+    }
+
+    /**
+     * The dependencies of the compile or runtime scope that the module's product ships: in a module that
+     * {@linkplain #repackaged(MavenProject) repackages}, those its archive holds, as {@link ShippedSbom} reads them,
+     * and in any other module all of them.
+     *
+     * @param project the module
+     * @return the shipped dependencies, ordered by identity
+     */
+    static List<Artifact> shipped(MavenProject project) {
+        List<Artifact> runtime = ModuleArtifacts.resolved(project).stream()
+            .filter(artifact -> RUNTIME.contains(artifact.getScope()))
+            .sorted(Comparator.comparing(ModuleArtifacts::identity)).toList();
+        return repackaged(project) ? ShadeArtifacts.shipped(project, runtime).toList() : runtime;
+    }
+
     private static ReportPackage dependency(
-        MavenProject project, Artifact artifact, Map<String, List<String>> licenses
+        MavenProject project, Artifact artifact, Map<String, List<String>> licenses, Set<Artifact> shipped
     ) {
         String coordinate = gav(artifact);
         List<String> declarations = Optional.ofNullable(licenses.get(coordinate))
             .orElseThrow(() -> new IllegalStateException("License inventory omitted " + coordinate));
         Optional<LicenseMetadata> metadata = MavenLicenseMetadata.verified(artifact, declarations);
-        String scope = Optional.ofNullable(artifact.getScope()).orElseThrow();
+        String scope = scope(artifact, shipped);
         boolean direct = project.getDependencies().stream().anyMatch(
             dependency -> artifact.getGroupId().equals(dependency.getGroupId()) && artifact.getArtifactId().equals(
                 dependency.getArtifactId()
@@ -75,6 +107,12 @@ record MavenReportArtifacts(ProjectBuilder builder, ProjectBuildingRequest reque
         return new ReportPackage(
             identity, metadata.map(entry -> List.of(entry.license())).orElse(declarations), List.of(use), complete
         );
+    }
+
+    // A dependency the archive of a repackaging module leaves out is no production one, as its SBOM marks it.
+    private static String scope(Artifact artifact, Set<Artifact> shipped) {
+        String resolved = Optional.ofNullable(artifact.getScope()).orElseThrow();
+        return RUNTIME.contains(resolved) && !shipped.contains(artifact) ? ReportUse.EXCLUDED : resolved;
     }
 
     static String gav(Artifact artifact) {

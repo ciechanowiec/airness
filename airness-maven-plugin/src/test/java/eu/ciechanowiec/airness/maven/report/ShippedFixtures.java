@@ -171,6 +171,7 @@ final class ShippedFixtures {
             )
         );
         MavenProject module = repackaging(module(directory));
+        module.getBuild().setDirectory(directory.toString());
         module.setArtifacts(
             Set.of(
                 artifact("org.jruby:jruby-stdlib:9.4.14.0", stdlib(directory)),
@@ -310,6 +311,27 @@ final class ShippedFixtures {
         // Git names the working tree by its real path, which a temporary directory on macOS reaches through a link.
         module.setFile(root.toRealPath().resolve("pom.xml").toFile());
         return module;
+    }
+
+    /**
+     * Publishes the POM of snakeyaml-engine 2.9, which JRuby nests in its library, under one license, to the local
+     * repository a {@link ReportMavenFixture} of the same directory reads.
+     *
+     * @param directory the directory the fixture is made in
+     * @param license   the name of the license the POM declares
+     */
+    @SneakyThrows
+    static void publishSnakeyaml(Path directory, String license) {
+        String[] parts = "org.snakeyaml:snakeyaml-engine:2.9".split(":", -1);
+        Path folder = Files.createDirectories(
+            directory.resolve("repository").resolve(parts[0].replace('.', '/')).resolve(parts[1]).resolve(parts[2])
+        );
+        Files.writeString(
+            folder.resolve(parts[1] + '-' + parts[2] + ".pom"), """
+                <project><modelVersion>4.0.0</modelVersion><groupId>%s</groupId><artifactId>%s</artifactId>
+                <version>%s</version><licenses><license><name>%s</name></license></licenses></project>
+                """.formatted(parts[0], parts[1], parts[2], license)
+        );
     }
 
     static byte[] text(String value) {

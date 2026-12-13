@@ -28,17 +28,20 @@ import org.apache.maven.project.MavenProject;
  *
  * <p>A gem is read from its specification at {@code specifications/<gem>.gemspec} or, for a default gem of a Ruby
  * runtime, {@code specifications/default/<gem>.gemspec}: its name, version, platform and licenses, which a declaration
- * {@code src/main/embedded/<gem>.gem.license} of the module overrides. A nested archive is read from its path,
+ * {@code src/main/embedded/<gem>.gem.license} of the module overrides, and the legal files directly in its
+ * directory {@code gems/<gem>/} that the finished archive ships. A nested archive is read from its path,
  * {@code <prefix><group path>/<artifactId>/<version>/<artifactId>-<version>.jar}. Where the group path begins is
  * known from the {@code META-INF/maven/<groupId>/<artifactId>/pom.properties} the nested archive carries, and an
  * archive that carries none, as the Bouncy Castle ones do, takes the prefix such an archive beside it proved. A nested
- * archive whose group nothing proves, or that follows no Maven layout, is left out rather than guessed.
+ * archive whose group nothing proves, or that follows no Maven layout, is left out rather than guessed. A nested
+ * archive carries its legal files and takes the licenses its published Maven POM declares, or none when that POM
+ * can't be read or declares none.
  */
 @UtilityClass
 public final class EmbeddedComponents {
 
     private static final Pattern SPECIFICATION = Pattern.compile(
-        "(?:.*/)?specifications/(?:default/)?([^/]+)\\.gemspec"
+        "(?<prefix>(?:.*/)?)specifications/(?:default/)?(?<stem>[^/]+)\\.gemspec"
     );
     // The stem of a specification, such as json-2.7.1-java: the name, the version, then the platform.
     private static final Pattern STEM = Pattern.compile("(?<name>.+?)-(?<version>\\d[^-]*)(?:-(?<platform>.+))?");
@@ -61,7 +64,8 @@ public final class EmbeddedComponents {
     private static final int PROPERTIES_BYTES = 65_536;
 
     /**
-     * The components each shipped dependency carries into a module's finished archive.
+     * The components each shipped dependency carries into a module's finished archive, a nested Maven archive with no
+     * license until its published POM is read.
      *
      * @param module   the module, whose gem declarations override the licenses a gemspec declares
      * @param shipped  the dependencies the finished archive ships
@@ -101,9 +105,18 @@ public final class EmbeddedComponents {
         ContributedEntries.Contribution contribution, ZipEntry entry, Map<String, String> declared
     ) {
         Matcher specification = SPECIFICATION.matcher(entry.getName());
-        return specification.matches()
-            ? gem(specification.group(1), contribution.head(entry, SPECIFICATION_BYTES).orElse(""), declared)
-            : Optional.empty();
+        if (!specification.matches()) {
+            return Optional.empty();
+        }
+        String directory = specification.group("prefix") + "gems/" + specification.group("stem") + '/';
+        // The legal files directly in the gem's own directory. One deeper belongs to what the gem bundles.
+        Map<String, String> notices = contribution.files().stream()
+            .filter(file -> file.startsWith(directory) && file.indexOf('/', directory.length()) < 0)
+            .filter(file -> contribution.contributes(file) && ReportNotices.notice(file))
+            .flatMap(file -> contribution.legal(file).map(text -> Map.entry(file, text)).stream())
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+        String gemspec = contribution.specification(entry, SPECIFICATION_BYTES).orElse("");
+        return gem(specification.group("stem"), gemspec, declared).map(gem -> gem.noticed(notices));
     }
 
     // A gem from its specification, which names the gem as the specification's file name does when it does not.
@@ -116,7 +129,9 @@ public final class EmbeddedComponents {
             .map(List::of).orElseGet(() -> EmbeddedGems.licenses(gemspec));
         return name.flatMap(
             gem -> version.map(
-                release -> new Embedded("pkg:gem/" + gem + '@' + release + platform, "", gem, release, licenses)
+                release -> new Embedded(
+                    "pkg:gem/" + gem + '@' + release + platform, "", gem, release, licenses, Map.of()
+                )
             )
         );
     }
@@ -150,16 +165,19 @@ public final class EmbeddedComponents {
         Set<String> roots = nested.stream().flatMap(layout -> root(layout, proven).stream())
             .collect(Collectors.toUnmodifiableSet());
         return nested.stream().filter(layout -> contribution.contributes(layout.group(0)))
-            .flatMap(layout -> archive(layout, proven, roots).stream());
+            .flatMap(layout -> archive(contribution, layout, proven, roots).stream());
     }
 
     // A nested archive, its group named by its own Maven properties or beneath a root another one proved.
-    private static Optional<Embedded> archive(Matcher layout, Map<String, String> proven, Set<String> roots) {
+    private static Optional<Embedded> archive(
+        ContributedEntries.Contribution contribution, Matcher layout, Map<String, String> proven, Set<String> roots
+    ) {
         String artifact = layout.group(ARTIFACT);
         String version = layout.group(VERSION);
         return Optional.ofNullable(proven.get(layout.group(0))).or(() -> rooted(layout.group(PATH), roots)).map(
             group -> new Embedded(
-                "pkg:maven/" + group + '/' + artifact + '@' + version + "?type=jar", group, artifact, version, List.of()
+                "pkg:maven/" + group + '/' + artifact + '@' + version + "?type=jar", group, artifact, version,
+                List.of(), contribution.nestedLegal(layout.group(0))
             )
         );
     }
@@ -219,11 +237,35 @@ public final class EmbeddedComponents {
      * @param name      the component's name
      * @param version   the component's version
      * @param licenses  the licenses it is declared under, empty when nothing declares one
+     * @param notices   the text of each legal file it carries, by its entry name
      */
-    public record Embedded(String reference, String group, String name, String version, List<String> licenses) {
+    public record Embedded(
+        String reference, String group, String name, String version, List<String> licenses, Map<String, String> notices
+    ) {
 
         public Embedded {
             licenses = List.copyOf(licenses);
+            notices = Map.copyOf(notices);
+        }
+
+        /**
+         * This component under the licenses its published metadata declares.
+         *
+         * @param declared the licenses
+         * @return the component
+         */
+        Embedded licensed(List<String> declared) {
+            return new Embedded(this.reference, this.group, this.name, this.version, declared, this.notices);
+        }
+
+        /**
+         * This component with the legal files it carries.
+         *
+         * @param carried the text of each legal file, by its entry name
+         * @return the component
+         */
+        Embedded noticed(Map<String, String> carried) {
+            return new Embedded(this.reference, this.group, this.name, this.version, this.licenses, carried);
         }
 
         /**

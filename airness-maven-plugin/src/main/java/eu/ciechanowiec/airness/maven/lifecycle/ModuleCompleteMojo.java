@@ -170,7 +170,10 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
         }
         // Every module is packaged by now, so a Dockerfile that copies the archive of another builds too.
         Findings unlisted = ModuleImages.listEvery(covered);
-        ReportInputs inputs = new ReportInputs(this.session().getRequest().getStartTime().toInstant());
+        ReportInputs inputs = new ReportInputs(
+            this.session().getRequest().getStartTime().toInstant(), this.builder,
+            this.session().getProjectBuildingRequest()
+        );
         DevContainerReport container = DevContainerReport.read(
             this.repositoryRoot(), RepositoryProjects.selfRepository(this.session().getTopLevelProject()),
             this.getLog()::info

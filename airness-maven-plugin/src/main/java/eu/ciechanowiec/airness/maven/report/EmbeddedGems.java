@@ -25,11 +25,12 @@ import org.apache.maven.project.MavenProject;
  * <p>A library built on JRuby carries gems as entries of its archive: the specification of each at
  * {@code specifications/<gem>.gemspec} and its files under {@code gems/<gem>/}, beneath one common prefix. No Maven
  * metadata names them, and a gem whose directory holds directly no legal file the notices read reaches the product
- * unnamed. A legal file deeper in the gem belongs to what the gem bundles, such as a font, rather than to the gem. The
- * default gems JRuby specifies under {@code specifications/default/} are part of the runtime that carries them, so
- * they are left out, and so is a module that embeds nothing because it does not repackage. Only a gem the finished
- * archive ships counts: one whose specification is an entry of it, or one of a dependency archive it nests whole. A gem
- * a packaging filter leaves out of the product needs no declaration.
+ * unnamed. A legal file deeper in the gem belongs to what the gem bundles, such as a font, rather than to the gem. A
+ * default gem, which a Ruby runtime such as JRuby specifies under {@code specifications/default/}, keeps its files
+ * among the runtime's own rather than in a directory of its own, so it is named by the licenses its specification
+ * states: one whose specification states none needs a declaration too. A module that does not repackage embeds
+ * nothing and is left out. Only a gem the finished archive ships counts: one whose specification is an entry of it, or
+ * one of a dependency archive it nests whole. A gem a packaging filter leaves out of the product needs no declaration.
  */
 @UtilityClass
 public final class EmbeddedGems {
@@ -42,6 +43,7 @@ public final class EmbeddedGems {
     private static final String GEM = ".gem";
     // The second group holds no slash, so a default gem's specification, one directory deeper, never matches.
     private static final Pattern SPECIFICATION = Pattern.compile("((?:.*/)?)specifications/([^/]+)\\.gemspec");
+    private static final Pattern DEFAULT = Pattern.compile("(?:.*/)?specifications/default/([^/]+)\\.gemspec");
     private static final Pattern LICENSES = Pattern.compile("\\.licenses?\\s*=(.*)");
     private static final Pattern QUOTED = Pattern.compile("[\"']([^\"']+)[\"']");
     private static final int SPECIFICATION_BYTES = 65_536;
@@ -89,15 +91,16 @@ public final class EmbeddedGems {
         Set<String> required = unlicensed.stream().map(Gem::name).collect(Collectors.toUnmodifiableSet());
         return List.of(
             new Findings(
-                "Embedded Ruby gems with no license file of their own and no declaration (commit a <gem>" + DECLARATION
+                "Embedded Ruby gems with no license file of their own, or default gems whose gemspec states no license,"
+                    + " and no declaration (commit a <gem>" + DECLARATION
                     + " under " + ProvenanceCheck.EMBEDDED + " of the module that ships it, with"
                     + " SPDX-FileCopyrightText: and SPDX-License-Identifier: lines)",
                 unlicensed.stream().filter(gem -> !declared.contains(gem.name())).map(Gem::describe).sorted()
                     .toList()
             ),
             new Findings(
-                "Embedded-gem declarations that no gem the product ships without a license file requires"
-                    + " (delete each)",
+                "Embedded-gem declarations that no gem the product ships without a license file, and no default gem"
+                    + " whose gemspec states no license, requires (delete each)",
                 declared.stream().filter(gem -> !required.contains(gem))
                     .map(gem -> ProvenanceCheck.EMBEDDED + '/' + gem + DECLARATION).sorted().toList()
             )
@@ -126,25 +129,42 @@ public final class EmbeddedGems {
             );
     }
 
-    // The gems the archive contributes whose directory holds no legal file of their own.
+    // The gems the archive contributes whose directory holds no legal file of their own, and its default gems whose
+    // specification states no license.
     private static List<Gem> unlicensed(String coordinate, ContributedEntries.Contribution contribution) {
         return contribution.contributed().flatMap(entry -> gem(coordinate, contribution, entry).stream()).toList();
     }
 
     private static Optional<Gem> gem(String coordinate, ContributedEntries.Contribution contribution, ZipEntry entry) {
+        Matcher preinstalled = DEFAULT.matcher(entry.getName());
+        if (preinstalled.matches()) {
+            return stated(contribution, entry).isEmpty()
+                ? Optional.of(
+                    new Gem(preinstalled.group(1), coordinate, "a default gem whose gemspec states no license")
+                ) : Optional.empty();
+        }
+        return installed(coordinate, contribution, entry);
+    }
+
+    // A gem with a directory of its own, which needs a declaration when that directory holds directly no legal file.
+    private static Optional<Gem> installed(
+        String coordinate, ContributedEntries.Contribution contribution, ZipEntry entry
+    ) {
         Matcher specification = SPECIFICATION.matcher(entry.getName());
         if (!specification.matches()) {
             return Optional.empty();
         }
         String directory = specification.group(1) + "gems/" + specification.group(2) + '/';
         List<String> own = contribution.files().stream().filter(file -> file.startsWith(directory)).toList();
+        List<String> licenses = stated(contribution, entry);
+        String declares = licenses.isEmpty() ? "no license" : String.join(", ", licenses);
         return exempt(directory, own) ? Optional.empty()
-            : Optional.of(
-                new Gem(
-                    specification.group(2), coordinate,
-                    licenses(contribution.head(entry, SPECIFICATION_BYTES).orElse(""))
-                )
-            );
+            : Optional.of(new Gem(specification.group(2), coordinate, "whose gemspec declares " + declares));
+    }
+
+    // The licenses a gem's specification states.
+    private static List<String> stated(ContributedEntries.Contribution contribution, ZipEntry specification) {
+        return licenses(contribution.specification(specification, SPECIFICATION_BYTES).orElse(""));
     }
 
     // A gem whose directory holds nothing embeds nothing, and one with a legal file of its own is named by it.
@@ -167,21 +187,17 @@ public final class EmbeddedGems {
     }
 
     /**
-     * A gem an archive embeds without a license file.
+     * A gem an archive embeds without a license file or a license its default specification states.
      *
-     * @param name     the gem's name and version, as its specification is named
-     * @param archive  the coordinate of the archive that embeds it
-     * @param licenses the licenses its specification declares
+     * @param name    the gem's name and version, as its specification is named
+     * @param archive the coordinate of the archive that embeds it
+     * @param account what makes the gem need a declaration: the licenses its specification declares, or that it is a
+     *                default gem whose specification states none
      */
-    private record Gem(String name, String archive, List<String> licenses) {
-
-        private Gem {
-            licenses = List.copyOf(licenses);
-        }
+    private record Gem(String name, String archive, String account) {
 
         String describe() {
-            String declares = this.licenses.isEmpty() ? "no license" : String.join(", ", this.licenses);
-            return this.name + " in " + this.archive + ", whose gemspec declares " + declares;
+            return this.name + " in " + this.archive + ", " + this.account;
         }
     }
 }

@@ -6,6 +6,7 @@ import static eu.ciechanowiec.airness.governance.report.ReportFixtures.MIT;
 import static eu.ciechanowiec.airness.governance.report.ReportFixtures.POLICY;
 import static eu.ciechanowiec.airness.governance.report.ReportFixtures.ROOT_MODULE;
 import static eu.ciechanowiec.airness.governance.report.ReportFixtures.dependency;
+import static eu.ciechanowiec.airness.governance.report.ReportFixtures.open;
 import static eu.ciechanowiec.airness.governance.report.ReportFixtures.report;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -71,6 +72,32 @@ class ReportModelTest {
         assertEquals("Transitive", new ReportUse(ROOT_MODULE, ReportUse.PRODUCTION, "transitive").relationLabel());
         assertTrue(new ReportUse(ROOT_MODULE, ReportUse.PRODUCTION, DIRECT).production());
         assertFalse(new ReportUse(ROOT_MODULE, ReportUse.DEVELOPMENT, DIRECT).production());
+        assertEquals("Left out of the archive", new ReportUse(ROOT_MODULE, ReportUse.EXCLUDED, DIRECT).label());
+        assertFalse(new ReportUse(ROOT_MODULE, ReportUse.EXCLUDED, DIRECT).production());
+    }
+
+    @Test
+    void judgesADependencyTheArchiveLeavesOutWithoutShippingItsNotices() {
+        ReportPackage left = new ReportPackage(
+            "group:library:jar:1", List.of("GPL-3.0"), List.of(new ReportUse(ROOT_MODULE, ReportUse.EXCLUDED, DIRECT)),
+            Map.of("META-INF/LICENSE", "The left-out license text.")
+        );
+        ReportAdvisory advisory = open("CVE-2026-0007", "HIGH");
+        ComplianceReport report = report(List.of(left), List.of(advisory));
+        assertFalse(left.production());
+        assertEquals("Left out of the archive", report.inventory().scope(advisory));
+        assertEquals(
+            List.of(
+                "License outside inherited policy: group:library:jar:1 [GPL-3.0]",
+                "Open vulnerability: CVE-2026-0007 in pkg:maven/group/library@1?type=jar"
+            ), report.inventory().failures()
+        );
+        String html = ComplianceReportHtml.render(report);
+        assertTrue(html.contains("<tr data-scope=\"excluded\" data-class=\"refused\">"));
+        assertTrue(html.contains("<option value=\"excluded\">Left out of the archive</option>"));
+        assertTrue(html.contains("Left out of the archive, direct"));
+        assertTrue(html.contains("<td>Left out of the archive</td>"), "the guide explains the use");
+        assertFalse(html.contains("The left-out license text."), "a package the product lacks has no notices");
     }
 
     @Test

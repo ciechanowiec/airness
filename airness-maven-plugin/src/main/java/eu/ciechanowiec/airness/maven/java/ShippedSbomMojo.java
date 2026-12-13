@@ -1,17 +1,21 @@
 package eu.ciechanowiec.airness.maven.java;
 
-import eu.ciechanowiec.airness.maven.report.ShippedSbom;
+import eu.ciechanowiec.airness.maven.JarPackaging;
+import eu.ciechanowiec.airness.maven.report.ShippedSbomFile;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
+import javax.inject.Inject;
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.project.ProjectBuilder;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * <p>The CycloneDX Maven plugin writes {@code bom.json} at package from the dependency graph. In a module whose JAR
  * embeds its dependencies, a dependency the archive leaves out is marked {@code excluded}, and the Ruby gems and the
  * archives in a Maven repository's layout that the shipped dependencies carry inside the archive are listed, each a
- * dependency of the one that carries it. Any other module's SBOM is left as the plugin wrote it.
+ * dependency of the one that carries it and each nested archive under the licenses its published POM declares, which
+ * Maven's model builder reads. Any other module's SBOM is left as the plugin wrote it.
  *
  * <p>The goal runs at verify for the reason {@link ArtifactContentMojo} gives: within package every goal a parent
  * binds runs before every goal the project binds, so only verify sees the archive a shade or another repackaging
@@ -36,16 +41,26 @@ import org.jspecify.annotations.Nullable;
 )
 public final class ShippedSbomMojo extends AbstractMojo {
 
-    private static final String BOM = "bom.json";
+    private final ProjectBuilder builder;
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject project;
 
+    @Parameter(defaultValue = "${session}", readonly = true, required = true)
+    private @Nullable MavenSession session;
+
     @Parameter(defaultValue = "${project.build.directory}/${project.build.finalName}.jar", readonly = true)
     private @Nullable String artifact;
 
-    @Parameter(defaultValue = "${project.build.directory}", readonly = true)
-    private @Nullable String directory;
+    /**
+     * Uses Maven's model builder, which reads the published POM of an archive a dependency nests.
+     *
+     * @param builder the Maven project builder
+     */
+    @Inject
+    public ShippedSbomMojo(ProjectBuilder builder) {
+        this.builder = builder;
+    }
 
     @Override
     public void execute() {
@@ -55,8 +70,8 @@ public final class ShippedSbomMojo extends AbstractMojo {
         }
         Path finished = Optional.ofNullable(module.getArtifact()).map(Artifact::getFile).map(File::toPath)
             .orElseGet(() -> Path.of(Objects.requireNonNull(this.artifact, "Maven did not inject the artifact path")));
-        Path bom = Path.of(Objects.requireNonNull(this.directory, "Maven did not inject the build directory"))
-            .resolve(BOM);
-        ShippedSbom.rewrite(module, finished, bom).ifPresent(this.getLog()::info);
+        MavenSession current = Objects.requireNonNull(this.session, "Maven did not inject the current session");
+        ShippedSbomFile.rewrite(module, finished, this.builder, current.getProjectBuildingRequest())
+            .ifPresent(this.getLog()::info);
     }
 }

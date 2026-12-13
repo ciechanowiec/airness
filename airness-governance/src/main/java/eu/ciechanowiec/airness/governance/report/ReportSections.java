@@ -34,8 +34,9 @@ record ReportSections(ComplianceReport report) {
         "The words are unchanged. Only the line wrapping and the text-formatting symbols of the original files are "
             + "removed, so the text reads as paragraphs. Identical texts are printed once, with every package version "
             + "that carries them.",
-        "Packages used only to develop, test or build the product, or provided by the environment it runs in, "
-            + "aren&#39;t part of the delivered product, so their files aren&#39;t reproduced."
+        "Packages used only to develop, test or build the product, provided by the environment it runs in, or left "
+            + "out of the archive a module builds, aren&#39;t part of the delivered product, so their files aren&#39;t "
+            + "reproduced."
     );
     private static final Set<String> TOOLS = Set.of(
         "Vulnerability scanner", "OSV vulnerability database", "Image package lister", "Published SBOM generator",

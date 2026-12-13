@@ -3,19 +3,24 @@ package eu.ciechanowiec.airness.maven.report;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.DefaultArtifactHandler;
 import org.apache.maven.model.License;
 import org.apache.maven.model.Scm;
 import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.project.DefaultProjectBuildingRequest;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
+import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 
 /**
@@ -28,6 +33,8 @@ import org.apache.maven.project.ProjectBuildingRequest;
 record MavenLicenseMetadata(
     ProjectBuilder builder, ProjectBuildingRequest request, List<LicenseMetadata> registry
 ) {
+
+    private static final String JAR = "jar";
 
     MavenLicenseMetadata {
         registry = List.copyOf(registry);
@@ -55,14 +62,52 @@ record MavenLicenseMetadata(
         return Optional.ofNullable(supplier.getScm()).map(Scm::getUrl).filter(url -> !url.isBlank());
     }
 
+    /**
+     * The components shipped dependencies carry, each nested Maven archive under the licenses its published POM
+     * declares, which names it as no Maven resolution does, and each gem as it is.
+     *
+     * @param carried what each dependency carries, by the dependency's identity
+     * @return the same components in the same order, a nested archive with no license when its POM can't be read or
+     *         declares none
+     */
+    Map<String, List<EmbeddedComponents.Embedded>> licensed(Map<String, List<EmbeddedComponents.Embedded>> carried) {
+        Map<String, List<EmbeddedComponents.Embedded>> licensed = new LinkedHashMap<>();
+        carried.forEach((identity, inside) -> licensed.put(identity, inside.stream().map(this::licensed).toList()));
+        return licensed;
+    }
+
+    private EmbeddedComponents.Embedded licensed(EmbeddedComponents.Embedded component) {
+        return component.group().isEmpty() ? component : component.licensed(
+            this.published(
+                new DefaultArtifact(
+                    component.group(), component.name(), component.version(), Artifact.SCOPE_RUNTIME, JAR, "",
+                    new DefaultArtifactHandler(JAR)
+                )
+            )
+        );
+    }
+
+    private List<String> published(Artifact artifact) {
+        try {
+            return this.builder.build(artifact, this.settings()).getProject().getLicenses().stream()
+                .map(MavenLicenseMetadata::license).toList();
+        } catch (ProjectBuildingException _) {
+            return List.of();
+        }
+    }
+
     @SneakyThrows
     private MavenProject supplier(Artifact artifact) {
+        return this.builder.build(artifact, this.settings()).getProject();
+    }
+
+    private ProjectBuildingRequest settings() {
         ProjectBuildingRequest settings = new DefaultProjectBuildingRequest(this.request);
         settings.setProcessPlugins(false);
         settings.setResolveDependencies(false);
         // Supplier build declarations are metadata, not this project's build contract.
         settings.setValidationLevel(ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
-        return this.builder.build(artifact, settings).getProject();
+        return settings;
     }
 
     static Optional<LicenseMetadata> verified(Artifact artifact, List<String> declared) {
