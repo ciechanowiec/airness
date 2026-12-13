@@ -60,7 +60,8 @@ record ToolchainCheck(ToolchainManifest manifest, Machine machine, ToolProbe pro
 
     private Optional<String> departure(String tool) {
         String pinned = this.manifest.version(tool);
-        ToolAnswer answer = this.probe.version(tool);
+        ToolAnswer answer = this.manifest.directory(tool).map(directory -> this.located(tool, directory, pinned))
+            .orElseGet(() -> this.probe.version(tool));
         Optional<String> found = answer.release();
         return found.filter(pinned::equals).isPresent() ? Optional.empty() : Optional.of(
             answer.explained(
@@ -69,6 +70,16 @@ record ToolchainCheck(ToolchainManifest manifest, Machine machine, ToolProbe pro
                 )
             )
         );
+    }
+
+    // A tool a program finds in the directory its variable names is that release when the directory holds it.
+    private ToolAnswer located(String tool, String directory, String pinned) {
+        String variable = this.manifest.variable(tool).orElseThrow(
+            () -> new IllegalStateException("The toolchain manifest names no variable that leads to " + tool)
+        );
+        String entry = directory.substring(directory.lastIndexOf('/') + 1);
+        return this.probe.holds(variable, entry) ? ToolAnswer.named(pinned)
+            : ToolAnswer.silent(variable + " names no directory that holds " + entry);
     }
 
     private Stream<String> daemon() {

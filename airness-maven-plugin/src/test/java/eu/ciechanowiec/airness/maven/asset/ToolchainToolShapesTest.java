@@ -71,6 +71,62 @@ class ToolchainToolShapesTest {
     }
 
     @Test
+    void unpacksAZipWhoseSingleTopDirectoryIsTheTool() {
+        byte[] archive = ArchiveServer.zip(
+            List.of(
+                Entry.directory("zipped-1.0.0/"), Entry.executable("zipped-1.0.0/zipped", "#!/bin/sh\necho zipped\n")
+            )
+        );
+        this.fixture.server().serve("/dist/zipped.zip", archive);
+        List<String> keys = List.of("zipped.bin=.");
+        this.fixture.pin(this.fixture.archiveSha256(), this.tool("zipped", "zipped.zip", archive, keys));
+        InstallerRun run = this.fixture.run("run", "zipped");
+        assertAll(
+            () -> assertEquals(0, run.status(), run.error()),
+            () -> assertEquals("zipped\n", run.output())
+        );
+    }
+
+    @Test
+    void keepsTheTopDirectoryOfAToolFoundInTheDirectoryItsVariableNames() {
+        byte[] archive = ArchiveServer.zip(
+            List.of(
+                Entry.directory("browser-linux/"), Entry.executable(
+                    "browser-linux/browser", "#!/bin/sh\necho browser\n"
+                )
+            )
+        );
+        this.fixture.server().serve("/dist/browser.zip", archive);
+        List<String> keys = List.of("browser.directory=browsers/browser-7", "browser.variable=BROWSERS");
+        this.fixture.pin(this.fixture.archiveSha256(), this.tool("browser", "browser.zip", archive, keys));
+        InstallerRun run = this.fixture.run(
+            "run", "sh", "-c",
+            "echo \"$BROWSERS\" && ls \"$BROWSERS\" && \"$BROWSERS/browser-7/browser-linux/browser\""
+                + " && (browser || echo apart)"
+        );
+        assertAll(
+            () -> assertEquals(0, run.status(), run.error()),
+            () -> assertEquals(
+                this.fixture.toolchain().resolve("browsers") + "\nbrowser-7\nbrowser\napart\n", run.output()
+            )
+        );
+    }
+
+    @Test
+    void refusesAnArchiveWithoutASingleTopDirectory() {
+        byte[] archive = ArchiveServer.archive(
+            List.of(Entry.executable("first/one", "#!/bin/sh\n"), Entry.executable("second/two", "#!/bin/sh\n"))
+        );
+        this.fixture.server().serve("/dist/spread.tgz", archive);
+        this.fixture.pin(this.fixture.archiveSha256(), this.tool("spread", "spread.tgz", archive, List.of()));
+        InstallerRun run = this.fixture.run("install");
+        assertAll(
+            () -> assertEquals(FAILURE, run.status()),
+            () -> assertTrue(run.error().contains("spread.tgz holds no single top directory"), run.error())
+        );
+    }
+
+    @Test
     void installsAToolScopedToTheDevelopmentContainerThereAlone() {
         byte[] executable = "#!/bin/sh\necho inner\n".getBytes(UTF_8);
         this.fixture.server().serve("/dist/inner-linux", executable);

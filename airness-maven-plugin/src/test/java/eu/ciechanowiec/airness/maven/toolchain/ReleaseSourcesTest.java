@@ -115,7 +115,7 @@ class ReleaseSourcesTest {
     void knowsAListingOfEveryToolTheShippedManifestPins() {
         ToolchainManifest manifest = ToolchainManifest.shipped();
         ReleaseSources nowhere = new ReleaseSources(Map.of());
-        manifest.tools().forEach(
+        manifest.tools().stream().filter(tool -> manifest.revision(tool).isEmpty()).forEach(
             tool -> {
                 IllegalStateException refused = assertThrows(
                     IllegalStateException.class, () -> nowhere.releases(tool, manifest.version(tool))

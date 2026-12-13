@@ -26,8 +26,9 @@ import java.util.stream.IntStream;
  * and Docker Buildx by the release feeds of their GitHub repositories, which no anonymous rate limit throttles, Node
  * by its release index, where only a long-term-support release is read, pnpm by the npm registry's listing of its
  * native executable, and Ubuntu Base by the directory of its releases, where only a long-term-support release, an
- * April release of an even year, is read. A listing that cannot be read fails rather than passes, as the rest of
- * version checking does.
+ * April release of an even year, is read. A browser is listed by the Playwright of the harness, which drives the
+ * release of it that its driver names, so it moves when Playwright does. A listing that cannot be read fails rather
+ * than passes, as the rest of version checking does.
  *
  * @param addresses the address of each publisher's listing, under the names {@code adoptium}, {@code central},
  *                  {@code docker}, {@code github}, {@code nodejs}, {@code npm} and {@code ubuntu}
@@ -92,6 +93,11 @@ public record ReleaseSources(Map<String, String> addresses) {
             case "pnpm" -> json(this.read("npm", "@pnpm%2fexe")).path("versions").propertyStream()
                 .map(Map.Entry::getKey)
                 .toList();
+            case "chromium", "chromium-headless-shell" -> List.of(
+                PlaywrightBrowser.named(tool).map(PlaywrightBrowser::version).orElseThrow(
+                    () -> new IllegalStateException("The Playwright of the harness drives no " + tool)
+                )
+            );
             case "ubuntu" -> UBUNTU.matcher(this.read("ubuntu", "ubuntu-base/releases/")).results()
                 .filter(release -> Integer.parseInt(release.group(1)) % 2 == 0)
                 .map(release -> release.group(1) + ".04" + release.group(2))

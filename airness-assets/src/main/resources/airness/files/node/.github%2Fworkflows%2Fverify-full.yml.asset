@@ -46,9 +46,8 @@ jobs:
           npm install --global @devcontainers/cli@0.92.0
           MAVEN_ARGS="${maven_args}" devcontainer up --workspace-folder .
 
-      - name: 'Prepare the pinned browsers'
+      - name: 'Pull the pinned sweep browser'
         run: |
-          devcontainer exec --workspace-folder . mvn --batch-mode airness:report-browser-install
           image='mcr.microsoft.com/playwright:v1.65.1-resolute@sha256:'
           image="${image}dcf385f7a31aa1cbb0a7a0c97a539142bf70480b661f89f26a774ec1fe2edd1d"
           devcontainer exec --workspace-folder . docker pull "${image}"

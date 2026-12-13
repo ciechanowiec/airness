@@ -18,8 +18,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
@@ -112,9 +112,11 @@ public final class NewMojo extends AbstractMojo {
         this.getLog().info(
             "Made " + request.name() + " in " + destination + ". Run mvn clean verify there for its first verdict."
         );
-        this.getLog().info(
-            "Extended verification never fetches the browsers it starts, so fetch them there before its first "
-                + "run: " + browsers(destination)
+        browserImage(destination).ifPresent(
+            image -> this.getLog().info(
+                "Extended verification never fetches the browser image its sweep starts, so fetch it there before"
+                    + " its first run: docker pull " + image
+            )
         );
     }
 
@@ -131,14 +133,12 @@ public final class NewMojo extends AbstractMojo {
         }
     }
 
-    // The image of the installed node harness's pinned browsers and the compliance report browser, as commands.
-    private static String browsers(Path destination) throws IOException {
+    // The image of the installed node harness's pinned browsers. The toolchain installs the compliance report browser.
+    private static Optional<String> browserImage(Path destination) throws IOException {
         Path manifest = destination.resolve("node_modules/@airness/node/package.json");
         String image = Files.isRegularFile(manifest)
             ? new ObjectMapper().readTree(manifest.toFile()).path("airness").path("browserImage").asText("") : "";
-        return Stream.of(image.isEmpty() ? "" : "docker pull " + image, "mvn airness:report-browser-install")
-            .filter(command -> !command.isEmpty())
-            .collect(Collectors.joining(" and "));
+        return Optional.of(image).filter(named -> !named.isEmpty());
     }
 
     private Path destination(StarterRequest request) throws MojoFailureException {

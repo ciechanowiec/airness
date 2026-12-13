@@ -97,9 +97,36 @@ download() {
     fi
 }
 
+# Unpacks a tool's archive, a gzipped tar or a zip, into the staging directory's unpacked directory. Without a
+# directory key, the archive's single top directory is the tool, and its name is dropped.
+unpack() {
+    mkdir "${staging}/unpacked"
+    case "${archive}" in
+        *.zip)
+            if ! command -v unzip >/dev/null 2>&1; then
+                fail "The ${tool} archive is a zip, and unzip, which unpacks it, is not installed"
+            fi
+            unzip -q "${staging}/archive" -d "${staging}/unpacked"
+            ;;
+        *) tar -xzf "${staging}/archive" -C "${staging}/unpacked" ;;
+    esac
+    if [ -z "${directory}" ]; then
+        top="$(ls -A "${staging}/unpacked")"
+        count="$(printf '%s\n' "${top}" | wc -l)"
+        if [ -z "${top}" ] || [ "${count}" -ne 1 ] || [ ! -d "${staging}/unpacked/${top}" ]; then
+            fail "The ${tool} archive ${archive} holds no single top directory"
+        fi
+        mv "${staging}/unpacked/${top}" "${staging}/tool"
+    else
+        mv "${staging}/unpacked" "${staging}/tool"
+    fi
+}
+
 install_tool() {
     tool="${1}"
-    if [ -d "${root}/${tool}" ]; then
+    directory="$(pin "${tool}" directory)"
+    target="${root}/${directory:-${tool}}"
+    if [ -d "${target}" ]; then
         return 0
     fi
     staging="$(mktemp -d "${root}/.staging.XXXXXX")"
@@ -107,14 +134,14 @@ install_tool() {
     executable="$(pin "${tool}" executable)"
     if [ -n "${executable}" ]; then
         bin="$(bin_of "${tool}")"
-        mkdir -p "${staging}/${tool}/${bin}"
-        mv "${staging}/archive" "${staging}/${tool}/${bin}/${executable}"
-        chmod 755 "${staging}/${tool}/${bin}/${executable}"
+        mkdir -p "${staging}/tool/${bin}"
+        mv "${staging}/archive" "${staging}/tool/${bin}/${executable}"
+        chmod 755 "${staging}/tool/${bin}/${executable}"
     else
-        mkdir "${staging}/${tool}"
-        tar -xzf "${staging}/archive" -C "${staging}/${tool}" --strip-components=1
+        unpack
     fi
-    mv "${staging}/${tool}" "${root}/${tool}"
+    mkdir -p "$(dirname "${target}")"
+    mv "${staging}/tool" "${target}"
     rm -rf "${staging}"
 }
 
@@ -190,13 +217,20 @@ activate() {
         if [ "${applies}" = false ]; then
             continue
         fi
-        home="${root}/${each}"
-        inner="$(pin "${each}" home)"
-        if [ -n "${inner}" ]; then
-            home="${home}/${inner}"
+        directory="$(pin "${each}" directory)"
+        if [ -n "${directory}" ]; then
+            # A tool a program finds in the directory that holds it joins no PATH, and its variable names that
+            # directory.
+            home="$(dirname "${root}/${directory}")"
+        else
+            home="${root}/${each}"
+            inner="$(pin "${each}" home)"
+            if [ -n "${inner}" ]; then
+                home="${home}/${inner}"
+            fi
+            bin="$(bin_of "${each}")"
+            tool_path="${tool_path}${home}/${bin}:"
         fi
-        bin="$(bin_of "${each}")"
-        tool_path="${tool_path}${home}/${bin}:"
         variable="$(pin "${each}" variable)"
         case "${variable}" in
             '') ;;

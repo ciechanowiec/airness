@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.report;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -113,23 +114,37 @@ class ReportRenderingTest {
     }
 
     @Test
-    void selectsChromiumFromTheOwnedVersionedCache() {
+    void selectsTheChromiumOfTheToolchain() {
         Playwright.CreateOptions options = new Playwright.CreateOptions().setEnv(ReportBrowser.environment());
         try (Playwright playwright = Playwright.create(options)) {
             Path executable = Path.of(playwright.chromium().executablePath());
-            Path owned = Path.of(System.getProperty("user.home"), ".cache", "airness", "report-browser");
-            assertTrue(executable.startsWith(owned));
+            Path toolchain = Path.of(System.getProperty("user.home"), ".airness", "toolchain");
+            assertTrue(executable.startsWith(toolchain), executable.toString());
             assertTrue(Files.isRegularFile(executable));
         }
     }
 
     @Test
-    void startsTheReportBrowserFromTheOwnedCache() {
+    void startsTheReportBrowserOfTheToolchain() {
         assertEquals(List.of(), ReportBrowser.problems(ReportBrowser.environment()));
     }
 
     @Test
-    void namesTheInstallCommandWhenTheCacheHoldsNoBrowser() {
+    void pointsPlaywrightAtTheBrowsersOfTheToolchainAlone() {
+        assertAll(
+            () -> assertEquals(
+                Map.of("PLAYWRIGHT_BROWSERS_PATH", "/toolchain/browsers", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"),
+                ReportBrowser.environment(Map.of("PLAYWRIGHT_BROWSERS_PATH", "/toolchain/browsers", "HOME", "/home"))
+            ),
+            () -> assertEquals(
+                Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"),
+                ReportBrowser.environment(Map.of("PLAYWRIGHT_BROWSERS_PATH", ""))
+            )
+        );
+    }
+
+    @Test
+    void namesTheToolchainWhenTheDirectoryHoldsNoBrowser() {
         Map<String, String> empty = Map.of(
             "PLAYWRIGHT_BROWSERS_PATH", this.directory.toString(), "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"
         );

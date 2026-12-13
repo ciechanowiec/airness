@@ -2,6 +2,8 @@ package eu.ciechanowiec.airness.maven.toolchain;
 
 import static eu.ciechanowiec.airness.maven.image.DockerImages.DOCKER;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,17 +37,31 @@ final class MachineProbe implements ToolProbe {
 
     private final Function<List<String>, ToolAnswer> run;
     private final Map<String, String> runtime;
+    private final Map<String, String> environment;
 
     /**
-     * A probe of the machine.
+     * A probe of the machine, whose environment names no directory.
      *
      * @param run     runs a command and gives its output, or why it gave none
      * @param runtime the system properties of the JVM running the build that name the JDK, and
      *                {@code maven.version}, the release of the Maven running it
      */
     MachineProbe(Function<List<String>, ToolAnswer> run, Map<String, String> runtime) {
+        this(run, runtime, Map.of());
+    }
+
+    /**
+     * A probe of the machine.
+     *
+     * @param run         runs a command and gives its output, or why it gave none
+     * @param runtime     the system properties of the JVM running the build that name the JDK, and
+     *                    {@code maven.version}, the release of the Maven running it
+     * @param environment the environment the build runs in
+     */
+    MachineProbe(Function<List<String>, ToolAnswer> run, Map<String, String> runtime, Map<String, String> environment) {
         this.run = run;
         this.runtime = Map.copyOf(runtime);
+        this.environment = Map.copyOf(environment);
     }
 
     /**
@@ -62,7 +78,8 @@ final class MachineProbe implements ToolProbe {
                 "java.vendor", System.getProperty("java.vendor", ""),
                 "java.runtime.version", System.getProperty("java.runtime.version", ""),
                 MAVEN, maven
-            )
+            ),
+            System.getenv()
         );
     }
 
@@ -79,6 +96,13 @@ final class MachineProbe implements ToolProbe {
     @Override
     public ToolAnswer daemon() {
         return release(this.run.apply(DAEMON));
+    }
+
+    @Override
+    public boolean holds(String variable, String entry) {
+        return Optional.ofNullable(this.environment.get(variable)).filter(directory -> !directory.isEmpty())
+            .map(directory -> Files.isDirectory(Path.of(directory, entry)))
+            .orElse(false);
     }
 
     /**

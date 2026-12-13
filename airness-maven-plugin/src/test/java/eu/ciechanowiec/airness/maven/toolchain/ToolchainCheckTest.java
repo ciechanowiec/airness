@@ -22,6 +22,7 @@ class ToolchainCheckTest {
     private static final String JDK_BUILD = "25.0.5.1+2";
     private static final String MAVEN_RELEASE = "3.10.2";
     private static final String DOCKER_RELEASE = "29.10.2";
+    private static final String BROWSERS = "PLAYWRIGHT_BROWSERS_PATH";
     private static final Map<String, String> PINS = Map.of(
         "jdk.version", JDK_BUILD, "maven.version", MAVEN_RELEASE,
         "docker.version", DOCKER_RELEASE, "docker.scope", "devcontainer", "docker.minimum", "29.0.0",
@@ -138,6 +139,29 @@ class ToolchainCheckTest {
         );
     }
 
+    @Test
+    void holdsABrowserToTheDirectoryItsVariableNames() {
+        Map<String, String> pins = Map.of(
+            "chromium.version", "159.0.8154.6", "chromium.directory", "browsers/chromium-1255",
+            "chromium.variable", BROWSERS
+        );
+        assertAll(
+            () -> assertEquals(List.of(), browserProblems(pins, Map.of(BROWSERS, "chromium-1255"))),
+            () -> assertEquals(
+                List.of(
+                    "The build runs no chromium, and the toolchain manifest pins chromium 159.0.8154.6; it reported: "
+                        + BROWSERS + " names no directory that holds chromium-1255"
+                ),
+                browserProblems(pins, Map.of(BROWSERS, "chromium-1248")).subList(0, 1)
+            ),
+            () -> assertEquals(2, browserProblems(pins, Map.of()).size(), "the problem and the remedy")
+        );
+    }
+
+    private static List<String> browserProblems(Map<String, String> pins, Map<String, String> found) {
+        return new ToolchainCheck(new ToolchainManifest(pins), HOST, new Probe(found, Optional.empty())).problems();
+    }
+
     private static List<String> problems(Machine machine, Map<String, String> found, Optional<String> daemon) {
         return new ToolchainCheck(new ToolchainManifest(PINS), machine, new Probe(found, daemon)).problems();
     }
@@ -145,7 +169,7 @@ class ToolchainCheckTest {
     /**
      * A machine whose tools answer with the given releases.
      *
-     * @param found   the release of each tool on the machine
+     * @param found   the release of each tool on the machine, and the entry the directory of each variable holds
      * @param release the release of its Docker daemon, empty when none answers
      */
     private record Probe(Map<String, String> found, Optional<String> release) implements ToolProbe {
@@ -158,6 +182,11 @@ class ToolchainCheckTest {
         @Override
         public ToolAnswer daemon() {
             return this.release.map(ToolAnswer::named).orElse(ToolAnswer.silent("Cannot connect to the daemon"));
+        }
+
+        @Override
+        public boolean holds(String variable, String entry) {
+            return entry.equals(this.found.get(variable));
         }
     }
 }

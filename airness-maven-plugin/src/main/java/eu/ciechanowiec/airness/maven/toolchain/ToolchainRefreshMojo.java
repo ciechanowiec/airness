@@ -53,7 +53,7 @@ public final class ToolchainRefreshMojo extends AbstractMojo {
         Path asset = Repository.rootFrom(top.getBasedir().toPath()).resolve(ASSET);
         try {
             RefreshedManifest refreshed = new ToolchainRefresh(
-                ReleaseSources.published()::releases, ArchiveDigest::sha256
+                ReleaseSources.published()::releases, PlaywrightBrowser::named, ArchiveDigest::sha256
             ).refreshed(Files.readString(asset));
             Files.writeString(asset, refreshed.manifest());
             this.report(refreshed);

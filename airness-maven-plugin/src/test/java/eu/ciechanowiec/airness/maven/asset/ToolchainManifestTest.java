@@ -28,7 +28,7 @@ class ToolchainManifestTest {
     private static final List<String> LINUX_PLATFORMS = List.of("linux-x64", "linux-arm64");
     private static final List<String> LINUX_SCOPES = List.of("devcontainer", "image");
     private static final List<String> TOOLS = List.of(
-        "buildx", "compose", "docker", "jdk", "maven", "node", "pnpm", "ubuntu"
+        "buildx", "chromium", "chromium-headless-shell", "compose", "docker", "jdk", "maven", "node", "pnpm", "ubuntu"
     );
 
     @Test
@@ -73,11 +73,12 @@ class ToolchainManifestTest {
         return LINUX_SCOPES.contains(manifest.getProperty(tool + ".scope", "")) ? LINUX_PLATFORMS : PLATFORMS;
     }
 
-    // An archive is a gzipped tar, and a download installed under an executable name is the executable itself.
+    // An archive is a gzipped tar or a zip, and a download installed under an executable name is the executable itself.
     private static boolean fetchable(Properties manifest, String tool, String platform) {
         String archive = pin(manifest, tool, "archive", platform);
         boolean executable = manifest.containsKey(tool + ".executable");
-        return executable ? !archive.isBlank() : archive.endsWith(".tar.gz") || archive.endsWith(".tgz");
+        return executable ? !archive.isBlank()
+            : archive.endsWith(".tar.gz") || archive.endsWith(".tgz") || archive.endsWith(".zip");
     }
 
     private static String pin(Properties manifest, String tool, String key, String platform) {

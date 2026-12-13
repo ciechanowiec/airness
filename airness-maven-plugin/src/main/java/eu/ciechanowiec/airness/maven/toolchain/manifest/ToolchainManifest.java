@@ -124,6 +124,36 @@ public record ToolchainManifest(Map<String, String> pins) {
     }
 
     /**
+     * The Playwright revision of a browser the manifest pins, which names the directory Playwright looks for it in.
+     *
+     * @param tool the tool
+     * @return the revision, empty for a tool that is no Playwright browser
+     */
+    public Optional<String> revision(String tool) {
+        return this.pin(tool, "revision");
+    }
+
+    /**
+     * Where a tool a program finds in the directory that holds it lies, beneath the toolchain.
+     *
+     * @param tool the tool
+     * @return the directory its archive unpacks into, empty for a tool that joins the path
+     */
+    public Optional<String> directory(String tool) {
+        return this.pin(tool, "directory");
+    }
+
+    /**
+     * The environment variable that names a tool's home.
+     *
+     * @param tool the tool
+     * @return the variable, empty when the tool reads none
+     */
+    public Optional<String> variable(String tool) {
+        return this.pin(tool, "variable");
+    }
+
+    /**
      * A key of a tool on one platform: the value suffixed with the platform, or else the one for every platform.
      *
      * @param tool     the tool

@@ -119,9 +119,6 @@ jobs:
           restore-keys: |
             dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-
 
-      - name: 'Install the pinned report browser'
-        uses: ./.github/actions/install-report-browser
-
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers
 
@@ -251,6 +248,10 @@ jobs:
           grep -F "Apache Maven ${maven} " "${RUNNER_TEMP}/maven.txt"
           test "$(sh .airness/toolchain.sh run node --version)" = "v${node}"
           test "$(sh .airness/toolchain.sh run pnpm --version)" = "${pnpm}"
+          for browser in chromium chromium-headless-shell; do
+            directory="$(sed -n "s|^${browser}[.]directory=browsers/||p" "${manifest}")"
+            sh .airness/toolchain.sh run sh -c 'test -d "${PLAYWRIGHT_BROWSERS_PATH}/$1"' browser "${directory}"
+          done
           # Maven runs on the pinned JDK rather than on one the runner image provides.
           grep -F "runtime: ${HOME}/.airness/toolchain/" "${RUNNER_TEMP}/maven.txt"
 

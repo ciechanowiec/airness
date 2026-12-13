@@ -24,6 +24,9 @@ import lombok.SneakyThrows;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
 import org.apache.commons.compress.archivers.tar.TarConstants;
+import org.apache.commons.compress.archivers.zip.UnixStat;
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream;
 
 /**
  * A local HTTP server holding gzipped tar archives, which is where the pinned toolchain downloads from in a
@@ -114,6 +117,25 @@ public final class ArchiveServer implements AutoCloseable {
         return bytes.toByteArray();
     }
 
+    /**
+     * Packs entries into a zip, with the permission bits of each.
+     *
+     * @param entries the entries
+     * @return the zip
+     * @throws UncheckedIOException when the zip cannot be written
+     */
+    public static byte[] zip(List<Entry> entries) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipArchiveOutputStream zip = new ZipArchiveOutputStream(bytes)) {
+            for (Entry entry : entries) {
+                entry.writeTo(zip);
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return bytes.toByteArray();
+    }
+
     private void answer(HttpExchange exchange) throws IOException {
         this.requests.incrementAndGet();
         this.bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
@@ -162,6 +184,15 @@ public final class ArchiveServer implements AutoCloseable {
             tar.putArchiveEntry(entry);
             tar.write(bytes);
             tar.closeArchiveEntry();
+        }
+
+        void writeTo(ZipArchiveOutputStream zip) throws IOException {
+            byte[] bytes = this.content.getBytes(StandardCharsets.UTF_8);
+            ZipArchiveEntry entry = new ZipArchiveEntry(this.name);
+            entry.setUnixMode((this.flag == TarConstants.LF_DIR ? UnixStat.DIR_FLAG : UnixStat.FILE_FLAG) | this.mode);
+            zip.putArchiveEntry(entry);
+            zip.write(bytes);
+            zip.closeArchiveEntry();
         }
     }
 }

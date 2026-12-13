@@ -4,16 +4,21 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolScope;
 import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The JDK and Maven are read from the build itself, and every other tool the manifest installs is asked on the
- * path and named by the first dotted number it prints.
+ * The JDK and Maven are read from the build itself, a browser is found in the directory its variable names, and every
+ * other tool the manifest installs is asked on the path and named by the first dotted number it prints.
  */
 class MachineProbeTest {
 
@@ -81,11 +86,29 @@ class MachineProbeTest {
         List<String> asked = manifest.tools().stream()
             .filter(tool -> manifest.scope(tool) != ToolScope.IMAGE)
             .filter(tool -> !List.of("jdk", "maven").contains(tool))
+            .filter(tool -> manifest.directory(tool).isEmpty())
             .toList();
         assertAll(
             () -> assertFalse(asked.isEmpty()),
             () -> asked.forEach(MachineProbe::command),
             () -> assertThrows(IllegalStateException.class, () -> MachineProbe.command("ubuntu"))
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void findsAnEntryInTheDirectoryAVariableNames(@TempDir Path browsers) {
+        Files.createDirectories(browsers.resolve("chromium-1255"));
+        Files.writeString(browsers.resolve("chromium-1248"), "a file, not a browser");
+        MachineProbe probe = new MachineProbe(
+            _ -> ToolAnswer.silent(""), Map.of(), Map.of("BROWSERS", browsers.toString(), "EMPTY", "")
+        );
+        assertAll(
+            () -> assertTrue(probe.holds("BROWSERS", "chromium-1255")),
+            () -> assertFalse(probe.holds("BROWSERS", "chromium-1248")),
+            () -> assertFalse(probe.holds("BROWSERS", "chromium-1260")),
+            () -> assertFalse(probe.holds("EMPTY", "chromium-1255")),
+            () -> assertFalse(probe.holds("UNSET", "chromium-1255"))
         );
     }
 

@@ -19,4 +19,14 @@ interface ToolProbe {
      * @return the release, or why no daemon named one
      */
     ToolAnswer daemon();
+
+    /**
+     * Whether the directory an environment variable names holds an entry, as a program that finds a tool there
+     * looks for it.
+     *
+     * @param variable the environment variable
+     * @param entry    the entry, such as {@code chromium-1255}
+     * @return whether the variable names a directory that holds the entry as a directory
+     */
+    boolean holds(String variable, String entry);
 }

@@ -39,16 +39,36 @@ record ManifestRewrite(String text) {
      * @return the rewritten manifest
      */
     ManifestRewrite moved(String tool, String from, String to, Function<URI, String> digest) {
-        String renamed = joined(lines(this.text).map(line -> renamed(line, tool, from, to)));
+        return this.moved(tool, spellings(from, to), digest);
+    }
+
+    /**
+     * The manifest with the tool moved to another release and the Playwright revision its directory names, as a
+     * Playwright browser moves.
+     *
+     * @param tool   the tool
+     * @param from   the release and revision the manifest pins
+     * @param to     the release and revision to pin instead
+     * @param digest the SHA-256 of the archive at an address
+     * @return the rewritten manifest
+     */
+    ManifestRewrite moved(String tool, PlaywrightBrowser from, PlaywrightBrowser to, Function<URI, String> digest) {
+        Map<String, String> renames = new LinkedHashMap<>(spellings(from.version(), to.version()));
+        renames.put(from.revision(), to.revision());
+        return this.moved(tool, renames, digest);
+    }
+
+    private ManifestRewrite moved(String tool, Map<String, String> renames, Function<URI, String> digest) {
+        String renamed = joined(lines(this.text).map(line -> renamed(line, tool, renames)));
         Properties pins = pins(renamed);
         return new ManifestRewrite(
             joined(lines(renamed).map(line -> checked(line, tool, pins, digest)))
         );
     }
 
-    private static String renamed(String line, String tool, String from, String to) {
+    private static String renamed(String line, String tool, Map<String, String> renames) {
         boolean named = pin(line, tool).filter(key -> !KEPT.contains(key)).isPresent();
-        return named ? spellings(from, to).entrySet().stream().reduce(
+        return named ? renames.entrySet().stream().reduce(
             line, (moved, spelling) -> moved.replace(spelling.getKey(), spelling.getValue()), (first, _) -> first
         ) : line;
     }

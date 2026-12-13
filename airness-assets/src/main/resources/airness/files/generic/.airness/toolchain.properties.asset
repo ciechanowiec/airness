@@ -10,12 +10,17 @@
 #   <tool>.version    the exact release
 #   <tool>.license    the SPDX license expression of the release
 #   <tool>.base       the address of the directory that holds the archives of the release
-#   <tool>.archive    the file name of the archive under the base, a gzipped tar whose top directory is dropped
+#   <tool>.archive    the file name of the archive under the base, a gzipped tar or a zip whose single top directory
+#                     is the tool
 #   <tool>.executable the name the download is installed under when it is a single executable rather than an archive
 #   <tool>.sha256     the SHA-256 of the archive
 #   <tool>.home       the directory inside the unpacked archive that is the tool's home, its top when absent
 #   <tool>.variable   the environment variable that names the tool's home, when the tool reads one
 #   <tool>.bin        the directory under the tool's home that joins PATH, bin when absent
+#   <tool>.directory  for a tool a program finds in the directory that holds it rather than on PATH, the directory
+#                     under the toolchain that its archive unpacks into, top directory and all; the tool joins no
+#                     PATH, and its variable names the directory that holds it
+#   <tool>.revision   the revision Playwright gives a browser it drives, which names the browser's directory
 #   <tool>.scope      devcontainer for a tool installed only inside the dev container, image for the system the
 #                     dev container image is built from, which is fetched rather than installed, everywhere when absent
 #   <tool>.minimum    the oldest release a machine outside the dev container may run of a tool scoped to it
@@ -27,6 +32,13 @@
 # executable pnpm publishes for each platform as the npm package @pnpm/exe.<platform>, whose tarball holds it beside
 # its package.json, and its SHA-256 values are computed over those tarballs, whose sha512 integrity the npm registry
 # also records. The node gates of a build run both from the path, as every other tool.
+# Chromium is the browser that prints the compliance report and runs the browser sweep outside its container: the
+# Chrome for Testing build, and its headless shell, that the Playwright of the harness drives, under the names and
+# the revision Playwright gives them, and in the directories Playwright looks for them in, so their release moves
+# when that Playwright does. Playwright publishes no checksums, so their SHA-256 values are computed over the archives
+# its download host serves. Each archive holds the BSD-3-Clause license of the Chromium project and the licenses of
+# the components it carries, and Chrome for Testing also Google's proprietary Widevine module, so no single license
+# expression names either.
 # Docker Engine is the static release archive, which Docker publishes without checksums, so its SHA-256 values are
 # computed over the archives. It runs only inside the dev container, as the daemon of the containers a build starts
 # there, so the dev container needs it for Linux alone. Docker Compose and Docker Buildx are the single executables
@@ -73,6 +85,34 @@ pnpm.base.macos-arm64=https://registry.npmjs.org/@pnpm/exe.darwin-arm64/-/
 pnpm.archive.macos-arm64=exe.darwin-arm64-12.23.0.tgz
 pnpm.sha256.macos-arm64=cb84a7c1c058b5de050d70770676f923f98ac5726ab4a0611f26e6168819b5a0
 pnpm.bin=.
+chromium.version=159.0.8154.6
+chromium.license=NOASSERTION
+chromium.revision=1255
+chromium.base.linux-x64=https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux64/
+chromium.archive.linux-x64=chrome-linux64.zip
+chromium.sha256.linux-x64=370601106c1b5619aae5f06f7a3fdc60836486135934779461e2a208d777f596
+chromium.base.linux-arm64=https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux-arm64/
+chromium.archive.linux-arm64=chrome-linux-arm64.zip
+chromium.sha256.linux-arm64=4a9ea5f9422e268fff9df19908365b6d1e92da154607d0f90c7138cf6c42ce38
+chromium.base.macos-arm64=https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/
+chromium.archive.macos-arm64=chrome-mac-arm64.zip
+chromium.sha256.macos-arm64=43609676a41e29d1c7667935eb914a422eca98b2e49dcbfd6f3e9794202de12a
+chromium.directory=browsers/chromium-1255
+chromium.variable=PLAYWRIGHT_BROWSERS_PATH
+chromium-headless-shell.version=159.0.8154.6
+chromium-headless-shell.license=NOASSERTION
+chromium-headless-shell.revision=1255
+chromium-headless-shell.base.linux-x64=https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux64/
+chromium-headless-shell.archive.linux-x64=chrome-headless-shell-linux64.zip
+chromium-headless-shell.sha256.linux-x64=77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458
+chromium-headless-shell.base.linux-arm64=https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux-arm64/
+chromium-headless-shell.archive.linux-arm64=chrome-headless-shell-linux-arm64.zip
+chromium-headless-shell.sha256.linux-arm64=e1262e9f4f244c441dcb54aa0e9abe4cf7b266ab02dc666fd975bd55aba9b3dc
+chromium-headless-shell.base.macos-arm64=https://cdn.playwright.dev/builds/cft/159.0.8154.6/mac-arm64/
+chromium-headless-shell.archive.macos-arm64=chrome-headless-shell-mac-arm64.zip
+chromium-headless-shell.sha256.macos-arm64=b08e7beaf02a19e2ee5ed6955f9c3853ab9176cd5bb57ba87afbb82e9f81cc29
+chromium-headless-shell.directory=browsers/chromium_headless_shell-1255
+chromium-headless-shell.variable=PLAYWRIGHT_BROWSERS_PATH
 docker.version=29.10.2
 docker.license=Apache-2.0
 docker.scope=devcontainer
