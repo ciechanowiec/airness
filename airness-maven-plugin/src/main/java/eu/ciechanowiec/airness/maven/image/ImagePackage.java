@@ -46,7 +46,7 @@ public record ImagePackage(
         if (raw.isEmpty()) {
             return Optional.empty();
         }
-        String purl = DANGLING.matcher(ARCHITECTURE.matcher(raw).replaceAll("")).replaceAll("");
+        String purl = withoutArchitecture(raw);
         String name = component.path("name").asText();
         String version = component.path("version").asText();
         boolean system = SYSTEM_TYPES.stream().anyMatch(raw::startsWith);
@@ -57,6 +57,16 @@ public record ImagePackage(
             .map(license -> license.path("id").asText(license.path("name").asText()))
             .filter(license -> !license.isBlank()).toList();
         return Optional.of(new ImagePackage(purl, name, version, system, source, sourceVersion, licenses));
+    }
+
+    /**
+     * A package URL without its {@code arch} qualifier, which differs between the machines that build one image.
+     *
+     * @param purl a package URL
+     * @return the package URL without the qualifier
+     */
+    static String withoutArchitecture(String purl) {
+        return DANGLING.matcher(ARCHITECTURE.matcher(purl).replaceAll("")).replaceAll("");
     }
 
     /**

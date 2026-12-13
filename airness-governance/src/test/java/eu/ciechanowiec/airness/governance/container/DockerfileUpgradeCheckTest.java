@@ -57,4 +57,20 @@ class DockerfileUpgradeCheckTest {
             DockerfileUpgradeCheck.offences("starter/Dockerfile", "FROM fedora:43\nRUN dnf -y update\n")
         );
     }
+
+    @Test
+    void leavesTheManagedContainerThatUpgradesFromADatedSnapshot() {
+        String dockerfile = "FROM scratch\nRUN apt-get update && apt-get upgrade --yes\n";
+        assertAll(
+            () -> assertEquals(List.of(), DockerfileUpgradeCheck.offences(".devcontainer/Dockerfile", dockerfile)),
+            () -> assertEquals(
+                List.of(),
+                DockerfileUpgradeCheck.offences("assets/files/generic/.devcontainer/Dockerfile.asset", dockerfile)
+            ),
+            () -> assertEquals(
+                List.of("web/Dockerfile:2 runs `apt-get upgrade --yes`"),
+                DockerfileUpgradeCheck.offences("web/Dockerfile", dockerfile)
+            )
+        );
+    }
 }

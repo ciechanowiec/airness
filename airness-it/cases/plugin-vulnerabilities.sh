@@ -24,7 +24,42 @@ run_plugin_vulnerability_cases() {
     expect_exit plugin_scan_control 'vulnerabilities: a patched plugin override replaces the vulnerable version' 0
     expect_file_no_match "${vulnerability_consumer}/target/dependency-check-report.json" \
         'vulnerabilities: replaced plugin versions leave no stale scan inputs' 'log4j-core-2[.]14[.]1'
+    run_dev_container_suppression_cases
     run_compliance_report_cases
+}
+
+# An entry for a package of the dev container sits in the document at the repository root, which the scan reads as
+# a copy without it: the scan never reads the dev container, so it would otherwise count the entry as unused.
+run_dev_container_suppression_cases() {
+    dev_container_package="$(python3 - "${repository}/airness-assets/src/main/resources/airness/devcontainer/inventory.json" <<'PY'
+import json
+import sys
+
+components = json.load(open(sys.argv[1], encoding="utf-8"))["components"]
+print(next(component["purl"] for component in components if component.get("purl", "").startswith("pkg:deb/")))
+PY
+)"
+    mkdir -p "${vulnerability_consumer}/.airness"
+    cat > "${vulnerability_consumer}/.airness/dependency-check-suppressions.xml" <<XML
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <suppress>
+        <notes>The dev container runs only the build. Added 2026-12-13. Mitigation: The next Airness release.</notes>
+        <packageUrl>${dev_container_package}</packageUrl>
+        <cve>CVE-2026-99999</cve>
+    </suppress>
+</suppressions>
+XML
+    perl -0pi -e 's{<suppressionFiles combine.self="override"/>}{<suppressionFiles combine.self="override"><suppressionFile>\$\{airness.dependency-check.suppressions\}</suppressionFile></suppressionFiles>}' \
+        "${vulnerability_consumer}/pom.xml"
+    run_maven dev_container_entry maven "${vulnerability_consumer}" \
+        install:help shade:help download:help assembly:help build-helper:help failsafe:help \
+        airness:plugin-inputs org.owasp:dependency-check-maven:check
+    expect_exit dev_container_entry 'vulnerabilities: an entry for a dev container package does not trip the scan' 0
+    expect_file_no_match "${vulnerability_consumer}/target/airness/dependency-check-suppressions.xml" \
+        'vulnerabilities: the scan reads the root document without the dev container entry' 'CVE-2026-99999'
+    rm "${vulnerability_consumer}/.airness/dependency-check-suppressions.xml"
+    perl -0pi -e 's{<suppressionFiles combine.self="override"><suppressionFile>[^<]*</suppressionFile></suppressionFiles>}{<suppressionFiles combine.self="override"/>}' \
+        "${vulnerability_consumer}/pom.xml"
 }
 
 prepare_vulnerability_feed() {

@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 class SelfDevelopmentContainerImageTest {
 
     private static final Pattern IMAGE = Pattern.compile("\"image\": \"[^\":]+:([0-9a-f]+)\"");
+    private static final Pattern REFERENCE = Pattern.compile("\"image\" ?: ?\"([^\"]+)\"");
+    private static final String LIST = "airness-assets/src/main/resources/airness/devcontainer/inventory.json";
     private static final int DIGEST_DIGITS = 16;
     private static final List<String> INPUTS = List.of(
         ".airness/toolchain.properties", ".airness/toolchain.sh", ".devcontainer/Dockerfile",
@@ -49,6 +51,18 @@ class SelfDevelopmentContainerImageTest {
         String expected = HexFormat.of().formatHex(digest.digest()).substring(0, DIGEST_DIGITS);
         assertEquals(
             expected, tag, "set the image tag in .devcontainer/devcontainer.json to the digest of " + INPUTS
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void listsThePackagesOfTheImageTheConfigurationNames() {
+        Path root = SelfModules.repository();
+        Matcher configured = REFERENCE.matcher(Files.readString(root.resolve(".devcontainer/devcontainer.json")));
+        Matcher listed = REFERENCE.matcher(Files.readString(root.resolve(LIST)));
+        assertEquals(
+            configured.find() ? configured.group(1) : "", listed.find() ? listed.group(1) : "",
+            "list the image's packages again with mvn airness:devcontainer-inventory"
         );
     }
 }

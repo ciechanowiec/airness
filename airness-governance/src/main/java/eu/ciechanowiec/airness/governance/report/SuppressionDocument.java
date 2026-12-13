@@ -43,7 +43,7 @@ import org.w3c.dom.NodeList;
  */
 public final class SuppressionDocument {
 
-    private static final Set<String> ADVISORY = Set.of("cve", "vulnerabilityName");
+    static final Set<String> ADVISORY = Set.of("cve", "vulnerabilityName");
     private static final Set<String> BROAD = Set.of(
         "cpe", "cwe", "cvssBelow", "cvssV2Below", "cvssV3Below", "cvssV4Below"
     );
@@ -149,7 +149,7 @@ public final class SuppressionDocument {
             : Optional.empty();
     }
 
-    private static boolean regex(Element element) {
+    static boolean regex(Element element) {
         return element.hasAttribute("regex") && !LITERAL.contains(element.getAttribute("regex").strip());
     }
 
@@ -166,30 +166,30 @@ public final class SuppressionDocument {
             .orElse("an entry naming nothing at all");
     }
 
-    private static String noteText(Node entry) {
+    static String noteText(Node entry) {
         return children(entry).filter(element -> "notes".equals(name(element)))
             .map(SuppressionDocument::text).findFirst().orElse("");
     }
 
-    private static Stream<Element> children(Node entry) {
+    static Stream<Element> children(Node entry) {
         return elements(entry.getChildNodes());
     }
 
-    private static Stream<Element> elements(NodeList nodes) {
+    static Stream<Element> elements(NodeList nodes) {
         return IntStream.range(0, nodes.getLength()).mapToObj(nodes::item)
             .filter(node -> node.getNodeType() == Node.ELEMENT_NODE).map(Element.class::cast);
     }
 
-    private static String name(Element element) {
+    static String name(Element element) {
         String qualified = element.getTagName();
         return qualified.substring(qualified.indexOf(':') + 1);
     }
 
-    private static String text(Node element) {
+    static String text(Node element) {
         return Objects.requireNonNull(element.getTextContent()).strip();
     }
 
-    private static Document read(Path document) {
+    static Document read(Path document) {
         try {
             return Xml.parse(Files.readString(document));
         } catch (IOException exception) {

@@ -27,6 +27,17 @@
 
     <properties>
         <!--
+            The Dependency-Check exceptions of a project. The profile at the end of this file activates on
+            that document existing, and the plugin-inputs goal hands the scan the documents this names, the
+            one at the repository root as a copy without the entries of the dev container, so keeping the
+            document where the guide says is the whole of what puts it in front of the scan.
+
+            The activation names basedir because Maven decides activation before a project model exists.
+            This names project.basedir, the form the rest of the harness uses, because it is read as plugin
+            configuration.
+        -->
+        <airness.dependency-check.suppression.file>${project.basedir}/.airness/dependency-check-suppressions.xml</airness.dependency-check.suppression.file>
+        <!--
             The package NullAway treats as annotated. Everything outside it is assumed unannotated and
             goes unchecked, so a value naming a package this project does not use turns the whole
             null-checker into a no-op that still appears in the build log. project-settings refuses to
@@ -36,18 +47,6 @@
         <skipTests>false</skipTests>
         <!-- One switch controls whether findings fail the build. skipTests is the separate bypass. -->
         <airness.enforce>true</airness.enforce>
-        <!--
-            The Dependency-Check exceptions of a project. The profile at the end of this file activates on
-            that document existing and hands the scan this path, so keeping the document where the guide
-            says is the whole of what puts it in front of the scan. Left without a value, the scan is handed
-            an unresolved placeholder and fails while it initializes, naming neither the file nor the
-            property.
-
-            The activation names basedir because Maven decides activation before a project model exists.
-            This names project.basedir, the form the rest of the harness uses, because it is read as plugin
-            configuration.
-        -->
-        <airness.dependency-check.suppression.file>${project.basedir}/.airness/dependency-check-suppressions.xml</airness.dependency-check.suppression.file>
     </properties>
 
     <build>
@@ -884,8 +883,14 @@
                         <groupId>org.owasp</groupId>
                         <artifactId>dependency-check-maven</artifactId>
                         <configuration>
+                            <!--
+                                The documents the setting names, which the plugin-inputs goal sets for the
+                                scan of each module, reading the one at the repository root as a copy without
+                                the entries that excuse a finding of the dev container. The scan never reads
+                                the dev container, and the closing step judges those entries.
+                            -->
                             <suppressionFiles combine.children="append">
-                                <suppressionFile>${airness.dependency-check.suppression.file}</suppressionFile>
+                                <suppressionFile>${airness.dependency-check.suppressions}</suppressionFile>
                             </suppressionFiles>
                         </configuration>
                     </plugin>

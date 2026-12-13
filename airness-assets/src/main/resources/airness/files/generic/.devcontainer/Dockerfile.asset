@@ -27,19 +27,22 @@ RUN rm /etc/apt/sources.list.d/ubuntu.sources \
 # that is installed.
 COPY .devcontainer/extra-ca-certificates/ /usr/local/share/ca-certificates/extra/
 
-# Every other package comes from the snapshot of the archive at a fixed date, at the version that snapshot holds.
+# Every other package comes from the snapshot of the archive at a fixed date, at the version that snapshot holds,
+# and every package Ubuntu Base holds is upgraded to the version of the snapshot, so the security fixes published by
+# that date are in the image. The toolchain-refresh goal of Airness moves the date and the pins below.
 RUN update-ca-certificates \
     && rm /etc/apt/sources.list.d/release.sources \
-    && printf '%s\n' 'Types: deb' 'URIs: https://snapshot.ubuntu.com/ubuntu/20261210T000000Z/' \
+    && printf '%s\n' 'Types: deb' 'URIs: https://snapshot.ubuntu.com/ubuntu/20261213T000000Z/' \
         'Suites: resolute resolute-updates resolute-security' 'Components: main universe' \
         'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' > /etc/apt/sources.list.d/snapshot.sources \
     && apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
     && apt-get install --yes --no-install-recommends \
         ca-certificates=20261130ubuntu0.26.04.1 \
         curl=8.18.0-1ubuntu2.8 \
         git=1:2.53.0-1ubuntu1.2 \
         iptables=1.8.11-2ubuntu3 \
-        libatomic1=16-20260322-1ubuntu1 \
+        libatomic1=16-20260322-1ubuntu1.1 \
         openssh-client=1:10.2p1-2ubuntu3.8 \
         python3=3.14.3-0ubuntu2 \
         unzip=6.0-29ubuntu1 \
@@ -61,7 +64,7 @@ RUN apt-get update \
         libatk1.0-0t64=2.60.4-0ubuntu0.1 \
         libatspi2.0-0t64=2.60.4-0ubuntu0.1 \
         libcairo2=1.18.4-3 \
-        libcups2t64=2.4.16-1ubuntu1.5 \
+        libcups2t64=2.4.16-1ubuntu1.6 \
         libdbus-1-3=1.16.2-2ubuntu4.1 \
         libdrm2=2.4.134-3~ubuntu0.26.04.1 \
         libfontconfig1=2.17.1-3ubuntu1 \

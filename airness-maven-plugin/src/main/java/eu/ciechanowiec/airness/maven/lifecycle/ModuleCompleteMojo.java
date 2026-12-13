@@ -15,6 +15,7 @@ import eu.ciechanowiec.airness.maven.asset.GeneratedDenialMojo;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import eu.ciechanowiec.airness.maven.image.ModuleImages;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
+import eu.ciechanowiec.airness.maven.report.DevContainerReport;
 import eu.ciechanowiec.airness.maven.report.ImageReportInputs;
 import eu.ciechanowiec.airness.maven.report.ReportGeneration;
 import eu.ciechanowiec.airness.maven.report.ReportInputs;
@@ -170,17 +171,22 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
         // Every module is packaged by now, so a Dockerfile that copies the archive of another builds too.
         Findings unlisted = ModuleImages.listEvery(covered);
         ReportInputs inputs = new ReportInputs(this.session().getRequest().getStartTime().toInstant());
-        List<ReportModule> modules = covered.stream().map(inputs::read).toList();
+        DevContainerReport container = DevContainerReport.read(
+            this.repositoryRoot(), RepositoryProjects.selfRepository(this.session().getTopLevelProject()),
+            this.getLog()::info
+        );
+        List<ReportModule> modules = container.joined(covered.stream().map(inputs::read).toList());
         ComplianceReport report = ReportGeneration.from(this.session(), this.project(), this.enforced()).qualified(
             uncovered
         ).write(
             modules, Optional.ofNullable(this.output)
         );
         this.getLog().info("Compliance report and SBOM written: " + report.fileStem() + ".html and .pdf");
-        return List.of(
-            unlisted,
-            new Findings("Dependency compliance report", report.inventory().failures()),
-            ImageReportInputs.repairs(modules)
-        );
+        return Stream.concat(
+            Stream.of(
+                unlisted, new Findings("Dependency compliance report", report.inventory().failures()),
+                ImageReportInputs.repairs(modules)
+            ), container.findings().stream()
+        ).toList();
     }
 }

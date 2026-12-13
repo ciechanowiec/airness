@@ -3,10 +3,12 @@ package eu.ciechanowiec.airness.maven.report;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.report.ComplianceReport;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
+import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.image.ModuleImages;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.apache.maven.plugins.annotations.Execute;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -38,16 +40,21 @@ public final class ComplianceReportMojo extends AbstractGovernanceMojo {
             .map(ReportProjects::executed).toList();
         Findings unlisted = ModuleImages.listEvery(projects);
         ReportInputs inputs = new ReportInputs(this.session().getRequest().getStartTime().toInstant());
-        List<ReportModule> modules = projects.stream().map(inputs::read).toList();
+        DevContainerReport container = DevContainerReport.read(
+            this.repositoryRoot(), RepositoryProjects.selfRepository(this.session().getTopLevelProject()),
+            this.getLog()::info
+        );
+        List<ReportModule> modules = container.joined(projects.stream().map(inputs::read).toList());
         ComplianceReport report = ReportGeneration.from(this.session(), this.project(), this.enforced()).reportOnly()
             .write(
                 modules, Optional.ofNullable(this.output)
             );
         this.getLog().info("Compliance report written: " + report.fileStem() + ".html and .pdf");
-        return List.of(
-            unlisted,
-            new Findings("Dependency compliance report", report.inventory().failures()),
-            ImageReportInputs.repairs(modules)
-        );
+        return Stream.concat(
+            Stream.of(
+                unlisted, new Findings("Dependency compliance report", report.inventory().failures()),
+                ImageReportInputs.repairs(modules)
+            ), container.findings().stream()
+        ).toList();
     }
 }

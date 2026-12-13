@@ -5,6 +5,7 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.Repository;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * No Dockerfile upgrades the system packages its base image holds.
@@ -14,12 +15,21 @@ import java.util.List;
  * one build happened to fetch instead, so the image no longer is the release its Dockerfile names. Every
  * tracked Dockerfile is read, the starters' and test fixtures' included, because an image anybody builds from
  * the repository is held to the same base.
+ *
+ * <p>The one exception is the dev container's Dockerfile, which Airness manages, and its asset. It starts from the
+ * Ubuntu Base archive rather than a base image, and it upgrades from a snapshot of the Ubuntu archive at the date it
+ * names, so every build installs the same versions and a later snapshot is the release that carries a fix.
  */
 public final class DockerfileUpgradeCheck {
 
     private static final String HEADLINE = "Dockerfiles that upgrade the system packages of their base image (remove"
         + " the upgrade and move FROM to a newer release of the base image, which the compliance report names when"
         + " one fixes a vulnerability)";
+
+    // The dev container's Dockerfile, and its asset in Airness, by the path the findings name it with.
+    private static final Pattern DEV_CONTAINER = Pattern.compile(
+        "(?:^|[/\\\\])\\.devcontainer[/\\\\]Dockerfile(?:\\.asset)?$"
+    );
 
     private final int scanned;
     private final List<String> offences;
@@ -64,6 +74,9 @@ public final class DockerfileUpgradeCheck {
      * @return one finding per upgrading command
      */
     public static List<String> offences(String name, String dockerfile) {
+        if (DEV_CONTAINER.matcher(name).find()) {
+            return List.of();
+        }
         return DockerfileText.packageUpgrades(dockerfile).stream()
             .map(command -> name + ':' + command.line() + " runs `" + command.value() + '`').toList();
     }
