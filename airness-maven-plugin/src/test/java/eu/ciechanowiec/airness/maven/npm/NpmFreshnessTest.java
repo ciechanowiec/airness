@@ -199,24 +199,15 @@ class NpmFreshnessTest {
     }
 
     @Test
-    void readsTheVersionsAndTheLongTermReleasesAListingNames() {
+    void readsTheVersionsAListingNames() {
         try (ArchiveServer server = new ArchiveServer()) {
             server.serve("/npm/vitest", bytes("{\"versions\": {\"5.0.5\": {}, \"6.0.0\": {}}}"));
             server.serve("/npm/shapeless", bytes("{\"versions\": []}"));
-            String index = server.serve(
-                "/index.json", bytes(
-                    "[{\"version\": \"v27.0.0\", \"lts\": false}, {\"version\": \"v26.11.1\", \"lts\": \"X\"}]"
-                )
-            ).toString();
             NpmRegistries registries = new NpmRegistries(
                 Map.of("registry", server.uri("/npm").toString()), HttpClient.newHttpClient()
             );
             assertEquals(List.of("5.0.5", "6.0.0"), registries.versions("vitest"));
-            assertEquals(List.of("26.11.1"), registries.nodeLongTermReleases(index), "only long-term-support releases");
             assertThrows(IllegalStateException.class, () -> registries.versions("shapeless"));
-            assertThrows(
-                IllegalStateException.class, () -> registries.nodeLongTermReleases(server.uri("/npm/vitest").toString())
-            );
             IllegalStateException missing = assertThrows(
                 IllegalStateException.class, () -> registries.versions("absent")
             );

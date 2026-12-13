@@ -29,7 +29,7 @@ lock written before a harness version bump does. A package the lockfile resolves
 package.json asks for, or a lockfile that does not exist yet, is no mismatch. The error names the command that
 refreshes the lock: start this
 registry again without --lockfile and, once it serves and the .npmrc routes the package to it, run in the
-lockfile's directory, with the pnpm the harness pins under <local Maven repository>/.airness/toolchain:
+lockfile's directory, with the pnpm of the Airness toolchain, which sh .airness/toolchain.sh run puts on the path:
 
     pnpm_config_cache_dir="$(mktemp -d)" pnpm install --lockfile-only --fix-lockfile --ignore-scripts
 
@@ -312,8 +312,8 @@ def refuse_stale_lock(arguments):
     lines += [
         'Refresh the lock against this registry. Start it without --lockfile:',
         f'  python3 {shlex.join(restart)}',
-        'and, once it serves and the .npmrc routes the package to it, run with the pnpm the harness pins under',
-        '<local Maven repository>/.airness/toolchain/pnpm-<version>-<platform>/pnpm:',
+        'and, once it serves and the .npmrc routes the package to it, run with the pnpm of the Airness toolchain,',
+        'which sh .airness/toolchain.sh run puts on the path:',
         f'  cd {directory} && pnpm_config_cache_dir="$(mktemp -d)" pnpm install --lockfile-only --fix-lockfile'
         ' --ignore-scripts',
         'Both the flag and the fresh cache matter: without --fix-lockfile the install keeps the recorded integrity,',

@@ -136,17 +136,13 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
         if (!launch.problems().isEmpty()) {
             return List.of(new Findings(this.subject(bound) + ASSESSED, launch.problems()));
         }
-        try {
-            NodeTools tools = AbstractNodeMojo.install(this.session(), this.getLog());
-            List<NodeGateResult> results = this.projects().projects().stream()
-                .map(project -> this.run(bound, project, tools, launch.environment()))
-                .toList();
-            Stream<Findings> unassessed = WebSweepLaunch.unassessed(module.getArtifactId(), web, results).stream()
-                .map(problem -> new Findings(this.subject(bound) + ASSESSED, List.of(problem)));
-            return Stream.concat(results.stream().map(NodeGateResult::findings), unassessed).toList();
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not install the pinned Node and pnpm", exception);
-        }
+        NodeTools tools = AbstractNodeMojo.located(this.getLog());
+        List<NodeGateResult> results = this.projects().projects().stream()
+            .map(project -> this.run(bound, project, tools, launch.environment()))
+            .toList();
+        Stream<Findings> unassessed = WebSweepLaunch.unassessed(module.getArtifactId(), web, results).stream()
+            .map(problem -> new Findings(this.subject(bound) + ASSESSED, List.of(problem)));
+        return Stream.concat(results.stream().map(NodeGateResult::findings), unassessed).toList();
     }
 
     private String subject(NodeGate bound) {

@@ -385,21 +385,23 @@ jobs:
       - name: 'Install the pinned Node'
         run: |
           set -eu
-          properties='airness-maven-plugin/src/main/resources/eu/ciechanowiec/airness/node/toolchain.properties'
-          node_version="$(sed -n 's/^node\.version=//p' "$properties")"
+          manifest='.airness/toolchain.properties'
           case "$(uname -m)" in
             x86_64) platform='linux-x64' ;;
             aarch64) platform='linux-arm64' ;;
             *) echo "No pinned Node for $(uname -m)." >&2; exit 1 ;;
           esac
-          checksum="$(sed -n "s/^node\.sha256\.$platform=//p" "$properties")"
-          test -n "$node_version" && test -n "$checksum"
+          base="$(sed -n 's/^node\.base=//p' "$manifest")"
+          archive_name="$(sed -n "s/^node\.archive\.$platform=//p" "$manifest")"
+          checksum="$(sed -n "s/^node\.sha256\.$platform=//p" "$manifest")"
+          test -n "$base" && test -n "$archive_name" && test -n "$checksum"
           archive="$RUNNER_TEMP/node.tar.gz"
           curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 15 \
-            "https://nodejs.org/dist/v$node_version/node-v$node_version-$platform.tar.gz" --output "$archive"
+            "$base$archive_name" --output "$archive"
           printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check
-          tar -xzf "$archive" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/node-v$node_version-$platform/bin" >> "$GITHUB_PATH"
+          mkdir "$RUNNER_TEMP/node"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/node" --strip-components=1
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
 
       # NPM_TOKEN, a secret of the npm environment, is optional: it only bootstraps the first publication
       # of a package, before npm lets a trusted publisher be attached to it. Without it, npm authenticates

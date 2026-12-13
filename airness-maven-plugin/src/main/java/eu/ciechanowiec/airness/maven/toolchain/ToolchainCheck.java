@@ -2,6 +2,8 @@ package eu.ciechanowiec.airness.maven.toolchain;
 
 import static eu.ciechanowiec.airness.maven.image.DockerImages.DOCKER;
 
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolScope;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;

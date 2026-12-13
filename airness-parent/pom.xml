@@ -132,10 +132,10 @@
                     <!--
                         The node goals. node-projects runs in every module, declared node projects or not,
                         because the module that declares nothing is where an undeclared package.json would
-                        otherwise go unchecked. node-install and node-dependencies do nothing in a module that
-                        declares no node project. They run at initialize, in this order, so the pinned Node and
-                        each project's locked dependencies are in place before any phase where a project builds
-                        its frontend with node-run.
+                        otherwise go unchecked. node-dependencies does nothing in a module that declares no node
+                        project. It runs at initialize, with the Node and pnpm of the toolchain, so each project's
+                        locked dependencies are in place before any phase where a project builds its frontend with
+                        node-run.
                     -->
                     <execution>
                         <id>airness-node-projects</id>
@@ -145,10 +145,9 @@
                         </goals>
                     </execution>
                     <execution>
-                        <id>airness-node-install</id>
+                        <id>airness-node-dependencies</id>
                         <phase>initialize</phase>
                         <goals>
-                            <goal>node-install</goal>
                             <goal>node-dependencies</goal>
                         </goals>
                     </execution>

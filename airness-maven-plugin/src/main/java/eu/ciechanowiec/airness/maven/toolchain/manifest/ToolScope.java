@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.maven.toolchain;
+package eu.ciechanowiec.airness.maven.toolchain.manifest;
 
 import java.util.Arrays;
 import java.util.Locale;

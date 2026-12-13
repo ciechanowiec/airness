@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.maven.AbstractPreflightMojo;
 import eu.ciechanowiec.airness.maven.OncePerSession;
 import eu.ciechanowiec.airness.maven.report.ReportProjects;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;

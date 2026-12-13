@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
-import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -34,9 +33,6 @@ public abstract class AbstractNodeMojo extends AbstractMojo {
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject mavenProject;
 
-    @Parameter(defaultValue = "${session}", readonly = true, required = true)
-    private @Nullable MavenSession mavenSession;
-
     /**
      * The module's node project directories, comma-separated and relative to the module.
      */
@@ -50,21 +46,16 @@ public abstract class AbstractNodeMojo extends AbstractMojo {
     private boolean skip;
 
     /**
-     * Installs the pinned Node and pnpm into the cache under the local Maven repository, unless a build has
-     * already installed them there.
+     * The pinned Node and pnpm, as the toolchain installs them on the path.
      *
-     * @param session the session, which names the local repository
-     * @param log     where to say what was installed
+     * @param log where to say which were found
      * @return the executables
-     * @throws IOException when the toolchain cannot be downloaded, verified or unpacked
+     * @throws IllegalStateException when the path holds no {@code node} or no {@code pnpm}
      */
-    public static NodeTools install(MavenSession session, Log log) throws IOException {
+    public static NodeTools located(Log log) {
         NodeToolchain toolchain = NodeToolchain.pinned();
-        Path cache = NodeToolchain.cache(
-            session.getRepositorySession().getLocalRepositoryManager().getRepository().getBasePath()
-        );
-        NodeTools tools = toolchain.installIn(cache);
-        log.info(toolchain.description() + ", verified by SHA-256, at " + cache);
+        NodeTools tools = toolchain.onPath(Objects.requireNonNullElse(System.getenv("PATH"), ""));
+        log.info(toolchain.description() + " of the toolchain, at " + tools.node() + " and " + tools.pnpm());
         return tools;
     }
 
@@ -96,16 +87,16 @@ public abstract class AbstractNodeMojo extends AbstractMojo {
     }
 
     /**
-     * The installed toolchain.
+     * The toolchain's Node and pnpm.
      *
      * @return the executables
-     * @throws MojoExecutionException when the toolchain cannot be installed
+     * @throws MojoExecutionException when the path holds no pinned Node or pnpm
      */
     protected final NodeTools tools() throws MojoExecutionException {
         try {
-            return install(this.session(), this.getLog());
-        } catch (IOException exception) {
-            throw new MojoExecutionException("Could not install the pinned Node and pnpm", exception);
+            return located(this.getLog());
+        } catch (IllegalStateException exception) {
+            throw new MojoExecutionException(exception.getMessage(), exception);
         }
     }
 
@@ -168,9 +159,5 @@ public abstract class AbstractNodeMojo extends AbstractMojo {
      */
     protected final MavenProject project() {
         return Objects.requireNonNull(this.mavenProject, "Maven did not inject the current project");
-    }
-
-    private MavenSession session() {
-        return Objects.requireNonNull(this.mavenSession, "Maven did not inject the current session");
     }
 }

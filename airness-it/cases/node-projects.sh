@@ -41,8 +41,8 @@ run_node_project_cases() {
 
     run_maven node_shop node "${node_shop}" airness:assets-sync clean verify
     expect_exit node_shop 'node: a Java module with an in-module frontend passes' 0
-    expect_match node_shop 'node: the pinned Node and pnpm are installed and verified' \
-        'Node 26[.]13[.]1 and pnpm 12[.]23[.]0, verified by SHA-256'
+    expect_match node_shop 'node: the gates run the Node and pnpm of the toolchain' \
+        'Node 26[.]13[.]1 and pnpm 12[.]23[.]0 of the toolchain, at /'
     expect_match node_shop 'node: the frontend dependencies are installed from its lockfile, running no script' \
         'Running pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile in .*/src/main/frontend'
     expect_match node_shop 'node: only the build scripts allowBuilds approves run, after the install' \
@@ -109,7 +109,7 @@ with open(path, 'w', encoding='utf-8') as manifest:
 PY
     run_maven node_failing node "${node_portal}" airness:node-gate verify -Dairness.enforce=false
     pinned_pnpm="$(sed -n 's/^pnpm[.]version=//p' \
-        "${repository}/airness-maven-plugin/src/main/resources/eu/ciechanowiec/airness/node/toolchain.properties")"
+        "${repository}/.airness/toolchain.properties")"
     expect_file_match "${node_portal}/target/airness/node-logs/projects/ui/storefront/install.log" \
         'node: a project naming a pnpm of its own still installs with the pinned pnpm' "using pnpm v${pinned_pnpm}"
     expect_match node_failing 'node: a failing gate names the frontend it failed in' \
@@ -159,7 +159,7 @@ copy_node_fixture() {
     cp -R "${repository}/airness-it/fixtures/node-project" "$1"
     version_fixture "$1/package.json"
     pinned_node="$(sed -n 's/^node[.]version=//p' \
-        "${repository}/airness-maven-plugin/src/main/resources/eu/ciechanowiec/airness/node/toolchain.properties")"
+        "${repository}/.airness/toolchain.properties")"
     sed "s/@NODE_VERSION@/${pinned_node}/" "$1/member/tests/total.spec.ts" > "$1/member/tests/total.spec.ts.pinned"
     mv "$1/member/tests/total.spec.ts.pinned" "$1/member/tests/total.spec.ts"
 }

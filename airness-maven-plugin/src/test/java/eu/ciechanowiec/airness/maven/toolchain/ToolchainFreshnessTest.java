@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

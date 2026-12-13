@@ -139,40 +139,25 @@ public final class ArchiveServer implements AutoCloseable {
      * @param name    the entry name
      * @param flag    the tar type flag
      * @param mode    the permission bits
-     * @param content the file content, empty for anything but a file
-     * @param link    the link target, empty for anything but a link
+     * @param content the file content, empty for a directory
      */
-    public record Entry(String name, byte flag, int mode, String content, String link) {
+    public record Entry(String name, byte flag, int mode, String content) {
 
-        // rwxr-xr-x and rw-r--r--, written 0755 and 0644 in octal.
+        // rwxr-xr-x, written 0755 in octal.
         private static final int EXECUTABLE = 0x1ED;
-        private static final int READABLE = 0x1A4;
 
         public static Entry directory(String name) {
-            return new Entry(name, TarConstants.LF_DIR, EXECUTABLE, "", "");
-        }
-
-        public static Entry file(String name, String content) {
-            return new Entry(name, TarConstants.LF_NORMAL, READABLE, content, "");
+            return new Entry(name, TarConstants.LF_DIR, EXECUTABLE, "");
         }
 
         public static Entry executable(String name, String content) {
-            return new Entry(name, TarConstants.LF_NORMAL, EXECUTABLE, content, "");
-        }
-
-        public static Entry symbolicLink(String name, String target) {
-            return new Entry(name, TarConstants.LF_SYMLINK, EXECUTABLE, "", target);
-        }
-
-        public static Entry hardLink() {
-            return new Entry("tool-1.0.0/hard", TarConstants.LF_LINK, READABLE, "", "tool-1.0.0/README");
+            return new Entry(name, TarConstants.LF_NORMAL, EXECUTABLE, content);
         }
 
         void writeTo(TarArchiveOutputStream tar) throws IOException {
             byte[] bytes = this.content.getBytes(StandardCharsets.UTF_8);
             TarArchiveEntry entry = new TarArchiveEntry(this.name, this.flag);
             entry.setMode(this.mode);
-            entry.setLinkName(this.link);
             entry.setSize(bytes.length);
             tar.putArchiveEntry(entry);
             tar.write(bytes);

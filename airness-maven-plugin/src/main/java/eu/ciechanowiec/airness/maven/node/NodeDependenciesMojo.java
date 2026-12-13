@@ -18,7 +18,7 @@ import org.apache.maven.plugins.annotations.Mojo;
  * the record decides every dependency that has a script, and only those, is the install-scripts gate's to
  * judge.
  *
- * <p>Bound at {@code initialize} after node-install, so dependencies are present before any phase in which a
+ * <p>Bound at {@code initialize}, so dependencies are present before any phase in which a
  * project could build its frontend with airness:node-run. A declared project with a {@code package.json} but
  * without its own lockfile fails here, naming the command that writes one: nothing could be installed in it,
  * so the gates, which run through the harness package installed there, could not even start and report it.

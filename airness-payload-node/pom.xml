@@ -117,9 +117,8 @@
                         </configuration>
                     </execution>
                     <!--
-                        Bound at validate, before node-dependencies at initialize, with the pnpm the
-                        reactor's airness-maven-plugin pins, which airness-node has installed into the toolchain
-                        cache of the local repository before this module builds.
+                        Bound at validate, before node-dependencies at initialize, with the pnpm the Airness
+                        toolchain puts on the path.
                     -->
                     <execution>
                         <id>harness-lock-refresh</id>
@@ -131,10 +130,8 @@
                             <executable>sh</executable>
                             <arguments>
                                 <argument>-c</argument>
-                                <argument>version="$(sed -n 's/^pnpm[.]version=//p' "$0")"; case "$(uname -s)" in Darwin) system=darwin ;; *) system=linux ;; esac; case "$(uname -m)" in arm64 | aarch64) architecture=arm64 ;; *) architecture=x64 ;; esac; exec python3 "$1" --refresh-with "$2/pnpm-$version-$system-$architecture/pnpm" --lockfile "$3" --fresh "$4"</argument>
-                                <argument>${project.basedir}/../airness-maven-plugin/src/main/resources/eu/ciechanowiec/airness/node/toolchain.properties</argument>
+                                <argument>pnpm="$(command -v pnpm)" || { echo 'The lock refresh runs the pnpm of the Airness toolchain, and no pnpm is on the path; build through sh .airness/toolchain.sh run mvn, or in the dev container' &gt;&amp;2; exit 1; }; exec python3 "$0" --refresh-with "$pnpm" --lockfile "$1" --fresh "$2"</argument>
                                 <argument>${project.basedir}/.airness/npm-registry.py</argument>
-                                <argument>${settings.localRepository}/.airness/toolchain</argument>
                                 <argument>${project.basedir}/pnpm-lock.yaml</argument>
                                 <argument>${project.basedir}/../airness-node/target/airness-node-${project.version}.tgz</argument>
                             </arguments>

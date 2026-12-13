@@ -197,7 +197,7 @@ public final class NewMojo extends AbstractMojo {
 
     private void install(Path destination) throws IOException {
         Path logs = destination.resolve(LOGS);
-        NodeTools tools = AbstractNodeMojo.install(this.session(), this.getLog());
+        NodeTools tools = AbstractNodeMojo.located(this.getLog());
         Path log = logs.resolve("install.log");
         int exit = tools.pnpm(
             List.of("install", "--no-frozen-lockfile", "--ignore-scripts", "--ignore-pnpmfile"), destination, log,

@@ -241,12 +241,16 @@ jobs:
           manifest='.airness/toolchain.properties'
           jdk="$(sed -n 's/^jdk[.]version=//p' "${manifest}")"
           maven="$(sed -n 's/^maven[.]version=//p' "${manifest}")"
+          node="$(sed -n 's/^node[.]version=//p' "${manifest}")"
+          pnpm="$(sed -n 's/^pnpm[.]version=//p' "${manifest}")"
           sh .airness/toolchain.sh install
           sh .airness/toolchain.sh run java -version > "${RUNNER_TEMP}/java.txt" 2>&1
           sh .airness/toolchain.sh run mvn --version > "${RUNNER_TEMP}/maven.txt"
           cat "${RUNNER_TEMP}/java.txt" "${RUNNER_TEMP}/maven.txt"
           grep -F "Temurin-${jdk} " "${RUNNER_TEMP}/java.txt"
           grep -F "Apache Maven ${maven} " "${RUNNER_TEMP}/maven.txt"
+          test "$(sh .airness/toolchain.sh run node --version)" = "v${node}"
+          test "$(sh .airness/toolchain.sh run pnpm --version)" = "${pnpm}"
           # Maven runs on the pinned JDK rather than on one the runner image provides.
           grep -F "runtime: ${HOME}/.airness/toolchain/" "${RUNNER_TEMP}/maven.txt"
 

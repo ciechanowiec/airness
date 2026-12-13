@@ -1,12 +1,10 @@
 package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.Justification;
-import eu.ciechanowiec.airness.governance.ArchiveFixture;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
@@ -24,11 +23,11 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 /**
- * The lock refresh each starter binds at validate installs the pinned pnpm first when it is missing.
+ * The lock refresh each starter binds at validate runs the pnpm the Airness toolchain puts on the path.
  *
- * <p>node-install puts the pinned pnpm in place only at initialize, after the refresh, so the first build after an
- * upgrade that raises the pin found no pnpm to refresh the stale lock with. This runs the refresh a starter declares,
- * with its properties filled in, against a stand-in Maven and a stand-in registry helper that record their arguments.
+ * <p>The toolchain installs pnpm before any build starts, so the refresh finds it on the path, and a build without
+ * the toolchain stops at the refresh with the toolchain named. This runs the refresh a starter declares, with its
+ * properties filled in, against a stand-in pnpm and a stand-in registry helper that records its arguments.
  */
 @Justification(
     "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
@@ -39,58 +38,38 @@ class SelfStarterLockRefreshTest {
 
     private static final String POM = "pom.xml.fixture";
 
-    private static final String PNPM_VERSION = "9.9.9";
-
-    private static final String HARNESS_VERSION = "1.0.0";
-
-    private static final int FAILED_INSTALL = 3;
-
-    private static final String MAVEN_ARGUMENTS = "maven.args";
-
     private static final String REGISTRY_ARGUMENTS = "registry.args";
 
     @Test
-    void installsTheMissingPinnedPnpmBeforeTheRefresh(@TempDir Path directory) {
-        assertAll(starters().stream().map(starter -> () -> installsBeforeRefreshing(starter, directory)));
+    void refreshesWithThePnpmOnThePath(@TempDir Path directory) {
+        assertAll(starters().stream().map(starter -> () -> refreshesWithTheToolchain(starter, directory)));
     }
 
     @Test
-    void refreshesWithAnInstalledPinnedPnpmWithoutInstallingIt(@TempDir Path directory) {
-        assertAll(starters().stream().map(starter -> () -> refreshesWithoutInstalling(starter, directory)));
-    }
-
-    @Test
-    void stopsBeforeTheRefreshWhenTheInstallFails(@TempDir Path directory) {
-        assertAll(starters().stream().map(starter -> () -> stopsAfterAFailedInstall(starter, directory)));
+    void stopsNamingTheToolchainWithoutAPnpmOnThePath(@TempDir Path directory) {
+        assertAll(starters().stream().map(starter -> () -> stopsWithoutTheToolchain(starter, directory)));
     }
 
     @SneakyThrows
-    private static void installsBeforeRefreshing(String starter, Path directory) {
-        Path repository = directory.resolve(starter).resolve("repository");
-        String output = refresh(starter, directory.resolve(starter), 0, false);
-        assertEquals(
-            List.of(
-                "--batch-mode --no-transfer-progress -Dmaven.repo.local=" + repository
-                    + " eu.ciechanowiec:airness-maven-plugin:" + HARNESS_VERSION + ":node-install"
-            ),
-            Files.readAllLines(mavenArguments(directory.resolve(starter))), output
-        );
+    private static void refreshesWithTheToolchain(String starter, Path directory) {
+        Path tools = directory.resolve(starter).resolve("toolchain");
+        executable(tools.resolve("pnpm"));
+        String path = tools + ":" + Objects.requireNonNullElse(System.getenv("PATH"), "");
+        String output = refresh(starter, directory.resolve(starter), path);
+        assertTrue(output.startsWith("exit 0\n"), output);
         assertTrue(
             Files.readString(registryArguments(directory.resolve(starter)))
-                .startsWith("--refresh-with " + pnpm(repository) + " --lockfile "),
+                .startsWith("--refresh-with " + tools.resolve("pnpm") + " --lockfile "),
             output
         );
     }
 
-    private static void refreshesWithoutInstalling(String starter, Path directory) {
-        String output = refresh(starter, directory.resolve(starter), 0, true);
-        assertFalse(Files.exists(mavenArguments(directory.resolve(starter))), output);
-        assertTrue(Files.exists(registryArguments(directory.resolve(starter))), output);
-    }
-
-    private static void stopsAfterAFailedInstall(String starter, Path directory) {
-        String output = refresh(starter, directory.resolve(starter), FAILED_INSTALL, false);
-        assertTrue(output.startsWith("exit " + FAILED_INSTALL + "\n"), output);
+    @SneakyThrows
+    private static void stopsWithoutTheToolchain(String starter, Path directory) {
+        Path empty = Files.createDirectories(directory.resolve(starter).resolve("empty"));
+        String output = refresh(starter, directory.resolve(starter), empty.toString());
+        assertTrue(output.startsWith("exit 1\n"), output);
+        assertTrue(output.contains("no pnpm is on the path; build through sh .airness/toolchain.sh run mvn"), output);
         assertFalse(Files.exists(registryArguments(directory.resolve(starter))), output);
     }
 
@@ -106,62 +85,36 @@ class SelfStarterLockRefreshTest {
         }
     }
 
-    private static Path mavenArguments(Path directory) {
-        return directory.resolve("maven").resolve(MAVEN_ARGUMENTS);
-    }
-
     private static Path registryArguments(Path directory) {
         return directory.resolve("project").resolve(".airness").resolve(REGISTRY_ARGUMENTS);
     }
 
     /**
-     * Runs the refresh a starter declares, and answers its exit status followed by its output.
+     * Runs the refresh a starter declares on the given path, and answers its exit status followed by its output.
      */
     @SneakyThrows
-    private static String refresh(String starter, Path directory, int installExit, boolean installed) {
+    private static String refresh(String starter, Path directory, String path) {
         Path repository = directory.resolve("repository");
         Path project = directory.resolve("project");
         Files.createDirectories(project.resolve(".airness"));
-        Path pluginDirectory = Files.createDirectories(
-            repository.resolve("eu/ciechanowiec/airness-maven-plugin").resolve(HARNESS_VERSION)
-        );
-        Files.move(
-            new ArchiveFixture(directory).jar(
-                Map.of("eu/ciechanowiec/airness/node/toolchain.properties", "pnpm.version=" + PNPM_VERSION + "\n")
-            ),
-            pluginDirectory.resolve("airness-maven-plugin-" + HARNESS_VERSION + ".jar")
-        );
-        Path pnpm = pnpm(repository);
-        if (installed) {
-            executable(pnpm, "#!/bin/sh\n");
-        }
         Files.writeString(
             project.resolve(".airness/npm-registry.py"),
             "import pathlib, sys\n"
                 + "pathlib.Path(sys.argv[0]).with_name('" + REGISTRY_ARGUMENTS + "')"
                 + ".write_text(' '.join(sys.argv[1:]))\n"
         );
-        String install = installExit == 0
-            ? "mkdir -p '" + pnpm.getParent() + "' && printf '#!/bin/sh\\n' > '" + pnpm + "'"
-                + " && chmod +x '" + pnpm + "'\n"
-            : "";
-        Path maven = directory.resolve("maven");
-        executable(
-            maven.resolve("bin/mvn"),
-            "#!/bin/sh\nprintf '%s\\n' \"$*\" > '" + maven.resolve(MAVEN_ARGUMENTS) + "'\n" + install
-                + "exit " + installExit + "\n"
-        );
         Map<String, String> properties = Map.of(
             "${settings.localRepository}", repository.toString(),
             "${project.basedir}", project.toString(),
-            "${project.parent.version}", HARNESS_VERSION,
-            "${maven.home}", maven.toString()
+            "${project.parent.version}", "1.0.0"
         );
         List<String> command = Stream.concat(
-            Stream.of("sh"),
+            Stream.of("/bin/sh"),
             arguments(starter).stream().map(argument -> filled(argument, properties))
         ).toList();
-        Process process = new ProcessBuilder(command).directory(project.toFile()).redirectErrorStream(true).start();
+        ProcessBuilder builder = new ProcessBuilder(command).directory(project.toFile()).redirectErrorStream(true);
+        builder.environment().put("PATH", path);
+        Process process = builder.start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         return "exit " + process.waitFor() + "\n" + output;
     }
@@ -189,21 +142,10 @@ class SelfStarterLockRefreshTest {
         return filled;
     }
 
-    /**
-     * The pnpm the refresh names, at the path node-install gives it on this machine.
-     */
-    private static Path pnpm(Path repository) {
-        String system = System.getProperty("os.name").startsWith("Mac") ? "darwin" : "linux";
-        String architecture = List.of("aarch64", "arm64").contains(System.getProperty("os.arch")) ? "arm64" : "x64";
-        return repository.resolve(".airness/toolchain")
-            .resolve("pnpm-%s-%s-%s".formatted(PNPM_VERSION, system, architecture))
-            .resolve("pnpm");
-    }
-
     @SneakyThrows
-    private static void executable(Path file, String content) {
+    private static void executable(Path file) {
         Files.createDirectories(file.getParent());
-        Files.writeString(file, content);
+        Files.writeString(file, "#!/bin/sh\n");
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"));
     }
 }

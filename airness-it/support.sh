@@ -607,16 +607,8 @@ start_airness_node_registry() {
 install_airness_node() {
     start_airness_node_registry
     printf '@airness:registry=%s\n' "${airness_node_registry}" > "$1/.npmrc"
-    # The versions node-install pins, read from the plugin's own pin file, so the lockfile is written by the
-    # pnpm that node-dependencies later installs it with, whatever other versions the cache still holds.
-    node_pins="${repository}/airness-maven-plugin/src/main/resources/eu/ciechanowiec/airness/node/toolchain.properties"
-    node_toolchain="${local_repository}/.airness/toolchain"
-    pinned_node_version="$(sed -n 's/^node[.]version=//p' "${node_pins}")"
-    pinned_pnpm_version="$(sed -n 's/^pnpm[.]version=//p' "${node_pins}")"
-    node_home="$(find "${node_toolchain}" -maxdepth 1 -type d \
-        -name "node-${pinned_node_version}-*" | head -n 1)"
-    pnpm_home="$(find "${node_toolchain}" -maxdepth 1 -type d \
-        -name "pnpm-${pinned_pnpm_version}-*" | head -n 1)"
+    # The Node and pnpm of the toolchain, which runs this suite, so the lockfile is written by the pnpm that
+    # node-dependencies later installs it with.
     install_log="${scratch}/install-$(printf '%s' "$1" | cksum | cut -d ' ' -f 1).log"
     # A cache of this run's own. pnpm keeps registry metadata per registry host and port across runs, and for a
     # version its cached metadata already names it reuses the cached integrity, so a port the system handed out
@@ -626,9 +618,9 @@ install_airness_node() {
     # reads these settings from pnpm_config_ variables only: an npm_config_ one is silently ignored. The lockfile
     # is written here, also over one a case's changed manifest outdates, so it is never frozen, as pnpm freezes it
     # by default wherever CI is set.
-    if ! (cd "$1" && PATH="${node_home}/bin:${pnpm_home}:${PATH}" pnpm_config_manage_package_manager_versions=false \
+    if ! (cd "$1" && pnpm_config_manage_package_manager_versions=false \
         pnpm_config_cache_dir="${scratch}/.pnpm-cache" pnpm_config_store_dir="${scratch}/.pnpm-store" \
-        "${pnpm_home}/pnpm" install --no-frozen-lockfile --ignore-scripts) > "${install_log}" 2>&1; then
+        pnpm install --no-frozen-lockfile --ignore-scripts) > "${install_log}" 2>&1; then
         printf '\n  %sinstalling the dependencies of %s failed%s\n' "${style_fail}" "$1" "${style_off}" >&2
         cat "${install_log}" >&2
         exit 1

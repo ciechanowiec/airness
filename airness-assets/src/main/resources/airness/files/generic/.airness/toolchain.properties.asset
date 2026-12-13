@@ -23,6 +23,10 @@
 # Temurin is Adoptium's release archive, and its SHA-256 values are the ones Adoptium publishes beside each archive.
 # Maven is the binary distribution on Maven Central, and its SHA-256 is computed over the archive, whose SHA-512
 # Maven Central publishes beside it.
+# Node is the official release archive, with the SHA-256 values its SHASUMS256.txt lists. pnpm is the native
+# executable pnpm publishes for each platform as the npm package @pnpm/exe.<platform>, whose tarball holds it beside
+# its package.json, and its SHA-256 values are computed over those tarballs, whose sha512 integrity the npm registry
+# also records. The node gates of a build run both from the path, as every other tool.
 # Docker Engine is the static release archive, which Docker publishes without checksums, so its SHA-256 values are
 # computed over the archives. It runs only inside the dev container, as the daemon of the containers a build starts
 # there, so the dev container needs it for Linux alone. Docker Compose and Docker Buildx are the single executables
@@ -48,6 +52,27 @@ maven.license=Apache-2.0
 maven.base=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.2/
 maven.archive=apache-maven-3.10.2-bin.tar.gz
 maven.sha256=8ba13121794243e604dbca50439f6ae649ce602675a167129556fd502947b249
+node.version=26.13.1
+node.license=MIT
+node.base=https://nodejs.org/dist/v26.13.1/
+node.archive.linux-x64=node-v26.13.1-linux-x64.tar.gz
+node.sha256.linux-x64=518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778
+node.archive.linux-arm64=node-v26.13.1-linux-arm64.tar.gz
+node.sha256.linux-arm64=80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d
+node.archive.macos-arm64=node-v26.13.1-darwin-arm64.tar.gz
+node.sha256.macos-arm64=aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735
+pnpm.version=12.23.0
+pnpm.license=MIT
+pnpm.base.linux-x64=https://registry.npmjs.org/@pnpm/exe.linux-x64/-/
+pnpm.archive.linux-x64=exe.linux-x64-12.23.0.tgz
+pnpm.sha256.linux-x64=8aeb5ad2b7e71fc3f81f572fb3107449fc0ef8a9be4e4cdf51d9d4992921bb51
+pnpm.base.linux-arm64=https://registry.npmjs.org/@pnpm/exe.linux-arm64/-/
+pnpm.archive.linux-arm64=exe.linux-arm64-12.23.0.tgz
+pnpm.sha256.linux-arm64=986807e3baaf6310b770f3bd456ebf6dc95f469d42c610c0df4a9a3d7f84d498
+pnpm.base.macos-arm64=https://registry.npmjs.org/@pnpm/exe.darwin-arm64/-/
+pnpm.archive.macos-arm64=exe.darwin-arm64-12.23.0.tgz
+pnpm.sha256.macos-arm64=cb84a7c1c058b5de050d70770676f923f98ac5726ab4a0611f26e6168819b5a0
+pnpm.bin=.
 docker.version=29.10.2
 docker.license=Apache-2.0
 docker.scope=devcontainer

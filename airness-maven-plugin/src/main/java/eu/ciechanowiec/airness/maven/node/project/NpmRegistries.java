@@ -216,23 +216,6 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
     }
 
     /**
-     * Every long-term-support release the Node release index names, without its leading {@code v}.
-     *
-     * @param address the index's address
-     * @return the long-term-support versions
-     * @throws IllegalStateException when the index cannot be read
-     */
-    public List<String> nodeLongTermReleases(String address) {
-        JsonNode releases = this.fetch(address, Optional.empty());
-        if (!releases.isArray()) {
-            throw new IllegalStateException(redacted(address) + " lists no releases");
-        }
-        return releases.valueStream().filter(release -> release.path("lts").isTextual())
-            .map(release -> release.path("version").asText())
-            .map(version -> version.startsWith("v") ? version.substring(1) : version).toList();
-    }
-
-    /**
      * An address as a finding may print it: scheme, host, port and path, never a user name, password or query,
      * where a registry address written in the npm configuration can carry a credential.
      *

@@ -10,13 +10,9 @@ import eu.ciechanowiec.airness.governance.dependency.DependencyFreshnessCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.OncePerSession;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
-import eu.ciechanowiec.airness.maven.node.project.NpmRegistries;
-import eu.ciechanowiec.airness.maven.npm.NodeToolchain;
-import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
-import eu.ciechanowiec.airness.maven.npm.NpmFreshness;
 import eu.ciechanowiec.airness.maven.toolchain.ReleaseSources;
 import eu.ciechanowiec.airness.maven.toolchain.ToolchainFreshness;
-import eu.ciechanowiec.airness.maven.toolchain.ToolchainManifest;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
@@ -43,18 +39,15 @@ import org.apache.maven.project.MavenProject;
  * wrapper of every node project a module declares. One set of registries serves both reports, so a catalogue
  * is read once however many files and reports ask about it.
  *
- * <p>In a build that declares a node project, the Node and pnpm the harness pins answer to the same bound,
- * read from the Node release index and the npm registry. The npm packages themselves are judged per module by
- * {@code npm-dependencies}, once each module has written its inventory.
+ * <p>The npm packages of a node project are judged per module by {@code npm-dependencies}, once each module has
+ * written its inventory.
  *
  * <p>Every build also holds the toolchain {@code .airness/toolchain.properties} pins to the releases each tool's
- * publisher lists, Temurin and Ubuntu Base by their long-term-support releases alone. See
+ * publisher lists, Temurin, Node and Ubuntu Base by their long-term-support releases alone. See
  * {@link ToolchainFreshness} for the bound.
  */
 @Mojo(name = "dependency-freshness", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
-
-    private static final String NODE_RELEASES = "https://nodejs.org/dist/index.json";
 
     private static final String MAVEN_CENTRAL = "https://repo1.maven.org/maven2/";
 
@@ -79,28 +72,9 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
             reference -> Blocklist.image(reference).map(Refusal::reason)
         );
         this.reportProjectImages(images);
-        return Stream.of(dependencies.findings(), this.toolchain(), this.pinnedToolchain())
+        return Stream.of(dependencies.findings(), this.pinnedToolchain())
             .flatMap(List::stream)
             .toList();
-    }
-
-    // The Node and pnpm the harness pins, in a build that declares a node project and so installs them.
-    private List<Findings> toolchain() {
-        boolean node = this.session().getProjects().stream().anyMatch(project -> !NpmEvidence.of(project).isEmpty());
-        if (!node) {
-            return List.of();
-        }
-        NpmFreshness check = NodeToolchain.pinned().freshness(
-            NODE_RELEASES, NpmRegistries.of(this.repositoryRoot(), System.getenv())
-        );
-        this.getLog().info("Version checking asked the Node release index and the npm registry about the toolchain");
-        if (check.updates().isEmpty()) {
-            this.getLog().info("The pinned Node and pnpm are current");
-        } else {
-            this.getLog().info("The following stable toolchain updates are available:");
-            check.updates().forEach(update -> this.getLog().info(INDENT + update.report()));
-        }
-        return check.findings();
     }
 
     // The toolchain the manifest pins, against the releases each tool's publisher lists.

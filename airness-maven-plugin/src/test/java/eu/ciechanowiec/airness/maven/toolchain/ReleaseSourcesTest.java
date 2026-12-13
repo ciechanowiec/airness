@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.maven.ArchiveServer;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -27,7 +28,7 @@ class ReleaseSourcesTest {
             Map.of(
                 "adoptium", this.address("/adoptium/"), "central", this.address("/central/"),
                 "docker", this.address("/docker/"), "github", this.address("/github/"),
-                "ubuntu", this.address("/ubuntu/")
+                "nodejs", this.address("/nodejs/"), "npm", this.address("/npm/"), "ubuntu", this.address("/ubuntu/")
             )
         );
     }
@@ -66,6 +67,20 @@ class ReleaseSourcesTest {
             () -> assertEquals(List.of("29.10.2", "29.11.0"), this.sources.releases("docker", "29.10.2")),
             () -> assertEquals(List.of("5.8.1"), this.sources.releases("compose", "5.8.1")),
             () -> assertEquals(List.of("0.40.0"), this.sources.releases("buildx", "0.39.1"))
+        );
+    }
+
+    @Test
+    void readsTheLongTermSupportReleasesOfNodeAloneAndEveryReleaseOfPnpm() {
+        this.serve(
+            "/nodejs/index.json",
+            "[{\"version\": \"v27.0.0\", \"lts\": false}, {\"version\": \"v26.13.1\", \"lts\": \"Name\"},"
+                + " {\"version\": \"v24.12.0\", \"lts\": \"Other\"}]"
+        );
+        this.serve("/npm/@pnpm/exe", "{\"versions\": {\"12.23.0\": {}, \"13.0.0-rc.1\": {}, \"13.1.0\": {}}}");
+        assertAll(
+            () -> assertEquals(List.of("26.13.1", "24.12.0"), this.sources.releases("node", "26.13.1")),
+            () -> assertEquals(List.of("12.23.0", "13.0.0-rc.1", "13.1.0"), this.sources.releases("pnpm", "12.23.0"))
         );
     }
 

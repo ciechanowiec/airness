@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolScope;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -40,13 +42,17 @@ class MachineProbeTest {
         Map<List<String>, String> outputs = Map.of(
             MachineProbe.command("docker"), "29.10.2",
             MachineProbe.command("compose"), "v5.8.1",
-            MachineProbe.command("buildx"), "github.com/docker/buildx v0.39.1 8a2b3c4"
+            MachineProbe.command("buildx"), "github.com/docker/buildx v0.39.1 8a2b3c4",
+            MachineProbe.command("node"), "v26.13.1",
+            MachineProbe.command("pnpm"), "12.23.0"
         );
         MachineProbe probe = new MachineProbe(command -> ToolAnswer.named(outputs.getOrDefault(command, "")), Map.of());
         assertAll(
             () -> assertEquals(ToolAnswer.named("29.10.2"), probe.version("docker")),
             () -> assertEquals(ToolAnswer.named("5.8.1"), probe.version("compose")),
-            () -> assertEquals(ToolAnswer.named("0.39.1"), probe.version("buildx"))
+            () -> assertEquals(ToolAnswer.named("0.39.1"), probe.version("buildx")),
+            () -> assertEquals(ToolAnswer.named("26.13.1"), probe.version("node")),
+            () -> assertEquals(ToolAnswer.named("12.23.0"), probe.version("pnpm"))
         );
     }
 
@@ -70,10 +76,11 @@ class MachineProbeTest {
     }
 
     @Test
-    void knowsHowToAskEveryToolTheShippedManifestInstalls() {
+    void knowsHowToAskEveryToolTheShippedManifestInstallsBesideTheBuildsOwn() {
         ToolchainManifest manifest = ToolchainManifest.shipped();
         List<String> asked = manifest.tools().stream()
-            .filter(tool -> manifest.scope(tool) == ToolScope.DEVCONTAINER)
+            .filter(tool -> manifest.scope(tool) != ToolScope.IMAGE)
+            .filter(tool -> !List.of("jdk", "maven").contains(tool))
             .toList();
         assertAll(
             () -> assertFalse(asked.isEmpty()),

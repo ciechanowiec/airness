@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.toolchain;
 
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,9 +15,9 @@ import java.util.function.Function;
 /**
  * Moves every tool of the toolchain manifest to the newest release of its pinned line.
  *
- * <p>A move stays on the pinned line, the Temurin feature, the major release of Maven and Docker, the year of
- * Ubuntu, because a release of a newer line changes what the harness builds with and is a change of its own, which
- * freshness reporting names. Each move rewrites the release, the addresses and the checksums.
+ * <p>A move stays on the pinned line, the Temurin feature, the major release of Maven, Node, pnpm and Docker, the
+ * year of Ubuntu, because a release of a newer line changes what the harness builds with and is a change of its
+ * own, which freshness reporting names. Each move rewrites the release, the addresses and the checksums.
  *
  * @param releases the releases a tool's publisher lists from its pinned line on
  * @param digest   the SHA-256 of the archive at an address

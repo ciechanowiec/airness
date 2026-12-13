@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.maven.toolchain;
+package eu.ciechanowiec.airness.maven.toolchain.manifest;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -17,8 +18,8 @@ import java.util.stream.Collectors;
  * The toolchain one Airness release pins, as {@code .airness/toolchain.properties} declares it.
  *
  * <p>It is read from the copy the plugin jar carries, which the assets check holds the repository's own copy to,
- * so no file of a governed project can change what its build is held to. A key suffixed with a platform belongs
- * to the installer, which alone reads archives, and is not read here.
+ * so no file of a governed project can change what its build is held to. A key suffixed with a platform applies on
+ * that platform and replaces the unsuffixed one there, as the installer reads it.
  *
  * @param pins every key of the manifest with its value
  */
@@ -26,6 +27,11 @@ public record ToolchainManifest(Map<String, String> pins) {
 
     private static final String RESOURCE = "/airness/files/generic/.airness/toolchain.properties.asset";
     private static final String VERSION = ".version";
+    private static final Map<String, String> SYSTEMS = Map.of("linux", "linux", "mac os x", "macos");
+    private static final Map<String, String> ARCHITECTURES = Map.of(
+        "amd64", "x64", "x86_64", "x64", "aarch64", "arm64", "arm64", "arm64"
+    );
+    private static final List<String> PLATFORMS = List.of("linux-x64", "linux-arm64", "macos-arm64");
 
     /**
      * Copies the pins, so the manifest cannot change after it was read.
@@ -61,7 +67,7 @@ public record ToolchainManifest(Map<String, String> pins) {
      * @return the manifest
      * @throws IOException when the text cannot be read
      */
-    static ToolchainManifest read(InputStream input) throws IOException {
+    public static ToolchainManifest read(InputStream input) throws IOException {
         Properties pins = new Properties();
         try (Reader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
             pins.load(reader);
@@ -115,6 +121,37 @@ public record ToolchainManifest(Map<String, String> pins) {
      */
     public Optional<String> minimum(String tool) {
         return this.pin(tool, "minimum");
+    }
+
+    /**
+     * A key of a tool on one platform: the value suffixed with the platform, or else the one for every platform.
+     *
+     * @param tool     the tool
+     * @param key      the key, such as {@code sha256}
+     * @param platform the platform, such as {@code macos-arm64}
+     * @return the value, empty when the manifest names none
+     */
+    public Optional<String> value(String tool, String key, String platform) {
+        return Optional.ofNullable(this.pins.get(tool + '.' + key + '.' + platform)).or(() -> this.pin(tool, key));
+    }
+
+    /**
+     * The platform of a machine, named as the manifest suffixes its keys.
+     *
+     * @param system       the {@code os.name} system property
+     * @param architecture the {@code os.arch} system property
+     * @return the platform, such as {@code linux-x64}
+     * @throws IllegalStateException when the toolchain supports no such platform
+     */
+    public static String platform(String system, String architecture) {
+        Optional<String> named = Optional.ofNullable(SYSTEMS.get(system.toLowerCase(Locale.ROOT)));
+        Optional<String> machine = Optional.ofNullable(ARCHITECTURES.get(architecture.toLowerCase(Locale.ROOT)));
+        return named.flatMap(os -> machine.map(arch -> os + '-' + arch)).filter(PLATFORMS::contains).orElseThrow(
+            () -> new IllegalStateException(
+                "The Airness toolchain supports " + String.join(", ", PLATFORMS) + ", not " + system + ' '
+                    + architecture
+            )
+        );
     }
 
     private Optional<String> pin(String tool, String key) {

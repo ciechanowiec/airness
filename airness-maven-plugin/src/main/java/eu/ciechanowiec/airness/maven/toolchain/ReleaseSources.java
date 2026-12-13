@@ -23,12 +23,14 @@ import java.util.stream.IntStream;
  * <p>Temurin is listed by the Adoptium API, which names its long-term-support features and the newest build of
  * each, and only those are read, so a feature release that Adoptium supports for six months is never offered. Maven
  * is listed by its Maven Central metadata, Docker Engine by the directory of its static archives, Docker Compose
- * and Docker Buildx by the release feeds of their GitHub repositories, which no anonymous rate limit throttles, and
- * Ubuntu Base by the directory of its releases, where only a long-term-support release, an April release of an
- * even year, is read. A listing that cannot be read fails rather than passes, as the rest of version checking does.
+ * and Docker Buildx by the release feeds of their GitHub repositories, which no anonymous rate limit throttles, Node
+ * by its release index, where only a long-term-support release is read, pnpm by the npm registry's listing of its
+ * native executable, and Ubuntu Base by the directory of its releases, where only a long-term-support release, an
+ * April release of an even year, is read. A listing that cannot be read fails rather than passes, as the rest of
+ * version checking does.
  *
  * @param addresses the address of each publisher's listing, under the names {@code adoptium}, {@code central},
- *                  {@code docker}, {@code github} and {@code ubuntu}
+ *                  {@code docker}, {@code github}, {@code nodejs}, {@code npm} and {@code ubuntu}
  */
 public record ReleaseSources(Map<String, String> addresses) {
 
@@ -38,6 +40,8 @@ public record ReleaseSources(Map<String, String> addresses) {
         "central", "https://repo1.maven.org/maven2/",
         "docker", "https://download.docker.com/",
         "github", "https://github.com/",
+        "nodejs", "https://nodejs.org/dist/",
+        "npm", "https://registry.npmjs.org/",
         "ubuntu", "https://cdimage.ubuntu.com/"
     );
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
@@ -80,6 +84,14 @@ public record ReleaseSources(Map<String, String> addresses) {
             case "maven" -> matches(MAVEN, this.read("central", "org/apache/maven/apache-maven/maven-metadata.xml"));
             case "docker" -> matches(DOCKER, this.read("docker", "linux/static/stable/x86_64/"));
             case "compose", "buildx" -> matches(TAG, this.read("github", "docker/" + tool + "/releases.atom"));
+            case "node" -> json(this.read("nodejs", "index.json")).valueStream()
+                .filter(release -> release.path("lts").isTextual())
+                .map(release -> release.path("version").asText())
+                .map(release -> release.startsWith("v") ? release.substring(1) : release)
+                .toList();
+            case "pnpm" -> json(this.read("npm", "@pnpm%2fexe")).path("versions").propertyStream()
+                .map(Map.Entry::getKey)
+                .toList();
             case "ubuntu" -> UBUNTU.matcher(this.read("ubuntu", "ubuntu-base/releases/")).results()
                 .filter(release -> Integer.parseInt(release.group(1)) % 2 == 0)
                 .map(release -> release.group(1) + ".04" + release.group(2))

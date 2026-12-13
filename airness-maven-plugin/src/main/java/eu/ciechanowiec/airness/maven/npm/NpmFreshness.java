@@ -15,7 +15,7 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
 
 /**
  * The freshness bound over what the Maven registries do not list: the npm packages a node project depends on
- * directly, and the Node and pnpm the harness pins.
+ * directly.
  *
  * <p>One bound holds for every ecosystem: a declaration fails when the latest stable release is two majors or
  * more ahead of it, and every newer stable release is reported. A version with a pre-release part is not
@@ -29,7 +29,7 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
  */
 public record NpmFreshness(int scanned, List<VersionUpdate> updates, List<String> trailing, List<String> unread) {
 
-    private static final String HEADLINE = "npm packages and the Node toolchain trailing by the major-version bound";
+    private static final String HEADLINE = "npm packages trailing by the major-version bound";
     private static final String UNREAD = "Release listings that could not be read, so the freshness bound fails rather"
         + " than passing without them";
 
@@ -55,28 +55,14 @@ public record NpmFreshness(int scanned, List<VersionUpdate> updates, List<String
      * @return the result
      */
     static NpmFreshness of(Collection<OwnedCoordinate> declared, Function<OwnedCoordinate, List<String>> versions) {
-        return of(declared, versions, DependencyFreshnessCheck::trailing);
-    }
-
-    /**
-     * Asks for the releases of every declaration, holding each update to a bound of the caller's.
-     *
-     * @param declared the declarations, each with the owner the report names
-     * @param versions every version the declaration's listing names, throwing when it cannot be read
-     * @param bound    the violation an update is, or nothing when it is within the bound
-     * @return the result
-     */
-    static NpmFreshness of(
-        Collection<OwnedCoordinate> declared, Function<OwnedCoordinate, List<String>> versions,
-        Function<VersionUpdate, Optional<String>> bound
-    ) {
         List<Lookup> read = declared.stream().distinct().filter(entry -> stable(entry.coordinate().version()))
             .map(entry -> Lookup.of(entry, versions)).toList();
         List<VersionUpdate> updates = read.stream().flatMap(
             lookup -> lookup.latest().stream().map(latest -> new VersionUpdate(lookup.entry(), latest))
         ).filter(NpmFreshness::newer).toList();
         return new NpmFreshness(
-            read.size(), updates, updates.stream().map(bound).flatMap(Optional::stream).toList(),
+            read.size(), updates,
+            updates.stream().map(DependencyFreshnessCheck::trailing).flatMap(Optional::stream).toList(),
             read.stream().flatMap(lookup -> lookup.problem().stream()).toList()
         );
     }

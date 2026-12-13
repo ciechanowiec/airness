@@ -457,7 +457,7 @@ The [[demo-content-definition]]_demo content_ is the set of categories, posts, a
 [[maven-build]]
 === Maven Build and Container Image
 
-. One {l-maven} build runs both xref:#verification-levels[verification levels]. On the first run, {l-airness} downloads the official {l-nodejs} and {l-pnpm} programs of the versions that {l-airness} pins, checks their checksums, and keeps the programs in the local {l-maven} repository. Every later build runs the xref:#node-project[Node project] with those copies, never with a {l-nodejs} installed on the machine, so every machine builds with the same versions.
+. One {l-maven} build runs both xref:#verification-levels[verification levels]. The toolchain of {l-airness} installs the official {l-nodejs} and {l-pnpm} programs of the versions that {l-airness} pins and checks their checksums. Every build runs the xref:#node-project[Node project] with those copies, never with another {l-nodejs} installed on the machine, so every machine builds with the same versions.
 . The following figure shows the steps of the build and what each verification level adds:
 +
 [[build-and-image-figure]]

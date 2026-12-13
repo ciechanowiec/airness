@@ -27,7 +27,9 @@ class ToolchainManifestTest {
     // fetched for the Linux it builds, both of which are Linux whatever the host is.
     private static final List<String> LINUX_PLATFORMS = List.of("linux-x64", "linux-arm64");
     private static final List<String> LINUX_SCOPES = List.of("devcontainer", "image");
-    private static final List<String> TOOLS = List.of("buildx", "compose", "docker", "jdk", "maven", "ubuntu");
+    private static final List<String> TOOLS = List.of(
+        "buildx", "compose", "docker", "jdk", "maven", "node", "pnpm", "ubuntu"
+    );
 
     @Test
     void pinsAFetchableArchiveOfEachToolForEveryPlatform() {

@@ -13,6 +13,15 @@ if [ "${integration_parent}" != "${harness_version}" ]; then
     exit 1
 fi
 
+# The suite runs with the toolchain the manifest pins, as every build does, and fixtures that run Node or pnpm by
+# path take them from its directories.
+if ! node_executable="$(command -v node)" || ! pnpm_executable="$(command -v pnpm)"; then
+    printf 'The suite runs with the Node and pnpm of the Airness toolchain: sh .airness/toolchain.sh run\n' >&2
+    exit 1
+fi
+node_home="$(dirname "$(dirname "${node_executable}")")"
+pnpm_home="$(dirname "${pnpm_executable}")"
+
 # The groups the verification workflow runs side by side, each on a runner of its own. Together they are every
 # domain the complete suite runs, and each holds about a fifth of its execution time.
 case "$*" in

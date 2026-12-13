@@ -56,7 +56,6 @@
         <eclipse-text.version>3.14.400</eclipse-text.version>
         <slf4j.version>2.0.20</slf4j.version>
         <snakeyaml.version>2.7</snakeyaml.version>
-        <commons-compress.version>1.28.0</commons-compress.version>
         <playwright.version>1.65.1</playwright.version>
         <jakarta-inject.version>1.0.3</jakarta-inject.version>
         <formatter-maven-plugin.version>2.29.0</formatter-maven-plugin.version>
@@ -78,6 +77,7 @@
             line, and is the one maven-plugin-tools made for itself when it went to 3.16.0.
         -->
         <plexus-xml.version>3.1.0</plexus-xml.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
         <sisu-plexus.version>1.1.2</sisu-plexus.version>
         <jtidy.version>1.0.5</jtidy.version>
     </properties>
@@ -190,13 +190,6 @@
         <dependency>
             <groupId>com.github.javaparser</groupId>
             <artifactId>javaparser-core</artifactId>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
-            <!-- Unpacks the Node and pnpm release archives node-install downloads and verifies. -->
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-compress</artifactId>
-            <version>${commons-compress.version}</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
@@ -461,6 +454,13 @@
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
             <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <!-- Packs the archives the tests of the toolchain installer serve. -->
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>${commons-compress.version}</version>
+            <scope>test</scope>
         </dependency>
         <!--
             The container the tests build their components in, at the 1.1.2 Maven 3.10.2 itself ships, so

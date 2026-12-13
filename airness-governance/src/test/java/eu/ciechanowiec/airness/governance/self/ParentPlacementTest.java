@@ -51,7 +51,7 @@ class ParentPlacementTest {
                     "license-metadata",
                     "linear-history", "markdown",
                     "module-complete",
-                    "node-dependencies", "node-gate", "node-install", "node-projects", "npm-dependencies", "opentofu",
+                    "node-dependencies", "node-gate", "node-projects", "npm-dependencies", "opentofu",
                     "plugin-inputs", "project-settings",
                     "publication-content", "publication-metadata", "repository-policy", "require-full-history",
                     "require-online", "require-report-browser", "required-profiles", "runner-images", "scan-secrets",

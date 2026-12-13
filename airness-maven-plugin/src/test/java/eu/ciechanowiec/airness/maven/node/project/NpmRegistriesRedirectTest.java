@@ -9,6 +9,7 @@ import eu.ciechanowiec.airness.maven.RecordingServer;
 import eu.ciechanowiec.airness.maven.TlsServers;
 import java.net.http.HttpClient;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -36,6 +37,12 @@ class NpmRegistriesRedirectTest {
 
     @TempDir
     private Path directory;
+
+    private static Map<String, String> withRegistry(Map<String, String> config, String registry) {
+        Map<String, String> extended = new HashMap<>(config);
+        extended.put("registry", registry);
+        return extended;
+    }
 
     private NpmRegistries registries(TlsServers tls, Map<String, String> config) {
         HttpClient client = NpmRegistries.clientBuilder().sslContext(tls.context()).build();
@@ -84,19 +91,20 @@ class NpmRegistriesRedirectTest {
         try (TlsServers tls = TlsServers.of(this.directory)) {
             RecordingServer first = tls.server();
             RecordingServer second = tls.server();
+            RecordingServer anonymous = tls.server();
             first.redirect(PACKAGE, first.uri("/npm/v2/kit"));
             first.answer("/npm/v2/kit", LISTING);
-            first.redirect("/index.json", second.uri("/dist/index.json"));
-            second.answer("/dist/index.json", "[{\"version\": \"v26.11.1\", \"lts\": \"X\"}]");
-            NpmRegistries registries = this.registries(
-                tls, Map.of(
-                    "registry", first.uri("/npm/"), "//" + first.authority() + TOKEN_KEY, FIRST,
-                    "//" + second.authority() + TOKEN_KEY, SECOND
-                )
+            anonymous.redirect(PACKAGE, second.uri("/npm/v3/kit"));
+            second.answer("/npm/v3/kit", LISTING);
+            Map<String, String> tokens = Map.of(
+                "//" + first.authority() + TOKEN_KEY, FIRST, "//" + second.authority() + TOKEN_KEY, SECOND
             );
+            NpmRegistries registries = this.registries(tls, withRegistry(tokens, first.uri("/npm/")));
             assertEquals(List.of("1.0.0"), registries.versions("kit"));
             assertEquals(List.of(Optional.of(BEARER + FIRST), Optional.of(BEARER + FIRST)), first.credentials());
-            assertEquals(List.of("26.11.1"), registries.nodeLongTermReleases(first.uri("/index.json")));
+            NpmRegistries tokenless = this.registries(tls, withRegistry(tokens, anonymous.uri("/npm/")));
+            assertEquals(List.of("1.0.0"), tokenless.versions("kit"));
+            assertEquals(List.of(Optional.empty()), anonymous.credentials(), "a registry without a token gets none");
             assertEquals(List.of(Optional.empty()), second.credentials(), "an anonymous request stays anonymous");
         }
     }

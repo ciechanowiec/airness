@@ -27,7 +27,9 @@ final class MachineProbe implements ToolProbe {
     private static final Map<String, List<String>> COMMANDS = Map.of(
         DOCKER, List.of(DOCKER, VERSION, "--format", "{{.Client.Version}}"),
         "compose", List.of(DOCKER, "compose", VERSION, "--short"),
-        "buildx", List.of(DOCKER, "buildx", VERSION)
+        "buildx", List.of(DOCKER, "buildx", VERSION),
+        "node", List.of("node", "--" + VERSION),
+        "pnpm", List.of("pnpm", "--" + VERSION)
     );
     private static final List<String> DAEMON = List.of(DOCKER, VERSION, "--format", "{{.Server.Version}}");
 
