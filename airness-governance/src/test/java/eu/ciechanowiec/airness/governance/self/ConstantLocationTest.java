@@ -65,6 +65,9 @@ class ConstantLocationTest {
         new Exemption(PLUGIN, "failed", "a summary field of a Checkov report and a verdict of a node gate result"),
         new Exemption(PLUGIN, "version", "a key of a node toolchain pin and a field of an SBOM component"),
         new Exemption(
+            PLUGIN, "components", "the list of the notices' components file and the component array of an SBOM"
+        ),
+        new Exemption(
             NODE, "static",
             "a value of the CSS position property and the directory of a Next.js build that holds its static files"
         ),

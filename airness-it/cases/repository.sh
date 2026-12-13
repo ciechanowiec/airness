@@ -475,6 +475,25 @@ XML
     expect_exit overlap_excluded 'artifact: a dependency the artifact set leaves out is not reported as dropped' 0
     expect_no_match overlap_excluded 'artifact: the left-out dependency is not named as a dropped copy' \
         'airness-it-overlap-second'
+    # The SBOM of the finished archive marks the left-out dependency excluded and keeps the shipped one required.
+    run_maven overlap_sbom repository "${overlap_consumer}" cyclonedx:makeBom@airness-sbom airness:shipped-sbom
+    expect_exit overlap_sbom 'sbom: the shipped SBOM of a shaded archive is written' 0
+    expect_file_match "${overlap_consumer}/target/bom.json" 'sbom: a dependency the artifact set leaves out is excluded' \
+        '"scope" : "excluded"'
+    if python3 - "${overlap_consumer}/target/bom.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as bom:
+    scopes = {component["name"]: component.get("scope") for component in json.load(bom)["components"]}
+sys.exit(0 if scopes.get("airness-it-overlap-second") == "excluded"
+         and scopes.get("airness-it-overlap-first") == "required" else 1)
+PY
+    then
+        pass 'sbom: only the dependency the artifact set leaves out is marked excluded'
+    else
+        fail 'sbom: only the dependency the artifact set leaves out is marked excluded'
+    fi
     perl -0pi -e 's{<artifactSet>.*?</artifactSet>}{}s' "${overlap_consumer}/pom.xml"
 
     perl -0pi -e 's{<transformers>}{$&<transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer"><resource>config/defaults.properties</resource></transformer>}' \

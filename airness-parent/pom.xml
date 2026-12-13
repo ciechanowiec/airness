@@ -524,6 +524,20 @@
                         </goals>
                     </execution>
                     <!--
+                        The SBOM the CycloneDX plugin wrote at package, made to describe the archive that ships:
+                        in a module that repackages, a dependency the archive leaves out is marked excluded, and
+                        the gems and Maven-layout archives its dependencies carry inside it are listed. At verify,
+                        for the reason given at airness-artifact below, and under skipTests too, because it writes
+                        what is published rather than judging it.
+                    -->
+                    <execution>
+                        <id>airness-shipped-sbom</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>shipped-sbom</goal>
+                        </goals>
+                    </execution>
+                    <!--
                         The archive is produced in package and finished in package, and those are not the
                         same moment. Maven merges an inherited plugin ahead of one the project declares,
                         so every goal bound here runs before every goal the project binds in the same

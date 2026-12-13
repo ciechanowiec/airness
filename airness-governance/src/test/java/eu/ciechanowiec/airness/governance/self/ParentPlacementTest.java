@@ -58,10 +58,11 @@ class ParentPlacementTest {
                     "shellcheck", "skills", "provenance", "third-party-notices", "toolchain",
                     "tree-snapshot", "tree-verify", "typography",
                     /*
-                     * Java checks bound here only for their position: a child parent's verify executions run
-                     * after module-complete, which this file binds last. Both skip a module with nothing to read.
+                     * Java goals bound here only for their position: a child parent's verify executions run
+                     * after module-complete, which this file binds last. Each skips a module with no archive or no
+                     * production Java to read.
                      */
-                    "coverage-evidence", "artifact-content"
+                    "coverage-evidence", "artifact-content", "shipped-sbom"
                 ).map(AIRNESS::concat),
                 Stream.of(
                     "dependency-check-maven", "dependency-check-maven:check",
@@ -158,7 +159,8 @@ class ParentPlacementTest {
         assertEquals(
             List.of(
                 "release:sign-artifacts@verify", "airness-coverage-evidence@verify", "airness-governance@verify",
-                "airness-artifact@verify", "airness-module-complete@verify", "airness-coverage-report@verify",
+                "airness-shipped-sbom@verify", "airness-artifact@verify", "airness-module-complete@verify",
+                "airness-coverage-report@verify",
                 "airness-coverage-check@verify"
             ),
             verify,

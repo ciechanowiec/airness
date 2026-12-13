@@ -87,6 +87,8 @@ JAVA
         'airness:[^ ]+:coverage-evidence \(airness-coverage-evidence\)'
     expect_match lifecycle_clean 'lifecycle: the final archive is inspected' \
         'airness:[^ ]+:artifact-content \(airness-artifact\)'
+    expect_match lifecycle_clean 'lifecycle: the SBOM is made to describe the finished archive' \
+        'airness:[^ ]+:shipped-sbom \(airness-shipped-sbom\)'
     expect_match lifecycle_clean 'lifecycle: tree state is snapshotted before work' \
         'airness:[^ ]+:tree-snapshot \(airness-preflight\)'
     expect_match lifecycle_clean 'lifecycle: tree state is verified after work' \

@@ -1,0 +1,62 @@
+package eu.ciechanowiec.airness.maven.java;
+
+import eu.ciechanowiec.airness.maven.report.ShippedSbom;
+import java.io.File;
+import java.nio.file.Path;
+import java.util.Objects;
+import java.util.Optional;
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugins.annotations.LifecyclePhase;
+import org.apache.maven.plugins.annotations.Mojo;
+import org.apache.maven.plugins.annotations.Parameter;
+import org.apache.maven.plugins.annotations.ResolutionScope;
+import org.apache.maven.project.MavenProject;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Makes the SBOM of a module that repackages describe the archive that ships.
+ *
+ * <p>The CycloneDX Maven plugin writes {@code bom.json} at package from the dependency graph. In a module whose JAR
+ * embeds its dependencies, a dependency the archive leaves out is marked {@code excluded}, and the Ruby gems and the
+ * archives in a Maven repository's layout that the shipped dependencies carry inside the archive are listed, each a
+ * dependency of the one that carries it. Any other module's SBOM is left as the plugin wrote it.
+ *
+ * <p>The goal runs at verify for the reason {@link ArtifactContentMojo} gives: within package every goal a parent
+ * binds runs before every goal the project binds, so only verify sees the archive a shade or another repackaging
+ * plugin finished, and the file read is the one Maven holds against the project artifact. Like the SBOM it rewrites,
+ * it runs whatever {@code skipTests} says, because it writes what is published rather than judging anything.
+ *
+ * <p>The goal requires the runtime dependencies resolved, because those are what a repackaging plugin can copy into
+ * the archive. A dependency of provided scope is not among them, so it is marked excluded.
+ */
+@Mojo(
+    name = "shipped-sbom", defaultPhase = LifecyclePhase.VERIFY,
+    requiresDependencyResolution = ResolutionScope.RUNTIME, threadSafe = true
+)
+public final class ShippedSbomMojo extends AbstractMojo {
+
+    private static final String BOM = "bom.json";
+
+    @Parameter(defaultValue = "${project}", readonly = true, required = true)
+    private @Nullable MavenProject project;
+
+    @Parameter(defaultValue = "${project.build.directory}/${project.build.finalName}.jar", readonly = true)
+    private @Nullable String artifact;
+
+    @Parameter(defaultValue = "${project.build.directory}", readonly = true)
+    private @Nullable String directory;
+
+    @Override
+    public void execute() {
+        MavenProject module = Objects.requireNonNull(this.project, "Maven did not inject the current project");
+        if (!JarPackaging.produced(module.getPackaging())) {
+            return;
+        }
+        Path finished = Optional.ofNullable(module.getArtifact()).map(Artifact::getFile).map(File::toPath)
+            .orElseGet(() -> Path.of(Objects.requireNonNull(this.artifact, "Maven did not inject the artifact path")));
+        Path bom = Path.of(Objects.requireNonNull(this.directory, "Maven did not inject the build directory"))
+            .resolve(BOM);
+        ShippedSbom.rewrite(module, finished, bom).ifPresent(this.getLog()::info);
+    }
+}

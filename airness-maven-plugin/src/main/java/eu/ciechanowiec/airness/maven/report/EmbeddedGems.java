@@ -15,8 +15,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
-import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 import org.apache.maven.project.MavenProject;
 
@@ -47,7 +45,6 @@ public final class EmbeddedGems {
     private static final Pattern LICENSES = Pattern.compile("\\.licenses?\\s*=(.*)");
     private static final Pattern QUOTED = Pattern.compile("[\"']([^\"']+)[\"']");
     private static final int SPECIFICATION_BYTES = 65_536;
-    private static final Set<String> ARCHIVES = Set.of(".jar", ".war");
 
     /**
      * The gems the module's product embeds without a license file or a declaration, and the gem declarations of the
@@ -61,17 +58,13 @@ public final class EmbeddedGems {
         if (!ThirdPartyNoticesMojo.repackages(module)) {
             return List.of();
         }
-        Path base = module.getBasedir().toPath();
-        List<String> declared = ProvenanceCheck.embedded(Repository.rootFrom(base), base).stream()
-            .map(file -> String.valueOf(file.getFileName())).filter(name -> name.endsWith(GEM))
-            .map(name -> name.substring(0, name.length() - GEM.length())).toList();
         Map<String, Path> archives = ThirdPartyNoticesMojo.thirdParty(module).stream().collect(
             Collectors.toMap(
                 ModuleArtifacts::identity, artifact -> Objects.requireNonNull(artifact.getFile()).toPath(),
                 (first, _) -> first
             )
         );
-        return findings(archives, declared, entries(finished));
+        return findings(archives, declared(module).keySet(), ContributedEntries.of(finished));
     }
 
     /**
@@ -83,12 +76,16 @@ public final class EmbeddedGems {
      * @return the gems that need a declaration they lack, then the declarations no gem needs
      */
     static List<Findings> findings(Map<String, Path> archives, Collection<String> declared, Set<String> shipped) {
-        Set<String> nested = shipped.stream().map(name -> name.substring(name.lastIndexOf('/') + 1))
-            .collect(Collectors.toUnmodifiableSet());
-        List<Gem> unlicensed = archives.entrySet().stream()
-            .filter(archive -> ARCHIVES.stream().anyMatch(String.valueOf(archive.getValue())::endsWith))
-            .flatMap(archive -> shippedGems(archive, nested, shipped).stream())
-            .toList();
+        return findings(archives, declared, new ContributedEntries(shipped));
+    }
+
+    private static List<Findings> findings(
+        Map<String, Path> archives, Collection<String> declared, ContributedEntries contributed
+    ) {
+        List<Gem> unlicensed = archives.entrySet().stream().flatMap(
+            archive -> contributed.read(archive.getValue(), contribution -> unlicensed(archive.getKey(), contribution))
+                .stream()
+        ).toList();
         Set<String> required = unlicensed.stream().map(Gem::name).collect(Collectors.toUnmodifiableSet());
         return List.of(
             new Findings(
@@ -107,42 +104,47 @@ public final class EmbeddedGems {
         );
     }
 
-    // The gems of one archive the product ships: all of them when it nests the archive whole, otherwise those
-    // whose specification the product carries.
-    private static List<Gem> shippedGems(Map.Entry<String, Path> archive, Set<String> nested, Set<String> shipped) {
-        boolean whole = nested.contains(String.valueOf(archive.getValue().getFileName()));
-        return unlicensed(archive.getKey(), archive.getValue()).stream()
-            .filter(gem -> whole || shipped.contains(gem.specification())).toList();
+    /**
+     * The gems a module declares under its embedded directory, each by its specification without the extension.
+     *
+     * @param module the module
+     * @return the license each declaration names, by the gem it declares; a declaration that names no single license
+     *         maps to an empty license
+     */
+    static Map<String, String> declared(MavenProject module) {
+        Path base = module.getBasedir().toPath();
+        return ProvenanceCheck.embedded(Repository.rootFrom(base), base).stream()
+            .filter(file -> String.valueOf(file.getFileName()).endsWith(GEM))
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    file -> {
+                        String name = String.valueOf(file.getFileName());
+                        return name.substring(0, name.length() - GEM.length());
+                    },
+                    file -> ProvenanceCheck.declaration(file).map(ProvenanceCheck.Declaration::license).orElse("")
+                )
+            );
     }
 
-    @SneakyThrows
-    private static Set<String> entries(Path finished) {
-        ReportNotices.readable(finished);
-        try (ZipFile zip = new ZipFile(finished.toFile())) {
-            return zip.stream().filter(entry -> !entry.isDirectory()).map(ZipEntry::getName)
-                .collect(Collectors.toUnmodifiableSet());
-        }
+    // The gems the archive contributes whose directory holds no legal file of their own.
+    private static List<Gem> unlicensed(String coordinate, ContributedEntries.Contribution contribution) {
+        return contribution.contributed().flatMap(entry -> gem(coordinate, contribution, entry).stream()).toList();
     }
 
-    @SneakyThrows
-    private static List<Gem> unlicensed(String coordinate, Path archive) {
-        ReportNotices.readable(archive);
-        try (ZipFile zip = new ZipFile(archive.toFile())) {
-            List<String> files = zip.stream().filter(entry -> !entry.isDirectory()).map(ZipEntry::getName).toList();
-            return zip.stream().filter(entry -> !entry.isDirectory())
-                .flatMap(entry -> gem(coordinate, zip, entry, files).stream()).toList();
-        }
-    }
-
-    private static Optional<Gem> gem(String coordinate, ZipFile zip, ZipEntry entry, List<String> files) {
+    private static Optional<Gem> gem(String coordinate, ContributedEntries.Contribution contribution, ZipEntry entry) {
         Matcher specification = SPECIFICATION.matcher(entry.getName());
         if (!specification.matches()) {
             return Optional.empty();
         }
         String directory = specification.group(1) + "gems/" + specification.group(2) + '/';
-        List<String> own = files.stream().filter(file -> file.startsWith(directory)).toList();
+        List<String> own = contribution.files().stream().filter(file -> file.startsWith(directory)).toList();
         return exempt(directory, own) ? Optional.empty()
-            : Optional.of(new Gem(specification.group(2), entry.getName(), coordinate, licenses(zip, entry)));
+            : Optional.of(
+                new Gem(
+                    specification.group(2), coordinate,
+                    licenses(contribution.head(entry, SPECIFICATION_BYTES).orElse(""))
+                )
+            );
     }
 
     // A gem whose directory holds nothing embeds nothing, and one with a legal file of its own is named by it.
@@ -151,10 +153,15 @@ public final class EmbeddedGems {
             .anyMatch(file -> file.indexOf('/', directory.length()) < 0 && ReportNotices.notice(file));
     }
 
-    // The licenses a gemspec declares, as `s.licenses = ["MIT".freeze]` or `s.license = "MIT"` writes them.
-    private static List<String> licenses(ZipFile zip, ZipEntry specification) {
-        return ReportNotices.head(zip, specification, SPECIFICATION_BYTES).stream().flatMap(String::lines)
-            .map(LICENSES::matcher).filter(Matcher::find)
+    /**
+     * The licenses a gemspec declares, as {@code s.licenses = ["MIT".freeze]} or {@code s.license = "MIT"} writes
+     * them.
+     *
+     * @param gemspec the gemspec's text
+     * @return each declared license, in the order the gemspec writes them
+     */
+    static List<String> licenses(String gemspec) {
+        return gemspec.lines().map(LICENSES::matcher).filter(Matcher::find)
             .flatMap(line -> QUOTED.matcher(line.group(1)).results().map(quoted -> quoted.group(1)))
             .toList();
     }
@@ -162,12 +169,11 @@ public final class EmbeddedGems {
     /**
      * A gem an archive embeds without a license file.
      *
-     * @param name          the gem's name and version, as its specification is named
-     * @param specification the entry name of its specification
-     * @param archive       the coordinate of the archive that embeds it
-     * @param licenses      the licenses its specification declares
+     * @param name     the gem's name and version, as its specification is named
+     * @param archive  the coordinate of the archive that embeds it
+     * @param licenses the licenses its specification declares
      */
-    private record Gem(String name, String specification, String archive, List<String> licenses) {
+    private record Gem(String name, String archive, List<String> licenses) {
 
         private Gem {
             licenses = List.copyOf(licenses);

@@ -68,13 +68,24 @@ final class ReportSbom {
         return json;
     }
 
-    @SneakyThrows
     static void validateAggregate(String json) {
+        validate(json, "aggregate CycloneDX inventory");
+    }
+
+    /**
+     * Refuses a document that is no valid CycloneDX 1.6 JSON.
+     *
+     * @param json     the document
+     * @param document what the document is, for the refusal
+     * @throws IllegalStateException naming every schema error the document has
+     */
+    @SneakyThrows
+    static void validate(String json, String document) {
         List<ParseException> errors = new JsonParser().validate(
             json.getBytes(StandardCharsets.UTF_8), Version.VERSION_16
         );
         if (!errors.isEmpty()) {
-            throw new IllegalStateException("Invalid aggregate CycloneDX inventory: " + errors);
+            throw new IllegalStateException("Invalid " + document + ": " + errors);
         }
     }
 
