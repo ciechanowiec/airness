@@ -14,12 +14,52 @@ permissions:
 # as a build on a developer's machine does, and caches the Maven repository in the runner's home, which the dev
 # container keeps it in.
 jobs:
+  # Every job below that starts the dev container reads the image devcontainer.json names as its cache, and builds
+  # every layer itself, downloading the whole toolchain, while the registry lacks it. A push to the default branch
+  # that changes the image's tag therefore publishes the image first, once, and the jobs that start the dev
+  # container wait for it. Only the default branch publishes, as the publish workflow explains.
+  devcontainer-image-present:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      missing: ${{ steps.image.outputs.missing }}
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The image is public, so the registry answers without a login. A registry that cannot answer counts the
+      # image as missing, which publishes it again rather than leaving every job to build it.
+      - name: 'Ask the registry for the image devcontainer.json names'
+        id: image
+        run: |
+          set -eu
+          image="$(jq --exit-status --raw-output '.image' .devcontainer/devcontainer.json)"
+          if docker manifest inspect "${image}" > /dev/null 2>&1; then
+            echo "${image} is published"
+            echo 'missing=false' >> "${GITHUB_OUTPUT}"
+          else
+            echo "${image} is not published yet"
+            echo 'missing=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+  devcontainer-image:
+    needs: devcontainer-image-present
+    if: needs.devcontainer-image-present.outputs.missing == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/devcontainer-image.yml
+
   # The self-verification build and the consumer suite run side by side, each on its own runner. The consumer
   # suite runs as the groups of its domains that verify.sh defines, which together are the complete suite, and
   # each group verifies artifacts it installs from this commit without the gates the build entry runs, which
   # packs the same bytes.
   verify:
     name: 'verify (${{ matrix.part }})'
+    needs: devcontainer-image
+    # Waits for a publish the push needs, and runs whether or not one was needed.
+    if: ${{ !failure() && !cancelled() }}
     strategy:
       matrix:
         include:
@@ -123,6 +163,9 @@ jobs:
   # repository builds in, and its build passes the toolchain check there with CI set, while the same build on the
   # runner itself is refused.
   consumer-devcontainer:
+    needs: devcontainer-image
+    # Waits for a publish the push needs, and runs whether or not one was needed.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -208,6 +251,9 @@ jobs:
           grep -F "runtime: ${HOME}/.airness/toolchain/" "${RUNNER_TEMP}/maven.txt"
 
   geometry:
+    needs: devcontainer-image
+    # Waits for a publish the push needs, and runs whether or not one was needed.
+    if: ${{ !failure() && !cancelled() }}
     strategy:
       matrix:
         runner: [ubuntu-26.04, ubuntu-26.04-arm]
