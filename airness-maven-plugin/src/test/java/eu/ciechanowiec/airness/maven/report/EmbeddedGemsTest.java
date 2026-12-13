@@ -10,7 +10,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import lombok.SneakyThrows;
 import org.apache.maven.artifact.Artifact;
@@ -58,11 +60,11 @@ class EmbeddedGemsTest {
                 PRAWN + " in " + PDF + ", whose gemspec declares PRAWN, GPL-2.0",
                 "rouge-3.30.0 in " + PDF + ", whose gemspec declares MIT"
             ),
-            missing(EmbeddedGems.findings(Map.of(PDF, pdf), List.of()))
+            missing(EmbeddedGems.findings(Map.of(PDF, pdf), List.of(), entries(pdf)))
         );
         assertEquals(
             List.of("rouge-3.30.0 in " + PDF + ", whose gemspec declares MIT"),
-            missing(EmbeddedGems.findings(Map.of(PDF, pdf), List.of(PRAWN, "afm-0.2.2"))),
+            missing(EmbeddedGems.findings(Map.of(PDF, pdf), List.of(PRAWN, "afm-0.2.2"), entries(pdf))),
             "a declared gem needs nothing more"
         );
     }
@@ -81,7 +83,7 @@ class EmbeddedGemsTest {
                 HOME + "specifications/ghost-1.0.0.gemspec", "s.licenses = [\"MIT\"]\n"
             )
         );
-        assertEquals(List.of(), missing(EmbeddedGems.findings(Map.of(STDLIB, stdlib), List.of())));
+        assertEquals(List.of(), missing(EmbeddedGems.findings(Map.of(STDLIB, stdlib), List.of(), entries(stdlib))));
     }
 
     @Test
@@ -92,11 +94,36 @@ class EmbeddedGemsTest {
                 HOME + "gems/rake-13.0.6/MIT-LICENSE", "MIT"
             )
         );
-        List<Findings> findings = EmbeddedGems.findings(Map.of(STDLIB, stdlib), List.of("rake-13.0.6", PRAWN));
+        List<Findings> findings = EmbeddedGems.findings(
+            Map.of(STDLIB, stdlib), List.of("rake-13.0.6", PRAWN), entries(stdlib)
+        );
         assertEquals(List.of(), missing(findings));
         assertEquals(
             List.of("src/main/embedded/prawn-2.4.0.gem.license", "src/main/embedded/rake-13.0.6.gem.license"),
             findings.getLast().offences()
+        );
+    }
+
+    @Test
+    void countsOnlyAGemTheFinishedArchiveShipsOrNestsWhole() {
+        Path pdf = this.archive(
+            "asciidoctorj-pdf-2.3.23.jar", Map.of(
+                "specifications/" + PRAWN + ".gemspec", "s.licenses = [\"PRAWN\"]\n",
+                "gems/" + PRAWN + "/lib/p.rb", CODE,
+                "specifications/haml-5.2.2.gemspec", "s.licenses = [\"MIT\"]\n",
+                "gems/haml-5.2.2/lib/haml.rb", CODE
+            )
+        );
+        List<Findings> filtered = EmbeddedGems.findings(
+            Map.of(PDF, pdf), List.of(PRAWN, "haml-5.2.2"),
+            Set.of("specifications/" + PRAWN + ".gemspec", "gems/" + PRAWN + "/lib/p.rb")
+        );
+        assertEquals(List.of(), missing(filtered), "a gem the packaging leaves out needs no declaration");
+        assertEquals(List.of("src/main/embedded/haml-5.2.2.gem.license"), filtered.getLast().offences());
+        assertEquals(
+            List.of("haml-5.2.2 in " + PDF + ", whose gemspec declares MIT"),
+            missing(EmbeddedGems.findings(Map.of(PDF, pdf), List.of(PRAWN), Set.of("lib/asciidoctorj-pdf-2.3.23.jar"))),
+            "an archive nested whole ships every gem it embeds"
         );
     }
 
@@ -127,12 +154,19 @@ class EmbeddedGemsTest {
         shade.setArtifactId("maven-shade-plugin");
         MavenProject repackaging = module(root, shade);
         repackaging.setArtifacts(Set.of(artifact));
-        List<Findings> findings = EmbeddedGems.findings(repackaging);
+        List<Findings> findings = EmbeddedGems.findings(repackaging, pdf);
         assertEquals(List.of("ttfunk-1.7.0 in " + PDF + ", whose gemspec declares Nonstandard"), missing(findings));
         assertEquals(List.of(), findings.getLast().offences());
         MavenProject library = module(root, new Plugin());
         library.setArtifacts(Set.of(artifact));
-        assertEquals(List.of(), EmbeddedGems.findings(library), "a library embeds nothing");
+        assertEquals(List.of(), EmbeddedGems.findings(library, pdf), "a library embeds nothing");
+    }
+
+    @SneakyThrows
+    private static Set<String> entries(Path archive) {
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            return zip.stream().map(ZipEntry::getName).collect(Collectors.toUnmodifiableSet());
+        }
     }
 
     private static List<String> missing(List<Findings> findings) {

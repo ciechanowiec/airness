@@ -94,6 +94,12 @@ class LicenseConfigurationPolicyTest {
     }
 
     @Test
+    void admitsTheLicenseOfTheStandardFontMetricsWithItsText() {
+        assertTrue(allowlist().contains("APAFML"), "PDF libraries carry Adobe's metrics of the standard fonts");
+        assertTrue(LicenseTexts.of("APAFML").orElseThrow().contains("all copyright notices are retained"));
+    }
+
+    @Test
     void bundlesTheTextOfEveryAdmittedLicense() {
         List<String> untexted = allowlist().stream().filter(LicenseConfigurationPolicyTest::untexted).toList();
         assertEquals(List.of(), untexted, "the notices of a product shipping such a license would lack its text");

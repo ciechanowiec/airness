@@ -86,13 +86,15 @@ final class ReportNotices {
     }
 
     /**
-     * Whether an entry name stays inside the archive and names no private material.
+     * Whether an entry name stays inside the archive and its file name names no private material. Only the file name
+     * is judged, because a package such as com.twelvemonkeys holds the word key without holding a key.
      *
      * @param name the entry name
      * @return whether the entry may be read
      */
     static boolean safe(String name) {
-        return !PRIVATE.matcher(name).matches() && !name.contains("..") && !name.startsWith("/");
+        String file = name.substring(name.lastIndexOf('/') + 1);
+        return !PRIVATE.matcher(file).matches() && !name.contains("..") && !name.startsWith("/");
     }
 
     /*

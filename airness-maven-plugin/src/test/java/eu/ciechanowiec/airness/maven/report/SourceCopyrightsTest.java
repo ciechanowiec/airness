@@ -68,6 +68,16 @@ class SourceCopyrightsTest {
     }
 
     @Test
+    void readsAPackageWhoseNameHoldsAPrivateWordButNoFileNamedForPrivateMaterial() {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(
+            "com/twelvemonkeys/net/HTTPUtil.java", "/*\n * Copyright (c) 2013, Harald Kuhr\n */\npackage net;\n"
+        );
+        files.put("org/sample/PrivateKey.java", "// Copyright 2014 Key Holder\npackage org.sample;\n");
+        assertEquals(List.of("Copyright (c) 2013, Harald Kuhr"), SourceCopyrights.lines(this.sources(files)));
+    }
+
+    @Test
     void readsTheHeadOfALongFile() {
         String code = "/* Copyright 2001 Long Holder */\n" + "int value;\n".repeat(LONG_CODE);
         assertEquals(

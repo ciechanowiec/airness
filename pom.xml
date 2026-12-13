@@ -971,6 +971,13 @@
                             -->
                             <includedLicense>Ruby</includedLicense>
                             <!--
+                                The Adobe Postscript AFM license, under which the metrics of the fourteen standard
+                                PDF fonts travel inside PDF libraries such as Prawn. It permits use, copying,
+                                modification and distribution for any purpose, conditioned only on keeping the
+                                notices and marking a modified file, and reaches nothing that reads the metrics.
+                            -->
+                            <includedLicense>APAFML</includedLicense>
+                            <!--
                                 The permissive software licenses npm packages declare that no Maven artifact this
                                 list was first written for did, admitted on the same terms: each grants use,
                                 modification and redistribution without reaching the code that depends on it. The

@@ -89,7 +89,7 @@ public final class ArtifactContentMojo extends AbstractGovernanceMojo {
             new ArtifactLicensing(jar, output, notices).findings().stream(),
             new ArtifactIdentity(jar, this.project().getVersion()).findings().stream(),
             new ArtifactOverlaps(jar, output, this.vendored()).findings().stream(),
-            EmbeddedGems.findings(this.project()).stream()
+            EmbeddedGems.findings(this.project(), jar).stream()
         ).flatMap(findings -> findings).toList();
     }
 
