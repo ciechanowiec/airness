@@ -118,6 +118,67 @@ jobs:
               ;;
           esac
 
+  # A governed project builds in the dev container the harness ships it. An application airness:new makes from a
+  # starter starts its own dev container from the managed files assets-init wrote, which is the image this
+  # repository builds in, and its build passes the toolchain check there with CI set, while the same build on the
+  # runner itself is refused.
+  consumer-devcontainer:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: 'Checkout complete history'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: 'Restore the Maven repository'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Start the dev container'
+        uses: ./.github/actions/start-devcontainer
+
+      - name: 'Install Airness artifacts for the consumer'
+        run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
+
+      # The goal commits the application it makes, and a runner configures no Git identity.
+      - name: 'Make an application from the spring-boot starter'
+        run: |
+          set -eu
+          version="$(devcontainer exec --workspace-folder . mvn --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
+          mkdir -p target/consumer
+          devcontainer exec --workspace-folder . \
+            --remote-env GIT_AUTHOR_NAME=Fixture --remote-env GIT_AUTHOR_EMAIL=fixture@example.invalid \
+            --remote-env GIT_COMMITTER_NAME=Fixture --remote-env GIT_COMMITTER_EMAIL=fixture@example.invalid \
+            sh -c 'cd target/consumer && exec mvn --batch-mode "$@"' new \
+            "eu.ciechanowiec:airness-maven-plugin:${version}:new" -Dairness.starter=spring-boot \
+            -Dairness.groupId=org.sample -Dairness.artifactId=consumer '-Dairness.organization=Sample Organization' \
+            -Dairness.url=https://git.example.invalid/consumer
+          cmp .devcontainer/devcontainer.json target/consumer/consumer/.devcontainer/devcontainer.json
+
+      - name: 'Check the application in its own dev container'
+        run: |
+          set -eu
+          devcontainer up --workspace-folder target/consumer/consumer
+          devcontainer exec --workspace-folder target/consumer/consumer mvn --batch-mode validate
+
+      # The runner reads the Maven repository the dev containers bind, at its own path.
+      - name: 'Refuse the same check outside the dev container'
+        run: |
+          set -eu
+          cd target/consumer/consumer
+          if MAVEN_ARGS="-Dmaven.repo.local=${HOME}/.m2/repository" \
+            sh .airness/toolchain.sh run mvn --batch-mode validate > "${RUNNER_TEMP}/outside.txt" 2>&1; then
+            cat "${RUNNER_TEMP}/outside.txt"
+            echo 'The build passed on the runner with CI set, outside the dev container' >&2
+            exit 1
+          fi
+          grep -F 'so the build must run inside the dev container' "${RUNNER_TEMP}/outside.txt"
+
   # The toolchain manifest names an archive for every platform, and only the platform itself can install it, so
   # each one installs the toolchain natively here and holds the installed versions to the manifest. Nothing is
   # built: a broken address or checksum fails this job rather than the first machine that needs the toolchain.

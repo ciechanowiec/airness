@@ -1,18 +1,24 @@
 package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.governance.SelfModules;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 /**
- * The full-verification workflow scaffold runs in a consumer repository, so it can neither read the node
- * harness's manifest nor call this repository's Maven action, and carries its own copies of both pins. Each
- * copy equals the source the self workflows read, so a Playwright or Maven bump can't leave the scaffold
- * pulling a stale image or checking a stale archive.
+ * The full-verification workflow scaffold and the workflows of the starter applications run in a consumer
+ * repository, so they can neither read the node harness's manifest nor call this repository's actions, and carry
+ * their own copies of the pins those hold. Each copy equals the source the self workflows read, so a Playwright or
+ * dev container tool bump can't leave a consumer pulling a stale image or starting the dev container with another
+ * tool than this repository's CI.
  */
 class ScaffoldPinsTest {
 
@@ -23,7 +29,7 @@ class ScaffoldPinsTest {
         "image='([^']+@sha256:)'\\s+image=\"\\$\\{image}([a-f0-9]{64})\""
     );
     private static final Pattern BROWSER_IMAGE = Pattern.compile("\"browserImage\": \"([^\"]+)\"");
-    private static final Pattern CHECKSUM = Pattern.compile("'([a-f0-9]{128})'");
+    private static final Pattern DEVCONTAINER_CLI = Pattern.compile("@devcontainers/cli@(\\S+)");
 
     @Test
     void pullsTheBrowserImageTheNodeHarnessPins() {
@@ -37,13 +43,39 @@ class ScaffoldPinsTest {
     }
 
     @Test
-    void checksMavenAgainstTheChecksumOfTheSelfWorkflows() {
-        Matcher scaffold = CHECKSUM.matcher(SelfFiles.read(SCAFFOLD));
-        Matcher action = CHECKSUM.matcher(SelfFiles.read(Path.of(".github", "actions", "install-maven", "action.yml")));
-        assertEquals(
-            action.find() ? List.of(action.group(1)) : List.of("no checksum in the Maven action"),
-            scaffold.find() ? List.of(scaffold.group(1)) : List.of("no checksum in the scaffold"),
-            "the scaffold installs the Maven archive the self workflows install"
+    @SneakyThrows
+    void startsTheDevelopmentContainerWithTheToolOfTheSelfWorkflows() {
+        Matcher action = DEVCONTAINER_CLI.matcher(
+            SelfFiles.read(Path.of(".github", "actions", "start-devcontainer", "action.yml"))
         );
+        String pinned = action.find() ? action.group(1) : "no dev container tool in the start-devcontainer action";
+        List<Path> workflows = consumerWorkflows();
+        assertTrue(workflows.size() > 1, "the scaffold and the workflows of the starters are found");
+        for (Path workflow : workflows) {
+            Matcher consumer = DEVCONTAINER_CLI.matcher(Files.readString(workflow));
+            assertEquals(
+                pinned, consumer.find() ? consumer.group(1) : "no dev container tool",
+                workflow + " starts the dev container with the tool the self workflows start it with"
+            );
+        }
+    }
+
+    // The scaffold and every workflow of every starter, found rather than named, so a new starter is held too.
+    private static List<Path> consumerWorkflows() {
+        Path root = SelfModules.repository();
+        return Stream.concat(
+            Stream.of(root.resolve(SCAFFOLD)),
+            listed(root.resolve("airness-starters")).stream()
+                .map(starter -> starter.resolve(".github").resolve("workflows"))
+                .filter(Files::isDirectory)
+                .flatMap(directory -> listed(directory).stream())
+        ).toList();
+    }
+
+    @SneakyThrows
+    private static List<Path> listed(Path directory) {
+        try (Stream<Path> entries = Files.list(directory)) {
+            return entries.sorted().toList();
+        }
     }
 }

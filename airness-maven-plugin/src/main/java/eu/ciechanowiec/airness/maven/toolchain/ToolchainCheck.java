@@ -27,7 +27,8 @@ record ToolchainCheck(ToolchainManifest manifest, Machine machine, ToolProbe pro
 
     private static final String REMEDY = "Install the pinned toolchain with sh .airness/toolchain.sh install and"
         + " build through sh .airness/toolchain.sh run mvn, or in a shell where"
-        + " eval \"$(sh .airness/toolchain.sh env)\" activated it";
+        + " eval \"$(sh .airness/toolchain.sh env)\" activated it. A repository without .airness/toolchain.sh gets it"
+        + " from mvn airness:assets-sync, which runs on any Java 25 with Maven 3.10.2 or later";
     private static final String OUTSIDE = "CI is true, so the build must run inside the dev container that"
         + " .devcontainer describes, and this machine carries no " + Machine.MARKER + " that marks it";
     private static final String SILENT = "Extended verification needs a Docker daemon, and none answered docker"

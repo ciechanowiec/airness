@@ -21,30 +21,43 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: 'Set up Java'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: 'Restore the Maven repository'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          distribution: 'temurin'
-          java-version-file: '.java-version'
-          cache: 'maven'
-      - name: 'Install Maven 3.10.2'
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-
+      # Every build in CI runs inside the dev container the managed files under .devcontainer describe, or the
+      # toolchain check fails it. Its Maven repository and Airness caches are bound to the runner directories the
+      # cache step restores, and Maven asks again for a download Maven Central refuses, which Maven Central does to
+      # the shared addresses of hosted runners for longer than Maven's own retries wait.
+      - name: 'Start the dev container'
         run: |
           set -eu
-          archive="$RUNNER_TEMP/apache-maven-3.10.2-bin.tar.gz"
-          curl --fail --silent --show-error --location \
-            'https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.2/apache-maven-3.10.2-bin.tar.gz' \
-            --output "$archive"
-          printf '%s  %s\n' \
-            '57d2db6b37e7582119137ade544557bba741b29e62109ef81539a2bdfd6d0e641fdd5d8edb014af1816d0510deac6fac8f347433b3a1aa36316ba85aa77b8119' \
-            "$archive" | sha512sum --check
-          tar -xzf "$archive" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/apache-maven-3.10.2/bin" >> "$GITHUB_PATH"
+          for volume in "airness-m2:${HOME}/.m2" "airness-cache:${HOME}/.cache/airness"; do
+            mkdir -p "${volume#*:}"
+            docker volume create --driver local --opt type=none --opt o=bind --opt "device=${volume#*:}" \
+              "${volume%%:*}" > /dev/null
+          done
+          maven_args='-Daether.transport.http.retryHandler.count=8'
+          maven_args="${maven_args} -Daether.transport.http.retryHandler.interval=10000"
+          echo "MAVEN_ARGS=${maven_args}" >> "${GITHUB_ENV}"
+          npm install --global @devcontainers/cli@0.92.0
+          MAVEN_ARGS="${maven_args}" devcontainer up --workspace-folder .
 
       - name: 'Prepare the pinned browsers'
         run: |
-          mvn --batch-mode airness:report-browser-install
+          devcontainer exec --workspace-folder . mvn --batch-mode airness:report-browser-install
           image='mcr.microsoft.com/playwright:v1.65.1-resolute@sha256:'
           image="${image}dcf385f7a31aa1cbb0a7a0c97a539142bf70480b661f89f26a774ec1fe2edd1d"
-          docker pull "${image}"
+          devcontainer exec --workspace-folder . docker pull "${image}"
+      # The dev container receives only the variables devcontainer.json names, so the job's own environment is
+      # handed to the command.
       - name: 'Run complete Extended verification'
-        run: mvn --batch-mode clean verify -Pextended
+        env:
+          JOB_ENV: ${{ toJSON(env) }}
+        run: |
+          set -eu
+          mapfile -t forwarded < <(jq --raw-output 'to_entries[] | "--remote-env", "\(.key)=\(.value)"' <<< "${JOB_ENV}")
+          devcontainer exec --workspace-folder . "${forwarded[@]}" mvn --batch-mode clean verify -Pextended

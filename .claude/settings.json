@@ -22,7 +22,11 @@
       "Edit(airness-payload-node/vitest.config.mts)",
       "Edit(airness-payload-node/.airness/npm-registry.py)",
       "Edit(.airness/toolchain.properties)",
-      "Edit(.airness/toolchain.sh)"
+      "Edit(.airness/toolchain.sh)",
+      "Edit(.devcontainer/Dockerfile)",
+      "Edit(.devcontainer/devcontainer.json)",
+      "Edit(.devcontainer/build.sh)",
+      "Edit(.devcontainer/start-docker.sh)"
     ]
   }
 }

@@ -1,5 +1,5 @@
 {
-  "name": "Airness",
+  "name": "Airness development container",
   "image": "ghcr.io/ciechanowiec/airness-devcontainer:4233f797f24128e6",
   "initializeCommand": "sh .devcontainer/build.sh",
   "privileged": true,
@@ -23,7 +23,7 @@
   "waitFor": "postStartCommand",
   "customizations": {
     "vscode": {
-      "extensions": ["vscjava.vscode-java-pack"]
+      "extensions": ["vscjava.vscode-java-pack", "dbaeumer.vscode-eslint"]
     }
   }
 }

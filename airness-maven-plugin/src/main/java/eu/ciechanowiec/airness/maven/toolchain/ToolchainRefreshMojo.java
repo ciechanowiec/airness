@@ -70,9 +70,9 @@ public final class ToolchainRefreshMojo extends AbstractMojo {
         } else {
             refreshed.moves().forEach(move -> this.getLog().info("Moved " + move));
             this.getLog().info(
-                "Install airness-assets, write the repository's copy with assets-sync, and tag the dev container"
-                    + " image in .devcontainer/devcontainer.json with the digest SelfDevelopmentContainerImageTest"
-                    + " names"
+                "Tag the dev container image in the devcontainer.json asset with the digest"
+                    + " SelfDevelopmentContainerImageTest names, then install airness-assets and write the"
+                    + " repository's copies with assets-sync"
             );
         }
     }
