@@ -66,12 +66,13 @@ describe('the Dockerfiles that build a member', PROCESS_TIME, () => {
     expect(isDockerfile('docker/compose.yaml')).toBe(false)
   })
 
-  it('are those in its own directory, without those of a member nested in it', async () => {
+  it('are those in its own directory, without those of a member nested in it or of the dev container', async () => {
     await withProject(
       {
         Dockerfile: DOCKERFILE,
         'deploy/web.Dockerfile': DOCKERFILE,
         'site/Dockerfile': DOCKERFILE,
+        '.devcontainer/Dockerfile': DOCKERFILE,
       },
       async (root: string): Promise<void> => {
         expect(memberDockerfiles({ ...memberAt(root), siblingPaths: ['site'] })).toEqual([

@@ -1,11 +1,15 @@
 // The Dockerfiles that build a member: every one in the member's own directory, without those of a member nested
 // in it, as a commit would carry them. The image gate builds and boots each, and a stack layer reads them for what
-// an image needs at build time, so both name the same files.
+// an image needs at build time, so both name the same files. The dev container's Dockerfile, under .devcontainer,
+// builds the environment the member is developed in rather than an image the member ships, so it is none of them.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { Member } from '#src/project'
 import { memberFiles } from '#src/source-selection'
 import { workingTreeFiles } from '#src/working-tree'
+
+// The directory of the dev container, which the Development Container Specification names.
+const DEVELOPMENT_CONTAINER: string = '.devcontainer/'
 
 /**
  * Whether a path names a Dockerfile.
@@ -24,7 +28,8 @@ export const isDockerfile = (file: string): boolean => {
  */
 export const memberDockerfiles = (member: Member): readonly string[] =>
   memberFiles(workingTreeFiles(member.root), member.siblingPaths).filter(
-    (file: string): boolean => isDockerfile(file) && existsSync(path.join(member.root, file)),
+    (file: string): boolean =>
+      isDockerfile(file) && !file.startsWith(DEVELOPMENT_CONTAINER) && existsSync(path.join(member.root, file)),
   )
 
 // A command that installs packages from a registry, as each package manager spells it: `npm ci`, `npm install` and
