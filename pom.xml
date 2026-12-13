@@ -291,14 +291,22 @@
                     <!--
                         A dependency's legal and documentation files at the archive root or directly in META-INF
                         would read as the product's own and overwrite each other, so they are left out of every
-                        shaded archive. The notices airness:third-party-notices generates carry each legal text
-                        under its component, and artifact-content refuses one that reaches the archive by another
-                        way. The patterns are those of ForeignFiles in airness-governance, in its order, which a
-                        self test holds this list to. They spare META-INF/THIRD-PARTY-NOTICES.txt and
-                        META-INF/PRODUCT-LICENSE.txt, which the filter would otherwise strip from the project's own
-                        output as well, and a legal file named after its component. A project that declares
-                        filters of its own declares them with combine.children="append", or Maven merges its first
-                        filter over this one and the build fails at validate.
+                        shaded archive, a legal file named after its component, such as Jackson's
+                        META-INF/FastDoubleParser-LICENSE, included. The notices airness:third-party-notices
+                        generates carry each legal text under its component, and artifact-content refuses one that
+                        reaches the archive by another way. The patterns of the first filter are those of
+                        ForeignFiles in airness-governance, in its order, which a self test holds this list to. They
+                        spare META-INF/THIRD-PARTY-NOTICES.txt and META-INF/PRODUCT-LICENSE.txt, which the filter
+                        would otherwise strip from the project's own output as well.
+
+                        The second filter leaves out every artifact's manifest, so that the shade no longer warns
+                        that each archive overlaps on it. The shade reads the project's own manifest for a
+                        ManifestResourceTransformer before it applies any filter, so a project that shades keeps its
+                        manifest only by declaring that transformer; without one the archive has none, and
+                        artifact-content refuses it for the Implementation-Title and Implementation-Version it lacks.
+
+                        A project that declares filters of its own declares them with combine.children="append", or
+                        Maven merges its first filter over this one and the build fails at validate.
                     -->
                     <configuration>
                         <filters>
@@ -336,6 +344,15 @@
                                     <exclude>ASL2.0</exclude>
                                     <exclude>LGPL2.1</exclude>
                                     <exclude>BSDL</exclude>
+                                    <exclude>*-LICENSE</exclude>
+                                    <exclude>*-License</exclude>
+                                    <exclude>*-license</exclude>
+                                    <exclude>*-LICENCE</exclude>
+                                    <exclude>*-Licence</exclude>
+                                    <exclude>*-licence</exclude>
+                                    <exclude>*-NOTICE</exclude>
+                                    <exclude>*-Notice</exclude>
+                                    <exclude>*-notice</exclude>
                                     <exclude>*.md</exclude>
                                     <exclude>*.markdown</exclude>
                                     <exclude>*.rst</exclude>
@@ -382,6 +399,15 @@
                                     <exclude>META-INF/ASL2.0</exclude>
                                     <exclude>META-INF/LGPL2.1</exclude>
                                     <exclude>META-INF/BSDL</exclude>
+                                    <exclude>META-INF/*-LICENSE</exclude>
+                                    <exclude>META-INF/*-License</exclude>
+                                    <exclude>META-INF/*-license</exclude>
+                                    <exclude>META-INF/*-LICENCE</exclude>
+                                    <exclude>META-INF/*-Licence</exclude>
+                                    <exclude>META-INF/*-licence</exclude>
+                                    <exclude>META-INF/*-NOTICE</exclude>
+                                    <exclude>META-INF/*-Notice</exclude>
+                                    <exclude>META-INF/*-notice</exclude>
                                     <exclude>META-INF/*.md</exclude>
                                     <exclude>META-INF/*.markdown</exclude>
                                     <exclude>META-INF/*.rst</exclude>
@@ -397,6 +423,12 @@
                                     <exclude>META-INF/CONTRIBUTORS*</exclude>
                                     <exclude>META-INF/about.html</exclude>
                                     <exclude>META-INF/GIT_COMMIT_ID</exclude>
+                                </excludes>
+                            </filter>
+                            <filter>
+                                <artifact>*:*</artifact>
+                                <excludes>
+                                    <exclude>META-INF/MANIFEST.MF</exclude>
                                 </excludes>
                             </filter>
                         </filters>
@@ -931,6 +963,14 @@
                             <includedLicense>Bouncy Castle Licence</includedLicense>
                             <includedLicense>JDOM License</includedLicense>
                             <!--
+                                The Ruby license, under which the gems a JRuby-based library embeds are offered,
+                                usually beside the GPL. It grants redistribution of the unmodified source freely and
+                                conditions a distribution in binary form on directions to where the source is
+                                obtained, so it is judged as the weak copyleft entries are. It reaches nothing that
+                                depends on the package.
+                            -->
+                            <includedLicense>Ruby</includedLicense>
+                            <!--
                                 The permissive software licenses npm packages declare that no Maven artifact this
                                 list was first written for did, admitted on the same terms: each grants use,
                                 modification and redistribution without reaching the code that depends on it. The
@@ -996,6 +1036,7 @@
                             <licenseMerge>CDDL-1.0|CDDL 1.0|COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0|CDDL, v1.0|CDDL License|Common Development and Distribution License (CDDL) v1.0</licenseMerge>
                             <licenseMerge>CDDL-1.1|CDDL 1.1|CDDL + GPLv2 with classpath exception|CDDL+GPL License|Dual license consisting of the CDDL v1.1 and GPL v2</licenseMerge>
                             <licenseMerge>GPL-2.0-with-classpath-exception|GPL2 w/ CPE|GNU General Public License, version 2 with the GNU Classpath Exception|The GNU General Public License (GPL), Version 2, With Classpath Exception|GNU General Public License (GPL), version 2, with the Classpath exception|GNU General Public License, version 2 (GPL2), with the classpath exception|GPLv2+CE|CDDL/GPLv2+CE</licenseMerge>
+                            <licenseMerge>Ruby|Ruby License|RUBY|Ruby's License</licenseMerge>
                             <licenseMerge>JDOM License|Similar to Apache License but with the acknowledgment clause removed</licenseMerge>
                             <licenseMerge>Public Domain|Public Domain, per Creative Commons CC0|CC0-1.0|CC0 1.0 Universal|Public domain|CC0|Public domain, Sun Microsoystems</licenseMerge>
                         </licenseMerges>

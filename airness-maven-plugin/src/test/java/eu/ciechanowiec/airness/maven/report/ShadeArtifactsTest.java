@@ -1,9 +1,10 @@
-package eu.ciechanowiec.airness.maven.java;
+package eu.ciechanowiec.airness.maven.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
 import java.util.List;
 import java.util.stream.Stream;
 import org.apache.maven.artifact.Artifact;
@@ -23,10 +24,22 @@ import org.junit.jupiter.api.Test;
  */
 class ShadeArtifactsTest {
 
-    private static final Artifact NETTY = artifact("io.grpc", "grpc-netty-shaded", "jar", "");
-    private static final Artifact CORE = artifact("io.grpc", "grpc-core", "jar", "");
-    private static final Artifact NATIVE = artifact("com.example", "codec", "jar", "linux-x86_64");
+    private static final String JAR = "jar";
+    private static final String LANGUAGETOOL = "org.languagetool";
+    private static final String INCLUDE = "IncludeResourceTransformer";
+    private static final Artifact NETTY = artifact("io.grpc", "grpc-netty-shaded", JAR, "");
+    private static final Artifact CORE = artifact("io.grpc", "grpc-core", JAR, "");
+    private static final Artifact NATIVE = artifact("com.example", "codec", JAR, "linux-x86_64");
     private static final Artifact BUNDLE = artifact("com.example", "codec", "zip", "");
+    private static final Artifact LANGUAGETOOL_CORE = artifact(LANGUAGETOOL, "languagetool-core", JAR, "");
+    private static final Artifact ENGLISH = artifact(LANGUAGETOOL, "language-en", JAR, "");
+    private static final Artifact POLISH = artifact(LANGUAGETOOL, "language-pl", JAR, "models");
+    private static final Artifact REGEX = artifact("edu.washington.cs.knowitall", "openregex", JAR, "");
+
+    static {
+        LANGUAGETOOL_CORE.setFile(new File("repository", "languagetool-core-1.0.jar"));
+        POLISH.setFile(new File("repository", "language-pl-1.0-models.jar"));
+    }
 
     @Test
     void keepsEveryDependencyOfAModuleThatDoesNotShade() {
@@ -67,6 +80,38 @@ class ShadeArtifactsTest {
         Plugin shade = shade();
         shade.setConfiguration(set(List.of(), List.of("io.grpc:grpc-core")));
         assertEquals(List.of(NETTY), copied(project(shade)));
+    }
+
+    @Test
+    void shipsWhatTheArtifactSetCopiesAndNothingItLeavesOut() {
+        MavenProject module = module(execution(set(List.of(), List.of("io.grpc:grpc-netty-shaded"))));
+        assertEquals(List.of(CORE), ShadeArtifacts.shipped(module, List.of(NETTY, CORE)).toList());
+        assertEquals(List.of(NETTY, CORE), ShadeArtifacts.shipped(module(), List.of(NETTY, CORE)).toList());
+    }
+
+    /*
+     * A library under the LGPL is left out of the artifact set and carried whole: the build copies its archive,
+     * with or without its version, and the shade includes that file under a path of its own.
+     */
+    @Test
+    void shipsALeftOutDependencyAShadeConfigurationCarriesWhole() {
+        assertEquals(
+            List.of(CORE, LANGUAGETOOL_CORE, ENGLISH, POLISH),
+            ShadeArtifacts.shipped(carrying(), List.of(CORE, LANGUAGETOOL_CORE, ENGLISH, POLISH, REGEX)).toList(),
+            "only an included file ships a left-out dependency, and only one an include transformer names"
+        );
+    }
+
+    // Leaves out the LanguageTool libraries and openregex, and includes three of them whole, each named differently.
+    private static MavenProject carrying() {
+        Xpp3Dom transformers = new Xpp3Dom("transformers");
+        transformers.addChild(transformer(INCLUDE, "/build/target/lib/languagetool-core.jar"));
+        transformers.addChild(transformer(INCLUDE, "lib/language-en-1.0.jar"));
+        transformers.addChild(transformer(INCLUDE, "C:\\build\\lib\\language-pl-1.0-models.jar"));
+        transformers.addChild(transformer("ManifestResourceTransformer", "openregex.jar"));
+        Xpp3Dom configuration = set(List.of(), List.of("org.languagetool:*", "edu.washington.cs.knowitall:openregex"));
+        configuration.addChild(transformers);
+        return module(execution(configuration));
     }
 
     @Test
@@ -135,6 +180,16 @@ class ShadeArtifactsTest {
             }
         );
         return list;
+    }
+
+    // A transformer of the given kind, which names a file as an include transformer does.
+    private static Xpp3Dom transformer(String implementation, String file) {
+        Xpp3Dom transformer = new Xpp3Dom("transformer");
+        transformer.setAttribute("implementation", "org.apache.maven.plugins.shade.resource." + implementation);
+        Xpp3Dom named = new Xpp3Dom("file");
+        named.setValue(file);
+        transformer.addChild(named);
+        return transformer;
     }
 
     private static Artifact artifact(String group, String name, String type, String classifier) {

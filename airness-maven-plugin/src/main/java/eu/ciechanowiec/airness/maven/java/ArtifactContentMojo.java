@@ -8,7 +8,9 @@ import eu.ciechanowiec.airness.governance.artifact.ArtifactLicensing;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactNotices;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactOverlaps;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
+import eu.ciechanowiec.airness.maven.report.EmbeddedGems;
 import eu.ciechanowiec.airness.maven.report.GeneratedNotices;
+import eu.ciechanowiec.airness.maven.report.ShadeArtifacts;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,7 +44,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The archive is also read against the notices {@code third-party-notices} generated: an archive that embeds
  * dependencies carries them, carries none of its dependencies' license files at a generic path, and ships an LGPL
- * dependency only as its own unmodified archive.
+ * dependency only as its own unmodified archive. The Ruby gems the dependencies it ships embed without a license file
+ * of their own are each declared by the project, so that those notices name them.
  *
  * <p>The goal requires the runtime dependencies resolved, because those are the archives a packaging plugin
  * can copy into the one that ships, and the check exempts the bytes they supply. Maven hands a goal that
@@ -85,7 +88,8 @@ public final class ArtifactContentMojo extends AbstractGovernanceMojo {
             new ArtifactContentCheck(jar, output, this.repositoryRoot(), this.vendored()).findings().stream(),
             new ArtifactLicensing(jar, output, notices).findings().stream(),
             new ArtifactIdentity(jar, this.project().getVersion()).findings().stream(),
-            new ArtifactOverlaps(jar, output, this.vendored()).findings().stream()
+            new ArtifactOverlaps(jar, output, this.vendored()).findings().stream(),
+            EmbeddedGems.findings(this.project()).stream()
         ).flatMap(findings -> findings).toList();
     }
 

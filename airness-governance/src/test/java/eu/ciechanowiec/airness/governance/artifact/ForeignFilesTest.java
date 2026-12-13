@@ -17,7 +17,9 @@ class ForeignFilesTest {
         "META-INF/LICENCE", "license.html", "License.txt", "NOTICE", "META-INF/NOTICE.txt", "notice.md",
         "META-INF/COPYING", "COPYING.LESSER", "COPYRIGHT", "META-INF/LEGAL", "THIRD-PARTY.txt",
         "THIRD-PARTY-LICENSE-BSD", "ThirdPartyNotices.txt", "third-party-licenses.txt", "META-INF/DEPENDENCIES",
-        "META-INF/AL2.0", "META-INF/ASL2.0", "META-INF/LGPL2.1", "META-INF/BSDL"
+        "META-INF/AL2.0", "META-INF/ASL2.0", "META-INF/LGPL2.1", "META-INF/BSDL", "META-INF/FastDoubleParser-LICENSE",
+        "META-INF/FastDoubleParser-ThirdParty-LICENSE", "META-INF/Schubfach-LICENSE", "Library-License",
+        "library-licence", "META-INF/library-NOTICE", "library-notice"
     );
 
     private static final List<String> DOCUMENTATION = List.of(
@@ -27,12 +29,13 @@ class ForeignFilesTest {
     );
 
     /*
-     * The notices the harness generates, the product's own license file, a legal file named after its component, a
-     * library's files inside a directory of their own, and the resources libraries load from the root.
+     * The notices the harness generates, the product's own license file, a library's files inside a directory of
+     * their own, and the resources libraries load from the root.
      */
     private static final List<String> KEPT = List.of(
-        "META-INF/THIRD-PARTY-NOTICES.txt", "META-INF/PRODUCT-LICENSE.txt", "META-INF/FastDoubleParser-LICENSE",
-        "META-INF/Schubfach-LICENSE", "gems/library/README.md", "META-INF/licenses/library.txt",
+        "META-INF/THIRD-PARTY-NOTICES.txt", "META-INF/PRODUCT-LICENSE.txt", "THIRD-PARTY-NOTICES.txt",
+        "PRODUCT-LICENSE.txt", "META-INF/FastDoubleParser/LICENSE", "gems/library/README.md",
+        "META-INF/licenses/library.txt",
         "META-INF/maven/org.sample/library/pom.properties", "META-INF/services/java.sql.Driver", "en-token.bin",
         "jsv-messages.properties", "leap_second_dates.csv", "META-INF/MANIFEST.MF", "org/sample/License.class",
         "META-INF/jruby.home/lib/ruby/LEGAL"
@@ -68,14 +71,17 @@ class ForeignFilesTest {
     void readsALegalFileNameWhereverItStands() {
         assertEquals(
             List.of(), missed(
-                List.of("AL2.0", "ThirdPartyNotices.txt", "LICENSE-junit.txt", "COPYING"), ForeignFiles::legalName
+                List.of("AL2.0", "ThirdPartyNotices.txt", "LICENSE-junit.txt", "COPYING", "FastDoubleParser-LICENSE"),
+                ForeignFiles::legalName
             )
         );
     }
 
     @Test
     void readsNoOtherFileNameAsALegalOne() {
-        List<String> others = List.of("README.md", "FastDoubleParser-LICENSE", "library.txt", "PRODUCT-LICENSE.txt");
+        List<String> others = List.of(
+            "README.md", "library.txt", "PRODUCT-LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "Schubfach-README"
+        );
         assertEquals(others, missed(others, ForeignFiles::legalName));
     }
 

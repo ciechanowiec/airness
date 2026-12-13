@@ -39,18 +39,22 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
+import org.eclipse.aether.RepositorySystem;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Generates the third-party notices a module's product carries inside itself.
  *
- * <p>The notices cover what the product can ship: the module's runtime Maven dependencies outside its own group, the
- * npm packages its node projects reach through their dependencies, and the binaries beneath it that declare a
- * provenance other than the project's own. Each is named with the license the product takes it under, the license
- * files it carries and, for a copyleft one, where its source is obtained. They are written under
- * {@code target/airness/notices} with a components file the checks of the finished product read, and with the
- * product's own license, which the notices open by pointing to, so that a product that carries every license but its
- * own does not read as a product under none.
+ * <p>The notices cover what the product can ship: the module's runtime Maven dependencies outside its own group that
+ * its shade configurations copy or carry whole, all of them when it does not shade, the npm packages its node projects
+ * reach through their dependencies, and the binaries beneath it that declare a provenance other than the project's
+ * own. Each is named with the license the product takes it under, the license files it carries and, for a copyleft
+ * one, where its source is obtained. A component under MIT, ISC or a BSD license that carries no license file of its
+ * own is named with the copyright lines the leading comments of its source files state, read from its sources
+ * artifact, because those licenses ask for that notice. They are written under {@code target/airness/notices} with a
+ * components file the checks of the finished product read, and with the product's own license, which the notices
+ * open by pointing to, so that a product that carries every license but its own does not read as a product under
+ * none.
  *
  * <p>A module that repackages, as one declaring the shade, assembly or Spring Boot plugin does and as a web archive
  * is, gets the notices and the product license in its compiled output at {@code META-INF/THIRD-PARTY-NOTICES.txt}
@@ -70,11 +74,12 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
     private static final String META = "META-INF";
     private static final String POM = "pom";
     private static final Set<String> REPACKAGING = Set.of(
-        "org.apache.maven.plugins:maven-shade-plugin", "org.apache.maven.plugins:maven-assembly-plugin",
+        ShadeArtifacts.SHADE, "org.apache.maven.plugins:maven-assembly-plugin",
         "org.springframework.boot:spring-boot-maven-plugin"
     );
 
     private final ProjectBuilder builder;
+    private final RepositorySystem repositories;
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject project;
@@ -92,13 +97,16 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
     private boolean skipping;
 
     /**
-     * Reads supplier POMs with Maven's effective model builder.
+     * Reads supplier POMs with Maven's effective model builder and resolves the sources of a component whose
+     * copyright only its source states.
      *
-     * @param builder Maven model builder
+     * @param builder      Maven model builder
+     * @param repositories Maven's artifact resolver
      */
     @Inject
-    public ThirdPartyNoticesMojo(ProjectBuilder builder) {
+    public ThirdPartyNoticesMojo(ProjectBuilder builder, RepositorySystem repositories) {
         this.builder = builder;
+        this.repositories = repositories;
     }
 
     @Override
@@ -115,7 +123,7 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
         thirdParty(module).forEach(
             artifact -> located.add(
                 Map.entry(
-                    maven(artifact, metadata, policy), GeneratedNotices.location(GeneratedNotices.MAVEN)
+                    this.maven(artifact, metadata, policy), GeneratedNotices.location(GeneratedNotices.MAVEN)
                         .put(GeneratedNotices.ARCHIVE, Objects.requireNonNull(artifact.getFile()).toString())
                 )
             )
@@ -148,17 +156,19 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
         this.getLog().info("Third-party notices name " + notices.components().size() + " component(s)");
     }
 
-    private static List<Artifact> thirdParty(MavenProject module) {
-        return module.getArtifacts().stream()
+    /*
+     * A dependency the shade's artifact set leaves out is not in the product, unless a shade configuration carries its
+     * archive whole, so the notices name only what the product ships.
+     */
+    static List<Artifact> thirdParty(MavenProject module) {
+        return ShadeArtifacts.shipped(module, module.getArtifacts())
             .filter(artifact -> !artifact.getGroupId().equals(module.getGroupId()))
             .filter(artifact -> Optional.ofNullable(artifact.getFile()).isPresent())
             .sorted(Comparator.comparing(ModuleArtifacts::identity))
             .toList();
     }
 
-    private static NoticeComponent maven(
-        Artifact artifact, MavenLicenseMetadata metadata, ReportLicensePolicy policy
-    ) {
+    private NoticeComponent maven(Artifact artifact, MavenLicenseMetadata metadata, ReportLicensePolicy policy) {
         List<String> declared = metadata.declarations(artifact);
         Optional<LicenseMetadata> verified = MavenLicenseMetadata.verified(artifact, declared);
         List<String> licenses = verified.map(entry -> List.of(entry.license())).orElse(declared);
@@ -167,14 +177,36 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
             verified.stream().flatMap(entry -> entry.texts().entrySet().stream())
         ).collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue, (first, _) -> first));
         String source = copyleft(policy, licenses) ? sources(artifact, metadata) : "";
-        return new NoticeComponent(ModuleArtifacts.identity(artifact), licenses, source, texts);
+        Map<String, String> notices = texts.isEmpty() && copyrighted(policy, licenses)
+            ? this.copyrights(artifact) : texts;
+        return new NoticeComponent(ModuleArtifacts.identity(artifact), licenses, source, notices);
+    }
+
+    private Map<String, String> copyrights(Artifact artifact) {
+        MavenSession current = this.session();
+        return new ComponentSources(
+            this.repositories, current.getRepositorySession(),
+            current.getCurrentProject().getRemoteProjectRepositories(), this.getLog()
+        ).copyrights(artifact);
     }
 
     private static String sources(Artifact artifact, MavenLicenseMetadata metadata) {
-        String coordinate = artifact.getGroupId() + ':' + artifact.getArtifactId() + ":jar:sources:"
-            + artifact.getVersion();
+        String coordinate = ComponentSources.coordinate(artifact);
         return metadata.scm(artifact).map(url -> url + ", and the Maven Central artifact " + coordinate)
             .orElse("the Maven Central artifact " + coordinate);
+    }
+
+    /**
+     * Whether a component ships under a license whose condition is its copyright notice, which a component without a
+     * license file of its own states only in its source.
+     *
+     * @param policy   the license policy
+     * @param licenses the component's declared alternatives
+     * @return whether the chosen license is MIT, X11, ISC or a BSD license
+     */
+    static boolean copyrighted(ReportLicensePolicy policy, List<String> licenses) {
+        return policy.classification(licenses) != LicenseClass.OUTSIDE_POLICY
+            && SourceCopyrights.LICENSES.contains(policy.chosen(licenses));
     }
 
     private static NoticeComponent npm(ShippedPackage shipped, ReportLicensePolicy policy) {

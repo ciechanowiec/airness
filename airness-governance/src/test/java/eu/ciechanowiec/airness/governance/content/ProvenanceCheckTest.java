@@ -18,6 +18,10 @@ class ProvenanceCheckTest {
 
     private static final String HEADLINE = "Committed third-party binaries without a provenance declaration";
     private static final String DOWNLOADED = "Downloaded files without a provenance declaration";
+    private static final String EMBEDDED = "Embedded components with an incomplete or refused declaration";
+    private static final String SIDECAR = ".license";
+    private static final String GEM = "pdf/src/main/embedded/prawn-2.4.0.gem";
+    private static final String REFUSED = "SPDX-FileCopyrightText: 2024 Vendor\nSPDX-License-Identifier: SSPL-1.0\n";
     private static final String MODEL_URL = "https://models.example/v1/det.onnx";
     private static final String MODEL = "models/src/main/downloads/det.onnx";
     private static final byte[] BYTES = {0, 1, 2};
@@ -55,7 +59,7 @@ class ProvenanceCheckTest {
     void refusesALicenseNeitherAdmittedNorTheProjectsOwn() {
         Path root = new GitFixture("provenance-refused")
             .write(WASM, BYTES)
-            .write(WASM + ".license", "SPDX-FileCopyrightText: 2024 Vendor\nSPDX-License-Identifier: SSPL-1.0\n")
+            .write(WASM + SIDECAR, REFUSED)
             .root();
         assertEquals(
             List.of(WASM + ": SSPL-1.0 is neither admitted by the license allowlist nor the project's own"),
@@ -67,7 +71,7 @@ class ProvenanceCheckTest {
     void acceptsAnAdmittedOrOwnLicenseAndLeavesImagesAlone() {
         Path root = new GitFixture("provenance-declared")
             .write(WASM, BYTES)
-            .write(WASM + ".license", VENDOR)
+            .write(WASM + SIDECAR, VENDOR)
             .write("lib/own.so", BYTES)
             .write("lib/own.so.license", OWN)
             .write("docs/diagram.png", BYTES)
@@ -79,7 +83,7 @@ class ProvenanceCheckTest {
     void listsTheDeclarationsBeneathOneDirectory() {
         Path root = new GitFixture("provenance-module")
             .write("web/" + WASM, BYTES)
-            .write("web/" + WASM + ".license", VENDOR)
+            .write("web/" + WASM + SIDECAR, VENDOR)
             .write("other/lib.so", BYTES)
             .write("other/lib.so.license", "SPDX-FileCopyrightText: 2024 Other\nSPDX-License-Identifier: Apache-2.0\n")
             .root();
@@ -111,7 +115,7 @@ class ProvenanceCheckTest {
     @Test
     void refusesADownloadUnderALicenseNeitherAdmittedNorTheProjectsOwn() {
         Path root = new GitFixture("provenance-download-refused")
-            .write(MODEL + ".license", "SPDX-FileCopyrightText: 2024 Vendor\nSPDX-License-Identifier: SSPL-1.0\n")
+            .write(MODEL + SIDECAR, REFUSED)
             .root();
         List<Download> downloads = List.of(Download.of(root.resolve("models"), MODEL_URL, "det.onnx"));
         assertEquals(
@@ -126,7 +130,7 @@ class ProvenanceCheckTest {
 
     @Test
     void acceptsADownloadItsModuleDeclaresAndReadsTheDeclaration() {
-        Path root = new GitFixture("provenance-download-declared").write(MODEL + ".license", VENDOR).root();
+        Path root = new GitFixture("provenance-download-declared").write(MODEL + SIDECAR, VENDOR).root();
         Download download = Download.of(root.resolve("models"), MODEL_URL, "det.onnx");
         assertEquals(
             List.of(),
@@ -134,5 +138,40 @@ class ProvenanceCheckTest {
         );
         assertEquals("Apache-2.0", download.declaration().orElseThrow().license());
         assertEquals(List.of(), offences(root), "a declaration of a download is no committed binary of its own");
+    }
+
+    @Test
+    void refusesAnEmbeddedComponentWithAnIncompleteOrRefusedDeclaration() {
+        Path root = new GitFixture("provenance-embedded-refused")
+            .write(GEM + SIDECAR, "SPDX-License-Identifier: Ruby\n")
+            .write("pdf/src/main/embedded/rouge-3.30.0.gem.license", REFUSED)
+            .root();
+        assertEquals(
+            List.of(
+                GEM + ": no " + GEM + ".license with both lines",
+                "pdf/src/main/embedded/rouge-3.30.0.gem: SSPL-1.0 is neither admitted by the license allowlist nor the"
+                    + " project's own"
+            ),
+            Verdicts.offences(new ProvenanceCheck(root, ADMITTED::contains).findings(), EMBEDDED).stream().sorted()
+                .toList()
+        );
+    }
+
+    @Test
+    void listsTheEmbeddedComponentsOneModuleDeclares() {
+        Path root = new GitFixture("provenance-embedded-declared")
+            .write(GEM + SIDECAR, VENDOR)
+            .write("other/src/main/embedded/rouge-3.30.0.gem.license", VENDOR)
+            .write("pdf/src/main/resources/codec.wasm.license", VENDOR)
+            .write("pdf/src/main/embedded/codec.wasm", BYTES)
+            .write("pdf/src/main/embedded/codec.wasm.license", VENDOR)
+            .root();
+        assertEquals(
+            List.of(), Verdicts.offences(new ProvenanceCheck(root, ADMITTED::contains).findings(), EMBEDDED)
+        );
+        assertEquals(
+            List.of(root.resolve(GEM)), ProvenanceCheck.embedded(root, root.resolve("pdf")),
+            "a declaration beside a committed file declares that file, and another module's declarations are its own"
+        );
     }
 }

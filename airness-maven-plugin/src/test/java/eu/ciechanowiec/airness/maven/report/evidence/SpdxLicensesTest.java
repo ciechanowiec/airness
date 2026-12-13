@@ -19,6 +19,10 @@ class SpdxLicensesTest {
         assertEquals("BlueOak-1.0.0", SpdxLicenses.spelling("blueoak-1.0.0"));
         assertEquals("Apache-2.0", SpdxLicenses.spelling("apache-2.0+"), "or later reaches the license itself");
         assertEquals("CC0-1.0", SpdxLicenses.spelling("cc0-1.0"));
+        assertEquals(
+            List.of("Ruby", "GPL-2.0", "GPL-3.0"), SpdxLicenses.alternatives("RUBY OR GPL-2.0 OR GPL-3.0"),
+            "a gem's declaration names the Ruby license by its SPDX identifier"
+        );
     }
 
     @Test

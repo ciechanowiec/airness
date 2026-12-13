@@ -63,9 +63,10 @@ class ArtifactLicensingTest {
     }
 
     /*
-     * The names a library gives the license it holds, a camel-cased notices file and a documentation file all read as
-     * the product's own at the root or directly in META-INF. A legal file named after its component, and a library's
-     * documentation inside a directory of its own, say whose they are.
+     * The names a library gives the license it holds, a camel-cased notices file, a legal file named after its
+     * component and a documentation file all read as the product's own at the root or directly in META-INF, where two
+     * releases of one library overwrite each other. A library's documentation inside a directory of its own says
+     * whose it is.
      */
     @Test
     void refusesEveryForeignLegalAndDocumentationNameAtAGenericPath() {
@@ -77,7 +78,8 @@ class ArtifactLicensingTest {
         assertAll(
             () -> assertEquals(
                 List.of(
-                    "META-INF/AL2.0", "META-INF/BSDL", "META-INF/LEGAL", "META-INF/LGPL2.1", "ThirdPartyNotices.txt"
+                    "META-INF/AL2.0", "META-INF/BSDL", "META-INF/FastDoubleParser-LICENSE", "META-INF/LEGAL",
+                    "META-INF/LGPL2.1", "ThirdPartyNotices.txt"
                 ),
                 offences(findings, GENERIC).stream().sorted().toList()
             ),

@@ -16,9 +16,16 @@ import org.junit.jupiter.api.Test;
  */
 class ReportLicensePolicyTest {
 
+    private static final String LGPL = "LGPL-2.1";
+    private static final String EPL = "EPL-2.0";
+    private static final String RUBY = "Ruby";
+    private static final String MIT = "MIT";
+    private static final String APACHE = "Apache-2.0";
+
     private static final ReportLicensePolicy POLICY = new ReportLicensePolicy(
-        Set.of("MIT", "Apache-2.0", "LGPL-2.1", "BlueOak-1.0.0"), Map.of(
-            "LGPL-2.1+", "LGPL-2.1", "MIT License", "MIT", "COMMON DEVELOPMENT AND DISTRIBUTION LICENSE", "LGPL-2.1"
+        Set.of(MIT, APACHE, LGPL, EPL, RUBY, "BlueOak-1.0.0"), Map.of(
+            "LGPL-2.1+", LGPL, "MIT License", MIT, "COMMON DEVELOPMENT AND DISTRIBUTION LICENSE", LGPL,
+            "RUBY", RUBY
         )
     );
 
@@ -26,7 +33,7 @@ class ReportLicensePolicyTest {
     void admitsAConjunctionOnlyWhenItAdmitsEveryLicenseInIt() {
         assertEquals(LicenseClass.PERMISSIVE, POLICY.classification(List.of("MIT AND Apache-2.0")));
         assertEquals(LicenseClass.OUTSIDE_POLICY, POLICY.classification(List.of("MIT AND GPL-3.0-only")));
-        assertEquals(LicenseClass.PERMISSIVE, POLICY.classification(List.of("MIT AND GPL-3.0-only", "Apache-2.0")));
+        assertEquals(LicenseClass.PERMISSIVE, POLICY.classification(List.of("MIT AND GPL-3.0-only", APACHE)));
         assertEquals(
             LicenseClass.WEAK_COPYLEFT, POLICY.classification(List.of("MIT AND LGPL-2.1")),
             "an alternative carrying a weak copyleft license carries its condition"
@@ -43,10 +50,28 @@ class ReportLicensePolicyTest {
 
     @Test
     void shipsADualLicensedPackageUnderItsPermissiveChoice() {
-        assertEquals("Apache-2.0", POLICY.chosen(List.of("LGPL-2.1+", "Apache-2.0")));
-        assertEquals("MIT", POLICY.chosen(List.of("GPL-3.0-only", "MIT License")));
-        assertEquals("LGPL-2.1", POLICY.chosen(List.of("LGPL-2.1+")), "a copyleft-only package keeps its license");
+        assertEquals(APACHE, POLICY.chosen(List.of("LGPL-2.1+", APACHE)));
+        assertEquals(MIT, POLICY.chosen(List.of("GPL-3.0-only", "MIT License")));
+        assertEquals(LGPL, POLICY.chosen(List.of("LGPL-2.1+")), "a copyleft-only package keeps its license");
         assertEquals("MIT AND Apache-2.0", POLICY.chosen(List.of("MIT AND Apache-2.0")));
+    }
+
+    @Test
+    void prefersAnotherCopyleftLicenseToTheLgplWhateverTheDeclarationOrder() {
+        assertEquals(EPL, POLICY.chosen(List.of("GPL-2.0", LGPL, EPL)));
+        assertEquals(EPL, POLICY.chosen(List.of(EPL, "GPL-2.0", LGPL)));
+        assertEquals(MIT, POLICY.chosen(List.of(LGPL, EPL, MIT)), "a permissive choice comes first");
+    }
+
+    @Test
+    void shipsARubyGemOfferedBesideTheGplUnderTheRubyLicenseWithItsSource() {
+        List<String> prawn = List.of("RUBY", "GPL-2.0", "GPL-3.0");
+        assertEquals(RUBY, POLICY.chosen(prawn));
+        assertEquals(
+            LicenseClass.WEAK_COPYLEFT, POLICY.classification(prawn), "a binary needs directions to its source"
+        );
+        assertFalse(POLICY.lgplOnly(prawn));
+        assertEquals(APACHE, POLICY.chosen(List.of(RUBY, APACHE)), "a permissive choice comes first");
     }
 
     @Test
@@ -58,9 +83,9 @@ class ReportLicensePolicyTest {
     void tellsAnLgplOnlyPackageFromOneWithAnotherChoice() {
         assertTrue(POLICY.lgplOnly(List.of("LGPL-2.1+")));
         assertTrue(POLICY.lgplOnly(List.of("MIT AND LGPL-2.1")), "a conjunction carries its LGPL condition");
-        assertTrue(POLICY.lgplOnly(List.of("LGPL-2.1", "SSPL-1.0")), "a refused alternative offers no choice");
-        assertFalse(POLICY.lgplOnly(List.of("LGPL-2.1", "Apache-2.0")));
-        assertFalse(POLICY.lgplOnly(List.of("MIT")));
+        assertTrue(POLICY.lgplOnly(List.of(LGPL, "SSPL-1.0")), "a refused alternative offers no choice");
+        assertFalse(POLICY.lgplOnly(List.of(LGPL, APACHE)));
+        assertFalse(POLICY.lgplOnly(List.of(MIT)));
         assertFalse(POLICY.lgplOnly(List.of("SSPL-1.0")), "a refused package is the allowlist's to fail");
     }
 

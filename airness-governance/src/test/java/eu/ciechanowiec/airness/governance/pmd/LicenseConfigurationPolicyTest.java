@@ -87,6 +87,13 @@ class LicenseConfigurationPolicyTest {
     }
 
     @Test
+    void admitsTheRubyLicenseOfEmbeddedGemsWithItsText() {
+        assertTrue(allowlist().contains("Ruby"), "the gems a JRuby-based library embeds are offered under it");
+        assertEquals(Optional.of("Ruby"), identifierOf("Ruby License"));
+        assertTrue(LicenseTexts.of("Ruby").orElseThrow().contains("machine-readable source"));
+    }
+
+    @Test
     void bundlesTheTextOfEveryAdmittedLicense() {
         List<String> untexted = allowlist().stream().filter(LicenseConfigurationPolicyTest::untexted).toList();
         assertEquals(List.of(), untexted, "the notices of a product shipping such a license would lack its text");

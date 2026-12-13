@@ -2,7 +2,9 @@ package eu.ciechanowiec.airness.governance.report;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -72,8 +74,10 @@ public record ReportLicensePolicy(Set<String> allowed, Map<String, String> alias
 
     /**
      * The alternative a product that ships the package takes it under: the first admitted one that carries no
-     * copyleft condition, else the first admitted one. A package offered as {@code LGPL-2.1 OR Apache-2.0} is
-     * therefore shipped under Apache-2.0.
+     * copyleft condition, else the first admitted copyleft one that is not an LGPL license, else the first admitted
+     * one. A package offered as {@code LGPL-2.1 OR Apache-2.0} is therefore shipped under Apache-2.0, and one offered
+     * as {@code LGPL-2.1 OR EPL-2.0} under EPL-2.0, whichever comes first, because the LGPL lets a product ship the
+     * package only as its own unmodified file while the other copyleft licenses bind only the package's own files.
      *
      * @param licenses supplier declarations, each one alternative
      * @return the chosen alternative as the policy names it
@@ -81,12 +85,15 @@ public record ReportLicensePolicy(Set<String> allowed, Map<String, String> alias
      */
     public String chosen(List<String> licenses) {
         List<List<String>> admitted = this.admitted(licenses);
-        return admitted.stream()
-            .filter(conjuncts -> conjuncts.stream().noneMatch(ReportLicensePolicy::copyleft))
-            .findFirst()
+        return first(admitted, conjuncts -> conjuncts.stream().noneMatch(ReportLicensePolicy::copyleft))
+            .or(() -> first(admitted, conjuncts -> conjuncts.stream().noneMatch(ReportLicensePolicy::lgpl)))
             .or(() -> admitted.stream().findFirst())
             .map(conjuncts -> String.join(" AND ", conjuncts))
             .orElseThrow(() -> new IllegalArgumentException("No admitted license among " + licenses));
+    }
+
+    private static Optional<List<String>> first(List<List<String>> admitted, Predicate<List<String>> wanted) {
+        return admitted.stream().filter(wanted).findFirst();
     }
 
     /**
@@ -99,7 +106,11 @@ public record ReportLicensePolicy(Set<String> allowed, Map<String, String> alias
     public boolean lgplOnly(List<String> licenses) {
         List<List<String>> admitted = this.admitted(licenses);
         return !admitted.isEmpty() && admitted.stream()
-            .allMatch(conjuncts -> conjuncts.stream().anyMatch(license -> license.startsWith("LGPL-")));
+            .allMatch(conjuncts -> conjuncts.stream().anyMatch(ReportLicensePolicy::lgpl));
+    }
+
+    private static boolean lgpl(String license) {
+        return license.startsWith("LGPL-");
     }
 
     private List<List<String>> admitted(List<String> licenses) {
@@ -117,13 +128,14 @@ public record ReportLicensePolicy(Set<String> allowed, Map<String, String> alias
     }
 
     /**
-     * Whether an admitted license carries a file-level or library-level copyleft condition.
+     * Whether an admitted license carries a file-level or library-level copyleft condition. The Ruby license is among
+     * them, because it conditions a distribution in binary form on directions to the source.
      *
      * @param license an admitted identifier
      * @return whether the license is admitted only for components used unmodified
      */
     static boolean copyleft(String license) {
-        return Stream.of("LGPL-", "MPL-", "EPL-", "CPL-", "CDDL-", "GPL-")
+        return "Ruby".equals(license) || Stream.of("LGPL-", "MPL-", "EPL-", "CPL-", "CDDL-", "GPL-")
             .anyMatch(license::startsWith);
     }
 }

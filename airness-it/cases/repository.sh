@@ -318,6 +318,7 @@ run_artifact_boundaries() {
             <configuration>
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"/>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
                   <resource>.idea/workspace.xml</resource>
                   <file>packaging/workspace.xml</file>
@@ -378,6 +379,9 @@ run_vendored_artifact_boundary() {
             </goals>
             <configuration>
               <createDependencyReducedPom>false</createDependencyReducedPom>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"/>
+              </transformers>
             </configuration>
           </execution>
         </executions>
@@ -444,6 +448,9 @@ run_resource_overlap_boundary() {
             </goals>
             <configuration>
               <createDependencyReducedPom>false</createDependencyReducedPom>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"/>
+              </transformers>
             </configuration>
           </execution>
         </executions>
@@ -470,7 +477,7 @@ XML
         'airness-it-overlap-second'
     perl -0pi -e 's{<artifactSet>.*?</artifactSet>}{}s' "${overlap_consumer}/pom.xml"
 
-    perl -0pi -e 's{<createDependencyReducedPom>false</createDependencyReducedPom>}{$&<transformers><transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer"><resource>config/defaults.properties</resource></transformer></transformers>}' \
+    perl -0pi -e 's{<transformers>}{$&<transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer"><resource>config/defaults.properties</resource></transformer>}' \
         "${overlap_consumer}/pom.xml"
     prepare_maven overlap_merged_build repository "${overlap_consumer}" --quiet jar:jar shade:shade@repackage -DskipTests
     run_maven overlap_merged repository "${overlap_consumer}" airness:artifact-content
@@ -578,6 +585,7 @@ run_artifact_manifest_boundary() {
             <configuration>
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"/>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
                   <resource>META-INF/versions/17/org/sample/Versioned.class</resource>
                   <file>packaging/Versioned.class</file>

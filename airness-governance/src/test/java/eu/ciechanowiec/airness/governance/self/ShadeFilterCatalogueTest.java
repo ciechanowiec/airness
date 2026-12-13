@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.w3c.dom.Element;
 
 /**
- * The inherited shade configuration leaves out exactly the files the archive check refuses.
+ * The first filter of the inherited shade configuration leaves out exactly the files the archive check refuses.
  *
  * <p>The filter is written in the root project file, where Maven reads it, and the names are written in
  * {@link ForeignFiles}, where the check reads them. A name added to one and not the other is a file the build strips
@@ -29,7 +29,8 @@ class ShadeFilterCatalogueTest {
         Element shade = ProjectFiles.descendants(ProjectFiles.document(ProjectFiles.rootPom()), "plugin")
             .filter(plugin -> "maven-shade-plugin".equals(Xml.text(plugin, "artifactId").orElse("")))
             .findFirst().orElseThrow();
-        List<String> excludes = ProjectFiles.descendants(shade, "exclude").map(Element::getTextContent)
+        Element foreign = ProjectFiles.descendants(shade, "filter").findFirst().orElseThrow();
+        List<String> excludes = ProjectFiles.descendants(foreign, "exclude").map(Element::getTextContent)
             .map(String::strip).toList();
         assertEquals(ForeignFiles.excludes(), excludes);
     }

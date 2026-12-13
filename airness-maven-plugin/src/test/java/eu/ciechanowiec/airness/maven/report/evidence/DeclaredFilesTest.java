@@ -54,6 +54,24 @@ class DeclaredFilesTest {
         );
     }
 
+    @Test
+    @SneakyThrows
+    void namesAnEmbeddedComponentByItsDeclarationAndShipsTheDeclarationAsItsNotice() {
+        FixtureGit.run(this.root, "init", "--quiet");
+        String prawn = "SPDX-FileCopyrightText: 2008 Gregory Brown\nSPDX-License-Identifier: Ruby OR GPL-2.0\n";
+        this.write("src/main/embedded/prawn-2.4.0.gem.license", prawn);
+        this.write("src/main/embedded/own-1.0.0.gem.license", OWN);
+        this.write("src/main/embedded/broken-1.0.0.gem.license", "SPDX-License-Identifier: MIT\n");
+        assertEquals(
+            List.of(
+                new NoticeComponent(
+                    "prawn-2.4.0.gem", List.of("Ruby", "GPL-2.0"), "", Map.of("prawn-2.4.0.gem.license", prawn)
+                )
+            ),
+            DeclaredFiles.components(module(List.of()))
+        );
+    }
+
     @SneakyThrows
     private void write(String path, String text) {
         Path file = this.root.resolve(path);

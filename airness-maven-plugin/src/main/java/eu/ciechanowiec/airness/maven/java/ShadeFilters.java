@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.java;
 
+import eu.ciechanowiec.airness.maven.report.ShadeArtifacts;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +25,7 @@ public final class ShadeFilters {
     /**
      * The key Maven names the shade plugin by.
      */
-    static final String SHADE = "org.apache.maven.plugins:maven-shade-plugin";
+    static final String SHADE = ShadeArtifacts.SHADE;
     private static final String EVERY_ARTIFACT = "*:*";
 
     /**

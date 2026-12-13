@@ -16,7 +16,8 @@ import org.apache.maven.plugins.annotations.Mojo;
 /**
  * Every committed binary of a kind that is usually someone else's work declares its provenance beside it, under a
  * license the allowlist admits or the project's own, and so does every file the build of a module in the reactor
- * downloads, in that module.
+ * downloads, in that module. The declaration a module commits for a component its dependency embeds answers to the
+ * same allowlist.
  */
 @Mojo(name = "provenance", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class ProvenanceMojo extends AbstractRepositoryMojo {

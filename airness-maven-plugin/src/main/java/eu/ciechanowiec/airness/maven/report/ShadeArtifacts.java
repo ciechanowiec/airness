@@ -1,7 +1,10 @@
-package eu.ciechanowiec.airness.maven.java;
+package eu.ciechanowiec.airness.maven.report;
 
+import java.io.File;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -23,11 +26,22 @@ import org.jspecify.annotations.Nullable;
  * the plugin's own configuration into each execution, so the executions decide, and a module that declares the plugin
  * without an execution is judged by the plugin configuration alone. A dependency counts as copied when any of the
  * configurations copies it, and every dependency does in a module that does not declare the plugin.
+ *
+ * <p>A dependency the artifact set leaves out can still ship whole: a build copies its archive into the build
+ * directory, and an {@code IncludeResourceTransformer} of a shade configuration carries that {@code <file>} into the
+ * archive as it is, as a library under the GNU Lesser General Public License must ship.
  */
 @UtilityClass
-final class ShadeArtifacts {
+public final class ShadeArtifacts {
+
+    /**
+     * The key Maven names the shade plugin by.
+     */
+    public static final String SHADE = "org.apache.maven.plugins:maven-shade-plugin";
 
     private static final String ANY = "*";
+    private static final String INCLUDE = "org.apache.maven.plugins.shade.resource.IncludeResourceTransformer";
+    private static final String JAR = ".jar";
     private static final String SEPARATOR = ":";
     private static final int GROUP_AND_ARTIFACT = 2;
     private static final int WITH_CLASSIFIER = 3;
@@ -42,12 +56,46 @@ final class ShadeArtifacts {
      * @param artifacts the resolved dependencies
      * @return the dependencies some shade configuration copies, or all of them when the module does not shade
      */
-    static Stream<Artifact> copied(MavenProject module, Stream<Artifact> artifacts) {
+    public static Stream<Artifact> copied(MavenProject module, Stream<Artifact> artifacts) {
         List<Xpp3Dom> configurations = module.getBuildPlugins().stream()
-            .filter(plugin -> ShadeFilters.SHADE.equals(plugin.getKey())).flatMap(ShadeArtifacts::configurations)
+            .filter(plugin -> SHADE.equals(plugin.getKey())).flatMap(ShadeArtifacts::configurations)
             .toList();
         return configurations.isEmpty() ? artifacts
             : artifacts.filter(artifact -> configurations.stream().anyMatch(each -> selects(each, artifact)));
+    }
+
+    /**
+     * Keeps the dependencies the module's archive ships: those its shade plugin copies, and those a shade
+     * configuration carries whole as the {@code <file>} of an {@code IncludeResourceTransformer}, whose file name is
+     * {@code <artifactId>.jar}, {@code <artifactId>-<version>.jar} or the name of the dependency's own archive.
+     *
+     * @param module    the module
+     * @param artifacts the resolved dependencies
+     * @return the dependencies the archive ships, or all of them when the module does not shade
+     */
+    static Stream<Artifact> shipped(MavenProject module, Collection<Artifact> artifacts) {
+        Set<Artifact> copied = copied(module, artifacts.stream()).collect(Collectors.toSet());
+        Set<String> included = module.getBuildPlugins().stream()
+            .filter(plugin -> SHADE.equals(plugin.getKey())).flatMap(ShadeArtifacts::configurations)
+            .flatMap(configuration -> children(configuration, "transformers"))
+            .flatMap(transformers -> children(transformers, "transformer"))
+            .filter(transformer -> INCLUDE.equals(transformer.getAttribute("implementation")))
+            .flatMap(transformer -> children(transformer, "file"))
+            .flatMap(file -> Optional.ofNullable(file.getValue()).stream()).map(String::strip)
+            .map(file -> file.substring(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1))
+            .collect(Collectors.toSet());
+        return artifacts.stream()
+            .filter(artifact -> copied.contains(artifact) || archiveNames(artifact).anyMatch(included::contains));
+    }
+
+    private static Stream<String> archiveNames(Artifact artifact) {
+        Stream<String> own = Optional.ofNullable(artifact.getFile()).map(File::getName).stream();
+        return Stream.concat(
+            Stream.of(
+                artifact.getArtifactId() + JAR, artifact.getArtifactId() + '-' + artifact.getVersion() + JAR,
+                artifact.getArtifactId() + '-' + artifact.getBaseVersion() + JAR
+            ), own
+        );
     }
 
     private static Stream<Xpp3Dom> configurations(Plugin plugin) {
