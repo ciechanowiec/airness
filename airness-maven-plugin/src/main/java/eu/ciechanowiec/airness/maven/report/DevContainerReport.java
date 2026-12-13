@@ -98,6 +98,11 @@ public record DevContainerReport(List<ReportAdvisory> advisories, List<Findings>
                     "Entries of " + DOCUMENT + " that name a dev container package and excuse none of its findings"
                         + " (remove each)",
                     container.unused(findings, entries)
+                ),
+                new Findings(
+                    "Entries Airness recorded for its dev container that excuse none of its findings (remove each from"
+                        + " airness-assets/src/main/resources/" + DevContainer.ASSESSED + ")",
+                    self ? container.stale(findings) : List.of()
                 )
             )
         );

@@ -1,11 +1,13 @@
 package eu.ciechanowiec.airness.maven.image;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import eu.ciechanowiec.airness.governance.report.PackageSuppressions;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportMitigation;
 import eu.ciechanowiec.airness.governance.report.SuppressionEntry;
@@ -14,6 +16,7 @@ import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -21,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The dev container every repository Airness governs builds and develops in, read from the list of the packages its
@@ -33,20 +37,28 @@ import java.util.stream.Collectors;
  * a fix until then, and a language package, such as an npm package Node.js bundles or a Go module a Docker
  * executable is built from, fails like any other. A finding is answered by an Airness release whose dev container
  * holds the fix or by an entry of the suppression document at the repository root that names the advisory and the
- * package's URL, with the same notes as every other entry.
+ * package's URL, with the same notes as every other entry. The release also carries the entries Airness itself
+ * recorded for the findings it assessed when it listed the image, which answer for Airness in every repository, so
+ * a repository acts only on the findings published after its release.
  *
  * <p>The archives the toolchain installs, the JDK, Node.js and Chromium among them, belong to no ecosystem OSV reads,
  * and Java archives are left to the dependency scan, so the toolchain's freshness check is what holds them current.
  *
  * @param image     the image the list was made from, as the dev container configuration names it
  * @param inventory what the image holds
+ * @param assessed  the entries Airness recorded for the findings it assessed
  */
-public record DevContainer(String image, ImageInventory inventory) {
+public record DevContainer(String image, ImageInventory inventory, List<SuppressionEntry> assessed) {
 
     /**
      * Where an Airness release carries the list, on the plugin's class path.
      */
     public static final String RESOURCE = "airness/devcontainer/inventory.json";
+
+    /**
+     * Where an Airness release carries the entries it recorded for the dev container, on the plugin's class path.
+     */
+    public static final String ASSESSED = "airness/devcontainer/suppressions.xml";
 
     /**
      * The name the dev container's findings are reported under, in place of a module.
@@ -71,35 +83,48 @@ public record DevContainer(String image, ImageInventory inventory) {
     );
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    public DevContainer {
+        assessed = List.copyOf(assessed);
+    }
+
     /**
      * The dev container this release of Airness ships.
      *
-     * @return the dev container, as its list names it
-     * @throws IllegalStateException when the release carries no list
+     * @return the dev container, as its list names it, with the entries Airness recorded for it
+     * @throws IllegalStateException when the release carries no list or no entries
      */
     public static DevContainer shipped() {
-        try (
-            InputStream list = Optional.ofNullable(DevContainer.class.getClassLoader().getResourceAsStream(RESOURCE))
-                .orElseThrow(
-                    () -> new IllegalStateException(
-                        "This Airness release carries no list of its dev container: " + RESOURCE
-                    )
-                )
-        ) {
-            return of(JSON.readTree(list));
-        } catch (IOException exception) {
-            throw new UncheckedIOException("The list of the dev container cannot be read", exception);
+        try {
+            DevContainer listed = of(JSON.readTree(resource(RESOURCE)));
+            return new DevContainer(
+                listed.image(), listed.inventory(), PackageSuppressions.parsed(resource(ASSESSED)).entries()
+            );
+        } catch (JsonMappingException exception) {
+            throw new IllegalStateException("The list of the dev container holds no JSON tree: " + RESOURCE, exception);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("The list of the dev container is no JSON: " + RESOURCE, exception);
         }
     }
 
     /**
-     * Reads a list of the dev container.
+     * Reads a list of the dev container, without entries of Airness.
      *
      * @param list the list
      * @return the dev container
      */
     static DevContainer of(JsonNode list) {
-        return new DevContainer(list.path(IMAGE).asText(), ImageInventory.of(list));
+        return new DevContainer(list.path(IMAGE).asText(), ImageInventory.of(list), List.of());
+    }
+
+    private static String resource(String name) {
+        try (
+            InputStream text = Optional.ofNullable(DevContainer.class.getClassLoader().getResourceAsStream(name))
+                .orElseThrow(() -> new IllegalStateException("This Airness release carries no " + name))
+        ) {
+            return new String(text.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("The dev container's " + name + " cannot be read", exception);
+        }
     }
 
     /**
@@ -146,8 +171,9 @@ public record DevContainer(String image, ImageInventory inventory) {
     }
 
     /**
-     * The findings as reported: those an entry names are mitigated by its notes, those of a system package Ubuntu
-     * has published no fixed version of await a fix, and every other one is open.
+     * The findings as reported: those an entry of the project names are mitigated by its notes, then those an entry
+     * of Airness names by Airness's notes, those of a system package Ubuntu has published no fixed version of await
+     * a fix, and every other one is open.
      *
      * @param findings the advisories OSV holds about the dev container
      * @param entries  the entries of the suppression document at the repository root
@@ -174,6 +200,26 @@ public record DevContainer(String image, ImageInventory inventory) {
     }
 
     /**
+     * The entries of Airness that excuse none of the findings, such as one a refresh made stale by installing the
+     * fix, which Airness removes before it releases.
+     *
+     * @param findings the advisories OSV holds about the dev container
+     * @return each such entry, as its package URL and advisories, the entries without one included as their
+     *         advisories alone
+     */
+    public List<String> stale(List<OsvAdvisory> findings) {
+        return this.assessed.stream().filter(entry -> findings.stream().noneMatch(finding -> excuses(entry, finding)))
+            .map(DevContainer::described).toList();
+    }
+
+    // An entry as a reader finds it: its package URL, when it names one, and its advisories.
+    private static String described(SuppressionEntry entry) {
+        return String.join(
+            " ", Stream.concat(entry.packageUrl().stream(), Stream.of(entry.advisories().toString())).toList()
+        );
+    }
+
+    /**
      * Whether an entry names a package of the dev container, by its package URL with any version.
      *
      * @param entry an entry of a suppression document
@@ -189,7 +235,10 @@ public record DevContainer(String image, ImageInventory inventory) {
     private ReportAdvisory verdict(OsvAdvisory finding, List<SuppressionEntry> entries, LocalDate today) {
         ReportAdvisory advisory = finding.advisory();
         Optional<ReportMitigation> mitigation = entries.stream().filter(entry -> excuses(entry, finding)).findFirst()
-            .map(entry -> ReportMitigation.of(entry.notes(), false));
+            .map(entry -> ReportMitigation.of(entry.notes(), false)).or(
+                () -> this.assessed.stream().filter(entry -> excuses(entry, finding)).findFirst()
+                    .map(entry -> ReportMitigation.of(entry.notes(), true))
+            );
         boolean system = this.inventory.held(advisory.artifact()).filter(ImagePackage::system).isPresent();
         Optional<ReportMitigation> account = mitigation.or(
             () -> Optional.of(this.awaiting(advisory, today)).filter(_ -> system && !finding.fixed())

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.SuppressionEntry;
 import eu.ciechanowiec.airness.maven.image.DevContainer;
 import eu.ciechanowiec.airness.maven.image.ImageInventory;
 import eu.ciechanowiec.airness.maven.report.evidence.ImageDocuments;
@@ -18,6 +19,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,6 +40,11 @@ class DevContainerReportTest {
             ImageDocuments.document(
                 "alpine", "3.24.1", ImageDocuments.npm("undici", "6.28.0"),
                 ImageDocuments.npm("glob", "13.0.6")
+            )
+        ), List.of(
+            new SuppressionEntry(
+                Optional.of(UNDICI_URL), List.of("GHSA-gone"),
+                "Fixed by the refresh. Added 2026-12-13. Mitigation: The refresh installed the fix."
             )
         )
     );
@@ -93,6 +100,8 @@ class DevContainerReportTest {
                 () -> assertEquals(
                     List.of("pkg:npm/undici@6.0.0 [GHSA-old]"), governed.findings().get(1).offences()
                 ),
+                () -> assertEquals(List.of(), governed.findings().get(2).offences()),
+                () -> assertEquals(List.of(UNDICI_URL + " [GHSA-gone]"), self.findings().get(2).offences()),
                 () -> assertTrue(
                     governed.advisories().stream().filter(advisory -> GLOB_URL.equals(advisory.artifact()))
                         .allMatch(ReportAdvisory::mitigated)

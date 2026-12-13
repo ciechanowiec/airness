@@ -123,6 +123,29 @@ class DevContainerTest {
     }
 
     @Test
+    void lendsAnAdvisoryTheNotesOfAirnessUnlessTheProjectRecordedItsOwn() {
+        DevContainer assessed = new DevContainer(
+            IMAGE, CONTAINER.inventory(), List.of(entry(UNDICI_URL, UNDICI_ADVISORY), entry(ZLIB_URL, "CVE-gone"))
+        );
+        List<OsvAdvisory> findings = List.of(undici());
+        ReportMitigation airness = assessed.judged(findings, List.of(), TODAY).getFirst().mitigation().orElseThrow();
+        ReportMitigation project = assessed.judged(findings, List.of(entry(UNDICI_URL, UNDICI_ADVISORY)), TODAY)
+            .getFirst().mitigation().orElseThrow();
+        assertAll(
+            () -> assertEquals(ReportMitigation.Kind.HARNESS, airness.kind()),
+            () -> assertEquals(ReportMitigation.Kind.PROJECT, project.kind()),
+            () -> assertEquals(List.of(ZLIB_URL + " [CVE-gone]"), assessed.stale(findings)),
+            () -> assertEquals(
+                List.of("[CVE-gone]"),
+                new DevContainer(
+                    IMAGE, CONTAINER.inventory(),
+                    List.of(new SuppressionEntry(Optional.empty(), List.of("CVE-gone"), NOTES))
+                ).stale(findings)
+            )
+        );
+    }
+
+    @Test
     void namesTheEntriesOfItsPackagesThatExcuseNothing() {
         List<OsvAdvisory> findings = List.of(system(OPENSSL_URL, "openssl", OPENSSL_CVE, true));
         SuppressionEntry used = entry(OPENSSL_URL, OPENSSL_CVE);
@@ -145,8 +168,12 @@ class DevContainerTest {
     }
 
     @Test
-    void readsTheListThisReleaseCarries() {
-        assertTrue(DevContainer.shipped().image().startsWith("ghcr.io/ciechanowiec/airness-devcontainer:"));
+    void readsTheListAndTheEntriesThisReleaseCarries() {
+        DevContainer shipped = DevContainer.shipped();
+        assertAll(
+            () -> assertTrue(shipped.image().startsWith("ghcr.io/ciechanowiec/airness-devcontainer:")),
+            () -> assertTrue(shipped.assessed().stream().allMatch(shipped::names))
+        );
     }
 
     private static SuppressionEntry entry(String purl, String advisory) {

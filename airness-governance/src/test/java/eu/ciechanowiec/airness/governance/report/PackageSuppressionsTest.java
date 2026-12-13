@@ -60,6 +60,14 @@ class PackageSuppressionsTest {
 
     @Test
     @SneakyThrows
+    void readsTheSameEntriesFromTheTextOfADocument() {
+        assertEquals(
+            new PackageSuppressions(this.document()).entries(), PackageSuppressions.parsed(DOCUMENT.strip()).entries()
+        );
+    }
+
+    @Test
+    @SneakyThrows
     void writesTheDocumentWithoutThePickedEntries() {
         Path document = this.document();
         String remaining = new PackageSuppressions(document).without(entry -> entry.packageUrl().isPresent());

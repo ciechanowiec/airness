@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    The entries Airness records for the findings of its dev container that it assessed when it listed the image,
+    which every governed repository reads beside its own. Each names the package by its URL and the advisories it
+    excuses, and its notes say why the build does not reach them, what limits the risk, and what removes them.
+    In this repository, an entry that excuses none of the findings fails the build, so a refresh that installs
+    the fix removes the entry with it.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <suppress>
+        <notes><![CDATA[
+            runc and containerd build the eBPF programs of their cgroup device filters themselves and link no loader
+            of eBPF object files, which is the input whose parsing the advisory concerns. Added 2026-12-13.
+
+            Mitigation: no input reaches the affected parser. The entry is removed once runc and containerd releases
+            require 0.22.0 or later, which toolchain-refresh installs with Docker Engine.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/cilium/ebpf@v0.17.3</packageUrl>
+        <cve>CVE-2026-10722</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Engine pulls manifests through this client, which does not check them against the digest it asked
+            for. Docker Engine checks a manifest it pulls by digest against that digest itself, and the images
+            Airness runs are pinned by digest. An image a project names by tag alone is trusted to its registry over
+            TLS, as before. Added 2026-12-13.
+
+            Mitigation: TLS to the registry, and the engine's own digest check. The entry is removed once a Docker
+            Engine release requires a fixed distribution client, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/docker/distribution@v2.8.3%2Bincompatible</packageUrl>
+        <cve>CVE-2026-85747</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Buildx links this module for client code alone and holds none of the daemon code the advisories
+            concern: overlay networking, plugin privileges, the authorization plugin check, docker cp and the
+            archive endpoint are served by Docker Engine. Docker Engine of the dev container is built from
+            github.com/moby/moby/v2 at a release no advisory names. Added 2026-12-13.
+
+            Mitigation: no request of Docker Buildx reaches the affected code. The entry is removed once a Docker
+            Buildx release links a fixed module, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/docker/docker@v28.5.2%2Bincompatible</packageUrl>
+        <cve>CVE-2026-92542</cve>
+        <cve>CVE-2026-33997</cve>
+        <cve>CVE-2026-42306</cve>
+        <cve>CVE-2026-41568</cve>
+        <cve>CVE-2026-41567</cve>
+        <cve>CVE-2026-34040</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Buildx lists this module among its dependencies but links none of its packages, so the extraction
+            code the advisory concerns is not in the binary. Added 2026-12-13.
+
+            Mitigation: no code of the module runs. The entry is removed once a Docker Buildx release drops the
+            module or requires 0.3.0 or later.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/moby/go-archive@v0.2.0</packageUrl>
+        <cve>CVE-2026-17106</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            runc reads the user and group files of a container's image to start the container as a named user. The
+            images the build starts are those Airness and the repository name, so an oversized file comes only from
+            an image the project chose. Added 2026-12-13.
+
+            Mitigation: at worst such an image fails to start in one build. The entry is removed once a runc release
+            requires 0.4.1 or later, which toolchain-refresh installs with Docker Engine.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/moby/sys/user@v0.4.0</packageUrl>
+        <cve>CVE-2026-61801</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose exports traces only when an OpenTelemetry endpoint is configured, which the dev container
+            is not, and the attribute limit and baggage parsing the advisories concern act only on that telemetry.
+            Added 2026-12-13.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once a Docker Compose release requires
+            OpenTelemetry Go 1.47.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/sdk@v1.46.0</packageUrl>
+        <cve>CVE-2026-128085</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose exports traces only when an OpenTelemetry endpoint is configured, which the dev container
+            is not, and the attribute limit and baggage parsing the advisories concern act only on that telemetry.
+            Added 2026-12-13.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once a Docker Compose release requires
+            OpenTelemetry Go 1.47.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/trace@v1.46.0</packageUrl>
+        <cve>CVE-2026-128085</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose exports traces only when an OpenTelemetry endpoint is configured, which the dev container
+            is not, and the attribute limit and baggage parsing the advisories concern act only on that telemetry.
+            Added 2026-12-13.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once a Docker Compose release requires
+            OpenTelemetry Go 1.47.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel@v1.46.0</packageUrl>
+        <cve>CVE-2026-128086</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            The advisory concerns the golang.org/x/crypto/openpgp package, which neither containerd nor Docker
+            Compose links. Added 2026-12-13.
+
+            Mitigation: no code of the package runs. The entry is removed once containerd and Docker Compose
+            releases require a fixed golang.org/x/crypto, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/crypto@v0.57.0</packageUrl>
+        <vulnerabilityName>GO-2026-5932</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            The advisory concerns the golang.org/x/crypto/openpgp package, which Docker Buildx does not link. Added
+            2026-12-13.
+
+            Mitigation: no code of the package runs. The entry is removed once a Docker Buildx release requires a
+            fixed golang.org/x/crypto, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/crypto@v0.58.0</packageUrl>
+        <vulnerabilityName>GO-2026-5932</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            runc links only the bpf package of this module, for its seccomp filters. The advisories concern the
+            idna, dns/dnsmessage, html and HTTP/2 packages and the reverse proxy, none of which runc holds. Added
+            2026-12-13.
+
+            Mitigation: no code the advisories concern runs. The entry is removed once a runc release requires a
+            fixed golang.org/x/net, which toolchain-refresh installs with Docker Engine.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/net@v0.55.0</packageUrl>
+        <cve>CVE-2026-39821</cve>
+        <cve>CVE-2026-46600</cve>
+        <cve>CVE-2026-78659</cve>
+        <cve>CVE-2026-78660</cve>
+        <cve>CVE-2026-78669</cve>
+        <cve>CVE-2026-78663</cve>
+        <cve>CVE-2026-97032</cve>
+        <cve>CVE-2026-78661</cve>
+        <cve>CVE-2026-97045</cve>
+        <cve>CVE-2026-97044</cve>
+        <cve>CVE-2026-97047</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            containerd and Docker Compose link neither the html package of this module nor a reverse proxy, so three
+            of the four advisories cannot run. The fourth, CVE-2026-97044, costs CPU while a host name is processed,
+            and the names these tools process are those of the local Docker Engine and of the registries the
+            repository names. Added 2026-12-13.
+
+            Mitigation: at worst a crafted host name slows one build. The entry is removed once containerd and
+            Docker Compose releases require a fixed golang.org/x/net, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/net@v0.60.0</packageUrl>
+        <cve>CVE-2026-78661</cve>
+        <cve>CVE-2026-97045</cve>
+        <cve>CVE-2026-97044</cve>
+        <cve>CVE-2026-97047</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Buildx links no reverse proxy, so CVE-2026-97047 cannot run. CVE-2026-97044 costs CPU while a
+            host name is processed, and the names Buildx processes are those of the local Docker Engine and of the
+            registries the repository names. Added 2026-12-13.
+
+            Mitigation: at worst a crafted host name slows one build. The entry is removed once a Docker Buildx
+            release requires a fixed golang.org/x/net, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/net@v0.62.0</packageUrl>
+        <cve>CVE-2026-97044</cve>
+        <cve>CVE-2026-97047</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose and Docker Buildx are built with Go 1.27.4. They are clients of the local Docker Engine
+            and of the registries the repository names, and run no reverse proxy. Five of the advisories make
+            parsing cost memory or CPU on what a server sends. The sixth, CVE-2026-97053, concerns HTTP/2
+            connections through an HTTPS proxy, and the dev container configures no proxy. Added 2026-12-13.
+
+            Mitigation: at worst a hostile registry slows or stops one build. The entry is removed once Docker
+            Compose and Docker Buildx releases are built with Go 1.27.5 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/stdlib@v1.27.4</packageUrl>
+        <cve>CVE-2026-97048</cve>
+        <cve>CVE-2026-97050</cve>
+        <cve>CVE-2026-97049</cve>
+        <cve>CVE-2026-97053</cve>
+        <cve>CVE-2026-97044</cve>
+        <cve>CVE-2026-97047</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            glob is a dependency of npm, which the Node.js archive of the toolchain bundles. The build installs
+            every node package with pnpm and never runs npm, so no input of the build reaches this copy of glob.
+            Only npm run by hand in the dev container does, on the packages that person chooses. Added 2026-12-13.
+
+            Mitigation: pnpm installs every package the build installs. The entry is removed once a Node.js release
+            of the pinned line bundles an npm that depends on glob 14.0.6 or later, which toolchain-refresh
+            installs.
+        ]]></notes>
+        <packageUrl>pkg:npm/glob@13.0.6</packageUrl>
+        <cve>CVE-2026-118773</cve>
+        <cve>CVE-2026-144291</cve>
+        <cve>CVE-2026-137196</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            minimatch is a dependency of npm, which the Node.js archive of the toolchain bundles. The build installs
+            every node package with pnpm and never runs npm, so no input of the build reaches this copy of
+            minimatch. Only npm run by hand in the dev container does, on the packages that person chooses. Added
+            2026-12-13.
+
+            Mitigation: pnpm installs every package the build installs. The entry is removed once a Node.js release
+            of the pinned line bundles an npm that depends on minimatch 11.0.8 or later, which toolchain-refresh
+            installs.
+        ]]></notes>
+        <packageUrl>pkg:npm/minimatch@10.2.5</packageUrl>
+        <cve>CVE-2026-140006</cve>
+        <cve>CVE-2026-118764</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            tar is a dependency of npm, which the Node.js archive of the toolchain bundles. The build installs every
+            node package with pnpm and never runs npm, so no input of the build reaches this copy of tar. Only npm
+            run by hand in the dev container does, on the packages that person chooses. Added 2026-12-13.
+
+            Mitigation: pnpm installs every package the build installs. The entry is removed once a Node.js release
+            of the pinned line bundles an npm that depends on tar 8.0.2 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:npm/tar@7.5.22</packageUrl>
+        <cve>CVE-2026-140252</cve>
+        <cve>CVE-2026-140118</cve>
+        <cve>CVE-2026-140250</cve>
+        <cve>CVE-2026-140249</cve>
+        <cve>CVE-2026-140119</cve>
+        <cve>CVE-2026-140248</cve>
+        <cve>CVE-2026-140241</cve>
+        <cve>CVE-2026-140240</cve>
+        <cve>CVE-2026-140229</cve>
+        <cve>CVE-2026-140251</cve>
+        <cve>CVE-2026-140231</cve>
+        <cve>CVE-2026-140239</cve>
+        <cve>CVE-2026-140247</cve>
+        <cve>CVE-2026-140246</cve>
+        <cve>CVE-2026-140245</cve>
+        <cve>CVE-2026-140244</cve>
+        <cve>CVE-2026-140238</cve>
+        <cve>CVE-2026-140237</cve>
+        <cve>CVE-2026-140242</cve>
+        <cve>CVE-2026-140236</cve>
+        <cve>CVE-2026-140235</cve>
+        <cve>CVE-2026-140234</cve>
+        <cve>CVE-2026-140230</cve>
+    </suppress>
+</suppressions>

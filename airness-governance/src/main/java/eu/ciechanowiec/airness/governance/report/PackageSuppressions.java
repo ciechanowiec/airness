@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.governance.report;
 
+import eu.ciechanowiec.airness.governance.Xml;
 import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.List;
@@ -35,7 +36,21 @@ public final class PackageSuppressions {
      * @param document the file
      */
     public PackageSuppressions(Path document) {
-        this.document = SuppressionDocument.read(document);
+        this(SuppressionDocument.read(document));
+    }
+
+    private PackageSuppressions(Document document) {
+        this.document = document;
+    }
+
+    /**
+     * Reads one suppression document from its text, such as one a release carries on its class path.
+     *
+     * @param text the document
+     * @return the document's entries and their writer
+     */
+    public static PackageSuppressions parsed(String text) {
+        return new PackageSuppressions(Xml.parse(text));
     }
 
     /**

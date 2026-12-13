@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.SelfModules;
+import eu.ciechanowiec.airness.governance.report.SuppressionDocument;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -32,6 +33,7 @@ class SelfDevelopmentContainerImageTest {
     private static final Pattern IMAGE = Pattern.compile("\"image\": \"[^\":]+:([0-9a-f]+)\"");
     private static final Pattern REFERENCE = Pattern.compile("\"image\" ?: ?\"([^\"]+)\"");
     private static final String LIST = "airness-assets/src/main/resources/airness/devcontainer/inventory.json";
+    private static final String ASSESSED = "airness-assets/src/main/resources/airness/devcontainer/suppressions.xml";
     private static final int DIGEST_DIGITS = 16;
     private static final List<String> INPUTS = List.of(
         ".airness/toolchain.properties", ".airness/toolchain.sh", ".devcontainer/Dockerfile",
@@ -63,6 +65,15 @@ class SelfDevelopmentContainerImageTest {
         assertEquals(
             configured.find() ? configured.group(1) : "", listed.find() ? listed.group(1) : "",
             "list the image's packages again with mvn airness:devcontainer-inventory"
+        );
+    }
+
+    @Test
+    void recordsEveryAssessedFindingWithTheNotesEveryEntryCarries() {
+        assertEquals(
+            List.of(),
+            new SuppressionDocument(SelfModules.repository().resolve(ASSESSED)).problems(),
+            "the entries Airness records for its dev container answer to the rules a project's entries answer to"
         );
     }
 }
