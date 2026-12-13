@@ -45,12 +45,17 @@ jobs:
         with:
           fetch-depth: 0
       - name: 'Restore the Maven repository'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven-repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
           restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}-
             maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Mark when the Maven repository was restored'
+        run: touch "${RUNNER_TEMP}/maven-restored"
       # Every build in CI runs inside the dev container the managed files under .devcontainer describe, or the
       # toolchain check fails it. Its Maven repository and Airness caches are bound to the runner directories the
       # cache step restores, and Maven asks again for a download Maven Central refuses, which Maven Central does to
@@ -87,3 +92,23 @@ jobs:
           set -eu
           mapfile -t forwarded < <(jq --raw-output 'to_entries[] | "--remote-env", "\(.key)=\(.value)"' <<< "${JOB_ENV}")
           devcontainer exec --workspace-folder . "${forwarded[@]}" mvn --batch-mode clean verify -Pextended
+
+      # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
+      # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
+      # runner would answer with HTTP 429.
+      - name: 'Find what the build downloaded'
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
+            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+            echo 'value=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Keep the Maven repository for the next run'
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.value == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-repository.outputs.cache-primary-key }}

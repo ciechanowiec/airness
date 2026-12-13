@@ -94,12 +94,18 @@ jobs:
           fetch-depth: 0
 
       - name: 'Restore the Maven repository'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven-repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group || 'build' }}-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
           restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group || 'build' }}-${{ hashFiles('**/pom.xml') }}-
+            maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group || 'build' }}-
             maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Mark when the Maven repository was restored'
+        run: touch "${RUNNER_TEMP}/maven-restored"
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -160,6 +166,26 @@ jobs:
               ;;
           esac
 
+      # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
+      # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
+      # runner would answer with HTTP 429.
+      - name: 'Find what the build downloaded'
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
+            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+            echo 'value=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Keep the Maven repository for the next run'
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.value == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-repository.outputs.cache-primary-key }}
+
   # A governed project builds in the dev container the harness ships it. An application airness:new makes from a
   # starter starts its own dev container from the managed files assets-init wrote, which is the image this
   # repository builds in, and its build passes the toolchain check there with CI set, while the same build on the
@@ -177,12 +203,18 @@ jobs:
           fetch-depth: 0
 
       - name: 'Restore the Maven repository'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven-repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          key: maven-${{ runner.os }}-${{ runner.arch }}-devcontainer-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
           restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-devcontainer-${{ hashFiles('**/pom.xml') }}-
+            maven-${{ runner.os }}-${{ runner.arch }}-devcontainer-
             maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Mark when the Maven repository was restored'
+        run: touch "${RUNNER_TEMP}/maven-restored"
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -231,6 +263,26 @@ jobs:
             exit 1
           fi
           grep -F 'so the build must run inside the dev container' "${RUNNER_TEMP}/outside.txt"
+
+      # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
+      # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
+      # runner would answer with HTTP 429.
+      - name: 'Find what the build downloaded'
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
+            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+            echo 'value=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Keep the Maven repository for the next run'
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.value == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-repository.outputs.cache-primary-key }}
 
   # The toolchain manifest names an archive for every platform, and only the platform itself can install it, so
   # each one installs the toolchain natively here and holds the installed versions to the manifest. Nothing is
@@ -291,12 +343,18 @@ jobs:
       # would save the first cache, which lacks what install and the full build need. Its own key, from the poms it
       # builds, leaves that cache to a verify job.
       - name: 'Restore the Maven repository'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven-repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-geometry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}
+          key: maven-geometry-${{ runner.os }}-${{ runner.arch }}-measure-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}-${{ github.run_id }}
           restore-keys: |
+            maven-geometry-${{ runner.os }}-${{ runner.arch }}-measure-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}-
+            maven-geometry-${{ runner.os }}-${{ runner.arch }}-measure-
             maven-geometry-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Mark when the Maven repository was restored'
+        run: touch "${RUNNER_TEMP}/maven-restored"
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -322,6 +380,26 @@ jobs:
           name: 'geometry-${{ matrix.runner }}'
           path: 'airness-node/geometry-${{ matrix.runner }}.json'
 
+      # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
+      # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
+      # runner would answer with HTTP 429.
+      - name: 'Find what the build downloaded'
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
+            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+            echo 'value=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Keep the Maven repository for the next run'
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.value == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-repository.outputs.cache-primary-key }}
+
   geometry-agreement:
     needs: geometry
     # A skipped publish upstream would skip this job too, as it skips every job that waits on it however indirectly.
@@ -341,12 +419,18 @@ jobs:
       # would save the first cache, which lacks what install and the full build need. Its own key, from the poms it
       # builds, leaves that cache to a verify job.
       - name: 'Restore the Maven repository'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven-repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-geometry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}
+          key: maven-geometry-${{ runner.os }}-${{ runner.arch }}-agreement-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}-${{ github.run_id }}
           restore-keys: |
+            maven-geometry-${{ runner.os }}-${{ runner.arch }}-agreement-${{ hashFiles('pom.xml', 'airness-error-prone/pom.xml', 'airness-node/pom.xml') }}-
+            maven-geometry-${{ runner.os }}-${{ runner.arch }}-agreement-
             maven-geometry-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Mark when the Maven repository was restored'
+        run: touch "${RUNNER_TEMP}/maven-restored"
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -370,6 +454,26 @@ jobs:
           devcontainer exec --workspace-folder . sh -c 'cd airness-node && exec sh ../airness-it/node.sh "$@"' compare \
             scripts/browser/compare-geometry.ts \
             target/amd64/geometry-ubuntu-26.04.json target/arm64/geometry-ubuntu-26.04-arm.json
+
+      # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
+      # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
+      # runner would answer with HTTP 429.
+      - name: 'Find what the build downloaded'
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
+            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+            echo 'value=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Keep the Maven repository for the next run'
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.value == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-repository.outputs.cache-primary-key }}
 
   # A pull request from a fork gets a read-only token whatever the job asks for, so its measurements stay until
   # the artifact retention of the repository removes them.

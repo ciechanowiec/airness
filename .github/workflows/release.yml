@@ -94,12 +94,18 @@ jobs:
           test -n "$MAVEN_GPG_PASSPHRASE" || { echo 'GPG_PASSPHRASE is missing.' >&2; exit 1; }
 
       - name: 'Restore the Maven repository'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven-repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          key: maven-${{ runner.os }}-${{ runner.arch }}-release-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
           restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-release-${{ hashFiles('**/pom.xml') }}-
+            maven-${{ runner.os }}-${{ runner.arch }}-release-
             maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Mark when the Maven repository was restored'
+        run: touch "${RUNNER_TEMP}/maven-restored"
 
       # The user settings name the Maven Central credentials by their variables, which the publishing step alone
       # hands the build. The dev container reads them from the Maven directory it shares with the runner.
@@ -356,6 +362,26 @@ jobs:
           echo 'Maven Central did not become readable within 30 minutes.' >&2
           exit 1
 
+      # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
+      # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
+      # runner would answer with HTTP 429.
+      - name: 'Find what the build downloaded'
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
+            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+            echo 'value=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Keep the Maven repository for the next run'
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.value == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-repository.outputs.cache-primary-key }}
+
   # Holds id-token and runs no build: it installs the pinned Node from its official archive, checked against
   # the SHA-256 the toolchain pins, and publishes the tarballs the release job verified. npm authenticates it
   # by trusted publishing, bound on npmjs.com to this workflow and the npm environment, and signs provenance.
@@ -511,12 +537,18 @@ jobs:
           fetch-depth: 0
 
       - name: 'Restore the Maven repository'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven-repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository
-          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
           restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-${{ hashFiles('**/pom.xml') }}-
+            maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-
             maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Mark when the Maven repository was restored'
+        run: touch "${RUNNER_TEMP}/maven-restored"
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -538,6 +570,26 @@ jobs:
         env:
           GROUP: ${{ matrix.group }}
         run: devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
+
+      # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
+      # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
+      # runner would answer with HTTP 429.
+      - name: 'Find what the build downloaded'
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        run: |
+          set -eu
+          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
+            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+            echo 'value=true' >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: 'Keep the Maven repository for the next run'
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.value == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven-repository.outputs.cache-primary-key }}
 
   # The image of the dev container this release pins, which every build of that dev container reads as a cache.
   devcontainer-image:
