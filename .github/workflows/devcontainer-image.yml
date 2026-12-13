@@ -36,6 +36,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: 'Build the dev container image'
+        # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
+        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        env:
+          AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         run: sh .devcontainer/build.sh
 
       - name: 'Push the image of this architecture'

@@ -9,6 +9,13 @@
 #   sh .airness/toolchain.sh run <command>...     installs, then runs the command with the toolchain activated
 #   sh .airness/toolchain.sh fetch <tool> <file>  writes the archive of a tool scoped to the dev container image,
 #                                                 for the Linux of this machine's processor, to the file
+#   sh .airness/toolchain.sh mirror <directory>   writes the archive of every tool for every platform into the
+#                                                 directory, as a mirror serves them
+#
+# When AIRNESS_TOOLCHAIN_MIRROR names the address of a mirror, every archive comes from there instead of from its
+# publisher, at <tool>/<version>/<platform>/<archive> under that address, which is where the mirror command writes it.
+# A mirror is held to the same checksums, so it needs no trust of its own, and an archive it lacks fails rather than
+# being fetched from the publisher.
 set -eu
 
 fail() {
@@ -17,7 +24,8 @@ fail() {
 }
 
 usage() {
-    printf 'Usage: sh .airness/toolchain.sh install | env | run <command>... | fetch <tool> <file>\n' >&2
+    printf 'Usage: sh .airness/toolchain.sh install | env | run <command>... | fetch <tool> <file>%s\n' \
+        ' | mirror <directory>' >&2
     exit 2
 }
 
@@ -79,7 +87,7 @@ expect() {
 # Downloads a tool's archive for this platform to the file and holds it to its pinned SHA-256. A server that turns
 # requests away for a while, as Maven Central does with 429 when many machines ask at once, or fails for a moment is
 # asked again with a doubling pause, or the pause it names, for about four minutes in all. An archive the server
-# does not have fails at once.
+# does not have fails at once. A mirror, when one is named, serves every archive in place of its publisher.
 download() {
     expect "${1}"
     version="$(pin "${1}" version)"
@@ -88,12 +96,20 @@ download() {
     if [ -z "${base}" ] || [ -z "${archive}" ]; then
         fail "The toolchain manifest ${manifest} pins no ${1} archive for ${platform}"
     fi
-    printf 'Downloading %s %s from %s%s\n' "${1}" "${version}" "${base}" "${archive}" >&2
-    curl --fail --silent --show-error --location --retry 8 --retry-connrefused --output "${2}" "${base}${archive}" \
-        || fail "The ${1} archive could not be downloaded from ${base}${archive}"
+    address="${base}${archive}"
+    shown="${address}"
+    if [ -n "${AIRNESS_TOOLCHAIN_MIRROR-}" ]; then
+        address="${AIRNESS_TOOLCHAIN_MIRROR%/}/${1}/${version}/${platform}/${archive}"
+        # The address of a mirror may carry the credentials it asks for, which nothing this script prints names, up to
+        # the last @ before the path, since a password may hold an @ of its own.
+        shown="$(printf '%s' "${address}" | sed 's|^\([A-Za-z][A-Za-z0-9+.-]*://\)[^/]*@|\1|')"
+    fi
+    printf 'Downloading %s %s from %s\n' "${1}" "${version}" "${shown}" >&2
+    curl --fail --silent --show-error --location --retry 8 --retry-connrefused --output "${2}" "${address}" \
+        || fail "The ${1} archive could not be downloaded from ${shown}"
     actual="$(sha256 < "${2}")"
     if [ "${actual}" != "${expected}" ]; then
-        fail "The ${1} archive from ${base}${archive} has SHA-256 ${actual}, but ${manifest} pins ${expected}"
+        fail "The ${1} archive from ${shown} has SHA-256 ${actual}, but ${manifest} pins ${expected}"
     fi
 }
 
@@ -183,6 +199,37 @@ TOOLS
     : > "${root}/.installed"
     rm -rf "${lock}"
     trap - EXIT INT TERM
+}
+
+# Writes the archive of every tool for every platform the manifest pins one for into the directory, where a mirror
+# serves it, through the same download as an installation, so a mirror can also be filled from another. An archive
+# the directory already holds is kept.
+mirror_toolchain() {
+    mkdir -p "${1}"
+    while IFS= read -r each; do
+        for platform in linux-x64 linux-arm64 macos-arm64; do
+            expected="$(pin "${each}" sha256)"
+            archive="$(pin "${each}" archive)"
+            if [ -z "${expected}" ] || [ -z "${archive}" ]; then
+                continue
+            fi
+            held="${1}/${each}/$(pin "${each}" version)/${platform}/${archive}"
+            if [ -f "${held}" ]; then
+                sum="$(sha256 < "${held}")"
+                if [ "${sum}" = "${expected}" ]; then
+                    continue
+                fi
+            fi
+            mkdir -p "$(dirname "${held}")"
+            partial="$(mktemp "${held}.XXXXXX")"
+            trap 'rm -f "${partial}"' EXIT
+            download "${each}" "${partial}"
+            mv "${partial}" "${held}"
+            trap - EXIT
+        done
+    done <<TOOLS
+${tools}
+TOOLS
 }
 
 # Writes the archive of a tool scoped to the dev container image to the file, for the Linux of this machine's
@@ -294,6 +341,12 @@ case "${1-}" in
             usage
         fi
         fetch_tool "${2}" "${3}"
+        ;;
+    mirror)
+        if [ "$#" -ne 2 ]; then
+            usage
+        fi
+        mirror_toolchain "${2}"
         ;;
     *)
         usage

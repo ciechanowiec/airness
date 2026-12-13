@@ -15,6 +15,9 @@
 # A certificate authority the machine needs, such as the one of a proxy that inspects TLS, is a .crt file in
 # ~/.airness/extra-ca-certificates, which the dev container of every repository on the machine then trusts, or in
 # .devcontainer/extra-ca-certificates, which only this repository's does. Git ignores the second.
+#
+# A mirror of the toolchain archives that AIRNESS_TOOLCHAIN_MIRROR names serves the Ubuntu Base archive and every
+# archive the image installs, held to the same checksums.
 set -eu
 
 repository="$(cd "$(dirname "${0}")/.." && pwd)"
@@ -38,5 +41,10 @@ for certificate in "${HOME}"/.airness/extra-ca-certificates/*.crt \
     fi
 done
 
-docker build --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${image}" --tag "${image}" \
-    --file "${repository}/.devcontainer/Dockerfile" "${context}"
+# A mirror that AIRNESS_TOOLCHAIN_MIRROR names reaches the toolchain installer of the image as a secret, which the
+# layer cache does not key on, so the published image still serves as the cache of a build through a mirror.
+set -- --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "${image}" --tag "${image}"
+if [ -n "${AIRNESS_TOOLCHAIN_MIRROR-}" ]; then
+    set -- "$@" --secret id=airness-toolchain-mirror,env=AIRNESS_TOOLCHAIN_MIRROR
+fi
+docker build "$@" --file "${repository}/.devcontainer/Dockerfile" "${context}"

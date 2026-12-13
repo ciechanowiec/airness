@@ -75,6 +75,10 @@ jobs:
       # cache step restores, and Maven asks again for a download Maven Central refuses, which Maven Central does to
       # the shared addresses of hosted runners for longer than Maven's own retries wait.
       - name: 'Start the dev container'
+        # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
+        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        env:
+          AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         run: |
           set -eu
           for volume in "airness-m2:${HOME}/.m2" "airness-cache:${HOME}/.cache/airness"; do

@@ -108,8 +108,12 @@ ENV pnpm_config_store_dir=/home/airness/.cache/airness/pnpm-store
 RUN mkdir -p .m2 .cache/airness .airness/installer
 COPY --chown=1000:1000 .airness/toolchain.properties .airness/toolchain.sh .airness/installer/
 
-# The JDK reads a trust store of its own, so the certificate authorities added above enter it as well.
-RUN sh .airness/installer/toolchain.sh install \
+# The JDK reads a trust store of its own, so the certificate authorities added above enter it as well. A mirror the
+# build names comes in as a secret, which no layer keeps and the layer cache does not key on, so a build through a
+# mirror reuses the layers of the published image, whose archives the same checksums held.
+RUN --mount=type=secret,id=airness-toolchain-mirror,uid=1000 \
+    AIRNESS_TOOLCHAIN_MIRROR="$(cat /run/secrets/airness-toolchain-mirror 2>/dev/null || true)" \
+    sh .airness/installer/toolchain.sh install \
     && sh .airness/installer/toolchain.sh run sh -eu -c ' \
         for certificate in /usr/local/share/ca-certificates/extra/*.crt; do \
             if [ -f "${certificate}" ]; then \

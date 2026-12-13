@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,6 +26,7 @@ final class ToolchainFixture implements AutoCloseable {
 
     private static final String INSTALLER = "/airness/files/generic/.airness/toolchain.sh.asset";
     private static final Duration TIMEOUT = Duration.ofMinutes(1);
+    private static final String MIRROR = "AIRNESS_TOOLCHAIN_MIRROR";
     // The installer names its toolchain directory with this many hex digits of the digest.
     private static final int DIGEST_DIGITS = 16;
 
@@ -34,10 +36,12 @@ final class ToolchainFixture implements AutoCloseable {
     private final Path home;
     private final Path stand;
     private final byte[] archive;
+    private final Map<String, String> mirror;
 
     @SneakyThrows
     ToolchainFixture(Path workspace) {
         this.workspace = workspace;
+        this.mirror = new HashMap<>();
         this.server = new ArchiveServer();
         this.repository = workspace.resolve("repository");
         Files.createDirectories(this.repository.resolve(".airness"));
@@ -66,6 +70,10 @@ final class ToolchainFixture implements AutoCloseable {
 
     Path manifest() {
         return this.repository.resolve(".airness/toolchain.properties");
+    }
+
+    byte[] archive() {
+        return this.archive.clone();
     }
 
     String archiveSha256() {
@@ -133,6 +141,11 @@ final class ToolchainFixture implements AutoCloseable {
         return this.home.resolve(".airness/toolchain").resolve(digest);
     }
 
+    // Names a mirror to every later run, which no run inherits from the machine running the tests otherwise.
+    void mirror(String address) {
+        this.mirror.put(MIRROR, address);
+    }
+
     InstallerRun run(String... arguments) {
         List<String> command = new ArrayList<>(List.of("sh", this.installer().toString()));
         command.addAll(List.of(arguments));
@@ -154,6 +167,8 @@ final class ToolchainFixture implements AutoCloseable {
         Map<String, String> environment = builder.environment();
         environment.put("HOME", this.home.toString());
         environment.put("PATH", this.stand + ":" + Optional.ofNullable(System.getenv("PATH")).orElse(""));
+        environment.remove(MIRROR);
+        environment.putAll(this.mirror);
         Path output = Files.createTempFile(this.workspace, "output", ".txt");
         Path error = Files.createTempFile(this.workspace, "error", ".txt");
         Process process = builder.redirectOutput(output.toFile()).redirectError(error.toFile()).start();

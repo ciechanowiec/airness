@@ -120,6 +120,10 @@ jobs:
           SETTINGS
 
       - name: 'Start the dev container'
+        # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
+        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        env:
+          AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         uses: ./.github/actions/start-devcontainer
 
       - name: 'Validate release version and availability'
@@ -515,6 +519,10 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-
 
       - name: 'Start the dev container'
+        # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
+        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        env:
+          AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         uses: ./.github/actions/start-devcontainer
 
       - name: 'Pull the pinned check images while the build runs'
