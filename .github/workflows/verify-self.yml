@@ -324,6 +324,8 @@ jobs:
 
   geometry-agreement:
     needs: geometry
+    # A skipped publish upstream would skip this job too, as it skips every job that waits on it however indirectly.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     permissions:
@@ -373,7 +375,9 @@ jobs:
   # the artifact retention of the repository removes them.
   geometry-cleanup:
     needs: geometry-agreement
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      !failure() && !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
