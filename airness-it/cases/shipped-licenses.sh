@@ -199,7 +199,7 @@ run_provenance_cases() {
     run_maven provenance_declared repository "${shipped_consumer}" airness:provenance airness:third-party-notices
     expect_exit provenance_declared 'licenses: a declared WebAssembly module is accepted' 0
     expect_file_match "${shipped_consumer}/target/airness/notices/THIRD-PARTY-NOTICES.txt" \
-        'licenses: the declared binary is named in the notices' '^src/main/resources/codec[.]wasm$'
+        'licenses: the declared binary is named in the notices' '^ +src/main/resources/codec[.]wasm$'
 
     # A file the build downloads lives only in the build directory, so its module declares it under src/main/downloads.
     download_block="$(cat <<'XML'
@@ -240,5 +240,5 @@ XML
     expect_exit provenance_download_declared 'licenses: a declared download is accepted' 0
     expect_file_match "${shipped_consumer}/target/airness/notices/THIRD-PARTY-NOTICES.txt" \
         'licenses: the declared download is named in the notices by its address' \
-        '^https://models[.]example[.]invalid/v1/detection[.]onnx$'
+        '^ +https://models[.]example[.]invalid/v1/detection[.]onnx$'
 }
