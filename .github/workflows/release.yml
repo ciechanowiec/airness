@@ -104,8 +104,10 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-release-
             maven-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: 'Mark when the Maven repository was restored'
-        run: touch "${RUNNER_TEMP}/maven-restored"
+      - name: 'List the libraries the Maven repository was restored with'
+        run: |
+          mkdir -p ~/.m2/repository
+          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) | sort > "${RUNNER_TEMP}/maven-restored"
 
       # The user settings name the Maven Central credentials by their variables, which the publishing step alone
       # hands the build. The dev container reads them from the Maven directory it shares with the runner.
@@ -370,8 +372,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -eu
-          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
-            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+          # Maven dates a download by the server's copy, so a library is new when its file was not listed at the
+          # restore, whatever its date.
+          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -not -path '*/eu/ciechanowiec/*' \
+            | sort > "${RUNNER_TEMP}/maven-kept"
+          if comm -13 "${RUNNER_TEMP}/maven-restored" "${RUNNER_TEMP}/maven-kept" | grep -q .; then
             echo 'value=true' >> "${GITHUB_OUTPUT}"
           fi
 
@@ -547,8 +552,10 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-
             maven-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: 'Mark when the Maven repository was restored'
-        run: touch "${RUNNER_TEMP}/maven-restored"
+      - name: 'List the libraries the Maven repository was restored with'
+        run: |
+          mkdir -p ~/.m2/repository
+          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) | sort > "${RUNNER_TEMP}/maven-restored"
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -579,8 +586,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -eu
-          if find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -newer "${RUNNER_TEMP}/maven-restored" \
-            -not -path '*/eu/ciechanowiec/*' -print -quit | grep -q .; then
+          # Maven dates a download by the server's copy, so a library is new when its file was not listed at the
+          # restore, whatever its date.
+          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -not -path '*/eu/ciechanowiec/*' \
+            | sort > "${RUNNER_TEMP}/maven-kept"
+          if comm -13 "${RUNNER_TEMP}/maven-restored" "${RUNNER_TEMP}/maven-kept" | grep -q .; then
             echo 'value=true' >> "${GITHUB_OUTPUT}"
           fi
 
