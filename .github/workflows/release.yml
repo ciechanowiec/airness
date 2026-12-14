@@ -274,6 +274,21 @@ jobs:
         if: steps.release_state.outputs.central_published != 'true' || steps.npm_state.outputs.npm_published != 'true'
         uses: ./.github/actions/pull-check-images
 
+      - name: 'Name today''s Maven Central answers'
+        id: today
+        shell: bash
+        run: echo "value=$(date --utc +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
+      # given on, and every build of this job reads it there rather than asking Central again, which answers the
+      # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A later run of the day
+      # restores what this job kept, and an answer of an earlier day is never read, so no earlier key is restored.
+      - name: 'Restore the Maven Central answers of the day'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: maven-metadata-${{ runner.os }}-release-${{ steps.today.outputs.value }}
+
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers
 
@@ -566,6 +581,21 @@ jobs:
 
       - name: 'Pull the pinned check images while the build runs'
         uses: ./.github/actions/pull-check-images
+
+      - name: 'Name today''s Maven Central answers'
+        id: today
+        shell: bash
+        run: echo "value=$(date --utc +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
+      # given on, and every build of this job reads it there rather than asking Central again, which answers the
+      # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A later run of the day
+      # restores what this job kept, and an answer of an earlier day is never read, so no earlier key is restored.
+      - name: 'Restore the Maven Central answers of the day'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: maven-metadata-${{ runner.os }}-${{ matrix.group }}-${{ steps.today.outputs.value }}
 
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers

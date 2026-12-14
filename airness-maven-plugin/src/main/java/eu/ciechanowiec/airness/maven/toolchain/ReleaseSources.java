@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.TransientRetry;
+import eu.ciechanowiec.airness.governance.dependency.CentralAnswers;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -139,6 +140,11 @@ public record ReleaseSources(Map<String, String> addresses) {
         String address = Optional.ofNullable(this.addresses.get(publisher)).orElseThrow(
             () -> new IllegalStateException("No address names the listing of " + publisher)
         ) + path;
+        // Maven Central's listing is kept for the day, as the dependencies' listings are, and no other is.
+        return CentralAnswers.inHome().answer(address, () -> fetch(address));
+    }
+
+    private static String fetch(String address) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(address)).timeout(TIMEOUT).GET().build();
         try (HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()) {
             HttpResponse<String> response = TransientRetry.REGISTRIES.send(client, request);

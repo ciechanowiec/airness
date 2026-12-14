@@ -53,13 +53,24 @@ public final class DependencyFreshnessCheck {
      * @param registry    registry base URL
      */
     public DependencyFreshnessCheck(Collection<OwnedCoordinate> coordinates, String registry) {
+        this(coordinates, registry, CentralAnswers.inHome());
+    }
+
+    /**
+     * Uses coordinates whose versions have already been resolved, and the answers Maven Central gave today.
+     *
+     * @param coordinates directly declared dependencies, plugins, and parents with their owners
+     * @param registry    registry base URL
+     * @param answers     the answers kept for the day, which a registry other than Maven Central never reads
+     */
+    public DependencyFreshnessCheck(Collection<OwnedCoordinate> coordinates, String registry, CentralAnswers answers) {
         List<OwnedCoordinate> checkable = coordinates.stream()
             .filter(MavenCentral::checkable)
             .distinct()
             .toList();
         this.scanned = checkable.size();
         this.updates = checkable.stream()
-            .map(coordinate -> MavenCentral.update(registry, coordinate))
+            .map(coordinate -> MavenCentral.update(registry, coordinate, answers))
             .flatMap(Optional::stream)
             .toList();
     }

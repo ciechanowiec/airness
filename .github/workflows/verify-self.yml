@@ -119,8 +119,8 @@ jobs:
       - name: 'Pull the pinned check images while the build runs'
         uses: ./.github/actions/pull-check-images
 
-      - name: 'Name today''s Dependency-Check cache'
-        id: dependency-check-date
+      - name: 'Name today''s caches'
+        id: today
         shell: bash
         run: echo "value=$(date --utc +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
@@ -128,9 +128,19 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/dependency-check
-          key: dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-${{ steps.dependency-check-date.outputs.value }}
+          key: dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-${{ steps.today.outputs.value }}
           restore-keys: |
             dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-
+
+      # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
+      # given on, and every build of this job reads it there rather than asking Central again, which answers the
+      # many builds of the parallel jobs from a hosted runner's addresses with HTTP 429. A later run of the day
+      # restores what this part kept, and an answer of an earlier day is never read, so no earlier key is restored.
+      - name: 'Restore the Maven Central answers of the day'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: maven-metadata-${{ runner.os }}-${{ matrix.group || 'build' }}-${{ steps.today.outputs.value }}
 
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers

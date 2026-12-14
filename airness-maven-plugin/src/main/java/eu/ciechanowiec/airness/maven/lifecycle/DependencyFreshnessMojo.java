@@ -6,6 +6,7 @@ import eu.ciechanowiec.airness.governance.blocklist.Blocklist;
 import eu.ciechanowiec.airness.governance.container.ContainerFreshnessCheck;
 import eu.ciechanowiec.airness.governance.container.ImageRegistries;
 import eu.ciechanowiec.airness.governance.container.ProjectImageFreshness;
+import eu.ciechanowiec.airness.governance.dependency.CentralAnswers;
 import eu.ciechanowiec.airness.governance.dependency.DependencyFreshnessCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.OncePerSession;
@@ -39,6 +40,9 @@ import org.apache.maven.project.MavenProject;
  * wrapper of every node project a module declares. One set of registries serves both reports, so a catalogue
  * is read once however many files and reports ask about it.
  *
+ * <p>Maven Central's answers are kept for the UTC day under {@code ~/.cache/airness/maven-metadata}, as
+ * {@link CentralAnswers} describes, so the builds of one day ask it about each artifact once.
+ *
  * <p>The npm packages of a node project are judged per module by {@code npm-dependencies}, once each module has
  * written its inventory.
  *
@@ -55,11 +59,17 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
 
     @Override
     protected List<Findings> findings() {
+        CentralAnswers answers = CentralAnswers.inHome();
         DependencyFreshnessCheck dependencies = new DependencyFreshnessCheck(
-            VersionCoordinates.from(this.session()), MAVEN_CENTRAL
+            VersionCoordinates.from(this.session()), MAVEN_CENTRAL, answers
         );
         this.getLog().info(
             "Version checking asked Maven Central about " + dependencies.scanned() + " coordinate(s)"
+        );
+        this.getLog().info(
+            "%d of those answers were kept from earlier today in %s".formatted(
+                answers.keptAnswers(), answers.directory()
+            )
         );
         this.reportUpdates(dependencies);
         ImageRegistries registries = new ImageRegistries();
