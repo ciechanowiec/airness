@@ -2,7 +2,7 @@
 // that reports each reflow defect with the exact widths it holds at. Both judge a page as an earlier step
 // left it, so the dialog reflow pass runs them again with a dialog held open.
 import { type Page, test } from '@playwright/test'
-import { measurePage } from '#src/browser/layout/layout'
+import { measureOpenedDialog, measurePage } from '#src/browser/layout/layout'
 import { isAboutOpenedDialog, REFLOW_RULES, reflowCandidates } from '#src/browser/layout/layout-defects'
 import type { LayoutSnapshot } from '#src/browser/layout/layout-snapshot'
 import { adoptStyle } from '#src/browser/layout/page-style'
@@ -145,6 +145,16 @@ const stateOf = (scope: ReflowScope, mode: string): string =>
 const ownCandidates = (scope: ReflowScope, candidates: readonly CandidateFinding[]): readonly CandidateFinding[] =>
   scope.dialog === undefined ? candidates : candidates.filter(isAboutOpenedDialog)
 
+// The page as a scope judges it: the whole page at rest, and with a dialog held open only what a finding about the
+// dialog can name, since every other finding is set aside, so a dialog's sweep costs in proportion to the dialog.
+const measureScope = async (
+  page: Page,
+  location: string,
+  scope: ReflowScope,
+  isMinimal: boolean,
+): Promise<LayoutSnapshot> =>
+  scope.dialog === undefined ? await measurePage(page, location, isMinimal) : await measureOpenedDialog(page, location)
+
 /**
  * Stress the text of a page an earlier step loaded, settled and left in the scope's state, and judge what the
  * stress broke: the reflow defects the page did not show before it, and the text that did not grow.
@@ -161,7 +171,7 @@ export const stressOpenPage = async (
   scope: ReflowScope,
 ): Promise<Visit> => {
   const place: FindingPlace = placeAt(page, item.location, item.viewport, stateOf(scope, mode))
-  const resting: LayoutSnapshot = await measurePage(page, item.location.location)
+  const resting: LayoutSnapshot = await measureScope(page, item.location.location, scope, false)
   const existing: ReadonlySet<string> = new Set<string>(
     reflowCandidates(resting).map((candidate: CandidateFinding): string => messageKey(candidate)),
   )
@@ -170,7 +180,7 @@ export const stressOpenPage = async (
     (outcome: ResizeOutcome): boolean => scope.dialog === undefined || outcome.isInOpenedDialog,
   )
   const unsettled: readonly BrowserFinding[] = await settleFindings(page, place)
-  const stressed: LayoutSnapshot = await measurePage(page, item.location.location)
+  const stressed: LayoutSnapshot = await measureScope(page, item.location.location, scope, false)
   const candidates: readonly CandidateFinding[] = ownCandidates(scope, reflowCandidates(stressed))
     .filter((candidate: CandidateFinding): boolean => !existing.has(messageKey(candidate)))
     .map(
@@ -268,7 +278,7 @@ const readWidth = async (context: SweepContext, width: number): Promise<WidthRea
   if (!(await scope.isHeld())) {
     return { width, isHeld: false, found: new Map<string, BrowserFinding>(), used: [] }
   }
-  const snapshot: LayoutSnapshot = await measurePage(page, location.location, true)
+  const snapshot: LayoutSnapshot = await measureScope(page, location.location, scope, true)
   const place: FindingPlace = placeAt(page, location, undefined, stateOf(scope, 'width-sweep'))
   const candidates: readonly CandidateFinding[] = ownCandidates(scope, reflowCandidates(snapshot))
   const judged: ExemptedFindings = applyExemptions(snapshot, place, candidates)

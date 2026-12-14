@@ -2,6 +2,7 @@
 // rather than taken from lib.dom for the reason `settle.ts` records. layout.ts holds the steps themselves and joins
 // their source into the page function; these are only the shapes they agree on.
 import type { overrideStyle, PageInlineStyle } from './layout-override.js'
+import type { ElementPlace, UnmeasuredElement } from './layout-scope.js'
 import type { FontFaceFacts, LayoutBorders, LayoutNode, LayoutRect, MediaFacts } from './layout-snapshot.js'
 import type { SizesTools, SourceSizes } from './layout-sources.js'
 import type { stuckOffsetOf } from './layout-stuck.js'
@@ -108,6 +109,11 @@ export interface LayoutTools extends SizesTools {
     tools: LayoutTools,
   ) => MediaFacts | undefined
   readonly measuredElements: (tools: LayoutTools) => readonly PageElement[]
+  /** The elements to describe in full, or undefined for every one. */
+  readonly scopeOf: (elements: readonly PageElement[], tools: LayoutTools) => ReadonlySet<unknown> | undefined
+  readonly textRectsOf: (element: PageElement, tools: LayoutTools) => readonly PageRect[]
+  readonly openedDialogOf: () => PageElement | null
+  readonly unmeasuredOf: (element: PageElement, place: ElementPlace) => UnmeasuredElement
   readonly fontFacesOf: () => readonly FontFaceFacts[]
   readonly keyOfElement: (element: PageElement, tools: LayoutTools) => string
 }

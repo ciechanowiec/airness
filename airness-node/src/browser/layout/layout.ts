@@ -14,6 +14,14 @@ import type { Page } from '@playwright/test'
 import type { Viewport } from '#src/browser/scan/browser-findings'
 import { projectSettings } from '#src/project-settings'
 import { layoutViewportsWith } from './layout-defects.js'
+import {
+  isClosedDetails,
+  isHiddenByDisclosure,
+  isOutsideView,
+  measuredElements,
+  openedDialogOf,
+  textRectsOf,
+} from './layout-elements.js'
 import { overrideStyle } from './layout-override.js'
 import type {
   LayoutTools,
@@ -26,6 +34,15 @@ import type {
   PageText,
 } from './layout-page.js'
 import { reservedBoxOf } from './layout-reserved.js'
+import {
+  type ElementPlace,
+  type MeasuredPage,
+  openedDialogScope,
+  snapshotOf,
+  type UnmeasuredElement,
+  unmeasuredOf,
+  wholePage,
+} from './layout-scope.js'
 import type {
   FontFaceFacts,
   LayoutNode,
@@ -84,29 +101,6 @@ export interface TargetFacts {
   readonly key: string
   /** Every exemption on it or an ancestor, nearest first. */
   readonly exemptions: readonly TargetExemption[]
-}
-
-const isClosedDetails = (element: PageElement): boolean =>
-  element.tagName.toLowerCase() === 'details' && element.getAttribute('open') === null
-
-// The first direct summary stays visible. Every other branch of a closed disclosure is unpainted,
-// even when an inner disclosure is open or a browser reports nonempty rectangles for its text.
-const isHiddenByDisclosure = (element: PageElement, tools: LayoutTools): boolean => {
-  const parent: PageElement | null = element.parentElement
-  if (parent === null) {
-    return false
-  }
-  const isClosedBody: boolean = tools.isClosedDetails(parent) && parent.querySelector(':scope > summary') !== element
-  return isClosedBody || tools.isHiddenByDisclosure(parent, tools)
-}
-
-// Outside a marked view only the ancestors that hold it are measured; on a page with no mark, every
-// element is. The attribute is spelt out because this runs in the page: `browser-scope.ts` sets it.
-const isOutsideView = (element: PageElement): boolean => {
-  const roots: readonly PageElement[] = Array.from(document.querySelectorAll('[data-airness-view]'))
-  return (
-    roots.length > 0 && !roots.some((root: PageElement): boolean => root.contains(element) || element.contains(root))
-  )
 }
 
 const roundRects = (rects: ArrayLike<PageRect>): readonly LayoutRect[] =>
@@ -320,22 +314,6 @@ const fontFacesOf = (): readonly FontFaceFacts[] =>
     }),
   )
 
-// The element list in document order, from `<body>` down. An SVG's own drawing is not layout: the
-// `<svg>` element is measured and what it draws inside is not. Shared by the measurement and by the
-// outline a failure screenshot draws, so a node index names the same element in both.
-const measuredElements = (tools: LayoutTools): readonly PageElement[] => {
-  const svgNamespace: string = 'http://www.w3.org/2000/svg'
-  return [document.body, ...Array.from(document.body.querySelectorAll('*'))].filter(
-    (element: PageElement): boolean =>
-      (element.namespaceURI !== svgNamespace || element.parentElement?.namespaceURI !== svgNamespace) &&
-      !tools.isHiddenByDisclosure(element, tools) &&
-      !tools.isOutsideView(element),
-  )
-}
-
-/** What the page code answers: a snapshot still waiting for the route it was taken on. */
-type MeasuredPage = Omit<LayoutSnapshot, 'route'>
-
 const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
   // Decoded first, so the measurement below runs in one task with nothing awaited inside it.
   const sources: SourceSizes = await tools.sourceSizesOf()
@@ -343,6 +321,7 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
   const positions: ReadonlyMap<PageElement, number> = new Map(
     elements.map((element: PageElement, index: number): readonly [PageElement, number] => [element, index]),
   )
+  const scope: ReadonlySet<unknown> | undefined = tools.scopeOf(elements, tools)
   const root: PageElement = document.documentElement
   return {
     viewportWidth: root.clientWidth,
@@ -352,10 +331,13 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
     scrollX,
     scrollY,
     rootBackground: getComputedStyle(root).getPropertyValue('background-color'),
-    nodes: elements.map((element: PageElement, index: number): LayoutNode => {
+    nodes: elements.map((element: PageElement, index: number): LayoutNode | UnmeasuredElement => {
       const parent: PageElement | null = element.parentElement
       const parentIndex: number = parent === null ? -1 : (positions.get(parent) ?? -1)
-      return tools.describe(element, { index, parent: index === 0 ? -1 : parentIndex, sources }, tools)
+      const place: ElementPlace = { index, parent: index === 0 ? -1 : parentIndex }
+      return scope === undefined || scope.has(element)
+        ? tools.describe(element, { ...place, sources }, tools)
+        : tools.unmeasuredOf(element, place)
     }),
     fontFaces: tools.fontFacesOf(),
   }
@@ -443,6 +425,10 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   loadedSourceOf,
   mediaOf,
   measuredElements,
+  scopeOf: wholePage,
+  openedDialogOf,
+  textRectsOf,
+  unmeasuredOf,
   fontFacesOf,
   keyOfElement,
 }
@@ -454,11 +440,18 @@ const toolsSource = (steps: Readonly<Record<keyof LayoutTools, Step>>): string =
 
 const IN_PAGE_SOURCE: string = `(${String(measureDocument)})(${toolsSource(STEPS)})`
 
-const MINIMAL_SOURCE: string = `(${String(measureDocument)})(${toolsSource({
+const GEOMETRY_STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   ...STEPS,
   mediaOf: noMedia,
   sourceSizesOf: noSourceSizes,
   fontFacesOf: noFontFaces,
+}
+
+const MINIMAL_SOURCE: string = `(${String(measureDocument)})(${toolsSource(GEOMETRY_STEPS)})`
+
+const OPENED_DIALOG_SOURCE: string = `(${String(measureDocument)})(${toolsSource({
+  ...GEOMETRY_STEPS,
+  scopeOf: openedDialogScope,
 })})`
 
 const OUTLINE_STYLE: string =
@@ -472,9 +465,18 @@ const OUTLINE_STYLE: string =
  * @returns the snapshot.
  */
 export const measurePage = async (page: Page, route: string, isMinimal: boolean = false): Promise<LayoutSnapshot> => {
-  const measured: MeasuredPage = await page.evaluate<MeasuredPage>(isMinimal ? MINIMAL_SOURCE : IN_PAGE_SOURCE)
-  return { ...measured, route }
+  return snapshotOf(await page.evaluate<MeasuredPage>(isMinimal ? MINIMAL_SOURCE : IN_PAGE_SOURCE), route)
 }
+
+/**
+ * Measure the geometry of a page holding open the dialog a pass marked, describing in full only what a finding about
+ * the dialog can name or read, as `layout-scope.ts` sets out. Without a marked dialog, the whole page is measured.
+ * @param page the page, settled with the dialog open.
+ * @param route the location to record the snapshot under.
+ * @returns the snapshot.
+ */
+export const measureOpenedDialog = async (page: Page, route: string): Promise<LayoutSnapshot> =>
+  snapshotOf(await page.evaluate<MeasuredPage>(OPENED_DIALOG_SOURCE), route)
 
 /**
  * Outline the measured elements a failure names, for the screenshot that shows them.

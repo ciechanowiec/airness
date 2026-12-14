@@ -1,6 +1,7 @@
 // The client components of the visual fixture that the keyboard rules of the WAI-ARIA patterns judge: a
-// dialog and a tab list, each in a defective and a repaired form; and two dialogs whose layout the dialog
-// reflow pass judges, too wide for a phone or fitted to it.
+// dialog and a tab list, each in a defective and a repaired form; two dialogs whose layout the dialog
+// reflow pass judges, too wide for a phone or fitted to it; and a dialog laid over the text of the page,
+// see-through or covering it.
 
 /**
  * A modal dialog by role that moves focus in when it opens. Unrepaired, it neither traps Tab nor answers
@@ -133,6 +134,69 @@ export const NOTE_DIALOGS: string = [
   '',
 ].join('\n')
 
+// Lines enough to fill the height of every viewport the sweep resizes to, at the widest of them.
+const ARTICLE_LINE_COUNT: number = 60
+
+// The page's own text, one line under another, which the notice dialog is laid over.
+const ARTICLE_LINES: string = Array.from(
+  { length: ARTICLE_LINE_COUNT },
+  (_unused: unknown, line: number): string =>
+    `        <p>Line ${String(line + 1)} of the article sets out what the reader agrees to, in plain words</p>`,
+).join('\n')
+
+/**
+ * A modal dialog by role that answers the keyboard as the dialog pattern asks, a fixed panel fitted to the screen
+ * and centred over a column of the page's own text. See-through, its text is set over the page's at every width, so
+ * the dialog reflow pass finds the two overlapping, which it can only by measuring the page text beneath the dialog
+ * beside the dialog itself; opaque, the panel covers the page's text.
+ */
+export const NOTICE_DIALOG: string = [
+  "'use client'",
+  "import { type KeyboardEvent, useEffect, useRef, useState } from 'react'",
+  '',
+  'export function NoticeDialog({ isOpaque }: { isOpaque: boolean }): React.JSX.Element {',
+  '  const [isOpen, setOpen] = useState(false)',
+  '  const opener = useRef<HTMLButtonElement>(null)',
+  '  const closer = useRef<HTMLButtonElement>(null)',
+  '  useEffect((): void => {',
+  '    if (isOpen) {',
+  '      closer.current?.focus()',
+  '    }',
+  '  }, [isOpen])',
+  '  const close = (): void => {',
+  '    setOpen(false)',
+  '    opener.current?.focus()',
+  '  }',
+  '  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {',
+  "    if (event.key === 'Escape') {",
+  '      close()',
+  "    } else if (event.key === 'Tab') {",
+  '      event.preventDefault()',
+  '      closer.current?.focus()',
+  '    }',
+  '  }',
+  '  return (',
+  '    <div>',
+  '      <button ref={opener} type="button" aria-haspopup="dialog" aria-expanded={isOpen}',
+  '        onClick={(): void => setOpen(!isOpen)}>',
+  '        Open notice',
+  '      </button>',
+  '      <div className="article-lines">',
+  ARTICLE_LINES,
+  '      </div>',
+  '      {isOpen ? (',
+  '        <div role="dialog" aria-modal="true" aria-label="Notice"',
+  "          className={isOpaque ? 'note-panel fitted' : 'note-panel fitted see-through'} onKeyDown={onKeyDown}>",
+  '          <p>This notice is laid over the article text, which a reader should not see through it.</p>',
+  '          <button ref={closer} type="button" onClick={close}>Close notice</button>',
+  '        </div>',
+  '      ) : null}',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
 /** A tab list of buttons: unrepaired, each is a Tab stop and no arrow key moves among them. */
 export const TABS: string = [
   "'use client'",
@@ -178,6 +242,7 @@ export const TABS: string = [
 export const ARIA_COMPONENTS: Readonly<Record<string, string>> = {
   Dialogs: DIALOGS,
   NoteDialogs: NOTE_DIALOGS,
+  NoticeDialog: NOTICE_DIALOG,
   Tabs: TABS,
 }
 
@@ -195,6 +260,12 @@ export const ARIA_PAGES: Readonly<Record<string, AriaVariant>> = {
   // Two dialogs, by role and native, wider than a phone, whose text the dialog reflow pass finds past the edges of
   // the viewport across the narrow widths; the repair narrows each to the screen.
   'dialog-reflow': { defect: '<NoteDialogs isFitted={false} />', valid: '<NoteDialogs isFitted={true} />' },
+  // A see-through dialog over the text of a page, whose text the dialog reflow pass finds overlapping the page's
+  // across every width; the repair paints the panel, which covers the page's text.
+  'dialog-overlap': {
+    defect: '<NoticeDialog isOpaque={false} />',
+    valid: '<NoticeDialog isOpaque={true} />',
+  },
   // A tab list whose every tab is a Tab stop and whose arrow keys do nothing; the repair roves tabindex.
   'composite-keyboard': { defect: '<Tabs isRoving={false} />', valid: '<Tabs isRoving={true} />' },
   'aria-state': {
@@ -233,6 +304,8 @@ export const ARIA_STYLES: string = `
 }
 .note-panel p { margin: 0 0 16px; }
 .note-panel.fitted { width: min(34rem, 100% - 2rem); }
+.note-panel.see-through { background: transparent; }
+.article-lines p { margin: 0; }
 .tabs, .sections { display: flex; flex-wrap: wrap; gap: 16px; }
 .tabs button, .settings button { margin: 0; }
 .tabs { margin-bottom: 16px; }

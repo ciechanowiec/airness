@@ -46,6 +46,7 @@ size-large has no effect: size-small on the same element sets font-size under th
 [dialog-keyboard] /dialog-keyboard @390x844 (chromium, disclosure button "Open settings"): button "Open settings": Escape does not close it
 [offscreen-text] /dialog-reflow (chromium, dialog button "Open terms", width-sweep): from 320 to
 [offscreen-text] /dialog-reflow (chromium, dialog button "Open notes", width-sweep): from 320 to
+[text-overlap] /dialog-overlap (chromium, dialog button "Open notice", width-sweep): from 320 to
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): 3 of its items are in the Tab sequence
 [composite-keyboard] /composite-keyboard @390x844 (chromium, keyboard): div.tabs (tablist): ArrowRight, ArrowLeft do not move focus among its items
 [aria-state] /aria-state @390x844 (chromium, resting): button "Details": aria-expanded is "true", but #details-panel, which its aria-controls names, is not rendered

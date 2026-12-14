@@ -161,17 +161,75 @@ const isCoveredBy = (snapshot: LayoutSnapshot, under: LayoutNode, over: LayoutNo
       isOpaqueOver(snapshot, cover, under, region) && isPaintedAfter(snapshot, cover, under),
   )
 
-const hasCollidingText = (snapshot: LayoutSnapshot, first: LayoutNode, second: LayoutNode): boolean =>
-  visibleLineBoxesOf(snapshot, first).some((left: LayoutRect): boolean =>
-    visibleLineBoxesOf(snapshot, second).some((right: LayoutRect): boolean => {
+/** A readable element with the line boxes of its text a reader can see, worked out once per judgement. */
+interface VisibleText {
+  readonly node: LayoutNode
+  readonly boxes: readonly LayoutRect[]
+}
+
+const hasCollidingText = (snapshot: LayoutSnapshot, first: VisibleText, second: VisibleText): boolean =>
+  first.boxes.some((left: LayoutRect): boolean =>
+    second.boxes.some((right: LayoutRect): boolean => {
       const region: LayoutRect = intersectionOf(left, right)
       return (
         isIntersecting(left, right) &&
-        !isCoveredBy(snapshot, first, second, region) &&
-        !isCoveredBy(snapshot, second, first, region)
+        !isCoveredBy(snapshot, first.node, second.node, region) &&
+        !isCoveredBy(snapshot, second.node, first.node, region)
       )
     }),
   )
+
+/** One visible line box, and the position among the readable elements of the element that sets it. */
+interface OwnedBox {
+  readonly owner: number
+  readonly box: LayoutRect
+}
+
+// What a range is divided into to search it.
+const HALVES: number = 2
+
+// A box no taller or wider than the tolerance can intersect nothing by more than it.
+const isComparable = (box: LayoutRect): boolean =>
+  box.right - box.left > TEXT_OVERLAP_TOLERANCE && box.bottom - box.top > TEXT_OVERLAP_TOLERANCE
+
+// The first position in boxes sorted by their top whose top is at or below `top`.
+const firstFrom = (sorted: readonly OwnedBox[], top: number, low: number = 0, high: number = sorted.length): number => {
+  if (low >= high) {
+    return low
+  }
+  const middle: number = Math.floor((low + high) / HALVES)
+  return (sorted[middle]?.box.top ?? top) < top
+    ? firstFrom(sorted, top, middle + 1, high)
+    : firstFrom(sorted, top, low, middle)
+}
+
+/**
+ * The pairs of readable elements, by position, of which some line box of one intersects some line box of the
+ * other. The boxes are taken from the top of the page down, and each is compared only with those starting
+ * above its bottom edge less the tolerance, the only ones it can share more than that of its height with, so
+ * a page whose text lies on separate lines is judged in time proportional to its text, not to its square.
+ * @param texts the readable elements, each with its visible line boxes.
+ * @returns each pair once, the earlier position first, ordered by that position and then by the later one.
+ */
+const intersectingPairs = (texts: readonly VisibleText[]): readonly (readonly [number, number])[] => {
+  const sorted: readonly OwnedBox[] = texts
+    .flatMap((text: VisibleText, owner: number): readonly OwnedBox[] =>
+      text.boxes.filter((box: LayoutRect): boolean => isComparable(box)).map((box: LayoutRect) => ({ owner, box })),
+    )
+    .toSorted((first: OwnedBox, second: OwnedBox): number => first.box.top - second.box.top)
+  const codes: readonly number[] = sorted.flatMap((upper: OwnedBox, position: number): readonly number[] =>
+    sorted
+      .slice(position + 1, firstFrom(sorted, upper.box.bottom - TEXT_OVERLAP_TOLERANCE))
+      .filter((lower: OwnedBox): boolean => lower.owner !== upper.owner && isIntersecting(upper.box, lower.box))
+      .map(
+        (lower: OwnedBox): number =>
+          Math.min(upper.owner, lower.owner) * texts.length + Math.max(upper.owner, lower.owner),
+      ),
+  )
+  return [...new Set<number>(codes)]
+    .toSorted((first: number, second: number): number => first - second)
+    .map((code: number): readonly [number, number] => [Math.floor(code / texts.length), code % texts.length])
+}
 
 /** Two elements whose own text overlaps. */
 export interface TextFinding {
@@ -188,19 +246,19 @@ export interface TextFinding {
  * @returns one finding per pair, in document order.
  */
 export const findOverlappingText = (snapshot: LayoutSnapshot): readonly TextFinding[] => {
-  const readable: readonly LayoutNode[] = snapshot.nodes.filter(
-    (node: LayoutNode): boolean => isReadableText(snapshot, node) && !isInTurn(snapshot, node),
-  )
-  return readable.flatMap((first: LayoutNode, index: number): readonly TextFinding[] =>
-    readable
-      .slice(index + 1)
-      .filter(
-        (second: LayoutNode): boolean =>
-          !(isAncestorOf(snapshot, first, second) || isAncestorOf(snapshot, second, first)) &&
-          hasCollidingText(snapshot, first, second),
-      )
-      .map((second: LayoutNode): TextFinding => ({ first, second })),
-  )
+  const texts: readonly VisibleText[] = snapshot.nodes
+    .filter((node: LayoutNode): boolean => isReadableText(snapshot, node) && !isInTurn(snapshot, node))
+    .map((node: LayoutNode): VisibleText => ({ node, boxes: visibleLineBoxesOf(snapshot, node) }))
+  return intersectingPairs(texts).flatMap(([earlier, later]: readonly [number, number]): readonly TextFinding[] => {
+    const first: VisibleText | undefined = texts[earlier]
+    const second: VisibleText | undefined = texts[later]
+    return first !== undefined &&
+      second !== undefined &&
+      !(isAncestorOf(snapshot, first.node, second.node) || isAncestorOf(snapshot, second.node, first.node)) &&
+      hasCollidingText(snapshot, first, second)
+      ? [{ first: first.node, second: second.node }]
+      : []
+  })
 }
 
 /** An element whose own box cuts off part of its text. */
