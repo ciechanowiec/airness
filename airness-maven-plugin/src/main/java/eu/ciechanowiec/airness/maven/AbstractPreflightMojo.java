@@ -101,12 +101,20 @@ public abstract class AbstractPreflightMojo extends AbstractMojo {
         return Objects.requireNonNull(this.session, "Maven did not inject the current session");
     }
 
+    /**
+     * The line Maven closes a refused build with, after each problem was printed on its own.
+     *
+     * @param count how many problems were printed
+     * @return the line, which a goal whose problems are of another kind words for itself
+     */
+    protected String summary(int count) {
+        return count + " problem(s) would leave a later check reporting on nothing";
+    }
+
     private void decide(Collection<String> problems) throws MojoFailureException {
         problems.forEach(problem -> this.getLog().error(problem));
         if (!problems.isEmpty()) {
-            throw new MojoFailureException(
-                problems.size() + " problem(s) would leave a later check reporting on nothing"
-            );
+            throw new MojoFailureException(this.summary(problems.size()));
         }
     }
 }

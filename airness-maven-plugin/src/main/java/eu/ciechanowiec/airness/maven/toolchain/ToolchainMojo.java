@@ -44,6 +44,11 @@ public final class ToolchainMojo extends AbstractPreflightMojo {
         return List.of();
     }
 
+    @Override
+    protected String summary(int count) {
+        return "The toolchain check refused the build (" + count + " problem(s), each printed above with its repair)";
+    }
+
     private ToolchainCheck check() {
         String maven = Objects.requireNonNull(
             Maven.class.getPackage().getImplementationVersion(),
