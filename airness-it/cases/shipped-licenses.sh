@@ -73,27 +73,39 @@ XML
     run_maven shipped_accept repository "${shipped_consumer}" airness:artifact-content
     expect_exit shipped_accept 'licenses: a shaded archive with the generated notices is accepted' 0
     unzip -p "${shipped_archive}" META-INF/THIRD-PARTY-NOTICES.txt > "${shipped_notices}" 2>/dev/null || true
-    expect_file_match "${shipped_notices}" 'licenses: a component with no license file of its own is named' \
-        '^javax[.]inject:javax[.]inject:jar:1$'
+    expect_file_match "${shipped_notices}" 'licenses: the notices open by saying what the file is' \
+        '^WHAT THIS FILE IS$'
+    expect_file_match "${shipped_notices}" 'licenses: the index names a component by its number' \
+        '^ +[[][0-9]+[]]  javax[.]inject:javax[.]inject [.]+ 1 +Apache-2[.]0$'
+    expect_file_match "${shipped_notices}" 'licenses: a component with no license file of its own has a section' \
+        '^[[][0-9]+[]] javax[.]inject:javax[.]inject 1$'
+    expect_file_match "${shipped_notices}" 'licenses: the section keeps the full coordinate' \
+        '^ +javax[.]inject:javax[.]inject:jar:1$'
     expect_file_match "${shipped_notices}" 'licenses: the Apache text answers for the component without one' \
-        '^--- Apache-2[.]0 ---$'
+        '^LICENSE TEXT: Apache-2[.]0$'
     expect_file_match "${shipped_notices}" 'licenses: a dependency license file is attributed to its component' \
-        '^--- META-INF/LICENSE[.]txt ---$'
+        '^  ---- begin META-INF/LICENSE[.]txt ----$'
     expect_file_match "${shipped_notices}" 'licenses: a dual-licensed component records the choice made' \
-        '^Offered under a choice of: EPL-2[.]0 [|] LGPL-2[.]1-only$'
+        '^  License:    EPL-2[.]0, full text under "LICENSE TEXT: EPL-2[.]0"$'
+    expect_file_match "${shipped_notices}" 'licenses: a dual-licensed component names the other choice' \
+        '^  Also offered under:  LGPL-2[.]1-only$'
     expect_file_match "${shipped_notices}" 'licenses: a weak copyleft component names where its source is' \
-        '^Source: .*ch[.]qos[.]logback:logback-core:jar:sources:1[.]5[.]38'
+        '^  Source:     '
+    expect_file_match "${shipped_notices}" 'licenses: the source names the sources artifact' \
+        'ch[.]qos[.]logback:logback-core:jar:sources:1[.]5[.]38'
     if jar --list --file "${shipped_archive}" | grep -Eq '^(META-INF/)?(LICENSE|NOTICE|README)([.](txt|md))?$'; then
         fail 'licenses: the inherited shade filter keeps dependency legal and documentation files out' \
             'a dependency LICENSE, NOTICE or README shipped'
     else
         pass 'licenses: the inherited shade filter keeps dependency legal and documentation files out'
     fi
-    expect_file_match "${shipped_notices}" 'licenses: the notices open with the product and its own license' \
-        ' 9[.]4[.]2 is licensed under LicenseRef-Proprietary, as PRODUCT-LICENSE[.]txt beside this file states[.]$'
+    expect_file_match "${shipped_notices}" 'licenses: the notices title names the product and its version' \
+        '^ {2,}[^ ].* 9[.]4[.]2$'
+    expect_file_match "${shipped_notices}" 'licenses: the notices name the product license' \
+        ' is licensed under LicenseRef-Proprietary, as PRODUCT-LICENSE[.]txt,'
     unzip -p "${shipped_archive}" META-INF/PRODUCT-LICENSE.txt > "${shipped_consumer}/product.txt" 2>/dev/null || true
     expect_file_match "${shipped_consumer}/product.txt" 'licenses: the archive carries the product license' \
-        '^Licensed under LicenseRef-Proprietary[.]$'
+        '^[^ ].* is licensed under LicenseRef-Proprietary[.]$'
     expect_file_match "${shipped_consumer}/product.txt" 'licenses: a proprietary product reserves every right' \
         '^All rights reserved[.]$'
     unzip -p "${shipped_archive}" META-INF/MANIFEST.MF > "${shipped_consumer}/manifest.txt" 2>/dev/null || true

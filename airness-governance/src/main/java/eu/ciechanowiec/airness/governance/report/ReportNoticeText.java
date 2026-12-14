@@ -21,20 +21,7 @@ final class ReportNoticeText {
     private static final Pattern BLOCK = Pattern.compile("\\n[ \\t]*\\n");
     private static final Pattern QUOTE_MARKERS = Pattern.compile("^[ \\t]*(?:>[ \\t]?)+");
     private static final Pattern HEADING = Pattern.compile("^#{1,6}[ \\t]+");
-    private static final Pattern RULE = Pattern.compile("^[-=_*~<>]{3,}$");
-    private static final Pattern LIST_ITEM = Pattern.compile(
-        "^(?:[-*+\\x{2022}]\\s|\\(?(?:\\d{1,3}|[a-z]|[ivx]{2,4})[.)]\\s)", Pattern.CASE_INSENSITIVE
-    );
-    private static final Pattern COPYRIGHT_LINE = Pattern.compile(
-        "^(?:copyright\\s+(?:\\(c\\)|\\x{A9}|\\d{4})|\\x{A9})", Pattern.CASE_INSENSITIVE
-    );
-    private static final Pattern FIELD_LINE = Pattern.compile("^[A-Z][A-Za-z]{1,20}(?: [A-Za-z]{1,20})?:[ \\t]");
     private static final Pattern SPACES = Pattern.compile("[ \\t]+");
-    private static final Pattern LOWERCASE = Pattern.compile("\\p{Ll}");
-    private static final Pattern LETTER = Pattern.compile("\\p{L}");
-    private static final Pattern HYPHENATED_END = Pattern.compile("\\p{L}-$");
-    private static final Pattern LOWERCASE_START = Pattern.compile("^\\p{Ll}");
-    private static final int HEADING_LENGTH = 40;
     // A web address has no space to break at, so the line before one that doesn't fit would open wide gaps in
     // a justified paragraph. It is drawn whole, unhyphenated, and may break after its separators instead.
     private static final Pattern ADDRESS = Pattern.compile(
@@ -73,45 +60,18 @@ final class ReportNoticeText {
     }
 
     private static void append(List<String> lines, String line) {
-        if (lines.isEmpty() || starts(lines.getLast(), line)) {
+        if (lines.isEmpty() || NoticeLines.starts(lines.getLast(), line)) {
             lines.add(line);
             return;
         }
-        // A word broken at a hyphen is rejoined without a space, so "non-" and "exclusive" read
-        // "non-exclusive".
-        String previous = lines.removeLast();
-        boolean hyphenated = HYPHENATED_END.matcher(previous).find() && LOWERCASE_START.matcher(line).find();
-        lines.add(previous + (hyphenated ? "" : " ") + line);
-    }
-
-    // The line announces something new, or the line before it stands alone, so nothing continues it.
-    private static boolean starts(String previous, String line) {
-        return opens(line) || standsAlone(previous);
-    }
-
-    private static boolean opens(String line) {
-        return LIST_ITEM.matcher(line).find() || COPYRIGHT_LINE.matcher(line).find()
-            || FIELD_LINE.matcher(line).find() || marker(line);
-    }
-
-    private static boolean standsAlone(String line) {
-        return FIELD_LINE.matcher(line).find() || marker(line) || shouted(line);
-    }
-
-    private static boolean marker(String line) {
-        return heading(line) || rule(line);
-    }
-
-    // A short line with letters and no lowercase one is a heading such as PREAMBLE, not a sentence.
-    private static boolean shouted(String line) {
-        return line.length() < HEADING_LENGTH && LETTER.matcher(line).find() && !LOWERCASE.matcher(line).find();
+        lines.add(NoticeLines.joined(lines.removeLast(), line));
     }
 
     // A bundle of licenses titles each one with a Markdown heading and separates them with a ruled line.
     // Those two are drawn as what they are, not printed as characters.
     private static String block(String block) {
         List<String> lines = block.lines().toList();
-        if (lines.stream().anyMatch(line -> rule(line) || heading(line))) {
+        if (lines.stream().anyMatch(line -> NoticeLines.rule(line) || NoticeLines.heading(line))) {
             return "<div class=\"license-entry\">" + lines.stream().map(ReportNoticeText::line)
                 .collect(Collectors.joining()) + "</div>";
         }
@@ -137,19 +97,11 @@ final class ReportNoticeText {
     }
 
     private static String line(String line) {
-        if (rule(line)) {
+        if (NoticeLines.rule(line)) {
             return "<hr>";
         }
-        return heading(line)
+        return NoticeLines.heading(line)
             ? "<p class=\"license-heading\">" + ReportMarkup.escape(HEADING.matcher(line).replaceFirst("")) + "</p>"
             : ReportMarkup.paragraph(line);
-    }
-
-    private static boolean heading(String line) {
-        return HEADING.matcher(line).find();
-    }
-
-    private static boolean rule(String line) {
-        return RULE.matcher(line).matches();
     }
 }

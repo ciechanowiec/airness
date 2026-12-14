@@ -1,9 +1,11 @@
 package eu.ciechanowiec.airness.maven.report;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.governance.notices.ProductLicense;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import java.io.File;
 import java.util.LinkedHashSet;
@@ -76,11 +78,20 @@ class ThirdPartyNoticesMojoTest {
         Organization organization = new Organization();
         organization.setName("Sample Organization");
         model.setOrganization(organization);
-        String text = ThirdPartyNoticesMojo.product(new MavenProject(model)).text();
-        assertTrue(
-            text.startsWith("Consumer 9.4.2\n\nLicensed under MIT-0.\nCopyright 2026 Sample Organization.\n"), text
+        ProductLicense product = ThirdPartyNoticesMojo.product(new MavenProject(model));
+        String text = product.text();
+        assertAll(
+            () -> assertEquals("Consumer 9.4.2", product.product()),
+            () -> assertTrue(
+                text.contains("\nConsumer is licensed under MIT-0.\nCopyright 2026 Sample Organization.\n"), text
+            ),
+            () -> assertTrue(
+                text.contains(
+                    "\nMIT-0\n" + "-".repeat(80) + "\n\nMIT No Attribution\n\nCopyright 2026 Sample Organization\n"
+                ),
+                "the canonical template is filled with the model's year and organization"
+            )
         );
-        assertTrue(text.contains("--- MIT-0 ---\n\nMIT No Attribution\n"), text);
     }
 
     @Test
@@ -94,9 +105,13 @@ class ThirdPartyNoticesMojoTest {
         Developer developer = new Developer();
         developer.setName("Sample Developer");
         model.addDeveloper(developer);
-        assertTrue(
-            ThirdPartyNoticesMojo.product(new MavenProject(model)).text().startsWith(
-                "consumer 1.0\n\nLicensed under LicenseRef-Proprietary.\nCopyright Sample Developer.\n"
+        ProductLicense product = ThirdPartyNoticesMojo.product(new MavenProject(model));
+        assertAll(
+            () -> assertEquals("consumer 1.0", product.product()),
+            () -> assertTrue(
+                product.text().contains(
+                    "\nconsumer is licensed under LicenseRef-Proprietary.\nCopyright Sample Developer.\n"
+                )
             )
         );
     }

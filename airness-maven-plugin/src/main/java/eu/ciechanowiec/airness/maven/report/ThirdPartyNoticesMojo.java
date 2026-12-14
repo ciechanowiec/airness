@@ -141,7 +141,7 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
         );
         ProductLicense license = product(module);
         ThirdPartyNotices notices = new ThirdPartyNotices(
-            policy, located.stream().map(Map.Entry::getKey).toList(), license.described()
+            policy, located.stream().map(Map.Entry::getKey).toList(), license
         );
         List<ObjectNode> entries = located.stream().map(
             entry -> entry.getValue().put(GeneratedNotices.NAME, entry.getKey().name())
@@ -241,7 +241,7 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
         String name = Optional.ofNullable(module.getName()).filter(value -> !value.isBlank())
             .orElse(module.getArtifactId());
         return new ProductLicense(
-            name + ' ' + module.getVersion(), licenses, holder,
+            name, Optional.ofNullable(module.getVersion()).orElse(""), licenses, holder,
             Optional.ofNullable(module.getInceptionYear()).orElse(""), texts
         );
     }

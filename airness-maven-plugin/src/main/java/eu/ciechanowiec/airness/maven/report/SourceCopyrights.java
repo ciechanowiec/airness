@@ -27,11 +27,6 @@ import lombok.experimental.UtilityClass;
 final class SourceCopyrights {
 
     /**
-     * The name the lines carry among the component's notices.
-     */
-    static final String HEADING = "Copyright notices in the component's source";
-
-    /**
      * The licenses whose condition is the copyright notice itself.
      */
     static final Set<String> LICENSES = Set.of("MIT", "X11", "ISC", "BSD-2-Clause", "BSD-3-Clause");

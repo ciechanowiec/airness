@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.report;
 
+import eu.ciechanowiec.airness.governance.notices.NoticeComponent;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import java.nio.file.Path;
 import java.util.List;
@@ -74,7 +75,7 @@ record ComponentSources(
                     + ", so its notices name no copyright holder"
             );
         }
-        return Map.of(SourceCopyrights.HEADING, SourceCopyrights.text(coordinate, sources.isPresent(), lines));
+        return Map.of(NoticeComponent.SOURCE_COPYRIGHTS, SourceCopyrights.text(coordinate, sources.isPresent(), lines));
     }
 
     private Optional<Path> resolved(Artifact artifact) {
