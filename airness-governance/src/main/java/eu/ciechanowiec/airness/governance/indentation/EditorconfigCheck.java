@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -57,7 +58,9 @@ public final class EditorconfigCheck {
     private final EditorconfigLookup lookup;
 
     /**
-     * Selects the files to read, leaving out those a generator owns and those a file role exempts.
+     * Selects the files to read, leaving out those a generator owns, those a file role exempts, and every
+     * symbolic link, whose committed content is only the path it names: a link to a directory has no lines to
+     * judge, and a file it names is read under its own path.
      *
      * @param root      the working tree root
      * @param generated repository-relative globs of the files a generator owns
@@ -68,6 +71,7 @@ public final class EditorconfigCheck {
         this.root = root;
         this.files = AuthoredFiles.of(root, generated);
         this.selected = this.files.authored().stream()
+            .filter(file -> !Files.isSymbolicLink(file))
             .filter(file -> !exempt.test(this.root.relativize(file).toString().replace(File.separatorChar, SEPARATOR)))
             .toList();
         this.lookup = new EditorconfigLookup(root);

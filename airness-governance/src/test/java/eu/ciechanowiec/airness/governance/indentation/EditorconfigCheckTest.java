@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.GitFixture;
 import eu.ciechanowiec.airness.governance.Verdicts;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
 class EditorconfigCheckTest {
@@ -124,6 +126,20 @@ class EditorconfigCheckTest {
         assertAll(
             () -> assertEquals(1, check.generated(), "the generated file is counted"),
             () -> assertTrue(Verdicts.clean(check.findings()), "a generator writes its file as it writes it")
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void leavesASymbolicLinkUnread() {
+        GitFixture fixture = fixture("editorconfig-link").write("skills/kit/SKILL.md", "Kit.\n");
+        Files.createSymbolicLink(fixture.root().resolve("kit"), Path.of("skills/kit"));
+        Files.createSymbolicLink(fixture.root().resolve("notes"), Path.of("skills/kit/SKILL.md"));
+        Path root = fixture.commit(RECORDED).root();
+        EditorconfigCheck check = check(root);
+        assertAll(
+            () -> assertEquals(2, check.scanned(), "the .editorconfig and the file the links name are read"),
+            () -> assertTrue(Verdicts.clean(check.findings()), "a link carries only the path it names")
         );
     }
 
