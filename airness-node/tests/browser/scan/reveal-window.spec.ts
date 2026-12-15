@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hiddenWithin, isRevealedWithin, REVEAL_WINDOW_MS, type RevealTiming } from '@/browser/scan/reveal-window'
+import { hiddenWithin, REVEAL_WINDOW_MS, type RevealTiming } from '@/browser/scan/reveal-window'
 
 const TIMING: RevealTiming = { windowMs: 60, ceilingMs: 400, intervalMs: 5 }
 
@@ -7,6 +7,14 @@ const resolvingAfter = async <Result>(ms: number, result: Result): Promise<Resul
   await new Promise<Result>((resolve): void => {
     setTimeout(resolve, ms, result)
   })
+
+// Whether a control shows within the window, for looks that answer only whether it is perceivable.
+const isRevealedWithin = async (isPerceivableNow: (remainingMs: number) => Promise<boolean>): Promise<boolean> =>
+  (await hiddenWithin(
+    async (remainingMs: number): Promise<string | undefined> =>
+      (await isPerceivableNow(remainingMs)) ? undefined : 'hidden',
+    TIMING,
+  )) === undefined
 
 // A look at a control the page keeps hidden.
 const isHidden = async (): Promise<boolean> => await resolvingAfter(0, false)
@@ -44,30 +52,30 @@ describe('how long a control has to become perceivable', () => {
 
   it('accepts a control the first look finds perceivable, and looks no more', async () => {
     const looks: ScriptedLooks = scripted([true, true])
-    expect(await isRevealedWithin(looks.isPerceivableNow, TIMING)).toBe(true)
+    expect(await isRevealedWithin(looks.isPerceivableNow)).toBe(true)
     expect(looks.unanswered()).toEqual([true])
   })
 
   it('accepts a control in plain view whose one look outlasts the whole window, as on a busy host', async () => {
     const looks: ScriptedLooks = scripted([true], TIMING.windowMs * 3)
-    expect(await isRevealedWithin(looks.isPerceivableNow, TIMING)).toBe(true)
+    expect(await isRevealedWithin(looks.isPerceivableNow)).toBe(true)
   })
 
   it('accepts a control a later look within the window finds perceivable', async () => {
     const looks: ScriptedLooks = scripted([false, false, true, true])
-    expect(await isRevealedWithin(looks.isPerceivableNow, TIMING)).toBe(true)
+    expect(await isRevealedWithin(looks.isPerceivableNow)).toBe(true)
     expect(looks.unanswered()).toEqual([true])
   })
 
   it('refuses a control that stays hidden through the window, having looked again until it closed', async () => {
     const started: number = performance.now()
-    expect(await isRevealedWithin(isHidden, TIMING)).toBe(false)
+    expect(await isRevealedWithin(isHidden)).toBe(false)
     expect(performance.now() - started).toBeGreaterThanOrEqual(TIMING.windowMs - 1)
   })
 
   it('refuses a control whose slow look, begun inside the window, finds it hidden, and looks no more', async () => {
     const looks: ScriptedLooks = scripted([false, true], TIMING.windowMs * 2)
-    expect(await isRevealedWithin(looks.isPerceivableNow, TIMING)).toBe(false)
+    expect(await isRevealedWithin(looks.isPerceivableNow)).toBe(false)
     expect(looks.unanswered()).toEqual([true])
   })
 
@@ -76,12 +84,12 @@ describe('how long a control has to become perceivable', () => {
       // Never settles: a page that stopped rendering.
     })
     const started: number = performance.now()
-    expect(await isRevealedWithin(async (): Promise<boolean> => await never, TIMING)).toBe(false)
+    expect(await isRevealedWithin(async (): Promise<boolean> => await never)).toBe(false)
     expect(performance.now() - started).toBeLessThan(TIMING.ceilingMs * 2)
   })
 
   it('passes on the failure of a look that cannot read the control', async () => {
-    await expect(isRevealedWithin(isUnreadable, TIMING)).rejects.toThrow('detached')
+    await expect(isRevealedWithin(isUnreadable)).rejects.toThrow('detached')
   })
 
   it('gives each look what remains of the window, and never less than a millisecond', async () => {
@@ -90,7 +98,7 @@ describe('how long a control has to become perceivable', () => {
       expect(remainingMs).toBeLessThanOrEqual(TIMING.windowMs)
       return await resolvingAfter(10, false)
     }
-    expect(await isRevealedWithin(isHiddenWithinBounds, TIMING)).toBe(false)
+    expect(await isRevealedWithin(isHiddenWithinBounds)).toBe(false)
   })
 })
 

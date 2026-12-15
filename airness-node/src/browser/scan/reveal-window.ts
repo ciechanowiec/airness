@@ -74,21 +74,3 @@ export const hiddenWithin = async (
   }
   return await lookAgain(NOT_LOOKED_AT)
 }
-
-/**
- * Look at a control until it shows or the reveal window closes.
- * @param isPerceivableNow one look, given what remains of the window, at least one millisecond, as the time it
- * may spend finding the control; it resolves whether the control is perceivable and fails when it cannot be read.
- * @param timing the bounds of the reveal.
- * @returns true once a look finds the control perceivable; false when the window closes first or a look outlasts
- * its ceiling. A look's failure is passed on.
- */
-export const isRevealedWithin = async (
-  isPerceivableNow: (remainingMs: number) => Promise<boolean>,
-  timing: RevealTiming = DEFAULT_TIMING,
-): Promise<boolean> =>
-  (await hiddenWithin(
-    async (remainingMs: number): Promise<string | undefined> =>
-      (await isPerceivableNow(remainingMs)) ? undefined : 'hidden',
-    timing,
-  )) === undefined
