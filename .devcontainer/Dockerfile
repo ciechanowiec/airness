@@ -32,7 +32,7 @@ COPY .devcontainer/extra-ca-certificates/ /usr/local/share/ca-certificates/extra
 # that date are in the image. The toolchain-refresh goal of Airness moves the date and the pins below.
 RUN update-ca-certificates \
     && rm /etc/apt/sources.list.d/release.sources \
-    && printf '%s\n' 'Types: deb' 'URIs: https://snapshot.ubuntu.com/ubuntu/20261213T000000Z/' \
+    && printf '%s\n' 'Types: deb' 'URIs: https://snapshot.ubuntu.com/ubuntu/20261215T000000Z/' \
         'Suites: resolute resolute-updates resolute-security' 'Components: main universe' \
         'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' > /etc/apt/sources.list.d/snapshot.sources \
     && apt-get update \
@@ -73,7 +73,7 @@ RUN apt-get update \
         libglib2.0-0t64=2.88.0-1ubuntu0.1 \
         libnspr4=2:4.38.2-1ubuntu1 \
         libnss3=2:3.120-1ubuntu2.2 \
-        libpango-1.0-0=1.57.0-1 \
+        libpango-1.0-0=1.57.0-1ubuntu0.1 \
         libx11-6=2:1.8.13-1ubuntu0.1 \
         libxcb1=1.17.0-2ubuntu1 \
         libxcomposite1=1:0.4.6-1build1 \

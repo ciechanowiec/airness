@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:f8688814ab6ac050",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:522696a667565686",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -1846,14 +1846,14 @@
     } ]
   }, {
     "name" : "libpango-1.0-0",
-    "version" : "1.57.0-1",
-    "purl" : "pkg:deb/ubuntu/libpango-1.0-0@1.57.0-1?distro=ubuntu-26.04",
+    "version" : "1.57.0-1ubuntu0.1",
+    "purl" : "pkg:deb/ubuntu/libpango-1.0-0@1.57.0-1ubuntu0.1?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "pango1.0"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "1"
+      "value" : "1ubuntu0.1"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "1.57.0"
@@ -3299,14 +3299,14 @@
     } ]
   }, {
     "name" : "rust-coreutils",
-    "version" : "0.10.0-1ubuntu2~26.04.1",
-    "purl" : "pkg:deb/ubuntu/rust-coreutils@0.10.0-1ubuntu2~26.04.1?distro=ubuntu-26.04",
+    "version" : "0.10.0-1ubuntu2~26.04.2",
+    "purl" : "pkg:deb/ubuntu/rust-coreutils@0.10.0-1ubuntu2~26.04.2?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "rust-coreutils"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "1ubuntu2~26.04.1"
+      "value" : "1ubuntu2~26.04.2"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "0.10.0"
