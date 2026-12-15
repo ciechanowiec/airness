@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.governance.self;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.SelfModules;
@@ -15,10 +16,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The full-verification workflow scaffold and the workflows of the starter applications run in a consumer
- * repository, so they can neither read the node harness's manifest nor call this repository's actions, and carry
- * their own copies of the pins those hold. Each copy equals the source the self workflows read, so a Playwright or
- * dev container tool bump can't leave a consumer pulling a stale image or starting the dev container with another
- * tool than this repository's CI.
+ * repository, so they can neither read the node harness's manifest nor call this repository's actions. The browser
+ * image they pull is a copy that equals the one the node harness pins, so a Playwright bump can't leave a consumer
+ * pulling a stale image. The dev container they start through the managed script every governed repository carries,
+ * as this repository's own workflows do, so no workflow holds a copy of the start that an Airness upgrade leaves
+ * stale.
  */
 class ScaffoldPinsTest {
 
@@ -29,7 +31,8 @@ class ScaffoldPinsTest {
         "image='([^']+@sha256:)'\\s+image=\"\\$\\{image}([a-f0-9]{64})\""
     );
     private static final Pattern BROWSER_IMAGE = Pattern.compile("\"browserImage\": \"([^\"]+)\"");
-    private static final Pattern DEVCONTAINER_CLI = Pattern.compile("@devcontainers/cli@(\\S+)");
+    private static final Pattern DEVCONTAINER_CLI = Pattern.compile("@devcontainers/cli@");
+    private static final String START = "sh .devcontainer/ci-start.sh";
 
     @Test
     void pullsTheBrowserImageTheNodeHarnessPins() {
@@ -44,18 +47,18 @@ class ScaffoldPinsTest {
 
     @Test
     @SneakyThrows
-    void startsTheDevelopmentContainerWithTheToolOfTheSelfWorkflows() {
-        Matcher action = DEVCONTAINER_CLI.matcher(
-            SelfFiles.read(Path.of(".github", "actions", "start-devcontainer", "action.yml"))
-        );
-        String pinned = action.find() ? action.group(1) : "no dev container tool in the start-devcontainer action";
-        List<Path> workflows = consumerWorkflows();
-        assertTrue(workflows.size() > 1, "the scaffold and the workflows of the starters are found");
+    void startsTheDevelopmentContainerThroughTheManagedScript() {
+        List<Path> workflows = Stream.concat(
+            Stream.of(SelfModules.repository().resolve(".github/actions/start-devcontainer/action.yml")),
+            consumerWorkflows().stream()
+        ).toList();
+        assertTrue(workflows.size() > 2, "the action, the scaffold and the workflows of the starters are found");
         for (Path workflow : workflows) {
-            Matcher consumer = DEVCONTAINER_CLI.matcher(Files.readString(workflow));
-            assertEquals(
-                pinned, consumer.find() ? consumer.group(1) : "no dev container tool",
-                workflow + " starts the dev container with the tool the self workflows start it with"
+            String text = Files.readString(workflow);
+            assertTrue(text.contains(START), workflow + " starts the dev container with " + START);
+            assertFalse(
+                DEVCONTAINER_CLI.matcher(text).find(),
+                workflow + " installs no dev container tool of its own, which " + START + " installs"
             );
         }
     }

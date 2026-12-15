@@ -36,26 +36,16 @@ jobs:
           mkdir -p ~/.m2/repository
           find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) | sort > "${RUNNER_TEMP}/maven-restored"
       # Every build in CI runs inside the dev container the managed files under .devcontainer describe, or the
-      # toolchain check fails it. Its Maven repository and Airness caches are bound to the runner directories the
-      # cache step restores, and Maven asks again for a download Maven Central refuses, which Maven Central does to
-      # the shared addresses of hosted runners for longer than Maven's own retries wait.
+      # toolchain check fails it. The managed script that starts it binds its Maven repository and Airness caches to
+      # the runner directories the cache step restores, and makes Maven ask again for a download Maven Central
+      # refuses, which Maven Central does to the shared addresses of hosted runners for longer than Maven's own
+      # retries wait. Airness keeps the script current, so this step stays as it is when Airness changes the start.
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
         # its address may carry. Only this step installs the toolchain, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
-        run: |
-          set -eu
-          for volume in "airness-m2:${HOME}/.m2" "airness-cache:${HOME}/.cache/airness"; do
-            mkdir -p "${volume#*:}"
-            docker volume create --driver local --opt type=none --opt o=bind --opt "device=${volume#*:}" \
-              "${volume%%:*}" > /dev/null
-          done
-          maven_args='-Daether.transport.http.retryHandler.count=8'
-          maven_args="${maven_args} -Daether.transport.http.retryHandler.interval=10000"
-          echo "MAVEN_ARGS=${maven_args}" >> "${GITHUB_ENV}"
-          npm install --global @devcontainers/cli@0.92.0
-          MAVEN_ARGS="${maven_args}" devcontainer up --workspace-folder .
+        run: sh .devcontainer/ci-start.sh
 
       - name: 'Pull the pinned sweep browser'
         run: |
