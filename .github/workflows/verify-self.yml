@@ -10,6 +10,13 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels that pull request's verification still running. Every other run, every push
+# to main included, runs to the end in a group of its own, because a release requires a passed verify-self run on
+# the exact SNAPSHOT commit it releases from, and a run that waits in a shared group is cancelled by the next push.
+concurrency:
+  group: verify-self-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Every job that runs Maven builds inside the dev container, with the toolchain .airness/toolchain.properties pins,
 # as a build on a developer's machine does, and caches the Maven repository in the runner's home, which the dev
 # container keeps it in.
