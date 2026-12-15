@@ -40,9 +40,10 @@ runs:
         if ! published "$central/$version/airness-$version.pom"; then
           missing="$missing Maven Central's airness $version,"
         fi
-        for module in airness-node airness-payload-node; do
-          name="$(jq --exit-status --raw-output '.name' "$module/package.json")"
-          declared="$(jq --exit-status --raw-output '.version' "$module/package.json")"
+        # Each module of the repository's top level that holds a package.json packs one npm package.
+        for manifest in */package.json; do
+          name="$(jq --exit-status --raw-output '.name' "$manifest")"
+          declared="$(jq --exit-status --raw-output '.version' "$manifest")"
           if ! published "https://registry.npmjs.org/$name/$declared"; then
             missing="$missing npm's $name@$declared,"
           fi
