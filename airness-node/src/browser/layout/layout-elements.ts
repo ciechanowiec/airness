@@ -1,9 +1,10 @@
-// Which elements of a page the layout measurement lists, in document order, and what it reads of the document to
-// choose those it describes in full while a pass holds a dialog open (`layout-scope.ts`).
+// Which elements of a page the layout measurement lists, in document order, the key that names where one sits among
+// them, and what it reads of the document to choose those it describes in full while a pass holds a dialog open
+// (`layout-scope.ts`).
 //
 // The functions are handed to the page with the rest of the layout tools, by their source, so each reads nothing
 // outside its own parameters, the browser globals declared below and the tools it is handed.
-import type { LayoutTools, PageElement } from './layout-page.js'
+import type { ElementTools, PageElement } from './layout-page.js'
 import type { ScopeElement, ScopeRect, ScopeText, ScopeTools } from './layout-scope.js'
 
 /** A range over one text node. */
@@ -37,7 +38,7 @@ export const isClosedDetails = (element: PageElement): boolean =>
  * @param tools the steps that read a disclosure.
  * @returns true for an element of a closed disclosure's hidden branch.
  */
-export const isHiddenByDisclosure = (element: PageElement, tools: LayoutTools): boolean => {
+export const isHiddenByDisclosure = (element: PageElement, tools: ElementTools): boolean => {
   const parent: PageElement | null = element.parentElement
   if (parent === null) {
     return false
@@ -51,14 +52,11 @@ export const isHiddenByDisclosure = (element: PageElement, tools: LayoutTools): 
 /**
  * Whether the element lies outside every marked view and holds none of them.
  * @param element the element.
+ * @param roots the marked views, read once for every element of a measurement.
  * @returns true for an element the measurement leaves out.
  */
-export const isOutsideView = (element: PageElement): boolean => {
-  const roots: readonly PageElement[] = Array.from(document.querySelectorAll('[data-airness-view]'))
-  return (
-    roots.length > 0 && !roots.some((root: PageElement): boolean => root.contains(element) || element.contains(root))
-  )
-}
+export const isOutsideView = (element: PageElement, roots: readonly PageElement[]): boolean =>
+  roots.length > 0 && !roots.some((root: PageElement): boolean => root.contains(element) || element.contains(root))
 
 // The element list in document order, from `<body>` down. An SVG's own drawing is not layout: the
 // `<svg>` element is measured and what it draws inside is not. Shared by the measurement and by the
@@ -68,14 +66,39 @@ export const isOutsideView = (element: PageElement): boolean => {
  * @param tools the steps that leave out what is not painted or lies outside the view.
  * @returns them in document order.
  */
-export const measuredElements = (tools: LayoutTools): readonly PageElement[] => {
+export const measuredElements = (tools: ElementTools): readonly PageElement[] => {
   const svgNamespace: string = 'http://www.w3.org/2000/svg'
+  const roots: readonly PageElement[] = Array.from(document.querySelectorAll('[data-airness-view]'))
   return [document.body, ...Array.from(document.body.querySelectorAll('*'))].filter(
     (element: PageElement): boolean =>
       (element.namespaceURI !== svgNamespace || element.parentElement?.namespaceURI !== svgNamespace) &&
       !tools.isHiddenByDisclosure(element, tools) &&
-      !tools.isOutsideView(element),
+      !tools.isOutsideView(element, roots),
   )
+}
+
+// Spelt as `keyOf` spells it in governance. The measured elements are listed once for the whole chain of
+// ancestors, since listing them walks the page.
+/**
+ * Where an element sits among the measured elements: each ancestor's tag and position among its measured siblings.
+ * @param element the element.
+ * @param tools the step that lists the measured elements.
+ * @returns its key.
+ */
+export const keyOfElement = (element: PageElement, tools: ElementTools): string => {
+  const measured: ReadonlySet<PageElement> = new Set(tools.measuredElements(tools))
+  const keyOf = (node: PageElement): string => {
+    const parent: PageElement | null = node.parentElement
+    const tag: string = node.tagName.toLowerCase()
+    if (parent === null || node === document.body) {
+      return tag
+    }
+    const siblings: readonly PageElement[] = Array.from(parent.children).filter((child: PageElement): boolean =>
+      measured.has(child),
+    )
+    return `${keyOf(parent)}/${tag}:${String(siblings.indexOf(node))}`
+  }
+  return keyOf(element)
 }
 
 /**

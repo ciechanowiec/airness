@@ -3,18 +3,18 @@ import { hiddenWithin, REVEAL_WINDOW_MS, type RevealTiming } from '@/browser/sca
 
 const TIMING: RevealTiming = { windowMs: 60, ceilingMs: 400, intervalMs: 5 }
 
+// Whether a control showed within the window, as a check reads `hiddenWithin`: a look that finds it perceivable
+// answers no reason, and one that does not answers why.
+const isRevealedWithin = async (isPerceivableNow: () => Promise<boolean>): Promise<boolean> =>
+  (await hiddenWithin(
+    async (): Promise<string | undefined> => ((await isPerceivableNow()) ? undefined : 'hidden'),
+    TIMING,
+  )) === undefined
+
 const resolvingAfter = async <Result>(ms: number, result: Result): Promise<Result> =>
   await new Promise<Result>((resolve): void => {
     setTimeout(resolve, ms, result)
   })
-
-// Whether a control shows within the window, for looks that answer only whether it is perceivable.
-const isRevealedWithin = async (isPerceivableNow: (remainingMs: number) => Promise<boolean>): Promise<boolean> =>
-  (await hiddenWithin(
-    async (remainingMs: number): Promise<string | undefined> =>
-      (await isPerceivableNow(remainingMs)) ? undefined : 'hidden',
-    TIMING,
-  )) === undefined
 
 // A look at a control the page keeps hidden.
 const isHidden = async (): Promise<boolean> => await resolvingAfter(0, false)
@@ -90,15 +90,6 @@ describe('how long a control has to become perceivable', () => {
 
   it('passes on the failure of a look that cannot read the control', async () => {
     await expect(isRevealedWithin(isUnreadable)).rejects.toThrow('detached')
-  })
-
-  it('gives each look what remains of the window, and never less than a millisecond', async () => {
-    const isHiddenWithinBounds = async (remainingMs: number): Promise<boolean> => {
-      expect(remainingMs).toBeGreaterThanOrEqual(1)
-      expect(remainingMs).toBeLessThanOrEqual(TIMING.windowMs)
-      return await resolvingAfter(10, false)
-    }
-    expect(await isRevealedWithin(isHiddenWithinBounds)).toBe(false)
   })
 })
 

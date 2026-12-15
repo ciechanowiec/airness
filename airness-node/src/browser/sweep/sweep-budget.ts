@@ -19,7 +19,7 @@ import { writeJson } from '#src/project'
 import { onFreshStack } from './fresh-stack.js'
 import { partFailureMessage, passStartLine } from './sweep-progress.js'
 import { recordProgress, reportPartFindings, reportPass } from './sweep-progress-log.js'
-import { firstUntaken, takeNext, untakenCount } from './sweep-queue.js'
+import { claimOrder, firstUntaken, takeNext, untakenCount } from './sweep-queue.js'
 import {
   EMPTY_VISIT,
   engineDirectory,
@@ -152,17 +152,20 @@ const visitWithinLimit = async <Item>(visitor: ItemVisitor<Item>, item: Item, in
   return (await withinLimit(visitor.visit(item, index), limitMs)) ?? limitFinding(visitor, item, limitMs)
 }
 
+// The parts take the items by their place in the claim order, from `from` on; an item keeps its own index.
 const visitFrom = async <Item>(
   items: readonly Item[],
   visitor: ItemVisitor<Item>,
+  order: readonly number[],
   from: number,
 ): Promise<ShardVisits<Item>> => {
   const { budget, labelOf }: ItemVisitor<Item> = visitor
   if (performance.now() > budget.deadline) {
-    const left: Item | undefined = items[firstUntaken(budget.queue, items.length, from) ?? items.length]
+    const left: Item | undefined = items[order[firstUntaken(budget.queue, items.length, from) ?? items.length] ?? -1]
     return left === undefined ? NOTHING_VISITED : { visits: [budgetFinding(items, visitor, left)], taken: [] }
   }
-  const index: number = takeNext(budget.queue, items.length, from) ?? items.length
+  const place: number = takeNext(budget.queue, items.length, from) ?? items.length
+  const index: number = order[place] ?? -1
   const item: Item | undefined = items[index]
   if (item === undefined) {
     return NOTHING_VISITED
@@ -172,7 +175,7 @@ const visitFrom = async <Item>(
   const visited: Visit = await onFreshStack(async (): Promise<Visit> => await visitWithinLimit(visitor, item, index))
   recordProgress(budget, `${String(index + 1)}/${String(items.length)} ${labelOf(item)}`)
   reportPass(budget, items.length)
-  const rest: ShardVisits<Item> = await visitFrom(items, visitor, index + 1)
+  const rest: ShardVisits<Item> = await visitFrom(items, visitor, order, place + 1)
   return {
     visits: [visited, ...rest.visits],
     taken: [{ item, index }, ...rest.taken],
@@ -180,8 +183,8 @@ const visitFrom = async <Item>(
 }
 
 /**
- * Take items of a pass from the queue its shards share and visit each, until none is left or the shard
- * runs out of budget, which it reports at the first item it left untaken.
+ * Take items of a pass from the queue its shards share, the heaviest first, and visit each, until none is left or
+ * the shard runs out of budget, which it reports at the first item it left untaken.
  * @param items every item of the pass, in order.
  * @param visitor the budget, and how to name and visit an item.
  * @returns the visits, a budget finding among them when the shard stopped early, and the items it took.
@@ -194,7 +197,7 @@ export const visitAll = async <Item>(
   if (items.length > 0 && budget.shard.index === 0) {
     console.info(passStartLine(budget.engine, budget.pass, items.length, budget.shard.count))
   }
-  return await visitFrom(items, visitor, 0)
+  return await visitFrom(items, visitor, claimOrder(items, visitor.unitsOf ?? ((): number => 1)), 0)
 }
 
 /** What a finished pass hands to its report. */

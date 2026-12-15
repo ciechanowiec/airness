@@ -154,21 +154,21 @@ export const itemLimitMs = (pass: SweepPass, units: number): number =>
 const passBudgetMs = (pass: SweepPass, units: number): number =>
   PASS_OVERHEAD_MS + ALLOWANCES_MS[pass] * Math.max(0, units)
 
-// Every sweep test loads its pages fresh and judges each one alone, so which worker runs it, and what
-// runs beside it, cannot change a verdict; the project's own specs are held to one worker separately,
-// because they may share database state. The parts of a pass share one queue, so the sweep takes about
-// as long as its work divided by the workers, and a machine with more to give should give it: a worker
-// for every processor beyond the two left to the application, its database and the rest of the machine,
-// and for every two gibibytes of memory - a browser at work holds about one and a third - and never more
-// than sixteen, the most a machine has been measured to use well. Fourteen workers in a virtual machine of
-// fourteen processors, each four on a server of their own, finished a sweep in two thirds of the time seven
-// took, with the machine still half idle. The memory is what the
-// machine has free when the run starts, not what it has installed: the application, its containers and
-// the build share the machine with the sweep, and six workers counted from the fifteen gibibytes a laptop
-// had installed, when the six it had free held three, left the kernel to end browsers mid-pass. A machine
-// with too little free for two workers runs one, which is slower and finishes.
+// Every sweep test loads its pages fresh and judges each one alone, so which worker runs it, and what runs beside it,
+// cannot change a verdict; the project's own specs are held to one worker separately, because they may share database
+// state. The parts of a pass share one queue, so the sweep takes about as long as its work divided by the workers, and
+// a machine with more to give should give it: a worker for every processor beyond the two left to the application, its
+// database and the rest of the machine, and for every two gibibytes of memory - a browser at work holds about one and a
+// third - and never more than twenty-four. Fourteen workers in a virtual machine of fourteen processors, each four on a
+// server of their own, finished a sweep in two thirds of the time seven took, with the machine still half idle, and a
+// machine of thirty-two processors finished one in nine tenths of the time with twenty-eight workers as with sixteen.
+// The cap stops short of what that machine allows, so its browser servers and the application keep processors of their
+// own. The memory is what the machine has free when the run starts, not what it has installed: the application, its
+// containers and the build share the machine with the sweep, and six workers counted from the fifteen gibibytes a
+// laptop had installed, when the six it had free held three, left the kernel to end browsers mid-pass. A machine with
+// too little free for two workers runs one, which is slower and finishes.
 const MIN_SWEEP_WORKERS: number = 1
-const MAX_SWEEP_WORKERS: number = 16
+const MAX_SWEEP_WORKERS: number = 24
 // Every call a test makes to its browser, and every screenshot it takes, passes through the browser server
 // it connects to, and one server is one Node process on one processor: eight workers held a single server
 // at a whole processor while the machine around it stood seventy percent idle. A run therefore starts a
@@ -187,7 +187,7 @@ const workersForMemory = (memoryBytes: number): number =>
  * How many workers a browser run spreads the sweep over, and so how many parts each pass has.
  * @param processors the processors the machine offers.
  * @param memoryBytes the memory it can give the sweep.
- * @returns the workers, between one and sixteen.
+ * @returns the workers, between one and twenty-four.
  */
 export const sweepWorkersFor = (processors: number, memoryBytes: number): number => {
   const affordable: number = Math.min(workersForProcessors(processors), workersForMemory(memoryBytes))

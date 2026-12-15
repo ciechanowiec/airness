@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { isAboutOpenedDialog, reflowCandidates } from '@/browser/layout/layout-defects.js'
 import {
+  isMeasuredPage,
   openedDialogScope,
   type ScopeElement,
   type ScopeTools,
@@ -243,5 +244,39 @@ describe('the page a scoped measurement reports', () => {
 
   it('reads each element the page described in full as it was described', () => {
     expect(scoped.nodes.filter((node: LayoutNode, index: number): boolean => node === FULL[index])).toHaveLength(5)
+  })
+})
+
+/** What a page answers a measurement with, before the rules read it. */
+const ANSWER: Readonly<Record<string, unknown>> = {
+  viewportWidth: 1280,
+  viewportHeight: 800,
+  scrollWidth: 1280,
+  scrollHeight: 2400,
+  scrollX: 0,
+  scrollY: -0,
+  rootBackground: 'rgb(255, 255, 255)',
+  nodes: [],
+  fontFaces: [],
+}
+
+describe('an answer the page gives a measurement', () => {
+  it('is a measurement when it holds its numbers, its root background and its lists', () => {
+    expect(isMeasuredPage(ANSWER)).toBe(true)
+  })
+
+  it('is not a measurement when any of them is missing or of another kind', () => {
+    expect(
+      [
+        undefined,
+        'measured',
+        [ANSWER],
+        { ...ANSWER, scrollY: undefined },
+        { ...ANSWER, viewportWidth: '1280' },
+        { ...ANSWER, rootBackground: undefined },
+        { ...ANSWER, nodes: {} },
+        { ...ANSWER, fontFaces: undefined },
+      ].map((answer: unknown): boolean => isMeasuredPage(answer)),
+    ).toEqual([false, false, false, false, false, false, false, false])
   })
 })

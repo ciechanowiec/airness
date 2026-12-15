@@ -48,21 +48,19 @@ const answerOf = async (look: Promise<string | undefined>): Promise<Answer> => (
 
 /**
  * Look at a control until it shows or the reveal window closes, keeping why the last look did not find it.
- * @param look one look, given what remains of the window, at least one millisecond, as the time it may spend
- * finding the control; it resolves why the control is not perceivable, or undefined when it is, and fails when the
- * control cannot be read.
+ * @param look one look, which finds the control as it stands without waiting for it; it resolves why the control is
+ * not perceivable, or undefined when it is, and fails when the control cannot be read.
  * @param timing the bounds of the reveal.
  * @returns undefined once a look finds the control perceivable; otherwise why the last look that answered did
  * not, or that the page rendered no frame to look in when none answered. A look's failure is passed on.
  */
 export const hiddenWithin = async (
-  look: (remainingMs: number) => Promise<string | undefined>,
+  look: () => Promise<string | undefined>,
   timing: RevealTiming = DEFAULT_TIMING,
 ): Promise<string | undefined> => {
   const closes: number = performance.now() + timing.windowMs
   const lookAgain = async (previous: string): Promise<string | undefined> => {
-    const remainingMs: number = Math.max(1, Math.ceil(closes - performance.now()))
-    const answer: Answer | undefined = await withinLimit(answerOf(look(remainingMs)), timing.ceilingMs)
+    const answer: Answer | undefined = await withinLimit(answerOf(look()), timing.ceilingMs)
     if (answer === undefined) {
       return previous
     }

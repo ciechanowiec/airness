@@ -31,10 +31,16 @@ declare const IntersectionObserver: new (
 declare const getComputedStyle: (element: ElementInPage) => { readonly opacity: string }
 declare const document: { readonly activeElement: ElementInPage | null; readonly body: ElementInPage | null }
 
-// What one look finds of an element, or nothing when there is no element to look at. It runs in the page, so it
-// names nothing outside itself.
-const appearanceInPage = async (element: ElementInPage | null): Promise<Appearance | null> => {
-  if (element === null) {
+// What one look finds of the element a control resolves to, or nothing when it resolves to none. It takes the
+// matches as they stand at the look, so finding the control waits on nothing and a busy host only delays the look,
+// which the reveal window then lets finish; more than one match leaves the control unreadable. It runs in the page,
+// so it names nothing outside itself.
+const appearanceInPage = async (matches: ElementInPage[]): Promise<Appearance | null> => {
+  if (matches.length > 1) {
+    throw new Error(`the control resolves to ${String(matches.length)} elements`)
+  }
+  const element: ElementInPage | undefined = matches[0]
+  if (element === undefined) {
     return null
   }
   const opacity = (node: ElementInPage | null): number =>
@@ -73,26 +79,25 @@ const appearanceInPage = async (element: ElementInPage | null): Promise<Appearan
   })
 }
 
-// The element that holds focus, followed into open shadow roots, or nothing when only the document body does.
-const focusedInPage = (): ElementInPage | null => {
+// The element that holds focus, followed into open shadow roots, or none when only the document body does.
+const focusedInPage = (): ElementInPage[] => {
   const deepest = (node: ElementInPage | null): ElementInPage | null => {
     const inner: ElementInPage | null | undefined = node?.shadowRoot?.activeElement
     return inner === null || inner === undefined ? node : deepest(inner)
   }
   const active: ElementInPage | null = deepest(document.activeElement)
-  return active === document.body ? null : active
+  return active === null || active === document.body ? [] : [active]
 }
 
 // Why one look finds the element not perceivable, or nothing when it is.
 const reasonOf = (appearance: Appearance | null): string | undefined =>
   appearance === null ? FOCUS_ON_NOTHING : hiddenReason(appearance)
 
-// One look at the control. The control has to be found within what remains of the reveal window, and the look
-// then waits for the browser's next frame, however long the host takes to render it.
-const lookAt =
-  (control: Locator) =>
-  async (remainingMs: number): Promise<string | undefined> =>
-    reasonOf(await control.evaluate(appearanceInPage, undefined, { timeout: remainingMs }))
+// One look at the control, at what it resolves to when the look reaches the page. The look then waits for the
+// browser's next frame, however long the host takes to render it. Waiting for the control under a timeout cut from
+// the reveal window instead would count a busy host's delay in answering against the page.
+const lookAt = (control: Locator) => async (): Promise<string | undefined> =>
+  reasonOf(await control.evaluateAll(appearanceInPage))
 
 // Whether the control showed within the reveal window; a control that cannot be read did not.
 const isRevealed = async (control: Locator): Promise<boolean> => {
@@ -135,7 +140,7 @@ const firstLineOf = (error: unknown): string =>
  * @returns undefined when the focused element is perceivable; otherwise why it is not.
  */
 export const focusedHiddenReason = async (page: Page): Promise<string | undefined> => {
-  const handle: JSHandle<ElementInPage | null> = await page.evaluateHandle(focusedInPage)
+  const handle: JSHandle<ElementInPage[]> = await page.evaluateHandle(focusedInPage)
   try {
     return await hiddenWithin(
       async (): Promise<string | undefined> => reasonOf(await handle.evaluate(appearanceInPage)),

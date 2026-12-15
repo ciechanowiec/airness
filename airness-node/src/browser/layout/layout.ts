@@ -18,6 +18,7 @@ import {
   isClosedDetails,
   isHiddenByDisclosure,
   isOutsideView,
+  keyOfElement,
   measuredElements,
   openedDialogOf,
   textRectsOf,
@@ -62,6 +63,7 @@ import {
   paintOrderOf,
   pinningOf,
 } from './layout-style.js'
+import { measuredBy } from './layout-transport.js'
 import { adoptStyle } from './page-style.js'
 
 /** The viewports every layout scan runs at, the harness's own first. */
@@ -343,21 +345,6 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
   }
 }
 
-// Where an element sits among the measured elements, spelt as `keyOf` spells it in governance: each
-// ancestor's tag and position among its measured siblings.
-const keyOfElement = (element: PageElement, tools: LayoutTools): string => {
-  const parent: PageElement | null = element.parentElement
-  const tag: string = element.tagName.toLowerCase()
-  if (parent === null || element === document.body) {
-    return tag
-  }
-  const measured: readonly PageElement[] = tools.measuredElements(tools)
-  const siblings: readonly PageElement[] = Array.from(parent.children).filter((child: PageElement): boolean =>
-    measured.includes(child),
-  )
-  return `${tools.keyOfElement(parent, tools)}/${tag}:${String(siblings.indexOf(element))}`
-}
-
 // One element named for a finding: its label, its key, and every exemption on it or an ancestor,
 // nearest first. The focused element when no selector is given.
 const describeTarget = (tools: LayoutTools, selector: string | null): TargetFacts | undefined => {
@@ -464,9 +451,8 @@ const OUTLINE_STYLE: string =
  * @param isMinimal whether to measure geometry alone, without media and fonts.
  * @returns the snapshot.
  */
-export const measurePage = async (page: Page, route: string, isMinimal: boolean = false): Promise<LayoutSnapshot> => {
-  return snapshotOf(await page.evaluate<MeasuredPage>(isMinimal ? MINIMAL_SOURCE : IN_PAGE_SOURCE), route)
-}
+export const measurePage = async (page: Page, route: string, isMinimal: boolean = false): Promise<LayoutSnapshot> =>
+  snapshotOf(await measuredBy(page, isMinimal ? MINIMAL_SOURCE : IN_PAGE_SOURCE), route)
 
 /**
  * Measure the geometry of a page holding open the dialog a pass marked, describing in full only what a finding about
@@ -476,7 +462,7 @@ export const measurePage = async (page: Page, route: string, isMinimal: boolean 
  * @returns the snapshot.
  */
 export const measureOpenedDialog = async (page: Page, route: string): Promise<LayoutSnapshot> =>
-  snapshotOf(await page.evaluate<MeasuredPage>(OPENED_DIALOG_SOURCE), route)
+  snapshotOf(await measuredBy(page, OPENED_DIALOG_SOURCE), route)
 
 /**
  * Outline the measured elements a failure names, for the screenshot that shows them.

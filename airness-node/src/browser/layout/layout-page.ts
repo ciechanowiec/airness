@@ -76,11 +76,17 @@ export type OwnText = Pick<
   'ownTexts' | 'textAlign' | 'textAlignLast' | 'textRects' | 'textWrapStyle' | 'whiteSpace' | 'words'
 >
 
-/** The steps of the page code, each handed the others. */
-export interface LayoutTools extends SizesTools {
+/** The steps that list the measured elements of a page and name where one sits among them. */
+export interface ElementTools {
   readonly isClosedDetails: (element: PageElement) => boolean
-  readonly isHiddenByDisclosure: (element: PageElement, tools: LayoutTools) => boolean
-  readonly isOutsideView: (element: PageElement) => boolean
+  readonly isHiddenByDisclosure: (element: PageElement, tools: ElementTools) => boolean
+  readonly isOutsideView: (element: PageElement, roots: readonly PageElement[]) => boolean
+  readonly measuredElements: (tools: ElementTools) => readonly PageElement[]
+  readonly keyOfElement: (element: PageElement, tools: ElementTools) => string
+}
+
+/** The steps of the page code, each handed the others. */
+export interface LayoutTools extends SizesTools, ElementTools {
   readonly roundRects: (rects: ArrayLike<PageRect>) => readonly LayoutRect[]
   readonly ownText: (element: PageElement, tools: LayoutTools) => readonly PageText[]
   readonly textOf: (element: PageElement, style: PageStyle, tools: LayoutTools) => OwnText
@@ -108,12 +114,10 @@ export interface LayoutTools extends SizesTools {
     sources: SourceSizes,
     tools: LayoutTools,
   ) => MediaFacts | undefined
-  readonly measuredElements: (tools: LayoutTools) => readonly PageElement[]
   /** The elements to describe in full, or undefined for every one. */
   readonly scopeOf: (elements: readonly PageElement[], tools: LayoutTools) => ReadonlySet<unknown> | undefined
   readonly textRectsOf: (element: PageElement, tools: LayoutTools) => readonly PageRect[]
   readonly openedDialogOf: () => PageElement | null
   readonly unmeasuredOf: (element: PageElement, place: ElementPlace) => UnmeasuredElement
   readonly fontFacesOf: () => readonly FontFaceFacts[]
-  readonly keyOfElement: (element: PageElement, tools: LayoutTools) => string
 }

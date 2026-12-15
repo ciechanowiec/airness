@@ -227,8 +227,8 @@
         "reason": "the accessibility scans and the route walk the shipped sweep and a project's own specs call, which run only inside a Playwright worker during the e2e gate; the rules they apply are measured in their own modules"
       },
       {
-        "pattern": "src/browser/layout/{layout,layout-elements,layout-sources}.ts",
-        "reason": "the layout measurement, whose page code runs in the browser Playwright drives during the e2e gate, with the steps that read the document for the elements it lists and the dialog it scopes to; the rules that judge its snapshot, the scope it describes in full, and the sizes grammar the page code applies, are measured in their own modules"
+        "pattern": "src/browser/layout/{layout,layout-elements,layout-sources,layout-transport}.ts",
+        "reason": "the layout measurement, whose page code runs in the browser Playwright drives during the e2e gate, with the steps that read the document for the elements it lists and the dialog it scopes to, and the call that carries its answer back as text; the rules that judge its snapshot, the scope it describes in full, the sizes grammar the page code applies, and the text the answer travels as and the check that it is a measurement, are measured in their own modules"
       },
       {
         "pattern": "src/browser/settle.ts",

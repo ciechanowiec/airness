@@ -15,6 +15,7 @@
 // The page functions are handed to the page with the rest of the layout tools, by their source, so each reads
 // nothing outside its own parameters and the tools it is handed; the steps that read the document itself, the
 // opened dialog and the rects of an element's text, are in `layout-elements.ts`.
+import { isArray, isRecord } from '#src/json-shapes'
 import type { LayoutNode, LayoutSnapshot } from './layout-snapshot.js'
 
 /** A box relative to the viewport. */
@@ -221,6 +222,29 @@ const unmeasuredNode = (element: UnmeasuredElement): LayoutNode => ({
 export interface MeasuredPage extends Omit<LayoutSnapshot, 'nodes' | 'route'> {
   readonly nodes: readonly (LayoutNode | UnmeasuredElement)[]
 }
+
+const MEASURED_NUMBERS: readonly string[] = [
+  'viewportWidth',
+  'viewportHeight',
+  'scrollWidth',
+  'scrollHeight',
+  'scrollX',
+  'scrollY',
+]
+
+// Each element is read as the page code that wrote it describes it.
+/**
+ * Whether the page answered with a measurement: its numbers, its root background and the lists of its elements and
+ * fonts.
+ * @param value what the page answered.
+ * @returns true for a measurement.
+ */
+export const isMeasuredPage = (value: unknown): value is MeasuredPage =>
+  isRecord(value) &&
+  MEASURED_NUMBERS.every((key: string): boolean => typeof value[key] === 'number') &&
+  typeof value['rootBackground'] === 'string' &&
+  isArray(value['nodes']) &&
+  isArray(value['fontFaces'])
 
 /**
  * The snapshot the rules read of what the page answered: each element as the page described it, or, outside the

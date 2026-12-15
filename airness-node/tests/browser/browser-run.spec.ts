@@ -169,9 +169,9 @@ describe('the workers a browser run spreads the sweep over', () => {
     expect([sweepWorkersFor(2, 8 * GIB), sweepWorkersFor(16, 3 * GIB), sweepWorkersFor(1, GIB / 2)]).toEqual([1, 1, 1])
   })
 
-  it('takes no more than sixteen, however large the machine', () => {
+  it('takes no more than twenty-four, however large the machine', () => {
     expect([sweepWorkersFor(18, 64 * GIB), sweepWorkersFor(32, 118 * GIB), sweepWorkersFor(64, 256 * GIB)]).toEqual([
-      16, 16, 16,
+      16, 24, 24,
     ])
   })
 })
@@ -234,24 +234,24 @@ describe('the workers a run gives the sweep, across the host and the machine of 
     ).toBe(
       "sweep workers: 3, the fewest that this machine's 12 processors (10), the 6.0 GiB of memory it has free " +
         "(3), the browsers' machine's 12 processors (10) and its 15.0 GiB (7) allow, at one worker for every " +
-        'processor beyond the first 2 and every 2 GiB, from 1 to 16; browser servers: 1, one for every 4 workers',
+        'processor beyond the first 2 and every 2 GiB, from 1 to 24; browser servers: 1, one for every 4 workers',
     )
   })
 
   it('names only the host when the machine of the browsers is unknown', () => {
     expect(sweepWorkersAcross({ processors: 4, memoryBytes: GIB }, undefined).reason).toBe(
       "sweep workers: 1, the fewest that this machine's 4 processors (2) and the 1.0 GiB of memory it has free " +
-        '(0) allow, at one worker for every processor beyond the first 2 and every 2 GiB, from 1 to 16; browser ' +
+        '(0) allow, at one worker for every processor beyond the first 2 and every 2 GiB, from 1 to 24; browser ' +
         'servers: 1, one for every 4 workers',
     )
   })
 
   it('carries a worker count the sweep allows, and refuses any other', () => {
-    expect(['1', '4', '9', '16', '0', '17', 'six', undefined].map((value) => declaredSweepWorkers(value))).toEqual([
+    expect(['1', '4', '9', '24', '0', '25', 'six', undefined].map((value) => declaredSweepWorkers(value))).toEqual([
       1,
       4,
       9,
-      16,
+      24,
       undefined,
       undefined,
       undefined,
@@ -263,11 +263,11 @@ describe('the workers a run gives the sweep, across the host and the machine of 
 describe('the browser servers a run starts', () => {
   it('starts one for every four workers, so no server serves more than four', () => {
     expect(
-      [1, 4, 5, 7, 8, 9, 16].map(
+      [1, 4, 5, 7, 8, 9, 16, 24].map(
         (workers: number): number =>
           sweepWorkersAcross({ processors: workers + 2, memoryBytes: 64 * GIB }, undefined).servers,
       ),
-    ).toEqual([1, 1, 2, 2, 2, 3, 4])
+    ).toEqual([1, 1, 2, 2, 2, 3, 4, 6])
   })
 
   it('sizes each kind of machine a run meets by its own processors and memory', () => {
@@ -285,7 +285,7 @@ describe('the browser servers a run starts', () => {
       [3, 1],
       [2, 1],
       [12, 3],
-      [16, 4],
+      [24, 6],
     ])
   })
 })

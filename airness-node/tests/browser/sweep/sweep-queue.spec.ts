@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { firstUntaken, isClaimedFirst, takeNext, untakenCount } from '@/browser/sweep/sweep-queue'
+import { claimOrder, firstUntaken, isClaimedFirst, takeNext, untakenCount } from '@/browser/sweep/sweep-queue'
 
 const inQueue = (run: (queue: string) => void): void => {
   const queue: string = mkdtempSync(path.join(tmpdir(), 'airness-sweep-queue-'))
@@ -51,5 +51,52 @@ describe('the queue the parts of a sweep pass share', () => {
         isClaimedFirst(claims, 'finished'),
       ]).toEqual([true, false, true, true, false])
     })
+  })
+})
+
+/** An item of a pass and the units of work it carries. */
+interface Weighed {
+  readonly label: string
+  readonly units: number
+}
+
+const unitsOf = (item: Weighed): number => item.units
+
+describe('the order in which the parts of a pass take its items', () => {
+  it('takes the heaviest items first, so the slowest does not start last and hold the pass', () => {
+    const items: readonly Weighed[] = [
+      { label: 'home', units: 3 },
+      { label: 'about', units: 1 },
+      { label: 'catalogue', units: 40 },
+      { label: 'contact', units: 7 },
+    ]
+    expect(claimOrder(items, unitsOf)).toEqual([2, 3, 0, 1])
+  })
+
+  it('keeps items of equal weight in their own order', () => {
+    const items: readonly Weighed[] = [
+      { label: 'a', units: 2 },
+      { label: 'b', units: 5 },
+      { label: 'c', units: 2 },
+      { label: 'd', units: 5 },
+    ]
+    expect(claimOrder(items, unitsOf)).toEqual([1, 3, 0, 2])
+  })
+
+  it("keeps the pass's own order when every item weighs the same", () => {
+    expect(claimOrder(['a', 'b', 'c'], (): number => 1)).toEqual([0, 1, 2])
+  })
+
+  it('names every item exactly once', () => {
+    const items: readonly Weighed[] = Array.from(
+      { length: 50 },
+      (_unused: unknown, index: number): Weighed => ({
+        label: String(index),
+        units: (index * 37) % 11,
+      }),
+    )
+    expect(claimOrder(items, unitsOf).toSorted((first: number, second: number): number => first - second)).toEqual(
+      items.map((_item: Weighed, index: number): number => index),
+    )
   })
 })

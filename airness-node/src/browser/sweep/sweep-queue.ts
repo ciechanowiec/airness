@@ -1,6 +1,6 @@
 // The queue the parts of a sweep pass share. Each part takes the next item no part has taken, so a part
 // that meets slow items does not hold the pass while the others wait idle. An item is taken by creating
-// a directory named by its index, which succeeds for exactly one part. The directory lives in the run's
+// a directory named by its place in the order the parts take the items, which succeeds for exactly one part. The directory lives in the run's
 // output directory, which every run starts empty.
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import path from 'node:path'
@@ -68,3 +68,19 @@ export const untakenCount = (directory: string, count: number): number => count 
  * @returns true for the one part that claims it first.
  */
 export const isClaimedFirst = (directory: string, name: string): boolean => isClaimedNow(path.join(directory, name))
+
+/**
+ * The order in which the parts of a pass take its items: the heaviest first, and items of equal weight in their own
+ * order. Taken in the pass's own order, a heavy item that came last would start after every other was done and hold
+ * the pass while the other parts waited idle. The order only decides when an item is visited: each keeps its own
+ * index, and every part reads the same order from the same items.
+ * @param items every item of the pass, in order.
+ * @param unitsOf the units of work an item carries.
+ * @returns the index of each item, in the order the parts take them.
+ */
+export const claimOrder = <Item>(items: readonly Item[], unitsOf: (item: Item) => number): readonly number[] => {
+  const units: readonly number[] = items.map((item: Item): number => unitsOf(item))
+  return units
+    .map((_unit: number, index: number): number => index)
+    .toSorted((first: number, second: number): number => (units[second] ?? 0) - (units[first] ?? 0) || first - second)
+}
