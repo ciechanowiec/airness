@@ -149,34 +149,22 @@ jobs:
         if: ${{ !matrix.group }}
         run: devcontainer exec --workspace-folder . mvn clean install -Pextended
 
-      - name: 'Install Airness artifacts for the consumers'
+      # The consumer suite installs its node fixtures from npm, so a released harness is verified as a consumer
+      # only once it is published, which the release workflow does after it publishes.
+      - name: 'Find whether the consumers can install this harness'
+        id: harness
         if: ${{ matrix.group }}
+        uses: ./.github/actions/harness-published
+
+      - name: 'Install Airness artifacts for the consumers'
+        if: ${{ matrix.group && steps.harness.outputs.ready == 'true' }}
         run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
 
       - name: 'Verify isolated consumers'
-        if: ${{ matrix.group }}
+        if: ${{ matrix.group && steps.harness.outputs.ready == 'true' }}
         env:
           GROUP: ${{ matrix.group }}
-        run: |
-          set -eu
-          version="$(devcontainer exec --workspace-folder . mvn --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
-          case "$version" in
-            *-SNAPSHOT)
-              devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
-              ;;
-            *)
-              artifact_url="https://repo.maven.apache.org/maven2/eu/ciechanowiec/airness/$version/airness-$version.pom"
-              status="$(curl --silent --output /dev/null --write-out '%{http_code}' "$artifact_url")"
-              if [ "$status" = '200' ]; then
-                devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
-              elif [ "$status" = '404' ]; then
-                echo "Airness $version is not published yet; the release workflow verifies consumers after publication."
-              else
-                echo "Maven Central availability check returned HTTP $status." >&2
-                exit 1
-              fi
-              ;;
-          esac
+        run: devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
 
       # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
       # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
@@ -217,6 +205,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The application installs @airness/node from npm when the harness is released, so a release commit pushed
+      # before the release workflow publishes has nothing to make the application from. The SNAPSHOT commit before
+      # it, which the release requires verified and which differs from it only by the version, answers for it.
+      - name: 'Find whether the consumer can install this harness'
+        id: harness
+        uses: ./.github/actions/harness-published
+
       - name: 'Restore the Maven repository'
         id: maven-repository
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -234,6 +229,7 @@ jobs:
           find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) | sort > "${RUNNER_TEMP}/maven-restored"
 
       - name: 'Start the dev container'
+        if: ${{ steps.harness.outputs.ready == 'true' }}
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
         # its address may carry. Only this step installs the toolchain, so only it receives the secret.
         env:
@@ -241,10 +237,12 @@ jobs:
         uses: ./.github/actions/start-devcontainer
 
       - name: 'Install Airness artifacts for the consumer'
+        if: ${{ steps.harness.outputs.ready == 'true' }}
         run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
 
       # The goal commits the application it makes, and a runner configures no Git identity.
       - name: 'Make an application from the spring-boot starter'
+        if: ${{ steps.harness.outputs.ready == 'true' }}
         run: |
           set -eu
           version="$(devcontainer exec --workspace-folder . mvn --quiet help:evaluate -Dexpression=project.version -DforceStdout)"
@@ -259,6 +257,7 @@ jobs:
           cmp .devcontainer/devcontainer.json target/consumer/consumer/.devcontainer/devcontainer.json
 
       - name: 'Check the application in its own dev container'
+        if: ${{ steps.harness.outputs.ready == 'true' }}
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
         # its address may carry. Only this step installs the toolchain, so only it receives the secret.
         env:
@@ -270,6 +269,7 @@ jobs:
 
       # The runner reads the Maven repository the dev containers bind, at its own path.
       - name: 'Refuse the same check outside the dev container'
+        if: ${{ steps.harness.outputs.ready == 'true' }}
         run: |
           set -eu
           cd target/consumer/consumer

@@ -1,0 +1,56 @@
+name: 'Find whether a consumer can install this harness'
+description: >-
+  Answers ready=true for a SNAPSHOT harness, which a consumer installs from this commit, and for a released harness
+  once Maven Central holds its parent and npm holds each of its npm packages, which a consumer installs from there.
+  Until then it answers ready=false, and the release workflow verifies the consumers after it publishes.
+outputs:
+  ready:
+    description: 'true when a consumer can install the harness this commit declares'
+    value: ${{ steps.published.outputs.ready }}
+runs:
+  using: 'composite'
+  steps:
+    # The release publishes to Maven Central first and to npm in a later job, so a released harness is ready only
+    # once both registries hold it: a consumer made between the two would install a node package npm lacks.
+    - name: 'Find whether a consumer can install this harness'
+      id: published
+      shell: bash
+      run: |
+        set -eu
+        # Succeeds when the address answers 200 and fails when it answers 404. Any other answer, a failed
+        # connection included, ends the step, so a registry that cannot answer never passes for one that lacks
+        # the release and skips the consumers in silence.
+        published() {
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' "$1")" || true
+          case "$status" in
+            200) return 0 ;;
+            404) return 1 ;;
+            *) echo "The availability check of $1 returned HTTP $status." >&2; exit 1 ;;
+          esac
+        }
+        version="$(jq --exit-status --raw-output '.version' airness-node/package.json)"
+        case "$version" in
+          *-SNAPSHOT)
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+            exit 0
+            ;;
+        esac
+        missing=''
+        central='https://repo.maven.apache.org/maven2/eu/ciechanowiec/airness'
+        if ! published "$central/$version/airness-$version.pom"; then
+          missing="$missing Maven Central's airness $version,"
+        fi
+        for module in airness-node airness-payload-node; do
+          name="$(jq --exit-status --raw-output '.name' "$module/package.json")"
+          declared="$(jq --exit-status --raw-output '.version' "$module/package.json")"
+          if ! published "https://registry.npmjs.org/$name/$declared"; then
+            missing="$missing npm's $name@$declared,"
+          fi
+        done
+        if [ -z "$missing" ]; then
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+        else
+          echo "Airness $version is not published yet, missing${missing%,}."
+          echo 'The release workflow verifies the consumers after it publishes.'
+          echo 'ready=false' >> "$GITHUB_OUTPUT"
+        fi
