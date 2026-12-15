@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isRevealedWithin, REVEAL_WINDOW_MS, type RevealTiming } from '@/browser/scan/reveal-window'
+import { hiddenWithin, isRevealedWithin, REVEAL_WINDOW_MS, type RevealTiming } from '@/browser/scan/reveal-window'
 
 const TIMING: RevealTiming = { windowMs: 60, ceilingMs: 400, intervalMs: 5 }
 
@@ -91,5 +91,57 @@ describe('how long a control has to become perceivable', () => {
       return await resolvingAfter(10, false)
     }
     expect(await isRevealedWithin(isHiddenWithinBounds, TIMING)).toBe(false)
+  })
+})
+
+// A look at a control the page took away before it could be read, by a look that names reasons.
+const unreadableReason = async (): Promise<string | undefined> => {
+  await resolvingAfter(0, undefined)
+  throw new Error('detached')
+}
+
+// Looks that answer in turn why the page hides a control, each after its own delay, and then as the last one did.
+const reasoning = (answers: readonly (readonly [string | undefined, number])[]) => {
+  const pending: Iterator<readonly [string | undefined, number]> = answers[Symbol.iterator]()
+  const last: readonly [string | undefined, number] = answers.at(-1) ?? [undefined, 0]
+  return async (): Promise<string | undefined> => {
+    const next: IteratorResult<readonly [string | undefined, number]> = pending.next()
+    const [reason, delayMs]: readonly [string | undefined, number] = next.done === true ? last : next.value
+    return await resolvingAfter(delayMs, reason)
+  }
+}
+
+describe('why a control stayed hidden through the reveal window', () => {
+  it('names nothing once a look finds the control perceivable', async () => {
+    const look: () => Promise<string | undefined> = reasoning([
+      ['it is fully transparent', 0],
+      [undefined, 0],
+    ])
+    expect(await hiddenWithin(look, TIMING)).toBeUndefined()
+  })
+
+  it('names what the last look found when none within the window finds the control perceivable', async () => {
+    const look: () => Promise<string | undefined> = reasoning([
+      ['it is fully transparent', 0],
+      ['none of it is painted in the viewport', TIMING.intervalMs],
+    ])
+    expect(await hiddenWithin(look, TIMING)).toBe('none of it is painted in the viewport')
+  })
+
+  it('says the page rendered no frame to look in when its only look outlasts the ceiling', async () => {
+    const look: () => Promise<string | undefined> = reasoning([['it is fully transparent', TIMING.ceilingMs * 2]])
+    expect(await hiddenWithin(look, TIMING)).toBe('the page rendered no frame in which to look at it')
+  })
+
+  it('keeps what an earlier look found when a later one outlasts the ceiling', async () => {
+    const look: () => Promise<string | undefined> = reasoning([
+      ['it does not render', 0],
+      [undefined, TIMING.ceilingMs * 2],
+    ])
+    expect(await hiddenWithin(look, TIMING)).toBe('it does not render')
+  })
+
+  it('passes on a look that fails', async () => {
+    await expect(hiddenWithin(unreadableReason, TIMING)).rejects.toThrow('detached')
   })
 })

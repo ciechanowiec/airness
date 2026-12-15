@@ -18,7 +18,7 @@ import {
 import { PERIMETER_THICKNESS, perimeterArea } from '#src/browser/scan/focus-perimeter'
 import { type FocusGeometry, focusGeometry } from '#src/browser/scan/focus-reach'
 import { type FocusVerdict, judgeFocusIndicator } from '#src/browser/scan/focus-region'
-import { isPerceivableWithin } from '#src/browser/scan/perceivable'
+import { focusedHiddenReason } from '#src/browser/scan/perceivable'
 import { settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
 import { onFreshStack } from '#src/browser/sweep/fresh-stack'
@@ -339,9 +339,13 @@ const focusStop = async (
       carry: undefined,
     }
   }
-  if (!(await isPerceivableWithin(page.locator(':focus')))) {
+  const hidden: string | undefined = await focusedHiddenReason(page)
+  if (hidden !== undefined) {
     return {
-      visit: carried(findingAt(place, 'focus-visible', `${facts.label} holds focus but is not perceivable`), facts),
+      visit: carried(
+        findingAt(place, 'focus-visible', `${facts.label} holds focus but is not perceivable: ${hidden}`),
+        facts,
+      ),
       order: EMPTY_VISIT,
       key: facts.key,
       carry: previous,

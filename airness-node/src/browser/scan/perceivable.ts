@@ -1,15 +1,19 @@
 // IntersectionObserver supplies the painted intersection after ancestor clipping, transforms and
 // scrolling. Visibility alone treats a zero-opacity element as visible and cannot establish this.
-import { expect, type Locator } from '@playwright/test'
-import { isRevealedWithin } from '#src/browser/scan/reveal-window'
+import { expect, type JSHandle, type Locator, type Page } from '@playwright/test'
+import { type Appearance, FOCUS_ON_NOTHING, hiddenReason } from '#src/browser/scan/hidden-reason'
+import { hiddenWithin } from '#src/browser/scan/reveal-window'
 
 interface ElementInPage {
   readonly parentElement: ElementInPage | null
+  readonly isConnected: boolean
+  readonly shadowRoot: { readonly activeElement: ElementInPage | null } | null
   readonly checkVisibility: (options: {
     readonly opacityProperty: boolean
     readonly visibilityProperty: boolean
   }) => boolean
   readonly closest: (selector: string) => ElementInPage | null
+  readonly matches: (selector: string) => boolean
 }
 
 interface Observation {
@@ -25,38 +29,75 @@ declare const IntersectionObserver: new (
   callback: (entries: readonly Observation[], observer: Observer) => void,
 ) => Observer
 declare const getComputedStyle: (element: ElementInPage) => { readonly opacity: string }
+declare const document: { readonly activeElement: ElementInPage | null; readonly body: ElementInPage | null }
 
-const isPerceivableInPage = async (element: ElementInPage): Promise<boolean> => {
+// What one look finds of an element, or nothing when there is no element to look at. It runs in the page, so it
+// names nothing outside itself.
+const appearanceInPage = async (element: ElementInPage | null): Promise<Appearance | null> => {
+  if (element === null) {
+    return null
+  }
   const opacity = (node: ElementInPage | null): number =>
     node === null ? 1 : Number(getComputedStyle(node).opacity) * opacity(node.parentElement)
-  if (
-    !element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ||
-    element.closest('[inert]') !== null ||
-    opacity(element) <= 0
-  ) {
-    return false
+  // The element focus rests on, followed into open shadow roots.
+  const deepest = (node: ElementInPage | null): ElementInPage | null => {
+    const inner: ElementInPage | null | undefined = node?.shadowRoot?.activeElement
+    return inner === null || inner === undefined ? node : deepest(inner)
   }
-  return await new Promise<boolean>((resolve: (isVisible: boolean) => void): void => {
+  const isWithin = (node: ElementInPage | null): boolean =>
+    node !== null && (node === element || isWithin(node.parentElement))
+  // A frame whose document holds focus is the top document's active element, yet matches no `:focus`: the focused
+  // control is in the frame's own document.
+  const isFocusEmbedded = (): boolean =>
+    deepest(document.activeElement) === element && 'contentWindow' in element && !element.matches(':focus')
+  const seen: Omit<Appearance, 'isPainted'> = {
+    isConnected: element.isConnected,
+    isFocusEmbedded: isFocusEmbedded(),
+    isRendered: element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    isInert: element.closest('[inert]') !== null,
+    opacity: opacity(element),
+    hasFocus: isWithin(deepest(document.activeElement)),
+  }
+  const canPaint = (): boolean =>
+    seen.isConnected && !seen.isFocusEmbedded && seen.isRendered && !seen.isInert && seen.opacity > 0
+  if (!canPaint()) {
+    return { ...seen, isPainted: false }
+  }
+  return await new Promise<Appearance>((resolve: (appearance: Appearance) => void): void => {
     const observer: Observer = new IntersectionObserver((entries: readonly Observation[], observed: Observer): void => {
       observed.disconnect()
       const box: Observation['intersectionRect'] | undefined = entries[0]?.intersectionRect
-      resolve(box !== undefined && box.width > 0 && box.height > 0)
+      resolve({ ...seen, isPainted: box !== undefined && box.width > 0 && box.height > 0 })
     })
     observer.observe(element)
   })
 }
 
+// The element that holds focus, followed into open shadow roots, or nothing when only the document body does.
+const focusedInPage = (): ElementInPage | null => {
+  const deepest = (node: ElementInPage | null): ElementInPage | null => {
+    const inner: ElementInPage | null | undefined = node?.shadowRoot?.activeElement
+    return inner === null || inner === undefined ? node : deepest(inner)
+  }
+  const active: ElementInPage | null = deepest(document.activeElement)
+  return active === document.body ? null : active
+}
+
+// Why one look finds the element not perceivable, or nothing when it is.
+const reasonOf = (appearance: Appearance | null): string | undefined =>
+  appearance === null ? FOCUS_ON_NOTHING : hiddenReason(appearance)
+
 // One look at the control. The control has to be found within what remains of the reveal window, and the look
 // then waits for the browser's next frame, however long the host takes to render it.
 const lookAt =
   (control: Locator) =>
-  async (remainingMs: number): Promise<boolean> =>
-    await control.evaluate(isPerceivableInPage, undefined, { timeout: remainingMs })
+  async (remainingMs: number): Promise<string | undefined> =>
+    reasonOf(await control.evaluate(appearanceInPage, undefined, { timeout: remainingMs }))
 
 // Whether the control showed within the reveal window; a control that cannot be read did not.
 const isRevealed = async (control: Locator): Promise<boolean> => {
   try {
-    return await isRevealedWithin(lookAt(control))
+    return (await hiddenWithin(lookAt(control))) === undefined
   } catch {
     return false
   }
@@ -79,3 +120,29 @@ export const expectPerceivable = async (control: Locator): Promise<void> => {
  * @returns whether it met the bounded visibility assertion.
  */
 export const isPerceivableWithin = async (control: Locator): Promise<boolean> => await isRevealed(control)
+
+// The first line of what a look that failed reported.
+const firstLineOf = (error: unknown): string =>
+  error instanceof Error ? (error.message.split('\n', 1)[0] ?? error.message) : String(error)
+
+/**
+ * Why the element that holds focus now is not perceivable within the reveal window, or nothing when it is.
+ *
+ * The element is taken once, as the focus walk reached it, and every look judges that element: looking up `:focus`
+ * again would judge whatever holds focus at the moment of each look, and would fail when, for an instant, nothing
+ * does. Each look reports which condition the element fails, so a finding names what hid it.
+ * @param page the page whose focus is judged.
+ * @returns undefined when the focused element is perceivable; otherwise why it is not.
+ */
+export const focusedHiddenReason = async (page: Page): Promise<string | undefined> => {
+  const handle: JSHandle<ElementInPage | null> = await page.evaluateHandle(focusedInPage)
+  try {
+    return await hiddenWithin(
+      async (): Promise<string | undefined> => reasonOf(await handle.evaluate(appearanceInPage)),
+    )
+  } catch (error: unknown) {
+    return `it could not be read: ${firstLineOf(error)}`
+  } finally {
+    await handle.dispose()
+  }
+}

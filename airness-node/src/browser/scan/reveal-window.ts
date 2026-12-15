@@ -36,6 +36,45 @@ const DEFAULT_TIMING: RevealTiming = {
   intervalMs: LOOK_INTERVAL_MS,
 }
 
+/** The reason that stands when no look answered before the reveal window closed. */
+const NOT_LOOKED_AT: string = 'the page rendered no frame in which to look at it'
+
+/** What one look found: why the control is not perceivable, or undefined when it is. */
+interface Answer {
+  readonly reason: string | undefined
+}
+
+const answerOf = async (look: Promise<string | undefined>): Promise<Answer> => ({ reason: await look })
+
+/**
+ * Look at a control until it shows or the reveal window closes, keeping why the last look did not find it.
+ * @param look one look, given what remains of the window, at least one millisecond, as the time it may spend
+ * finding the control; it resolves why the control is not perceivable, or undefined when it is, and fails when the
+ * control cannot be read.
+ * @param timing the bounds of the reveal.
+ * @returns undefined once a look finds the control perceivable; otherwise why the last look that answered did
+ * not, or that the page rendered no frame to look in when none answered. A look's failure is passed on.
+ */
+export const hiddenWithin = async (
+  look: (remainingMs: number) => Promise<string | undefined>,
+  timing: RevealTiming = DEFAULT_TIMING,
+): Promise<string | undefined> => {
+  const closes: number = performance.now() + timing.windowMs
+  const lookAgain = async (previous: string): Promise<string | undefined> => {
+    const remainingMs: number = Math.max(1, Math.ceil(closes - performance.now()))
+    const answer: Answer | undefined = await withinLimit(answerOf(look(remainingMs)), timing.ceilingMs)
+    if (answer === undefined) {
+      return previous
+    }
+    if (answer.reason === undefined || performance.now() >= closes) {
+      return answer.reason
+    }
+    await sleep(timing.intervalMs)
+    return await lookAgain(answer.reason)
+  }
+  return await lookAgain(NOT_LOOKED_AT)
+}
+
 /**
  * Look at a control until it shows or the reveal window closes.
  * @param isPerceivableNow one look, given what remains of the window, at least one millisecond, as the time it
@@ -47,17 +86,9 @@ const DEFAULT_TIMING: RevealTiming = {
 export const isRevealedWithin = async (
   isPerceivableNow: (remainingMs: number) => Promise<boolean>,
   timing: RevealTiming = DEFAULT_TIMING,
-): Promise<boolean> => {
-  const closes: number = performance.now() + timing.windowMs
-  for (;;) {
-    const remainingMs: number = Math.max(1, Math.ceil(closes - performance.now()))
-    const seen: boolean | undefined = await withinLimit(isPerceivableNow(remainingMs), timing.ceilingMs)
-    if (seen === true) {
-      return true
-    }
-    if (seen === undefined || performance.now() >= closes) {
-      return false
-    }
-    await sleep(timing.intervalMs)
-  }
-}
+): Promise<boolean> =>
+  (await hiddenWithin(
+    async (remainingMs: number): Promise<string | undefined> =>
+      (await isPerceivableNow(remainingMs)) ? undefined : 'hidden',
+    timing,
+  )) === undefined
