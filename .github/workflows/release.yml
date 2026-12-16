@@ -147,7 +147,11 @@ jobs:
             exit 1
           fi
           artifact_url="https://repo.maven.apache.org/maven2/eu/ciechanowiec/airness/$RELEASE_VERSION/airness-$RELEASE_VERSION.pom"
-          status="$(curl --silent --output /dev/null --write-out '%{http_code}' "$artifact_url")"
+          # Maven Central answers the shared addresses of hosted runners with 429 for minutes at a time, so a rate
+          # limit, a server error, a timeout and a refused connection are asked again for up to five minutes. Only
+          # a 200 or a 404 decides; anything else still ends the run.
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 \
+            --retry 8 --retry-delay 15 --retry-max-time 300 --retry-connrefused "$artifact_url")"
           if [ "$status" = '200' ]; then
             echo 'central_published=true' >> "$GITHUB_OUTPUT"
             echo "Maven Central already contains $RELEASE_VERSION; recovering its tag and GitHub Release."
@@ -176,7 +180,10 @@ jobs:
               echo "$module/package.json declares $declared, not $RELEASE_VERSION." >&2
               exit 1
             fi
-            status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            # A rate limit, a server error, a timeout and a refused connection are asked again for up to five
+            # minutes; only a 200 or a 404 decides.
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 \
+              --retry 8 --retry-delay 15 --retry-max-time 300 --retry-connrefused \
               "https://registry.npmjs.org/$name/$RELEASE_VERSION")"
             case "$status" in
               200) echo "npm already contains $name@$RELEASE_VERSION." ;;
@@ -281,13 +288,18 @@ jobs:
 
       # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
       # given on, and every build of this job reads it there rather than asking Central again, which answers the
-      # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A later run of the day
-      # restores what this job kept, and an answer of an earlier day is never read, so no earlier key is restored.
+      # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A run restores the latest
+      # answers of the day this job kept, or else those any job kept that day, and keeps what it added under a key
+      # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
+      # answer of an earlier day is never read, so no earlier day is restored.
       - name: 'Restore the Maven Central answers of the day'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/maven-metadata
-          key: maven-metadata-${{ runner.os }}-release-${{ steps.today.outputs.value }}
+          key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-release-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-release-
+            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-
 
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers
@@ -470,7 +482,10 @@ jobs:
           fi
           for entry in $NPM_PACKAGES; do
             name="${entry#*:}"
-            status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            # A rate limit, a server error, a timeout and a refused connection are asked again for up to five
+            # minutes; only a 200 or a 404 decides.
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 \
+              --retry 8 --retry-delay 15 --retry-max-time 300 --retry-connrefused \
               "https://registry.npmjs.org/$name/$RELEASE_VERSION")"
             if [ "$status" = '200' ]; then
               echo "$name@$RELEASE_VERSION is already published."
@@ -519,15 +534,105 @@ jobs:
             echo "$name@$RELEASE_VERSION is readable with the verified integrity."
           done
 
+  # Every consumer group asks Maven Central the same questions about the release it verifies: the versions of the
+  # Airness artifacts, and the site descriptors of the Airness parents, which Central doesn't hold. No earlier run
+  # asked them, because a SNAPSHOT build asks none of them, so no cache holds the answers, and the groups start side
+  # by side from the shared addresses of hosted runners, which Central answers with HTTP 429 for minutes at a time.
+  # This job asks them once, before the groups start, and keeps the answers for them. It is best effort: the consumers
+  # run whatever it concludes, and ask for themselves what it did not keep.
+  central-answers:
+    name: 'Ask Maven Central once for the consumers'
+    needs: [release, npm]
+    if: >-
+      always() &&
+      needs.release.outputs.central_published_now == 'true' &&
+      (needs.release.outputs.npm_published == 'true' || needs.npm.result == 'success')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      metadata_key: ${{ steps.keys.outputs.metadata }}
+      records_key: ${{ steps.keys.outputs.records }}
+    steps:
+      - name: 'Checkout complete history'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The release job kept what its build downloaded, which covers what this job installs. This job keeps none.
+      - name: 'Restore the Maven repository'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ runner.arch }}-release-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
+          restore-keys: |
+            maven-${{ runner.os }}-${{ runner.arch }}-release-${{ hashFiles('**/pom.xml') }}-
+            maven-${{ runner.os }}-${{ runner.arch }}-release-
+            maven-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 'Start the dev container'
+        # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
+        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        env:
+          AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
+        uses: ./.github/actions/start-devcontainer
+
+      # The consumers restore these keys by name, so a key names this run and attempt and is never reused.
+      - name: 'Name the keys of the answers'
+        id: keys
+        run: |
+          set -eu
+          today="$(date --utc +%Y-%m-%d)"
+          {
+            echo "today=${today}"
+            echo "metadata=maven-metadata-${RUNNER_OS}-${today}-central-answers-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            echo "records=site-descriptor-records-${RUNNER_OS}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_OUTPUT"
+
+      # The answers any run kept today, so that this job asks only what no run of the day had an answer for.
+      - name: 'Restore the Maven Central answers of the day'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: ${{ steps.keys.outputs.metadata }}
+          restore-keys: |
+            maven-metadata-${{ runner.os }}-${{ steps.keys.outputs.today }}-
+
+      - name: 'Install Airness artifacts'
+        run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress install -DskipTests
+
+      - name: 'Ask Maven Central once for the release'
+        uses: ./.github/actions/ask-central-once
+        with:
+          version: ${{ inputs.release_version }}
+
+      - name: 'Keep the answers for the consumers'
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: ${{ steps.keys.outputs.metadata }}
+
+      # Maven keeps a site descriptor that Central doesn't hold as a record beside the parent, by which it answers
+      # the same request for the rest of the day without asking. The path is the one the consumers restore.
+      - name: 'Keep the site descriptor records for the consumers'
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/eu/ciechanowiec/*/*/*-site.xml.lastUpdated
+          key: ${{ steps.keys.outputs.records }}
+
   # The consumer suite installs what a consumer installs: an application made from a starter of a released
   # harness takes @airness/node from npm, as a user's does. It therefore runs once both channels hold the
   # version this run published to Maven Central, against the artifacts it installs from this commit, in the
   # groups verify-self runs side by side. Its result marks the run, but it holds back neither the tag nor the
   # GitHub Release, which record what both channels hold, since a published version can't be withdrawn. A
-  # recovery run that published nothing to Maven Central may build a later main, so it skips the suite.
+  # recovery run that published nothing to Maven Central may build a later main, so it skips the suite. It starts
+  # after central-answers, whose answers it reads, and runs whatever that job concludes.
   consumers:
     name: 'consumers (${{ matrix.group }})'
-    needs: [release, npm]
+    needs: [release, npm, central-answers]
     if: >-
       always() &&
       needs.release.outputs.central_published_now == 'true' &&
@@ -567,6 +672,15 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-
             maven-${{ runner.os }}-${{ runner.arch }}-
 
+      # The records central-answers left of the release's site descriptors that Central doesn't hold, by which the
+      # PMD report of every fixture learns so without asking.
+      - name: 'Restore the site descriptor records central-answers kept'
+        if: ${{ needs.central-answers.outputs.records_key != '' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/eu/ciechanowiec/*/*/*-site.xml.lastUpdated
+          key: ${{ needs.central-answers.outputs.records_key }}
+
       - name: 'List the libraries the Maven repository was restored with'
         run: |
           mkdir -p ~/.m2/repository
@@ -589,13 +703,27 @@ jobs:
 
       # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
       # given on, and every build of this job reads it there rather than asking Central again, which answers the
-      # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A later run of the day
-      # restores what this job kept, and an answer of an earlier day is never read, so no earlier key is restored.
+      # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A run restores the latest
+      # answers of the day this group kept, or else those any job kept that day, and keeps what it added under a key
+      # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
+      # answer of an earlier day is never read, so no earlier day is restored.
       - name: 'Restore the Maven Central answers of the day'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/maven-metadata
-          key: maven-metadata-${{ runner.os }}-${{ matrix.group }}-${{ steps.today.outputs.value }}
+          key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group }}-
+            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-
+
+      # The answers central-answers asked for about the release, which no earlier run of the day had, join the ones
+      # restored above, and the step above keeps them all for the later runs of the day.
+      - name: 'Add the answers central-answers kept'
+        if: ${{ needs.central-answers.outputs.metadata_key != '' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: ${{ needs.central-answers.outputs.metadata_key }}
 
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers

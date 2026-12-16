@@ -17,11 +17,14 @@ runs:
       shell: bash
       run: |
         set -eu
-        # Succeeds when the address answers 200 and fails when it answers 404. Any other answer, a failed
-        # connection included, ends the step, so a registry that cannot answer never passes for one that lacks
-        # the release and skips the consumers in silence.
+        # Succeeds when the address answers 200 and fails when it answers 404. A rate limit, a server error, a
+        # timeout and a refused connection are asked again for up to five minutes, because Maven Central answers
+        # the shared addresses of hosted runners with 429 for minutes at a time. Any other answer, and one of
+        # those still given when the time runs out, ends the step, so a registry that cannot answer never passes
+        # for one that lacks the release and skips the consumers in silence.
         published() {
-          status="$(curl --silent --output /dev/null --write-out '%{http_code}' "$1")" || true
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 \
+            --retry 8 --retry-delay 15 --retry-max-time 300 --retry-connrefused "$1")" || true
           case "$status" in
             200) return 0 ;;
             404) return 1 ;;

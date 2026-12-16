@@ -1,0 +1,20 @@
+name: 'Ask Maven Central once for a released harness'
+description: >-
+  Asks Maven Central, in the dev container, the questions only the builds of a released harness ask: the versions of
+  the Airness artifacts and of everything their parents declare, and the site descriptors of the Airness parents.
+  The answers are left in ~/.cache/airness/maven-metadata and the Maven repository, where the consumer builds read
+  them instead of asking. Best effort: a question Central refuses is reported as a warning, never as a failure.
+inputs:
+  version:
+    description: 'the version of the released harness'
+    required: true
+runs:
+  using: 'composite'
+  steps:
+    - name: 'Ask Maven Central once for a released harness'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        devcontainer exec --workspace-folder . \
+          sh .github/actions/ask-central-once/ask-central-once.sh "${VERSION}" target/central-answers

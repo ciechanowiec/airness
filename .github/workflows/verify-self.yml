@@ -75,6 +75,9 @@ jobs:
     # Waits for a publish the push needs, and runs whether or not one was needed.
     if: ${{ !failure() && !cancelled() }}
     strategy:
+      # Each part answers for itself: a consumer group that Maven Central throttles cancels neither the build nor
+      # the other groups, whose verdicts the run still needs.
+      fail-fast: false
       matrix:
         include:
           - part: 'build'
@@ -150,13 +153,18 @@ jobs:
 
       # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
       # given on, and every build of this job reads it there rather than asking Central again, which answers the
-      # many builds of the parallel jobs from a hosted runner's addresses with HTTP 429. A later run of the day
-      # restores what this part kept, and an answer of an earlier day is never read, so no earlier key is restored.
+      # many builds of the parallel jobs from a hosted runner's addresses with HTTP 429. A run restores the latest
+      # answers of the day this part kept, or else those any part kept that day, and keeps what it added under a key
+      # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
+      # answer of an earlier day is never read, so no earlier day is restored.
       - name: 'Restore the Maven Central answers of the day'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/maven-metadata
-          key: maven-metadata-${{ runner.os }}-${{ matrix.group || 'build' }}-${{ steps.today.outputs.value }}
+          key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group || 'build' }}-
+            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-
 
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers
