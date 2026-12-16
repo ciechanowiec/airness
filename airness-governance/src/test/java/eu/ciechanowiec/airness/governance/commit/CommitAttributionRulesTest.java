@@ -188,6 +188,8 @@ class CommitAttributionRulesTest {
     void rejectsABareAgentSessionLink() {
         Stream.of(
             "https://claude.ai/code/session_01AbC",
+            "claude.ai/code/session_01AbC",
+            "Generated in [Claude Code](https://claude.ai/code)",
             "https://jules.google.com/session/0199f0c1",
             "https://app.devin.ai/sessions/0199f0c1",
             "https://app.factory.ai/sessions/0199f0c1",
@@ -212,7 +214,8 @@ class CommitAttributionRulesTest {
             "Build-Agent-Task: 42",
             "Refs: jules.googleapis.com/v1alpha/sessions",
             "The cursor thread waits for the next row.",
-            "Claudette-Session: 42"
+            "Claudette-Session: 42",
+            "It let through a bare link to an agent session such as claude.ai/code."
         ).forEach(
             body -> assertEquals(
                 List.of(), CommitMessageRules.validate(attributed(body), TRIVIAL),

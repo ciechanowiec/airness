@@ -60,9 +60,12 @@ final class CommitMessageRules {
      * The pages agents append to a message to advertise themselves. Deliberately a list of whole
      * product paths rather than a ban on the vendors' hosts, because a project may legitimately
      * integrate with one of those vendors: a commit that honestly says it calls
-     * {@code chatgpt.com/backend-api/codex} must pass, and would not if the host alone were banned.
+     * {@code chatgpt.com/backend-api/codex} must pass, and would not if the host alone were banned. The
+     * path {@code claude.ai/code} counts only as a link, with a scheme before it or a session after it,
+     * because prose that explains this ban names it bare.
      */
-    private static final String PRODUCT_PAGES = "(claude\\.(ai|com)/claude-code|claude\\.ai/code|chatgpt\\.com/codex"
+    private static final String PRODUCT_PAGES = "(claude\\.(ai|com)/claude-code|https?://claude\\.ai/code\\b"
+        + "|claude\\.ai/code/|chatgpt\\.com/codex"
         + "|openai\\.com/codex|github\\.com/features/copilot|cursor\\.(com|sh)/agent|cursor\\.com/background-agent"
         + "|ampcode\\.com/threads|jules\\.google\\.com|app\\.devin\\.ai/sessions|app\\.factory\\.ai/sessions)";
     /**
