@@ -32,6 +32,9 @@ size-large has no effect: size-small on the same element sets font-size under th
 [page-not-stable] /unstable @390x844 (chromium, resting):
 [scroll-hijack] /scroll-hijack @390x844 (chromium, scrolling): a wheel gesture of
 [unrevealed-content] /unrevealed-content @390x844 (chromium, scrolling): h2
+[scroll-blocked] /scroll-swallowed @390x844 (chromium, scrolling): div.swallow-scroll
+[clipped-text] /short-pinned @640x360 (chromium, short viewport): text clipped by section.short-panel
+[focus-obscured] /short-covered-focus @640x360 (chromium, focus, normal motion): a "Fixtures" is focused and entirely hidden by div
 [obscured] /obscured @1280x800 (chromium, resting): a "Covered link" cannot be reached by a pointer
 [focus-visible] /focus-visible @390x844 (chromium, focus): button.no-ring "Silent focus" shows no visible change
 [focus-order] /focus-order @390x844 (chromium, focus): a "Second in source" takes focus after a "First in source"
@@ -97,3 +100,6 @@ size-large has no effect: size-small on the same element sets font-size under th
 [security-headers] /answer-caching (chromium, discovery): GET /answers/plain: cache-control must be declared
 [security-headers] /answer-caching (chromium, discovery): GET /answers/shared: cache-control is \"public, max-age=60\" on an answer to a request that carried authorization
 [document-size] /document-size (chromium, discovery): /document-size sends
+[text-contrast] /text-contrast-gradient @390x844 (chromium, resting): p.gradient-lead
+[text-contrast] /text-contrast-gradient @390x844 (chromium, resting): h2.gradient-split
+[text-contrast] /text-contrast-hover @1280x800 (chromium, hover): span

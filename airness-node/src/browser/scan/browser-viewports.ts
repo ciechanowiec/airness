@@ -20,6 +20,17 @@ export const BASELINE_VIEWPORTS: readonly Viewport[] = [
   { width: 1280, height: 800 },
 ]
 
+/**
+ * The short windows the short-viewport pass measures at, each what a desktop browser zoomed to 200% shows: zoom halves
+ * the CSS viewport in both directions, so a 1920x960 window becomes 960x480 CSS pixels and a 1280x720 one 640x360,
+ * with a mouse still pointing. Every other pass measures at a tall viewport, where a panel sized `100vh`, a pinned
+ * section and a fixed bar have room they lose here. The first is where the pass also crosses the page by wheel.
+ */
+export const SHORT_VIEWPORTS: readonly [Viewport, Viewport] = [
+  { width: 960, height: 480 },
+  { width: 640, height: 360 },
+]
+
 /** The phone and desktop viewports the text-stress passes and the axe scans run at. */
 export const STRESS_VIEWPORTS: readonly Viewport[] = [PHONE, { width: 1280, height: 800 }]
 

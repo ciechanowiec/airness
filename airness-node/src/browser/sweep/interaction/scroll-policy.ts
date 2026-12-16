@@ -13,12 +13,19 @@
 // positioning or a scroll-driven animation, and neither moves the document: the scroll position still
 // advances exactly as far as the gesture asked. Only a page that rewrites the scroll position is judged.
 import { REVEAL_WINDOW_MS } from '#src/browser/scan/reveal-window'
+import { SCROLL_BLOCKED_RULE } from './inner-scroll-policy.js'
 
 /**
- * The rules the scrolling pass judges, on one route per template rather than on every route: its own, and the
- * reduced-motion check that rides on its sample (`reduced-motion-policy`).
+ * The rules the scrolling pass judges, on one route per template rather than on every route: its own, the inner
+ * scrollers it drives sideways (`inner-scroll-policy`), and the reduced-motion check that rides on its sample
+ * (`reduced-motion-policy`).
  */
-export const SCROLLING_RULES: readonly string[] = ['scroll-hijack', 'unrevealed-content', 'reduced-motion']
+export const SCROLLING_RULES: readonly string[] = [
+  'scroll-hijack',
+  'unrevealed-content',
+  SCROLL_BLOCKED_RULE,
+  'reduced-motion',
+]
 
 /** How far from where a gesture left it the document may come to rest, in CSS pixels. */
 const REST_TOLERANCE_PX: number = 2

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findDefiniteIncomplete } from '@/browser/scan/a11y-incomplete.js'
+import { findDefiniteIncomplete, undecidedContrastNodes } from '@/browser/scan/a11y-incomplete.js'
 
 // Captured from a real page, not invented: a skip link drawn in its own background colour, scanned
 // with withRules(['color-contrast']). axe filed it under `incomplete` with zero violations, which is
@@ -192,5 +192,72 @@ describe('findDefiniteIncomplete on links sharing one name', () => {
         (finding: string): string => finding.split(':', 1)[0] ?? '',
       ),
     ).toEqual(['identical-links-same-purpose on a.only'])
+  })
+})
+
+// One open contrast node per reason, as axe files it: the reason is the check's `data.messageKey`.
+const openContrast = (rule: string, entries: readonly (readonly [unknown, string])[]): unknown => ({
+  id: rule,
+  nodes: entries.map(([target, messageKey]: readonly [unknown, string]) => ({
+    target,
+    any: [{ id: 'color-contrast', message: 'axe could not decide', data: { messageKey } }],
+  })),
+})
+
+describe('undecidedContrastNodes', () => {
+  it('keeps every text whose ground or length the pixels can decide', () => {
+    const keys: readonly string[] = [
+      'bgImage',
+      'bgGradient',
+      'imgNode',
+      'bgOverlap',
+      'elmPartiallyObscuring',
+      'outsideViewport',
+      'pseudoContent',
+      'shortTextContent',
+    ]
+    expect(
+      undecidedContrastNodes([
+        openContrast(
+          'color-contrast',
+          keys.map((key: string): readonly [unknown, string] => [[`.${key}`], key]),
+        ),
+      ]).map((entry) => entry.reason),
+    ).toEqual(keys)
+  })
+
+  it('leaves icons, shadows, unparsed colours, empty fields and covered text open', () => {
+    expect(
+      undecidedContrastNodes([
+        openContrast('color-contrast', [
+          [['.icon'], 'nonBmp'],
+          [['.shadow'], 'complexTextShadows'],
+          [['.halo'], 'fgOnShadowColor'],
+          [['.glow'], 'shadowOnBgColor'],
+          [['.odd'], 'colorParse'],
+          [['.field'], 'emptyValue'],
+          [['.covered'], 'elmPartiallyObscured'],
+          [['.same'], 'equalRatio'],
+        ]),
+      ]),
+    ).toEqual([])
+  })
+
+  it('names a text both contrast rules left open once, and reads no other rule', () => {
+    expect(
+      undecidedContrastNodes([
+        openContrast('color-contrast', [[['.hero p'], 'bgGradient']]),
+        openContrast('color-contrast-enhanced', [[['.hero p'], 'bgGradient']]),
+        openContrast('link-in-text-block', [[['.link'], 'bgImage']]),
+      ]),
+    ).toEqual([{ target: '.hero p', reason: 'bgGradient' }])
+  })
+
+  it('passes over a text in a frame or a shadow root, and input that is not a result list', () => {
+    expect([
+      undecidedContrastNodes([openContrast('color-contrast', [[['iframe', 'p'], 'bgImage']])]),
+      undecidedContrastNodes([openContrast('color-contrast', [['p', 'bgImage']])]),
+      undecidedContrastNodes({}),
+    ]).toEqual([[], [], []])
   })
 })

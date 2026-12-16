@@ -381,6 +381,21 @@ const tabThrough = async (page: Page, place: FindingPlace, cap: number): Promise
 // The tab walk may take this many stops beyond the controls discovery counted.
 const EXTRA_TAB_STOPS: number = 2
 
+/**
+ * Walk a page loaded with normal motion and settled with Tab from its start and with Shift+Tab from its end, judging
+ * whether each element reached is perceivable and what covers it, as the interaction pass's normal-motion walks do.
+ * @param page the page, loaded and settled with normal motion.
+ * @param place where the page is loaded, in the state `normal motion`, which leaves the still pixel checks out.
+ * @param controls how many controls discovery counted on the location, which bounds the walks.
+ * @returns the findings of both walks.
+ */
+export const keyboardWalks = async (page: Page, place: FindingPlace, controls: number): Promise<Visit> => {
+  const cap: number = controls + EXTRA_TAB_STOPS
+  const forward: readonly Visit[] = await tabThrough(page, place, cap)
+  const back: Visit = await shiftTabThrough(page, place, { cap, isStill: false }, carried)
+  return merged([...forward, back])
+}
+
 // What a still page is judged by once its keyboard walk has ended. What the keyboard reached is known only
 // then; the paste follows, since a field may act on it, and the controls carrying no text are shot last,
 // with the page as the keyboard and the paste left it and its focus taken away.

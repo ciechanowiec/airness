@@ -92,6 +92,7 @@ export type SweepPass =
   | 'rendering'
   | 'scrolling'
   | 'touch'
+  | 'short-viewport'
   | 'engine'
 
 // What one unit of each pass's work may cost, in milliseconds. A unit is what the pass multiplies:
@@ -103,7 +104,8 @@ export type SweepPass =
 // over a minute, so a fixed cost per page left the heavy ones short of both their item's limit and the
 // part's budget. The rendering pass loads a page, samples it still and across two scroll steps and reads its
 // layers at each; the touch pass taps up to twenty elements on a page, each waiting up to two seconds for an
-// answer and loading the page again after one. The dialog reflow pass loads a page afresh for each of its
+// answer and loading the page again after one. The short-viewport pass counts a page's two loads, a unit for each
+// control its keyboard walks reach, and at its first viewport six more for the wheel crossing. The dialog reflow pass loads a page afresh for each of its
 // disclosures, a control at one viewport like the disclosure pass's, and for each one that opens a dialog sweeps the
 // widths with it open and loads the page twice more to stress its text, so a control there costs several page loads.
 const ALLOWANCES_MS: Readonly<Record<SweepPass, number>> = {
@@ -118,6 +120,7 @@ const ALLOWANCES_MS: Readonly<Record<SweepPass, number>> = {
   rendering: 15_000,
   scrolling: 40_000,
   touch: 45_000,
+  'short-viewport': 5000,
   engine: 15_000,
 }
 
