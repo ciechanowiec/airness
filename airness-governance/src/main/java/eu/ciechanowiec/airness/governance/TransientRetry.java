@@ -76,43 +76,41 @@ public final class TransientRetry {
      * @throws InterruptedException when interrupted while sending or waiting
      */
     public HttpResponse<String> send(HttpClient client, HttpRequest request) throws IOException, InterruptedException {
-        Tally tally = new Tally();
+        Tally tally = Tally.START;
         Sent sent = Sent.of(client, request);
-        Optional<Duration> wait = this.wait(sent, tally);
-        while (wait.isPresent()) {
-            this.pause.pause(wait.orElseThrow());
+        Optional<Tally> next = this.next(sent, tally);
+        while (next.isPresent()) {
+            tally = next.orElseThrow();
+            this.pause.pause(tally.before());
             sent = Sent.of(client, request);
-            wait = this.wait(sent, tally);
+            next = this.next(sent, tally);
         }
         return sent.result(tally.attempts());
     }
 
-    // How long to wait before the next attempt, empty when the answer stands, and counts the attempt and the wait.
-    private Optional<Duration> wait(Sent sent, Tally tally) {
-        tally.attempted();
-        Optional<Integer> status = sent.response().map(HttpResponse::statusCode);
-        boolean rateLimited = status.filter(code -> code == TOO_MANY_REQUESTS).isPresent();
-        if (rateLimited) {
-            return this.rateLimitWait(sent.response().orElseThrow(), tally);
+    // What the request has spent once it waits for another attempt, empty when the answer stands.
+    private Optional<Tally> next(Sent sent, Tally tally) {
+        Optional<HttpResponse<String>> rateLimit = sent.response()
+            .filter(response -> response.statusCode() == TOO_MANY_REQUESTS);
+        if (rateLimit.isPresent()) {
+            return this.afterRateLimit(rateLimit.orElseThrow(), tally);
         }
-        boolean failed = status.map(TransientRetry::isServerError).orElse(true);
-        if (!failed || tally.failures() >= this.pauses.size()) {
-            return Optional.empty();
-        }
-        Duration wait = this.pauses.get(tally.failures());
-        tally.failed();
-        return Optional.of(wait);
+        boolean failed = sent.response().map(response -> isServerError(response.statusCode())).orElse(true);
+        return failed ? this.afterFailure(tally) : Optional.empty();
     }
 
-    private Optional<Duration> rateLimitWait(HttpResponse<String> response, Tally tally) {
+    private Optional<Tally> afterFailure(Tally tally) {
+        int index = tally.failures();
+        return index < this.pauses.size() ? Optional.of(tally.failed(this.pauses.get(index))) : Optional.empty();
+    }
+
+    private Optional<Tally> afterRateLimit(HttpResponse<String> response, Tally tally) {
         if (tally.rateLimitedFor().compareTo(this.rateLimitBudget) >= 0) {
             return Optional.empty();
         }
         int index = tally.rateLimits();
         Duration planned = index < this.pauses.size() ? this.pauses.get(index) : this.rateLimitCap;
-        Duration wait = this.asked(response).orElse(planned);
-        tally.rateLimited(wait);
-        return Optional.of(wait);
+        return Optional.of(tally.rateLimited(this.asked(response).orElse(planned)));
     }
 
     // The wait a rate limit's Retry-After asks for in seconds, held between the floor and the cap.
@@ -173,43 +171,29 @@ public final class TransientRetry {
     }
 
     /**
-     * What one request has spent: its attempts, the server errors and failed connections among them, and the rate
-     * limits it met with the time it waited for them.
+     * What one request has spent: the server errors and failed connections it waited after, the rate limits it
+     * waited after and the time it waited for them, and the wait before its next attempt.
+     *
+     * @param failures       the waits after a server error or a failed connection
+     * @param rateLimits     the waits after a rate limit
+     * @param rateLimitedFor the time waited after rate limits in all
+     * @param before         the wait before the next attempt
      */
-    private static final class Tally {
+    private record Tally(int failures, int rateLimits, Duration rateLimitedFor, Duration before) {
 
-        private int attempts;
-        private int failures;
-        private int rateLimits;
-        private Duration rateLimitedFor = Duration.ZERO;
+        static final Tally START = new Tally(0, 0, Duration.ZERO, Duration.ZERO);
 
-        void attempted() {
-            this.attempts++;
+        Tally failed(Duration pause) {
+            return new Tally(this.failures + 1, this.rateLimits, this.rateLimitedFor, pause);
         }
 
+        Tally rateLimited(Duration pause) {
+            return new Tally(this.failures, this.rateLimits + 1, this.rateLimitedFor.plus(pause), pause);
+        }
+
+        // Every wait came before one more attempt, so the attempts are one more than the waits.
         int attempts() {
-            return this.attempts;
-        }
-
-        int failures() {
-            return this.failures;
-        }
-
-        void failed() {
-            this.failures++;
-        }
-
-        int rateLimits() {
-            return this.rateLimits;
-        }
-
-        Duration rateLimitedFor() {
-            return this.rateLimitedFor;
-        }
-
-        void rateLimited(Duration wait) {
-            this.rateLimits++;
-            this.rateLimitedFor = this.rateLimitedFor.plus(wait);
+            return this.failures + this.rateLimits + 1;
         }
     }
 }
