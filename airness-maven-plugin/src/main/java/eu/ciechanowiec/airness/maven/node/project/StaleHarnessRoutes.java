@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * The lines of an {@code .npmrc} that route the harness packages to a registry on this machine that no longer runs.
@@ -35,9 +36,12 @@ public final class StaleHarnessRoutes {
     private static final String LOCALHOST = "localhost";
     private static final Duration PROBE = Duration.ofSeconds(1);
 
-    private final Answering answering;
+    /**
+     * Whether something accepts a connection at a host and port of this machine.
+     */
+    private final Predicate<InetSocketAddress> answering;
 
-    StaleHarnessRoutes(Answering answering) {
+    StaleHarnessRoutes(Predicate<InetSocketAddress> answering) {
         this.answering = answering;
     }
 
@@ -86,10 +90,11 @@ public final class StaleHarnessRoutes {
     private boolean stale(String line) {
         String setting = line.strip();
         int equals = setting.indexOf('=');
-        boolean route = !setting.isEmpty() && COMMENTS.indexOf(setting.charAt(0)) < 0 && equals > 0
+        // A key before the sign means the line holds at least two characters, so its first one can be read.
+        boolean route = equals > 0 && COMMENTS.indexOf(setting.charAt(0)) < 0
             && KEY.equals(setting.substring(0, equals).strip());
         return route && loopback(NpmrcLines.value(setting.substring(equals + 1)))
-            .filter(address -> !this.answering.answers(address))
+            .filter(address -> !this.answering.test(address))
             .isPresent();
     }
 
@@ -127,20 +132,5 @@ public final class StaleHarnessRoutes {
             // A refused or unanswered connection is what a registry that no longer runs gives.
             return false;
         }
-    }
-
-    /**
-     * Whether a registry answers at an address of this machine.
-     */
-    @FunctionalInterface
-    interface Answering {
-
-        /**
-         * Whether something accepts a connection at the address.
-         *
-         * @param address the host and port
-         * @return whether it answers
-         */
-        boolean answers(InetSocketAddress address);
     }
 }
