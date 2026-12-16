@@ -23,7 +23,8 @@ node_home="$(dirname "$(dirname "${node_executable}")")"
 pnpm_home="$(dirname "${pnpm_executable}")"
 
 # The groups the verification workflow runs side by side, each on a runner of its own. Together they are every
-# domain the complete suite runs, and each holds about a fifth of its execution time.
+# domain the complete suite runs. The browser domains are split in two, because the sweeps of the visual pages are
+# the two longest cases and one runner holding both outlasted every other group by half an hour.
 case "$*" in
     group-1)
         set -- spring
@@ -40,6 +41,9 @@ case "$*" in
     group-5)
         set -- repository scanners analysis templates stylesheets
         ;;
+    group-6)
+        set -- browser-defects
+        ;;
     *)
         ;;
 esac
@@ -48,7 +52,7 @@ esac
 selected_domains="$*"
 for selected_domain in "$@"; do
     case "${selected_domain}" in
-        maven|analysis|templates|stylesheets|repository|spring|containers|scanners|node|browser|payload|starters)
+        maven|analysis|templates|stylesheets|repository|spring|containers|scanners|node|browser|browser-defects|payload|starters)
             ;;
         browser-evidence)
             ;;
@@ -225,6 +229,9 @@ run_domain() {
             run_node_browser_cases
             run_java_web_cases
             ;;
+        browser-defects)
+            run_browser_defect_cases
+            ;;
         browser-evidence)
             run_browser_evidence_cases
             ;;
@@ -266,7 +273,7 @@ if [ -z "${selected_domains}" ]; then
     # workstation running this a processor to answer its owner with.
     ensure_consumer_template
     start_lane spring spring containers maven payload starters
-    start_lane repository repository scanners analysis templates stylesheets node browser
+    start_lane repository repository scanners analysis templates stylesheets node browser browser-defects
     # Joined in the order whose headings do not repeat across the seam.
     await_lanes spring repository
     join_lane spring

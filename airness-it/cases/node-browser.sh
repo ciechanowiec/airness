@@ -57,6 +57,21 @@ expect_browser_line() {
     fi
 }
 
+# The planted defects of the visual pages, swept on a fixture of their own, so that this sweep and the sweep of
+# the repaired pages, the two longest cases of the suite, can run on separate machines. Both modes write the same
+# pages, so a fresh fixture holding only the defects sweeps what the repaired fixture holds, each page broken.
+run_browser_defect_cases() {
+    prepare_browser_fixture browser-visual-defects
+    browser_generate create-visual-pages "${browser_fixture}" defects
+    commit_browser_fixture 'planted browser defects'
+    run_maven browser_defects node "${browser_fixture}" -Pextended,delta \
+        airness:node-gate@node-gate-build airness:node-gate@node-gate-e2e
+    expect_exit browser_defects 'browser sweep: real defects fail the gate' 1
+    while IFS= read -r finding; do
+        expect_browser_line browser_defects "${finding}"
+    done < "${repository}/airness-it/browser-findings.txt"
+}
+
 run_node_browser_cases() {
     run_browser_evidence_cases
     prepare_browser_fixture browser-visual
@@ -83,14 +98,6 @@ run_node_browser_cases() {
         airness:node-gate@node-gate-build airness:node-gate@node-gate-e2e
     expect_exit browser_valid 'browser sweep: repaired real pages pass the Chromium sweep' 0
     expect_browser_line browser_valid '[airness-sweep]'
-    browser_generate create-visual-pages "${browser_fixture}" defects
-    commit_browser_fixture 'planted browser defects'
-    run_maven browser_defects node "${browser_fixture}" -Pextended,delta \
-        airness:node-gate@node-gate-build airness:node-gate@node-gate-e2e
-    expect_exit browser_defects 'browser sweep: real defects fail the gate' 1
-    while IFS= read -r finding; do
-        expect_browser_line browser_defects "${finding}"
-    done < "${repository}/airness-it/browser-findings.txt"
 
     prepare_browser_fixture browser-layout
     browser_generate create-layout-pages "${browser_fixture}" repaired
