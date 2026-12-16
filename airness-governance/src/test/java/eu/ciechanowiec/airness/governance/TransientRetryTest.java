@@ -17,6 +17,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -121,6 +122,21 @@ class TransientRetryTest {
             "waiting stops once the waits reach the time allowed for rate limits"
         );
         assertEquals(6, this.requests.get(), "the attempt after the last wait is the one returned");
+    }
+
+    /**
+     * A registry that asks for no wait at all on every attempt would otherwise never spend the time allowed for
+     * rate limits, so it would be asked again without end.
+     */
+    @Test
+    @SneakyThrows
+    void stopsARateLimitThatAsksForNoWaitOnceItsTimeIsSpent() {
+        URI uri = this.server(_ -> new Answer(TOO_MANY_REQUESTS, "0"));
+        assertEquals(TOO_MANY_REQUESTS, this.retry().send(client(), get(uri)).statusCode(), "the rate limit stands");
+        assertEquals(
+            Collections.nCopies((int) BUDGET.toSeconds(), Duration.ofSeconds(1)), this.waited,
+            "each Retry-After of zero waits a second, so the time allowed runs out"
+        );
     }
 
     @Test

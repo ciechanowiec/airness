@@ -35,6 +35,12 @@ public final class TransientRetry {
     private static final int SERVER_ERROR_FLOOR = 500;
     private static final int SERVER_ERROR_CEILING = 599;
     private static final Pattern SECONDS = Pattern.compile("\\d{1,9}");
+    /**
+     * The shortest wait a rate limit's {@code Retry-After} may ask for. A registry that answered every attempt with
+     * {@code Retry-After: 0} would otherwise spend none of the time allowed for rate limits and be asked again
+     * without end, so a wait counts at least this long and the attempts stay bounded.
+     */
+    private static final Duration RATE_LIMIT_FLOOR = Duration.ofSeconds(1);
 
     private final List<Duration> pauses;
     private final Duration rateLimitCap;
@@ -104,14 +110,19 @@ public final class TransientRetry {
         }
         int index = tally.rateLimits();
         Duration planned = index < this.pauses.size() ? this.pauses.get(index) : this.rateLimitCap;
-        Duration wait = response.headers().firstValue("Retry-After")
+        Duration wait = this.asked(response).orElse(planned);
+        tally.rateLimited(wait);
+        return Optional.of(wait);
+    }
+
+    // The wait a rate limit's Retry-After asks for in seconds, held between the floor and the cap.
+    private Optional<Duration> asked(HttpResponse<String> response) {
+        return response.headers().firstValue("Retry-After")
             .map(String::strip)
             .filter(value -> SECONDS.matcher(value).matches())
             .map(value -> Duration.ofSeconds(Long.parseLong(value)))
-            .map(asked -> asked.compareTo(this.rateLimitCap) > 0 ? this.rateLimitCap : asked)
-            .orElse(planned);
-        tally.rateLimited(wait);
-        return Optional.of(wait);
+            .map(asked -> asked.compareTo(RATE_LIMIT_FLOOR) < 0 ? RATE_LIMIT_FLOOR : asked)
+            .map(asked -> asked.compareTo(this.rateLimitCap) > 0 ? this.rateLimitCap : asked);
     }
 
     private static boolean isServerError(int status) {
