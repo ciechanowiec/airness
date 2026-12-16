@@ -101,14 +101,23 @@ def npmrc_lines(npmrc):
         return None
 
 
-# Replaces the file in one step, so pnpm never reads it half written, and keeps its permissions.
+# Replaces the file in one step, so pnpm never reads it half written, and keeps its permissions. The lines may hold
+# a registry token, so they are written to a file only its owner can read, created for this write alone, which takes
+# the permissions of the file it replaces only once it holds them all, and which goes if the write fails.
 def write_npmrc(npmrc, lines):
-    partial = f'{npmrc}.{os.getpid()}.partial'
-    with open(partial, 'w', encoding='utf-8') as stream:
-        stream.write(''.join(f'{line}\n' for line in lines))
-    if os.path.exists(npmrc):
-        shutil.copymode(npmrc, partial)
-    os.replace(partial, npmrc)
+    descriptor, partial = tempfile.mkstemp(
+        dir=os.path.dirname(os.path.abspath(npmrc)), prefix=f'.{os.path.basename(npmrc)}.', suffix='.partial'
+    )
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+            stream.write(''.join(f'{line}\n' for line in lines))
+        if os.path.exists(npmrc):
+            shutil.copymode(npmrc, partial)
+        os.replace(partial, npmrc)
+    except BaseException:
+        if os.path.exists(partial):
+            os.remove(partial)
+        raise
 
 
 def stale_route(line, scope):
