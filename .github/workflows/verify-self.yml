@@ -292,6 +292,16 @@ jobs:
           devcontainer up --workspace-folder target/consumer/consumer
           devcontainer exec --workspace-folder target/consumer/consumer mvn --batch-mode validate
 
+      # The check outside the dev container runs the toolchain on the runner, and Maven Central turns a busy runner
+      # away with HTTP 429 for longer than the installer waits. The dev container holds the toolchain the same manifest
+      # and installer pin, in the directory their digest names, so the runner takes that copy and downloads nothing.
+      - name: 'Take the toolchain the dev container holds'
+        if: ${{ steps.harness.outputs.ready == 'true' }}
+        run: |
+          set -eu
+          mkdir -p ~/.airness
+          docker cp "${AIRNESS_DEVCONTAINER}:/home/airness/.airness/toolchain" ~/.airness/
+
       # The runner reads the Maven repository the dev containers bind, at its own path.
       - name: 'Refuse the same check outside the dev container'
         if: ${{ steps.harness.outputs.ready == 'true' }}
