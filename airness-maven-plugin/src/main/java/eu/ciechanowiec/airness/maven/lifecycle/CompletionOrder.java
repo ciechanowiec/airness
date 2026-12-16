@@ -26,7 +26,9 @@ import org.jspecify.annotations.Nullable;
  * {@code verify}, and no goal named on the command line may run after it either, because whatever ran there
  * would come after the closing comparison and the report. A project binds nothing in {@code verify} at all:
  * its own steps belong in an earlier phase, such as {@code post-integration-test}. Only signing may follow,
- * because it reads the archives the verdict covers and writes nothing but their signatures.
+ * because it reads the archives the verdict covers and writes nothing but their signatures. Signing must also
+ * follow: {@code verify} still finishes what ships, such as the SBOM {@code shipped-sbom} rewrites, so a
+ * signature written before completion may no longer match its file.
  *
  * @param plan the executions Maven planned for one module, in the order it runs them
  */
@@ -79,6 +81,23 @@ record CompletionOrder(List<Step> plan) {
             .filter(step -> Optional.ofNullable(step.phase()).map(VERIFY::equals).orElse(true))
             .filter(step -> !step.signs())
             .map(CompletionOrder::lateProblem).toList();
+    }
+
+    /**
+     * Every signing planned before the module completes. The archives and the SBOM are final only once
+     * {@code verify} has run, so a signature written earlier may describe a file the build rewrote after it, which
+     * Maven Central refuses as an invalid signature.
+     *
+     * @return one problem per early signing, empty when signing follows completion or the plan never completes
+     */
+    List<String> early() {
+        int completion = this.completion().orElse(0);
+        return this.plan.subList(0, completion).stream()
+            .filter(Step::signs)
+            .map(
+                step -> step.label() + " signs before airness:" + GOAL + ", while verify may still rewrite what it"
+                    + " signed, such as the SBOM airness:shipped-sbom finishes; bind it to install"
+            ).toList();
     }
 
     // A goal named on the command line can move before the lifecycle or into its own invocation. A bound one

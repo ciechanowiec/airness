@@ -19,8 +19,10 @@ import org.apache.maven.project.MavenProject;
  * <p>The closing step runs inside {@code airness:module-complete}, the last execution an Airness parent binds in
  * {@code verify}. Maven runs a project's own {@code verify} executions after every inherited one, and a goal
  * named on the command line after the whole lifecycle, so either would run after the closing step judged the
- * build. This reads the order Maven planned for the module and refuses both, and the same check runs again at
- * completion. A project binds its own steps to an earlier phase, such as {@code post-integration-test}.
+ * build. This reads the order Maven planned for the module and refuses both, and a signing planned before
+ * completion, which could sign a file {@code verify} still rewrites. The same check runs again at completion. A
+ * project binds its own steps to an earlier phase, such as {@code post-integration-test}, and signing to
+ * {@code install}.
  */
 @Mojo(name = "completion-order", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public final class CompletionOrderMojo extends AbstractPreflightMojo {
@@ -48,8 +50,8 @@ public final class CompletionOrderMojo extends AbstractPreflightMojo {
     }
 
     /**
-     * Everything that would run after the module completes, and every {@code verify} execution the project
-     * declares, in the order Maven planned for this invocation.
+     * Everything that would run after the module completes, every signing that would run before it, and every
+     * {@code verify} execution the project declares, in the order Maven planned for this invocation.
      *
      * @param plans   Maven's execution planner
      * @param session the session
@@ -62,7 +64,8 @@ public final class CompletionOrderMojo extends AbstractPreflightMojo {
         CompletionOrder order = CompletionOrder.of(
             plans.calculateExecutionPlan(session, project, tasks, false).getMojoExecutions()
         );
-        return Stream.concat(order.late().stream(), order.declared(CompletionOrder.declaredBy(project)).stream())
+        return Stream.of(order.late(), order.early(), order.declared(CompletionOrder.declaredBy(project)))
+            .flatMap(List::stream)
             .toList();
     }
 
