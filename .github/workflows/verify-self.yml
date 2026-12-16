@@ -351,13 +351,17 @@ jobs:
       matrix:
         runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-26]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: 'Checkout'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      # Maven Central can turn one runner away with HTTP 429 for longer than the installer waits, while it serves the
+      # same archive to the others. That says nothing about the address or the checksum this job holds to the manifest,
+      # so only a refusal with 429 starts the installation again after a pause, at most three times in all, and any
+      # other failure, such as an archive the server lacks or a checksum that differs, fails the job at once.
       - name: 'Install the pinned toolchain and hold it to its manifest'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
         # its address may carry. Only this step installs the toolchain, so only it receives the secret.
@@ -370,7 +374,17 @@ jobs:
           maven="$(sed -n 's/^maven[.]version=//p' "${manifest}")"
           node="$(sed -n 's/^node[.]version=//p' "${manifest}")"
           pnpm="$(sed -n 's/^pnpm[.]version=//p' "${manifest}")"
-          sh .airness/toolchain.sh install
+          attempt=1
+          until sh .airness/toolchain.sh install 2> "${RUNNER_TEMP}/install.txt"; do
+            cat "${RUNNER_TEMP}/install.txt" >&2
+            if [ "${attempt}" -ge 3 ] || ! grep -q -F 'returned error: 429' "${RUNNER_TEMP}/install.txt"; then
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo 'A server turned the runner away with HTTP 429, so the installation starts again in five minutes' >&2
+            sleep 300
+          done
+          cat "${RUNNER_TEMP}/install.txt" >&2
           sh .airness/toolchain.sh run java -version > "${RUNNER_TEMP}/java.txt" 2>&1
           sh .airness/toolchain.sh run mvn --version > "${RUNNER_TEMP}/maven.txt"
           cat "${RUNNER_TEMP}/java.txt" "${RUNNER_TEMP}/maven.txt"
