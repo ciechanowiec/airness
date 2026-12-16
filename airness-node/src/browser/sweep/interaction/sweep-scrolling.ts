@@ -2,7 +2,9 @@
 // gestures. Every other pass loads a page, settles it and measures it where it stands; none moves the
 // document. A page that takes the scroll over, snapping the reader to a section after they stop or running
 // on far past a small gesture, and a page whose text waits for an observer that never reports it, both look
-// complete at rest and fail exactly while a reader moves through them. The verdicts are in `scroll-policy`.
+// complete at rest and fail exactly while a reader moves through them. The verdicts are in `scroll-policy`. Once
+// the crossing ends, every inner scroller whose content runs wider than it is driven sideways both ways
+// (`sweep-inner-scroll`). The short-viewport pass crosses its first short window the same way.
 //
 // WHY A WHEEL. Playwright offers no touch scroll every engine answers, and a scripted `scrollTo` is the page
 // scrolling itself, which no page intercepts. A wheel gesture is real input the browser scrolls by, so a page
@@ -21,7 +23,7 @@
 // taking the scroll over. Settling first keeps the two apart.
 import { type Page, test } from '@playwright/test'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
-import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/scan/browser-findings'
+import { type BrowserFinding, type FindingPlace, findingAt, type Viewport } from '#src/browser/scan/browser-findings'
 import { PHONE } from '#src/browser/scan/browser-viewports'
 import { settleFindings } from '#src/browser/scan/scanner'
 import {
@@ -60,6 +62,7 @@ import {
   scrollDeltas,
   unrevealedMessage,
 } from './scroll-policy.js'
+import { innerScrollVisit } from './sweep-inner-scroll.js'
 import { carried } from './sweep-interaction.js'
 import { reducedMotionVisit } from './sweep-reduced-motion.js'
 
@@ -105,24 +108,25 @@ interface ViewportShare {
   readonly down: number
 }
 
-const pointAt = (share: ViewportShare): WheelPoint => ({
-  x: Math.round(PHONE.width * share.across),
-  y: Math.round(PHONE.height * share.down),
+const pointAt = (share: ViewportShare, viewport: Viewport): WheelPoint => ({
+  x: Math.round(viewport.width * share.across),
+  y: Math.round(viewport.height * share.down),
 })
 
-/** The middle of the viewport, where a gesture is aimed unless something there answers the wheel itself. */
-const CENTRE: WheelPoint = pointAt({ across: 0.5, down: 0.5 })
-
-/** The points a gesture may be aimed at, in the order they are tried. */
-const WHEEL_POINTS: readonly WheelPoint[] = [
-  CENTRE,
-  ...[
-    { across: 0.5, down: 0.25 },
-    { across: 0.5, down: 0.75 },
-    { across: 0.1, down: 0.5 },
-    { across: 0.9, down: 0.5 },
-  ].map((share: ViewportShare): WheelPoint => pointAt(share)),
+/**
+ * Where in the viewport a gesture may be aimed, in the order they are tried: the middle first, unless something there
+ * answers the wheel itself.
+ */
+const WHEEL_SHARES: readonly ViewportShare[] = [
+  { across: 0.5, down: 0.5 },
+  { across: 0.5, down: 0.25 },
+  { across: 0.5, down: 0.75 },
+  { across: 0.1, down: 0.5 },
+  { across: 0.9, down: 0.5 },
 ]
+
+const wheelPointsOf = (viewport: Viewport): readonly WheelPoint[] =>
+  WHEEL_SHARES.map((share: ViewportShare): WheelPoint => pointAt(share, viewport))
 
 /** What the page read while it waited for the document to rest; `rest` is null when it never did. */
 interface RestReading {
@@ -326,9 +330,17 @@ interface StepVisit {
   readonly isHijacked: boolean
 }
 
-const gestureStep = async (page: Page, place: FindingPlace, delta: number): Promise<StepVisit> => {
-  const free: number = await page.evaluate(freePointInPage, WHEEL_POINTS)
-  const point: WheelPoint = WHEEL_POINTS[free] ?? CENTRE
+const gestureStep = async (
+  page: Page,
+  place: FindingPlace,
+  points: readonly WheelPoint[],
+  delta: number,
+): Promise<StepVisit> => {
+  const free: number = await page.evaluate(freePointInPage, points)
+  const point: WheelPoint | undefined = points[free] ?? points[0]
+  if (point === undefined) {
+    throw new Error('the scrolling pass has no point to aim a gesture at')
+  }
   await page.mouse.move(point.x, point.y)
   const from: number = await page.evaluate(scrollPositionInPage)
   await page.mouse.wheel(0, delta)
@@ -357,13 +369,50 @@ const gestureStep = async (page: Page, place: FindingPlace, delta: number): Prom
 
 // Gesture by gesture, stopping at the first that the page takes over: the document is then wherever the
 // page put it, so every later gesture would report the same defect from somewhere else.
-const crossing = async (page: Page, place: FindingPlace, deltas: readonly number[]): Promise<readonly StepVisit[]> => {
+const crossing = async (
+  page: Page,
+  place: FindingPlace,
+  points: readonly WheelPoint[],
+  deltas: readonly number[],
+): Promise<readonly StepVisit[]> => {
   const [delta, ...rest]: readonly number[] = deltas
   if (delta === undefined) {
     return []
   }
-  const step: StepVisit = await gestureStep(page, place, delta)
-  return step.isHijacked ? [step] : [step, ...(await crossing(page, place, rest))]
+  const step: StepVisit = await gestureStep(page, place, points, delta)
+  return step.isHijacked ? [step] : [step, ...(await crossing(page, place, points, rest))]
+}
+
+/**
+ * Cross a page loaded with normal motion and settled from top to bottom and back by wheel gestures, judging where the
+ * document rests after each and whether the text it brings into view becomes visible; then drive every inner scroller
+ * whose content runs wider than it sideways both ways.
+ * @param page the page, loaded and settled at the viewport.
+ * @param place where findings are made.
+ * @param viewport the viewport the page is loaded at, which the gestures are aimed within.
+ * @returns the visit carrying the findings, and a note when no gesture moved the document.
+ */
+export const crossingVisit = async (page: Page, place: FindingPlace, viewport: Viewport): Promise<Visit> => {
+  const start: DocumentScroll = await page.evaluate(documentScrollInPage)
+  const opening: Visit = await unrevealedVisit(page, place)
+  const steps: readonly StepVisit[] = await crossing(
+    page,
+    place,
+    wheelPointsOf(viewport),
+    scrollDeltas(start.scrollable, start.viewportHeight),
+  )
+  const isUnmoved: boolean = steps.length > 0 && !steps.some((step: StepVisit): boolean => step.hasMoved)
+  return merged([
+    {
+      ...EMPTY_VISIT,
+      notes: isUnmoved
+        ? [`${place.location}: no wheel gesture moved the document, so how it scrolls went unjudged`]
+        : [],
+    },
+    opening,
+    ...steps.map((step: StepVisit): Visit => step.visit),
+    await innerScrollVisit(page, place, carried),
+  ])
 }
 
 const scrollVisit = async (page: Page, location: SweepLocation): Promise<Visit> => {
@@ -373,20 +422,9 @@ const scrollVisit = async (page: Page, location: SweepLocation): Promise<Visit> 
     motion: 'no-preference',
   })
   const unsettled: readonly BrowserFinding[] = await settleFindings(page, place)
-  const start: DocumentScroll = await page.evaluate(documentScrollInPage)
-  const opening: Visit = await unrevealedVisit(page, place)
-  const steps: readonly StepVisit[] = await crossing(page, place, scrollDeltas(start.scrollable, start.viewportHeight))
-  const isUnmoved: boolean = steps.length > 0 && !steps.some((step: StepVisit): boolean => step.hasMoved)
   return merged([
-    {
-      ...EMPTY_VISIT,
-      findings: [...loaded, ...unsettled],
-      notes: isUnmoved
-        ? [`${location.location}: no wheel gesture moved the document, so how it scrolls went unjudged`]
-        : [],
-    },
-    opening,
-    ...steps.map((step: StepVisit): Visit => step.visit),
+    { ...EMPTY_VISIT, findings: [...loaded, ...unsettled] },
+    await crossingVisit(page, place, PHONE),
     await healthOf(page, place),
     await reducedMotionVisit(page, location),
   ])
@@ -394,8 +432,9 @@ const scrollVisit = async (page: Page, location: SweepLocation): Promise<Visit> 
 
 /**
  * Cross one shard of one route per template and one story per component from top to bottom and back on a
- * touch phone with normal motion, and judge where the document rests after each wheel gesture and whether
- * the text it brings into view becomes visible; then load each again with reduced motion and nothing held
+ * touch phone with normal motion, and judge where the document rests after each wheel gesture, whether
+ * the text it brings into view becomes visible and whether each inner scroller answers a sideways gesture both
+ * ways; then load each again with reduced motion and nothing held
  * still, and judge whether scrolling or opening a disclosure still sets content moving.
  * @param page the test's page, in a context that emulates a touch phone.
  * @param shard the part of the pass this test visits.

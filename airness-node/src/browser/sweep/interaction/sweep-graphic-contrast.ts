@@ -17,7 +17,7 @@ import {
   measureGraphic,
 } from '#src/browser/scan/graphic-contrast-policy'
 import { type RegionPixels, regionPixels } from '#src/browser/scan/region-pixels'
-import { sweepScreenshot } from '#src/browser/scan/scanner'
+import { sweepScreenshot } from '#src/browser/scan/sweep-screenshot'
 import {
   type ComputedStyleOf,
   type DomDocument,

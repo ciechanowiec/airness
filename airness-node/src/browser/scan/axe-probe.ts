@@ -85,5 +85,6 @@ export const axeElementFindings = async (
     page,
     place,
     await analyzed(page, async (): Promise<AxeResults> => await probed(page, probe), AXE_BUSY_RETRIES),
+    { mayScroll: false },
   )
 }

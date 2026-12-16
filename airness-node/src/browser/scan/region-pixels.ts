@@ -104,3 +104,88 @@ export const regionPixels = async (
     scale: encoded.scale,
   }
 }
+
+/** One region cut from a shot, decoded to RGBA, in device pixels. */
+export interface ShotRegion {
+  readonly pixels: Uint8Array
+  readonly width: number
+  readonly height: number
+}
+
+/** The regions of one shot as base64 RGBA, with their sizes in device pixels. */
+interface EncodedShot {
+  readonly regions: readonly { readonly encoded: string; readonly width: number; readonly height: number }[]
+  readonly scale: number
+}
+
+const shotRegionsInPage = async ([image, regions, viewportWidth]: readonly [
+  string,
+  readonly FocusRegion[],
+  number,
+]): Promise<EncodedShot> => {
+  const bytes: Uint8Array<ArrayBuffer> = Uint8Array.from(
+    atob(image),
+    (character: string): number => character.codePointAt(0) ?? 0,
+  )
+  const bitmap: PageBitmap & { readonly height: number } = await createImageBitmap(
+    new Blob([bytes], { type: 'image/png' }),
+  )
+  const context: PageCanvasContext | null = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+  if (context === null) {
+    return { regions: [], scale: 0 }
+  }
+  context.drawImage(bitmap, 0, 0)
+  const scale: number = bitmap.width / viewportWidth
+  const chunk: number = 32_768
+  return {
+    scale,
+    regions: regions.map((region: FocusRegion) => {
+      const width: number = Math.max(1, Math.round(region.width * scale))
+      const height: number = Math.max(1, Math.round(region.height * scale))
+      const { data }: { readonly data: Uint8ClampedArray } = context.getImageData(
+        Math.round(region.x * scale),
+        Math.round(region.y * scale),
+        width,
+        height,
+      )
+      const binary: string = Array.from(
+        { length: Math.ceil(data.length / chunk) },
+        (_unused: unknown, index: number): string =>
+          String.fromCodePoint(...data.subarray(index * chunk, (index + 1) * chunk)),
+      ).join('')
+      return { encoded: btoa(binary), width, height }
+    }),
+  }
+}
+
+/**
+ * Cut several regions out of one screenshot of the page and decode each to RGBA.
+ * @param page the page that took the shot, which decodes it.
+ * @param shot the screenshot, as PNG.
+ * @param regions the regions, in CSS pixels of the viewport.
+ * @param viewportWidth the viewport's width, which gives the shot's scale.
+ * @returns each region's pixels and size in device pixels, in the order given; none when the browser could not
+ * decode the shot.
+ */
+export const shotRegions = async (
+  page: Page,
+  shot: Uint8Array,
+  regions: readonly FocusRegion[],
+  viewportWidth: number,
+): Promise<readonly ShotRegion[]> => {
+  const encoded: EncodedShot = await page.evaluate(shotRegionsInPage, [
+    Buffer.from(shot).toString(BASE64),
+    regions,
+    viewportWidth,
+  ] as const)
+  if (encoded.scale === 0) {
+    throw new Error('the browser could not decode the text contrast screenshot')
+  }
+  return encoded.regions.map(
+    (region): ShotRegion => ({
+      pixels: Buffer.from(region.encoded, BASE64),
+      width: region.width,
+      height: region.height,
+    }),
+  )
+}

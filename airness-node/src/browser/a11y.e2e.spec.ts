@@ -14,7 +14,8 @@
 // where the engine pass covers one route per template and one story per component; `mvn verify -Pextended,delta` sweeps only the routes and stories the change reaches, in Chromium.
 // The scrolling and touch passes visit one route per template and one story per component on a touch phone,
 // so their context emulates one: a coarse pointer without hover, which a page that scrolls natively on touch
-// keys on, and which a page that answers only a mouse ignores.
+// keys on, and which a page that answers only a mouse ignores. The short-viewport pass visits the same sample in the
+// short window a desktop browser zoomed to 200% shows, so its context renders two device pixels to the CSS pixel.
 // A member holding `tests/e2e/sign-in.setup.ts` is swept a second time in the session that setup left: the
 // same discovery and passes, each test tagged as signed in, which keeps its files apart from the anonymous
 // visit's. The setup runs before discovery, and the storage state reaches these tests alone, so the
@@ -33,6 +34,7 @@ import {
   expectRendering,
   expectRestingRules,
   expectScrolling,
+  expectShortViewport,
   expectSweepSummary,
   expectTextStress,
   expectTouchResponses,
@@ -75,6 +77,7 @@ const DARK_TITLE: string = 'every page passes in its dark scheme'
 const RENDERING_TITLE: string = 'every sampled page keeps its filters still and its layers within budget'
 const SCROLLING_TITLE: string = 'every sampled page rests where it is scrolled and reveals what it brings into view'
 const TOUCH_TITLE: string = 'every sampled page answers a tap on everything it presents as operable'
+const SHORT_TITLE: string = 'every sampled page holds its layout and focus in the short window of a zoomed desktop'
 const ENGINE_TITLE: string = 'every sampled page passes in this engine'
 
 const partTitle = (title: string, shard: Shard): string =>
@@ -166,6 +169,14 @@ const phoneTests = (visitor: Visitor): void => {
   }
 }
 
+const shortTests = (visitor: Visitor): void => {
+  for (const shard of SHARDS) {
+    test(partTitle(SHORT_TITLE, shard), { tag: tagsOf(CHROMIUM, visitor) }, async ({ page }) => {
+      await expectShortViewport(page, shard)
+    })
+  }
+}
+
 // A session the setup did not leave would fail every signed-in test on a missing file; this names the cause. It
 // runs before each test rather than once per worker: Playwright keeps the tests of a describe block that holds a
 // `beforeAll` hook out of its fully parallel schedule, and cuts them into as many runs of consecutive tests as it
@@ -189,6 +200,19 @@ test.describe('Airness browser sweep on a touch phone', () => {
   phoneTests('anonymous')
 })
 
+// A describe of its own, because a context's device pixel ratio is fixed when the context opens: two device pixels to
+// the CSS pixel, as a desktop browser zoomed to 200% renders, with a mouse.
+const ZOOMED_DESKTOP: { readonly deviceScaleFactor: number; readonly hasTouch: false; readonly isMobile: false } = {
+  deviceScaleFactor: 2,
+  hasTouch: false,
+  isMobile: false,
+}
+
+test.describe('Airness browser sweep on a zoomed desktop', () => {
+  test.use(ZOOMED_DESKTOP)
+  shortTests('anonymous')
+})
+
 if (hasSignedInVisitor(projectDirectory, existsSync)) {
   test.describe('Airness browser sweep, signed in', () => {
     test.use({ storageState: SESSION })
@@ -200,5 +224,11 @@ if (hasSignedInVisitor(projectDirectory, existsSync)) {
     test.use({ hasTouch: true, isMobile: true, storageState: SESSION })
     test.beforeEach(expectSession)
     phoneTests('signed-in')
+  })
+
+  test.describe('Airness browser sweep on a zoomed desktop, signed in', () => {
+    test.use({ ...ZOOMED_DESKTOP, storageState: SESSION })
+    test.beforeEach(expectSession)
+    shortTests('signed-in')
   })
 }

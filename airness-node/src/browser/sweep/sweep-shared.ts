@@ -22,13 +22,8 @@ import {
   type Viewport,
 } from '#src/browser/scan/browser-findings'
 import { FONT_LOAD_RULE, RESTING_ELEMENT_RULES } from '#src/browser/scan/browser-rules'
-import {
-  engineOf,
-  type HealthReading,
-  healthFindings,
-  type PlaceScan,
-  sweepScreenshot,
-} from '#src/browser/scan/scanner'
+import { engineOf, type HealthReading, healthFindings, type PlaceScan } from '#src/browser/scan/scanner'
+import { sweepScreenshot } from '#src/browser/scan/sweep-screenshot'
 import { projectSettings } from '#src/project-settings'
 import { type Discovery, type DomDocument, EMPTY_VISIT, type SweepLocation, type Visit } from './sweep-records.js'
 

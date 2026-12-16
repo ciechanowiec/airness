@@ -14,7 +14,7 @@ import {
   type IndicatorStyle,
 } from './focus-reach.js'
 import { type RegionPixels, regionPixels } from './region-pixels.js'
-import { sweepScreenshot } from './scanner.js'
+import { sweepScreenshot } from './sweep-screenshot.js'
 
 interface StyledElement {
   readonly getBoundingClientRect: () => ElementBox

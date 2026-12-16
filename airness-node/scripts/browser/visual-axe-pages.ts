@@ -1,6 +1,7 @@
 // The visual fixture's pages for the axe rules the sweep's scan turns on beyond axe's defaults: the AAA
-// rules, the target size measured at 44 CSS pixels, and the experimental rules. Each page holds one rule's
-// defect, or the same markup repaired; the pinned sweep's own axe scan judges them.
+// rules, the target size measured at 44 CSS pixels, and the experimental rules; and for the text whose contrast axe
+// leaves open, which the sweep measures on the pixels beneath it. Each page holds one rule's defect, or the same
+// markup repaired; the pinned sweep's own axe scan judges them.
 
 /** A fixture page's body with its defect, and the same markup repaired. */
 interface AxeVariant {
@@ -20,6 +21,20 @@ const dataRows = (rows: readonly (readonly string[])[]): string =>
   rows.map((row: readonly string[]): string => `<tr>${dataCells(row)}</tr>`).join('')
 const headerCells = (row: readonly string[]): string =>
   row.map((cell: string): string => `<th scope="col">${cell}</th>`).join('')
+
+// A heading split into a span per letter, as a heading an animation reveals letter by letter is: axe judges no
+// single letter, and the sweep judges the heading.
+const letterSpan = (letter: string): string => `<span>${letter}</span>`
+const splitHeading = (repair: string): string =>
+  `<h2 className="gradient-split${repair}">${Array.from('Opening', letterSpan).join('')}</h2>`
+
+// Text over a gradient, in the defect mode a light-to-dark one whose light end the text cannot be read on, repaired
+// a dark one. Beside it a heading with a text shadow, on the light gradient in both modes, which the sweep leaves
+// unjudged rather than guess at.
+const gradientPage = (repair: string): string =>
+  `<p className="gradient-lead${repair}">Tickets for the opening matches go on sale a fortnight before.</p>` +
+  splitHeading(repair) +
+  '<h2 className="gradient-shadowed">Shadowed heading</h2>'
 
 const RESULTS_HEADER: string = '<tr><th scope="col">Team</th><th scope="col">Won</th><th scope="col">Lost</th></tr>'
 const RESULTS_ROW: string = '<tr><td>North</td><td>3</td><td>1</td></tr>'
@@ -64,6 +79,12 @@ export const AXE_PAGES: Readonly<Record<string, AxeVariant>> = {
       `<table><caption>League table</caption><thead><tr>${headerCells(LEAGUE_HEADER)}</tr></thead>` +
       `<tbody>${dataRows(LEAGUE_BODY)}</tbody></table>`,
   },
+  'text-contrast-gradient': { defect: gradientPage(''), valid: gradientPage(' deep') },
+  // A card whose hover lays a pale veil under its white title, which axe cannot read past; repaired, it darkens.
+  'text-contrast-hover': {
+    defect: '<a href="/" className="hover-card"><span>Season tickets</span></a>',
+    valid: '<a href="/" className="hover-card dimming"><span>Season tickets</span></a>',
+  },
   // A first row spanning the table, standing where its caption belongs.
   'table-caption': {
     defect: `<table><tbody><tr><td colSpan={3}>Results</td></tr>${RESULTS_HEADER}${RESULTS_ROW}</tbody></table>`,
@@ -82,6 +103,17 @@ export const AXE_STYLES: string = `
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .skip-link:focus { display: inline-block; min-height: 44px; padding: 12px; outline: 2px solid #111827; }
 .lead { font-size: 1.25em; font-weight: 700; }
+.gradient-lead, .gradient-split, .gradient-shadowed { margin: 0; padding: 12px; color: rgb(255 255 255 / 85%);
+  background: linear-gradient(90deg, #f2f4f8, #1d2a44); }
+.gradient-lead.deep, .gradient-split.deep { background: linear-gradient(90deg, #1e293b, #0f172a); }
+.gradient-split span { display: inline-block; }
+.gradient-shadowed { text-shadow: 0 1px 2px #000000; }
+.hover-card { position: relative; display: block; padding: 16px; background: #1e293b; color: #ffffff;
+  text-decoration: none; }
+.hover-card::before { content: ''; position: absolute; inset: 0; background: transparent; }
+.hover-card:hover::before { background: rgb(255 255 255 / 70%); }
+.hover-card.dimming:hover::before { background: rgb(0 0 0 / 30%); }
+.hover-card span { position: relative; }
 `
 
 /** The route of the orientation page, which is written apart from the others. */

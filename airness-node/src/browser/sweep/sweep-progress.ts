@@ -42,6 +42,7 @@ const CHROMIUM_PASSES: readonly SweepPass[] = [
   'rendering',
   'scrolling',
   'touch',
+  'short-viewport',
 ]
 
 const PERCENT: number = 100

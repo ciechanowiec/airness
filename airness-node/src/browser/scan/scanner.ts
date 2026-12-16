@@ -7,7 +7,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { type AccessibilityLevels, accessibilityLevels } from '#src/accessibility-levels'
-import { PAGE_NOT_STABLE_RULE, reportedText, SCREENSHOT_BEGINS, SCREENSHOT_ENDS } from '#src/browser/browser-health'
+import { PAGE_NOT_STABLE_RULE, reportedText } from '#src/browser/browser-health'
 import { LAYOUT_SCAN_VIEWPORTS, measurePage } from '#src/browser/layout/layout'
 import { type JudgedPage, judgeLayout, LAYOUT_RULES } from '#src/browser/layout/layout-defects'
 import { heldFontFaces, type LayoutSnapshot } from '#src/browser/layout/layout-snapshot'
@@ -17,7 +17,7 @@ import { isArray } from '#src/json-shapes'
 import { projectSettings } from '#src/project-settings'
 import { FOCUS_GUARD_RULE, type FocusArrival, isFocusGuard } from './a11y-focus-guard.js'
 import { classifyHitTarget } from './a11y-hit-target.js'
-import { findDefiniteIncomplete } from './a11y-incomplete.js'
+import { findDefiniteIncomplete, undecidedContrastNodes } from './a11y-incomplete.js'
 import { type AxeRunOptions, axeRunOptions, TARGET_SIZE_RULE, targetSizeHelp } from './axe-rules.js'
 import { axeRulesExcludedAt } from './browser-discovery.js'
 import { type DeclaredExemption, staleExemptions, type UsedExemption } from './browser-exemptions.js'
@@ -38,6 +38,7 @@ import {
 } from './browser-rules.js'
 import { hasMarkedLayerView, unmarkLayerView, VIEW_ROOT_SELECTOR } from './browser-scope.js'
 import { STRESS_VIEWPORTS } from './browser-viewports.js'
+import { undecidedContrastFindings } from './sweep-text-contrast.js'
 
 // Collected beside the scan, and read where a sweep pass reads the scan.
 export { type HealthReading, healthFindings, lastNavigationIndex } from '#src/browser/page-health'
@@ -74,33 +75,6 @@ export const engineOf = (page: Page): string => page.context().browser()?.browse
 
 /** The route path or story a page shows, as a finding names it. */
 export const locationOf = (page: Page): string => new URL(page.url()).pathname
-
-const logMarkerInPage = (marker: string): void => {
-  console.info(marker)
-}
-
-/** How the sweep takes a screenshot of its own. */
-export interface SweepScreenshotOptions {
-  readonly fullPage?: boolean
-  readonly animations?: 'disabled'
-  readonly caret?: 'hide'
-}
-
-/**
- * A screenshot the sweep takes for its own judgement or report, framed by a marker on each side in the page's
- * console, so what taking it makes the page log is told apart from what the page logs itself.
- * @param page the page.
- * @param options how the screenshot is taken.
- * @returns the screenshot.
- */
-export const sweepScreenshot = async (page: Page, options: SweepScreenshotOptions): Promise<Buffer> => {
-  await page.evaluate(logMarkerInPage, SCREENSHOT_BEGINS)
-  try {
-    return await page.screenshot(options)
-  } finally {
-    await page.evaluate(logMarkerInPage, SCREENSHOT_ENDS)
-  }
-}
 
 const SETTLE_MESSAGES: Readonly<Record<Exclude<SettleOutcome, 'settled'>, string>> = {
   ceiling: 'the page kept changing until the settle ceiling; nothing measured on it can be trusted',
@@ -286,12 +260,16 @@ const helpOf = (violation: AxeViolation): string =>
  * @param page the page it ran in.
  * @param place where it is.
  * @param results what the run answered.
- * @returns the findings.
+ * @param reach whether a text whose contrast axe left open may be scrolled into view to be shot: a page scan may, a
+ * probe of a control the pointer rests on may not.
+ * @param reach.mayScroll whether the page may be scrolled.
+ * @returns the findings, among them the texts the pixels beneath them show to contrast too little.
  */
 export const findingsOf = async (
   page: Page,
   place: FindingPlace,
   results: AxeResults,
+  reach: { readonly mayScroll: boolean },
 ): Promise<readonly BrowserFinding[]> => {
   const reported: readonly (readonly AxeNode[])[] = await Promise.all(
     results.violations.map(
@@ -312,6 +290,10 @@ export const findingsOf = async (
     ...findDefiniteIncomplete(results.incomplete).map(
       (message: string): BrowserFinding => findingAt(place, 'axe:incomplete', message),
     ),
+    ...(await undecidedContrastFindings(page, place, undecidedContrastNodes(results.incomplete), {
+      level: LEVELS.contrast,
+      mayScroll: reach.mayScroll,
+    })),
   ]
 }
 
@@ -336,6 +318,7 @@ export const axeFindings = async (
     page,
     place,
     await analyzed(page, async (): Promise<AxeRun> => await builder.analyze(), AXE_BUSY_RETRIES),
+    { mayScroll: true },
   )
 }
 

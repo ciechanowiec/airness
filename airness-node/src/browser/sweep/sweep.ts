@@ -56,6 +56,7 @@ export {
   expectRestingRules,
 } from '#src/browser/sweep/interaction/sweep-resting'
 export { expectScrolling } from '#src/browser/sweep/interaction/sweep-scrolling'
+export { expectShortViewport } from '#src/browser/sweep/interaction/sweep-short-viewport'
 export { expectTouchResponses } from '#src/browser/sweep/interaction/sweep-tap'
 export { expectDiscoveredSite } from './sweep-discovery.js'
 export { expectRendering } from './sweep-rendering.js'
@@ -75,6 +76,7 @@ const CHROMIUM_PASSES: readonly SweepPass[] = [
   'rendering',
   'scrolling',
   'touch',
+  'short-viewport',
 ]
 
 const ENGINE_PASSES: readonly SweepPass[] = ['engine']

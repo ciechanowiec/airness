@@ -65,6 +65,67 @@ const definiteNodes = (result: unknown): readonly string[] => {
   return isArray(nodes) ? nodes.flatMap((node: unknown): readonly string[] => definiteChecks(ruleId, node)) : []
 }
 
+// The contrast rules, and the reasons axe gives for leaving a text's contrast open that the pixels beneath it answer:
+// a ground it cannot read as one colour - a gradient, an image, another box or a pseudo-element painted beneath the
+// text, a text outside the viewport - and a single character it will not judge alone. Every other reason stays open:
+// an icon glyph (`nonBmp`), which WCAG 1.4.11 judges as a graphic; a shadow (`complexTextShadows`,
+// `fgOnShadowColor`, `shadowOnBgColor`), which changes the colour around every glyph; a colour axe could not parse;
+// an empty field; and text another box covers (`elmPartiallyObscured`), which `text-overlap` judges.
+const CONTRAST_RULES: ReadonlySet<string> = new Set<string>(['color-contrast', 'color-contrast-enhanced'])
+const PIXEL_DECIDED_KEYS: ReadonlySet<string> = new Set<string>([
+  'bgImage',
+  'bgGradient',
+  'imgNode',
+  'bgOverlap',
+  'elmPartiallyObscuring',
+  'outsideViewport',
+  'pseudoContent',
+  'shortTextContent',
+])
+
+/** A text whose contrast axe left open for a reason the pixels beneath it can decide. */
+export interface UndecidedContrast {
+  /** The selector of its element in the page's own document. */
+  readonly target: string
+  /** axe's reason, its `messageKey`. */
+  readonly reason: string
+}
+
+const undecidedOf = (node: unknown): readonly UndecidedContrast[] => {
+  const target: unknown = asRecord(node)['target']
+  // A target of several selectors lies in a frame or a shadow root the page's document cannot address.
+  if (!isArray(target) || target.length !== 1 || typeof target[0] !== 'string') {
+    return []
+  }
+  const selector: string = target[0]
+  return checksOf(node)
+    .map((check: unknown): string => messageKeyOf(check))
+    .filter((key: string): boolean => PIXEL_DECIDED_KEYS.has(key))
+    .slice(0, 1)
+    .map((reason: string): UndecidedContrast => ({ target: selector, reason }))
+}
+
+/**
+ * Pick the texts of an axe `incomplete` bucket whose contrast the pixels beneath them can decide. A text both contrast
+ * rules left open, as they both run at AAA, is named once.
+ * @param incomplete the `incomplete` array of an axe result.
+ * @returns each text once, in the order axe reported them.
+ */
+export const undecidedContrastNodes = (incomplete: unknown): readonly UndecidedContrast[] => {
+  const found: readonly UndecidedContrast[] = isArray(incomplete)
+    ? incomplete
+        .filter((result: unknown): boolean => CONTRAST_RULES.has(asText(asRecord(result)['id'])))
+        .flatMap((result: unknown): readonly UndecidedContrast[] => {
+          const nodes: unknown = asRecord(result)['nodes']
+          return isArray(nodes) ? nodes.flatMap((node: unknown): readonly UndecidedContrast[] => undecidedOf(node)) : []
+        })
+    : []
+  return found.filter(
+    (entry: UndecidedContrast, index: number): boolean =>
+      found.findIndex((other: UndecidedContrast): boolean => other.target === entry.target) === index,
+  )
+}
+
 /**
  * Pick the entries of an axe `incomplete` bucket that are defects rather than open questions.
  *

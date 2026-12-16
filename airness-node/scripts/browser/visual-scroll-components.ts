@@ -98,13 +98,63 @@ const REVEAL: string = [
   '',
 ].join('\n')
 
+/**
+ * A ledger wider than a phone in a box that scrolls sideways. When `swallows` is set, a wheel handler cancels every
+ * gesture back towards its start, as a carousel that turns backward gestures into its own navigation does; otherwise
+ * the handler only reads the gesture, which must pass.
+ */
+const SWALLOW: string = [
+  "'use client'",
+  "import { useEffect, useRef } from 'react'",
+  '',
+  "const MONTHS: readonly string[] = ['January', 'February', 'March', 'April', 'May', 'June']",
+  '',
+  'export function Swallow({ swallows }: { swallows: boolean }): React.JSX.Element {',
+  '  const box = useRef<HTMLDivElement>(null)',
+  '  useEffect((): (() => void) | undefined => {',
+  '    const element: HTMLDivElement | null = box.current',
+  '    if (element === null) {',
+  '      return undefined',
+  '    }',
+  '    const answer = (event: WheelEvent): void => {',
+  '      if (swallows && event.deltaX < 0) {',
+  '        event.preventDefault()',
+  '      }',
+  '    }',
+  "    element.addEventListener('wheel', answer, { passive: false })",
+  "    return (): void => element.removeEventListener('wheel', answer)",
+  '  }, [swallows])',
+  '  return (',
+  '    <div ref={box} className="swallow-scroll" tabIndex={0} role="region" aria-label="Rainfall by month">',
+  '      <table>',
+  '        <thead><tr>{MONTHS.map((month: string): React.JSX.Element => <th key={month} scope="col">{month}</th>)}</tr></thead>',
+  '        <tbody><tr>{MONTHS.map((month: string, index: number): React.JSX.Element => <td key={month}>{String(40 + index)} mm</td>)}</tr></tbody>',
+  '      </table>',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
 /** The client components these pages render, by the name a page imports each under. */
-export const SCROLL_COMPONENTS: Readonly<Record<string, string>> = { Reveal: REVEAL, Snap: SNAP }
+export const SCROLL_COMPONENTS: Readonly<Record<string, string>> = { Reveal: REVEAL, Snap: SNAP, Swallow: SWALLOW }
+
+// A panel pinned as tall as the viewport that cuts off what it holds: its cards need about 620 CSS px, which every
+// tall viewport gives them and the short window of a zoomed desktop does not. Repaired, the panel lets go of its
+// height and its pin where the window is shorter than its content.
+const shortPanel = (className: string): string =>
+  `<section className="${className}" aria-label="Pinned offers"><h2>This week</h2>` +
+  ['Two tickets', 'Family pass', 'Season card']
+    .map((offer: string): string => `<div className="short-card"><p>${offer}</p></div>`)
+    .join('') +
+  '</section>'
 
 /** Each page's body in both modes, by its route. */
 export const SCROLL_PAGES: Readonly<Record<string, ScrollVariant>> = {
   'scroll-hijack': { defect: '<Snap snaps={true} />', valid: '<Snap snaps={false} />' },
   'unrevealed-content': { defect: '<Reveal threshold={0.9} />', valid: '<Reveal threshold={0} />' },
+  'scroll-swallowed': { defect: '<Swallow swallows={true} />', valid: '<Swallow swallows={false} />' },
+  'short-pinned': { defect: shortPanel('short-panel'), valid: shortPanel('short-panel unpinning') },
 }
 
 /** The styles of these pages. */
@@ -115,4 +165,13 @@ export const SCROLL_STYLES: string = `
 .reveal-lead { min-height: 120svh; }
 .reveal-panel { min-height: 250svh; opacity: 0; transition: opacity 300ms; }
 .reveal-panel.shown { opacity: 1; }
+.swallow-scroll { overflow-x: auto; }
+.swallow-scroll:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.swallow-scroll table { border-collapse: collapse; }
+.swallow-scroll th, .swallow-scroll td { min-width: 8rem; padding: 8px; text-align: start; white-space: nowrap; }
+.short-panel { position: sticky; top: 0; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box;
+  height: 100vh; padding: 16px; overflow: hidden; background: #ffffff; }
+.short-panel h2 { margin: 0; }
+.short-card { flex: 0 0 auto; height: 160px; padding: 16px; box-sizing: border-box; background: #dbeafe; }
+@media (max-height: 640px) { .short-panel.unpinning { position: static; height: auto; overflow: visible; } }
 `
