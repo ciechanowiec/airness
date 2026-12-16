@@ -98,9 +98,7 @@ class TransientRetryTest {
     @SneakyThrows
     void waitsOutARateLimitLongerThanTheAttemptsAServerErrorGets() {
         int answered = 6;
-        URI uri = this.server(
-            request -> request < answered ? new Answer(TOO_MANY_REQUESTS, "") : new Answer(OK, "")
-        );
+        URI uri = this.server(request -> new Answer(request < answered ? TOO_MANY_REQUESTS : OK, ""));
         assertEquals(OK, this.retry().send(client(), get(uri)).statusCode(), "the rate limit is outlasted");
         assertEquals(answered, this.requests.get(), "after five rate limits, more than a server error is tried");
         assertEquals(
@@ -142,9 +140,7 @@ class TransientRetryTest {
     @Test
     @SneakyThrows
     void givesAServerErrorAfterRateLimitsOnlyItsOwnAttempts() {
-        URI uri = this.server(
-            request -> request <= ATTEMPTS ? new Answer(TOO_MANY_REQUESTS, "") : new Answer(UNAVAILABLE, "")
-        );
+        URI uri = this.server(request -> new Answer(request <= ATTEMPTS ? TOO_MANY_REQUESTS : UNAVAILABLE, ""));
         assertEquals(UNAVAILABLE, this.retry().send(client(), get(uri)).statusCode(), "the server error stands");
         assertEquals(
             List.of(FIRST_PAUSE, SECOND_PAUSE, CAP, FIRST_PAUSE, SECOND_PAUSE), this.waited,
