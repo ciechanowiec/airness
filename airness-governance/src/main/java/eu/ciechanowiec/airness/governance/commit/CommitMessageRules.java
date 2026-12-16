@@ -44,6 +44,13 @@ final class CommitMessageRules {
         "wip", "tmp", "temp", "misc", "stuff", "asdf", "fixup"
     );
     private static final String AGENT_NAMES = String.join("|", AiAgents.NAMES);
+    /**
+     * The names of every agent, those that are ordinary words in prose included, for a place where only a
+     * trailer key can stand.
+     */
+    private static final String EVERY_AGENT_NAME = String.join(
+        "|", Stream.concat(AiAgents.NAMES.stream(), AiAgents.WORD_NAMES.stream()).toList()
+    );
     private static final String AGENTS = "\\b(" + AGENT_NAMES + ")\\b";
     private static final String SESSION_NAMERS = "(" + AGENT_NAMES + "|assistant|agent)";
     /**
@@ -80,8 +87,8 @@ final class CommitMessageRules {
      * generic words "agent" and "assistant" stay out of it, because a CI system's key such as
      * {@code Build-Agent-Task} names a build machine, not an AI agent.
      */
-    private static final String SESSION_KEY = "(?im)^\\s*[\\w-]*\\b(" + AGENT_NAMES + "|"
-        + String.join("|", AiAgents.WORD_NAMES) + ")\\b[\\w-]*\\b" + RUN_NOUNS + "\\b[\\w-]*\\s*:";
+    private static final String SESSION_KEY = "(?im)^\\s*[\\w-]*\\b(" + EVERY_AGENT_NAME + ")\\b[\\w-]*\\b"
+        + RUN_NOUNS + "\\b[\\w-]*\\s*:";
     /**
      * Any trailer that credits a person with a part in the change: a co-author, a sign-off, an assistant, a
      * reviewer. An agent named in any of them is credited with the change, whatever the key calls the part.
