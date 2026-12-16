@@ -304,7 +304,11 @@ jobs:
             echo 'The build passed on the runner with CI set, outside the dev container' >&2
             exit 1
           fi
-          grep -F 'so the build must run inside the dev container' "${RUNNER_TEMP}/outside.txt"
+          if ! grep -F 'so the build must run inside the dev container' "${RUNNER_TEMP}/outside.txt"; then
+            cat "${RUNNER_TEMP}/outside.txt"
+            echo 'The build outside the dev container failed without refusing to run there' >&2
+            exit 1
+          fi
 
       # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
       # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
