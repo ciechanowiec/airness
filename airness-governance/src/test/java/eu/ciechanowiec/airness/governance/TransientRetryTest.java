@@ -39,6 +39,7 @@ class TransientRetryTest {
     private static final Duration FIRST_PAUSE = Duration.ofMillis(10);
     private static final Duration SECOND_PAUSE = Duration.ofMillis(20);
     private static final Duration CAP = Duration.ofSeconds(5);
+    private static final Duration BUDGET = Duration.ofSeconds(12);
     private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
     private static final int ATTEMPTS = 3;
 
@@ -87,6 +88,54 @@ class TransientRetryTest {
         assertEquals(List.of(CAP), this.waited, "a two-minute Retry-After waits only as long as the cap");
     }
 
+    /**
+     * A registry turns a CI runner away with 429 for minutes at a time, far longer than a server error lasts, so a
+     * rate limit is tried again after the attempts a server error gets are spent, a cap apart once the planned
+     * waits are.
+     */
+    @Test
+    @SneakyThrows
+    void waitsOutARateLimitLongerThanTheAttemptsAServerErrorGets() {
+        int answered = 6;
+        URI uri = this.server(
+            request -> request < answered ? new Answer(TOO_MANY_REQUESTS, "") : new Answer(OK, "")
+        );
+        assertEquals(OK, this.retry().send(client(), get(uri)).statusCode(), "the rate limit is outlasted");
+        assertEquals(answered, this.requests.get(), "after five rate limits, more than a server error is tried");
+        assertEquals(
+            List.of(FIRST_PAUSE, SECOND_PAUSE, CAP, CAP, CAP), this.waited,
+            "the planned waits first, then the cap"
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void returnsTheLastRateLimitOnceItsTimeIsSpent() {
+        URI uri = this.server(_ -> new Answer(TOO_MANY_REQUESTS, ""));
+        assertEquals(
+            TOO_MANY_REQUESTS, this.retry().send(client(), get(uri)).statusCode(),
+            "a rate limit that outlasts the time allowed is returned for the caller to refuse"
+        );
+        assertEquals(
+            List.of(FIRST_PAUSE, SECOND_PAUSE, CAP, CAP, CAP), this.waited,
+            "waiting stops once the waits reach the time allowed for rate limits"
+        );
+        assertEquals(6, this.requests.get(), "the attempt after the last wait is the one returned");
+    }
+
+    @Test
+    @SneakyThrows
+    void givesAServerErrorAfterRateLimitsOnlyItsOwnAttempts() {
+        URI uri = this.server(
+            request -> request <= ATTEMPTS ? new Answer(TOO_MANY_REQUESTS, "") : new Answer(UNAVAILABLE, "")
+        );
+        assertEquals(UNAVAILABLE, this.retry().send(client(), get(uri)).statusCode(), "the server error stands");
+        assertEquals(
+            List.of(FIRST_PAUSE, SECOND_PAUSE, CAP, FIRST_PAUSE, SECOND_PAUSE), this.waited,
+            "the rate limits spend none of the attempts a server error gets"
+        );
+    }
+
     @Test
     @SneakyThrows
     void returnsTheLastServerErrorForTheCallerToRefuseWhenEveryAttemptMeetsOne() {
@@ -133,7 +182,7 @@ class TransientRetryTest {
     }
 
     private TransientRetry retry() {
-        return new TransientRetry(List.of(FIRST_PAUSE, SECOND_PAUSE), CAP, this.waited::add);
+        return new TransientRetry(List.of(FIRST_PAUSE, SECOND_PAUSE), CAP, BUDGET, this.waited::add);
     }
 
     private static HttpClient client() {
