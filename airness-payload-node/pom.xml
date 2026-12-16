@@ -50,7 +50,8 @@
         <plugins>
             <!--
                 The local registry that serves @airness/node until it is published, on a port of its own: it binds a free
-                port, writes the scope line into the ignored .npmrc, then the port file, and stops when Maven exits.
+                port, adds the scope line to the ignored .npmrc, then the port file, and stops when Maven exits,
+                removing the line.
                 The stale port file goes first and the build waits for the new one, so node-dependencies, at
                 initialize, installs only once the registry answers, and two concurrent builds never share one. Every
                 change to airness-node changes the tarball's integrity, which the lockfile records, so
