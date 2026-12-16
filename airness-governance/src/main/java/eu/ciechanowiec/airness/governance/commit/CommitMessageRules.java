@@ -62,8 +62,23 @@ final class CommitMessageRules {
      * integrate with one of those vendors: a commit that honestly says it calls
      * {@code chatgpt.com/backend-api/codex} must pass, and would not if the host alone were banned.
      */
-    private static final String PRODUCT_PAGES = "(claude\\.(ai|com)/claude-code|chatgpt\\.com/codex|openai\\.com/codex"
-        + "|github\\.com/features/copilot|cursor\\.(com|sh)/agent|ampcode\\.com/threads)";
+    private static final String PRODUCT_PAGES = "(claude\\.(ai|com)/claude-code|claude\\.ai/code|chatgpt\\.com/codex"
+        + "|openai\\.com/codex|github\\.com/features/copilot|cursor\\.(com|sh)/agent|cursor\\.com/background-agent"
+        + "|ampcode\\.com/threads|jules\\.google\\.com|app\\.devin\\.ai/sessions|app\\.factory\\.ai/sessions)";
+    /**
+     * The words a trailer key uses for one run of an agent, the run a session trailer links the change to.
+     */
+    private static final String RUN_NOUNS = "(session|thread|task|conversation|chat|run)";
+    /**
+     * A trailer key that names an agent and one of its runs, with any words around or between them, such as
+     * {@code Claude-Session}, {@code Claude-Code-Session-Id} or {@code Gemini-CLI-Session}. The key is read
+     * only at the start of a line and only as one token without spaces, which is the shape of a git trailer
+     * key and never of a sentence, so the word agents share with prose, such as a cursor, passes there. The
+     * generic words "agent" and "assistant" stay out of it, because a CI system's key such as
+     * {@code Build-Agent-Task} names a build machine, not an AI agent.
+     */
+    private static final String SESSION_KEY = "(?im)^\\s*[\\w-]*\\b(" + AGENT_NAMES + "|"
+        + String.join("|", AiAgents.WORD_NAMES) + ")\\b[\\w-]*\\b" + RUN_NOUNS + "\\b[\\w-]*\\s*:";
     /**
      * Any trailer that credits a person with a part in the change: a co-author, a sign-off, an assistant, a
      * reviewer. An agent named in any of them is credited with the change, whatever the key calls the part.
@@ -82,6 +97,7 @@ final class CommitMessageRules {
         Pattern.compile("(?im)^\\s*amp-thread(-id)?\\s*:"),
         Pattern.compile("(?i)\\bgenerated\\s+(with|by)\\s+" + GENERATOR_QUALIFIERS + NAME_OPENERS + AGENTS),
         Pattern.compile("(?i)\\b" + SESSION_NAMERS + "[- ]?session(-id)?\\s*:"),
+        Pattern.compile(SESSION_KEY),
         Pattern.compile("(?i)" + PRODUCT_PAGES)
     );
 

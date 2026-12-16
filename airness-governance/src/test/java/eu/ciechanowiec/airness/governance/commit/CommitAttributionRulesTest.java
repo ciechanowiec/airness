@@ -147,6 +147,80 @@ class CommitAttributionRulesTest {
         );
     }
 
+    @Test
+    void rejectsTheClaudeSessionTrailerInEachSpelling() {
+        Stream.of(
+            "Claude-Session: https://claude.ai/code/session_01AbC",
+            "claude-session: 01AbC",
+            "Claude-Session-Id: 01AbC",
+            "Claude Session: 01AbC",
+            "X-Claude-Session: 01AbC",
+            "Claude-Code-Session: 01AbC",
+            "Claude-Session-URL: https://example.org/01AbC"
+        ).forEach(
+            trailer -> assertFalse(
+                CommitMessageRules.validate(attributed(trailer), TRIVIAL).isEmpty(),
+                "a session trailer links the change to the agent run that made it: " + trailer
+            )
+        );
+    }
+
+    @Test
+    void rejectsTheSessionTrailersOtherAgentsWrite() {
+        Stream.of(
+            "Codex-Task: 0199f0c1",
+            "Gemini-CLI-Session-Id: 0199f0c1",
+            "Cursor-Agent-Session: 0199f0c1",
+            "Copilot-Thread: 0199f0c1",
+            "Devin-Run: 0199f0c1",
+            "Jules-Session: 0199f0c1",
+            "OpenHands-Conversation: 0199f0c1",
+            "  Claude-Conversation: 0199f0c1"
+        ).forEach(
+            trailer -> assertFalse(
+                CommitMessageRules.validate(attributed(trailer), TRIVIAL).isEmpty(),
+                "a trailer key naming an agent and its run is an attribution, whichever agent: " + trailer
+            )
+        );
+    }
+
+    @Test
+    void rejectsABareAgentSessionLink() {
+        Stream.of(
+            "https://claude.ai/code/session_01AbC",
+            "https://jules.google.com/session/0199f0c1",
+            "https://app.devin.ai/sessions/0199f0c1",
+            "https://app.factory.ai/sessions/0199f0c1",
+            "https://cursor.com/background-agent?bcId=bc-0199f0c1"
+        ).forEach(
+            link -> assertFalse(
+                CommitMessageRules.validate(attributed(link), TRIVIAL).isEmpty(),
+                "a link to an agent's session attributes the change without any trailer key: " + link
+            )
+        );
+    }
+
+    /**
+     * Session, thread and task are ordinary words of a project's own trailers and prose, and a CI system calls
+     * its build machine an agent. Only a key that names an AI agent together with its run is an attribution.
+     */
+    @Test
+    void acceptsSessionWordsThatNameNoAgent() {
+        Stream.of(
+            "Session-Timeout: 30 s",
+            "Thread-Safety: guarded by the lock",
+            "Build-Agent-Task: 42",
+            "Refs: jules.googleapis.com/v1alpha/sessions",
+            "The cursor thread waits for the next row.",
+            "Claudette-Session: 42"
+        ).forEach(
+            body -> assertEquals(
+                List.of(), CommitMessageRules.validate(attributed(body), TRIVIAL),
+                "a session word that names no AI agent is not an attribution: " + body
+            )
+        );
+    }
+
     private static CommitMessage attributed(String trailer) {
         return new CommitMessage("feat(cli): add the reload subcommand to the root", trailer);
     }
