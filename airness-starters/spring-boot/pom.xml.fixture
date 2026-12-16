@@ -365,9 +365,10 @@
             <!-- @SNAPSHOT_ONLY_BEGIN@ -->
             <!--
                 A SNAPSHOT harness package is never published, so it comes from the installed, versioned
-                Maven artifact. The loopback registry is process-local, writes only the ignored .npmrc, and
-                stops with Maven. Before the frozen install, a lockfile whose recorded integrity the installed
-                package no longer matches is refreshed and the build stops, so the next build runs on the
+                Maven artifact. The loopback registry is process-local, adds its line only to the ignored .npmrc
+                and removes it as it stops with Maven. Before the frozen install, a lockfile whose recorded
+                integrity the installed package no longer matches is refreshed and the build stops, so the next
+                build runs on the
                 refreshed lock. The refresh is bound to validate, which always precedes the frozen install at
                 initialize, whatever order the plugins take, with the pnpm the Airness toolchain puts on the path.
                 A released harness package installs from the public registry instead.

@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.node;
 
 import eu.ciechanowiec.airness.maven.HarnessVersions;
+import eu.ciechanowiec.airness.maven.node.project.StaleHarnessRoutes;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,8 +17,8 @@ import java.util.stream.Stream;
  * lockfile is written, because a SNAPSHOT package is never published.
  *
  * <p>It serves the tarball of each harness package the application installs, from the local Maven repository,
- * through the managed {@code .airness/npm-registry.py}, and writes the scope line that routes the packages to it
- * into the application's ignored {@code .npmrc}. The registry stops when it is closed.
+ * through the managed {@code .airness/npm-registry.py}, and adds the scope line that routes the packages to it
+ * to the application's ignored {@code .npmrc}. The registry stops when it is closed, removing that line.
  */
 public final class LocalHarnessRegistry implements AutoCloseable {
 
@@ -89,8 +90,8 @@ public final class LocalHarnessRegistry implements AutoCloseable {
             Stream.concat(
                 Stream.of(
                     interpreter, application.resolve(".airness/npm-registry.py").toString(), "--port-file",
-                    port.toString(), "--npmrc", application.resolve(".npmrc").toString(), "--scope", "@airness",
-                    "--fresh"
+                    port.toString(), "--npmrc", application.resolve(".npmrc").toString(), "--scope",
+                    StaleHarnessRoutes.SCOPE, "--fresh"
                 ),
                 tarballs.stream().map(Path::toString)
             ).toList()
@@ -105,9 +106,21 @@ public final class LocalHarnessRegistry implements AutoCloseable {
         return started;
     }
 
+    /**
+     * Stops the registry and waits, up to a limit, until it is gone. It removes its scope line from the
+     * {@code .npmrc} as it stops, so once this returns no setting routes the packages to a port nothing serves.
+     */
     @Override
     public void close() {
         this.registry.destroy();
+        try {
+            if (!this.registry.waitFor(LIMIT)) {
+                this.registry.destroyForcibly();
+            }
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+            this.registry.destroyForcibly();
+        }
     }
 
     private static void awaitPort(Process registry, Path port) throws IOException {

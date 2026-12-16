@@ -63,6 +63,23 @@ class LocalHarnessRegistryTest {
     }
 
     @Test
+    @SneakyThrows
+    void returnsFromClosingOnceTheRegistryHasStopped() {
+        // Stands in for the registry removing its scope line as it stops, which takes a moment after the signal.
+        Path cleaned = this.directory.resolve("cleaned");
+        String cleaning = """
+            trap 'sleep 1; printf done > "%s"; exit 0' TERM
+            while [ $# -gt 0 ]; do
+                if [ "$1" = --port-file ]; then shift; printf 4873 > "$1"; fi
+                shift
+            done
+            while :; do sleep 0.1; done
+            """.formatted(cleaned);
+        this.served(this.application(cleaning));
+        assertEquals("done", Files.readString(cleaned), "closing waits until the registry has removed its line");
+    }
+
+    @Test
     void namesItsLogWhenTheRegistryStopsBeforeItServes() {
         Path tarball = this.application("exit 3\n");
         IOException refusal = assertThrows(IOException.class, () -> this.served(tarball));

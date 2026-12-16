@@ -1,9 +1,11 @@
 package eu.ciechanowiec.airness.maven.node;
 
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects.NodeProject;
+import eu.ciechanowiec.airness.maven.node.project.StaleHarnessRoutes;
 import eu.ciechanowiec.airness.maven.npm.NodeTools;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -22,6 +24,10 @@ import org.apache.maven.plugins.annotations.Mojo;
  * project could build its frontend with airness:node-run. A declared project with a {@code package.json} but
  * without its own lockfile fails here, naming the command that writes one: nothing could be installed in it,
  * so the gates, which run through the harness package installed there, could not even start and report it.
+ *
+ * <p>Before the first install, a line of the module's or a project's {@code .npmrc} that routes the harness packages
+ * to a registry on this machine that no longer runs is removed, as {@link StaleHarnessRoutes} describes, so a project
+ * that a SNAPSHOT build's registry left such a line in installs from the registry the line hid.
  */
 @Mojo(name = "node-dependencies", defaultPhase = LifecyclePhase.INITIALIZE, threadSafe = true)
 public final class NodeDependenciesMojo extends AbstractNodeMojo {
@@ -41,6 +47,7 @@ public final class NodeDependenciesMojo extends AbstractNodeMojo {
         if (locked.isEmpty()) {
             this.getLog().debug("No node project with its own lockfile to install dependencies for here");
         } else {
+            this.forgetStaleRoutes(locked);
             NodeTools tools = this.tools();
             for (NodeProject project : locked) {
                 Path logs = project.logs(this.buildDirectory());
@@ -48,6 +55,21 @@ public final class NodeDependenciesMojo extends AbstractNodeMojo {
                 this.pnpm(tools, APPROVED_BUILDS, project.directory(), logs.resolve("rebuild.log"));
             }
         }
+    }
+
+    private void forgetStaleRoutes(List<NodeProject> projects) {
+        StaleHarnessRoutes routes = StaleHarnessRoutes.onThisMachine();
+        Stream.concat(Stream.of(this.project().getBasedir().toPath()), projects.stream().map(NodeProject::directory))
+            .map(directory -> directory.resolve(".npmrc"))
+            .distinct()
+            .forEach(
+                npmrc -> routes.forget(npmrc).forEach(
+                    line -> this.getLog().info(
+                        "Removed " + line.strip() + " from " + npmrc
+                            + ": it routes the harness packages to a registry on this machine that no longer runs"
+                    )
+                )
+            );
     }
 
     private void refuseUnlocked() throws MojoFailureException {

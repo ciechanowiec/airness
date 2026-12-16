@@ -18,8 +18,13 @@ package keeps the registry it is installed from and every other request is answe
 Every --fresh and --old adds the tarballs after it to the ones named before, so `--fresh a b` and
 `--fresh a --fresh b` serve the same two.
 
-With --npmrc it writes the scope line naming the bound port into that file before the port file, so a build that
-waits for the port file finds the configuration already in place. --npmrc needs --scope.
+With --npmrc it adds the scope line naming the bound port to that file before the port file, so a build that
+waits for the port file finds the configuration already in place, and keeps every other line of the file. A line
+routing the same scope to another loopback port, which a registry that could not clean up left, is replaced. The
+registry removes its line, and only its line, however it stops: with the build that ends it, on SIGTERM, SIGINT or
+SIGHUP, and when the process that started it is gone, and a file that held nothing else goes with it. So no
+setting outlives the registry it names, to fail a later install with a refused connection or to route the scope to
+whatever binds the port next. --npmrc needs --scope.
 
 With --lockfile it first compares the sha512 integrity of each --fresh tarball, byte for byte, with the one the
 lockfile records for that exact name@version, and exits with an error before binding when they differ, rather
@@ -76,6 +81,63 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 OLD_RELEASE = '2020-01-01T00:00:00.000Z'
 PARENT_POLL_SECONDS = 2
+# A scope line that routes the scope to a registry on this machine, as this helper writes one: the scope, then an
+# http address of the loopback interface with a port, unquoted or in either kind of quotation mark.
+LOOPBACK_ROUTE = re.compile(
+    r'''^\s*(?P<scope>@[^\s:=]+):registry\s*=\s*(?P<quote>["']?)'''
+    r'''http://(?:127\.0\.0\.1|localhost|\[::1\]):\d+/?(?P=quote)\s*$'''
+)
+
+
+def route_line(scope, port):
+    return f'{scope}:registry=http://127.0.0.1:{port}/'
+
+
+def npmrc_lines(npmrc):
+    try:
+        with open(npmrc, encoding='utf-8') as stream:
+            return stream.read().splitlines()
+    except FileNotFoundError:
+        return None
+
+
+# Replaces the file in one step, so pnpm never reads it half written, and keeps its permissions.
+def write_npmrc(npmrc, lines):
+    partial = f'{npmrc}.{os.getpid()}.partial'
+    with open(partial, 'w', encoding='utf-8') as stream:
+        stream.write(''.join(f'{line}\n' for line in lines))
+    if os.path.exists(npmrc):
+        shutil.copymode(npmrc, partial)
+    os.replace(partial, npmrc)
+
+
+def stale_route(line, scope):
+    route = LOOPBACK_ROUTE.match(line)
+    return route is not None and route.group('scope') == scope
+
+
+# Adds the line that routes the scope to this registry and keeps every other line of the file. A route of the same
+# scope to another port of this machine is one a run that could not clean up left, as a killed one does, so it goes.
+# Answers whether the file is this helper's own: absent before, or holding nothing but such a leftover.
+def route_scope(npmrc, scope, port):
+    lines = npmrc_lines(npmrc)
+    kept = [line for line in lines or [] if not stale_route(line, scope)]
+    write_npmrc(npmrc, [*kept, route_line(scope, port)])
+    return not any(line.strip() for line in kept)
+
+
+# Removes the line route_scope wrote, and nothing else. A file of this helper's own that holds nothing else goes.
+def unroute_scope(npmrc, scope, port, owned):
+    lines = npmrc_lines(npmrc)
+    if lines is None:
+        return
+    kept = [line for line in lines if line.strip() != route_line(scope, port)]
+    if len(kept) == len(lines):
+        return
+    if owned and not any(line.strip() for line in kept):
+        os.remove(npmrc)
+    else:
+        write_npmrc(npmrc, kept)
 
 
 def manifest_of(content):
@@ -510,12 +572,17 @@ def main():
 
     # The build that starts the registry stops it with SIGTERM once it is done with it. That is how a serving
     # registry is meant to end, so it ends with exit 0 rather than the signal's 143, which Maven reports as a
-    # failed process. A refresh keeps the default, so an interrupted refresh still ends as a failure.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    # failed process. An interrupted build or a closed terminal ends it with SIGINT or SIGHUP, which end it so too.
+    # Each ends it through the finally below, which removes its scope line. A refresh keeps the defaults, so an
+    # interrupted refresh still ends as a failure.
+    stops = [getattr(signal, name) for name in ('SIGTERM', 'SIGINT', 'SIGHUP') if hasattr(signal, name)]
+    for stop in stops:
+        signal.signal(stop, lambda *_: sys.exit(0))
     try:
         server = ThreadingHTTPServer(('127.0.0.1', arguments.port or 0), Registry)
     except OSError as error:
         sys.exit(f'the local npm registry could not bind port {arguments.port}: {error}')
+    port = server.server_address[1]
     parent = os.getppid()
 
     def stop_with_parent():
@@ -524,14 +591,24 @@ def main():
         server.shutdown()
 
     threading.Thread(target=stop_with_parent, daemon=True).start()
-    if arguments.npmrc:
-        with open(arguments.npmrc, 'w', encoding='utf-8') as stream:
-            stream.write(f'{arguments.scope}:registry=http://127.0.0.1:{server.server_address[1]}/\n')
-    if arguments.port_file:
-        with open(arguments.port_file + '.partial', 'w', encoding='utf-8') as stream:
-            stream.write(str(server.server_address[1]))
-        os.replace(arguments.port_file + '.partial', arguments.port_file)
-    server.serve_forever()
+    owned = False
+    try:
+        if arguments.npmrc:
+            owned = route_scope(arguments.npmrc, arguments.scope, port)
+        if arguments.port_file:
+            with open(arguments.port_file + '.partial', 'w', encoding='utf-8') as stream:
+                stream.write(str(port))
+            os.replace(arguments.port_file + '.partial', arguments.port_file)
+        server.serve_forever()
+    finally:
+        # No scope line outlives the registry it names, however the registry ends but by SIGKILL, which no process
+        # can answer; the next start of this helper removes the line such an end leaves, and so does node-dependencies
+        # once nothing answers on its port. A second signal must not cut the removal short.
+        for stop in stops:
+            signal.signal(stop, signal.SIG_IGN)
+        if arguments.npmrc:
+            unroute_scope(arguments.npmrc, arguments.scope, port, owned)
+        server.server_close()
 
 
 if __name__ == '__main__':
