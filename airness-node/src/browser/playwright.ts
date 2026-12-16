@@ -6,9 +6,9 @@
 //
 // Everything here is policy rather than preference. `forbidOnly` is the end-to-end analogue of the
 // focused-test ban the lint gates enforce for Vitest: a left-behind `test.only` would otherwise turn a run
-// into one green test. Project and layer specifications run on one worker; the automatic sweep shards
-// independent pages across the capacity the browser launcher measured. The project-specific inputs are the origin and,
-// for an application that is not a Next.js one, the script that serves it, both declared under the
+// into one green test. Project and layer specifications run on one worker, beside the sweep; the automatic sweep
+// shards independent pages across the capacity the browser launcher measured. The project-specific inputs are
+// the origin and, for an application that is not a Next.js one, the script that serves it, both declared under the
 // `airness` key of package.json. Neither reaches a rule: they say where the application answers and how it
 // starts, and every ban and shipped spec is the same whatever they say.
 import { existsSync } from 'node:fs'
@@ -275,6 +275,10 @@ const declared: ReturnType<typeof defineConfig> = defineConfig({
     ...remote,
     screenshot: 'only-on-failure',
   },
+  // Playwright queues the projects that wait for the same one in the order listed here, and a free worker takes
+  // the first job it may run. The projects held to one worker come first, so each starts as soon as discovery
+  // ends and runs beside the sweep, whose parts share the pages of a pass between them, rather than after the
+  // sweep, one spec after another on one worker.
   projects: [
     {
       name: 'harness',
@@ -285,7 +289,6 @@ const declared: ReturnType<typeof defineConfig> = defineConfig({
       workers: 1,
       use: browser,
     },
-    ...sweepProjects,
     ...layerProjects.map((project: LayerProject) => ({
       ...project,
       dependencies: [SWEEP_DISCOVERY],
@@ -303,6 +306,7 @@ const declared: ReturnType<typeof defineConfig> = defineConfig({
           },
         ]
       : []),
+    ...sweepProjects,
   ],
   ...(command !== undefined && {
     webServer: [
