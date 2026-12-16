@@ -17,6 +17,10 @@ concurrency:
   group: verify-self-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Every job that checks out the repository takes the head of the pull request on a pull_request event, not the merge
+# commit GitHub makes for it, which no one wrote and which the commit history and linear history checks refuse, so a
+# run verifies the commits the pull request lands when its base fast-forwards to them.
+#
 # Every job that runs Maven builds inside the dev container, with the toolchain .airness/toolchain.properties pins,
 # as a build on a developer's machine does, and caches the Maven repository in the runner's home, which the dev
 # container keeps it in.
@@ -35,6 +39,8 @@ jobs:
     steps:
       - name: 'Checkout'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # The image is public, so the registry answers without a login. A registry that cannot answer counts the
       # image as missing, which publishes it again rather than leaving every job to build it.
@@ -98,6 +104,7 @@ jobs:
       - name: 'Checkout complete history'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: 'Restore the Maven repository'
@@ -210,6 +217,7 @@ jobs:
       - name: 'Checkout complete history'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       # The application installs @airness/node from npm when the harness is released, so a release commit pushed
@@ -323,6 +331,8 @@ jobs:
     steps:
       - name: 'Checkout'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: 'Install the pinned toolchain and hold it to its manifest'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -364,6 +374,7 @@ jobs:
       - name: 'Checkout complete history'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       # This job packages two modules and finishes long before the verify jobs, so under the key of every pom it
@@ -445,6 +456,7 @@ jobs:
       - name: 'Checkout complete history'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       # This job packages two modules and finishes long before the verify jobs, so under the key of every pom it
