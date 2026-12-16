@@ -27,6 +27,7 @@ class CompletionOrderTest {
 
     private static final String AIRNESS = "eu.ciechanowiec:airness-maven-plugin";
     private static final String VERIFY = "verify";
+    private static final String SIGNER = "org.apache.maven.plugins:maven-gpg-plugin";
     private static final Step COMPLETE = new Step(AIRNESS, CompletionOrder.GOAL, "airness-module-complete", VERIFY);
     private static final Step TREE = new Step(AIRNESS, "tree-verify", "airness-governance", VERIFY);
 
@@ -84,6 +85,38 @@ class CompletionOrderTest {
         Step other = new Step("org.apache.maven.plugins:maven-gpg-plugin", "sign-and-deploy-file", "x", VERIFY);
         assertEquals(List.of(), new CompletionOrder(List.of(COMPLETE, sign)).late());
         assertEquals(1, new CompletionOrder(List.of(COMPLETE, other)).late().size());
+    }
+
+    /**
+     * The plan a consumer of airness-parent-java 1.0.17 had under the release profile: inheritance put the gpg plugin
+     * ahead of airness-maven-plugin, so the SBOM was signed in verify before shipped-sbom rewrote it.
+     */
+    @Test
+    void refusesSigningBeforeCompletion() {
+        Step sbom = new Step(AIRNESS, "shipped-sbom", "airness-shipped-sbom", VERIFY);
+        Step signInVerify = new Step(SIGNER, "sign", "sign-artifacts", VERIFY);
+        Step signInPackage = new Step(SIGNER, "sign", "sign-artifacts", "package");
+        List<String> problems = new CompletionOrder(List.of(signInVerify, sbom, TREE, COMPLETE)).early();
+        assertEquals(1, problems.size());
+        assertTrue(problems.getFirst().contains("bind it to install"), problems.getFirst());
+        assertEquals(1, new CompletionOrder(List.of(signInPackage, sbom, COMPLETE)).early().size());
+    }
+
+    @Test
+    void acceptsSigningAfterCompletion() {
+        Step sbom = new Step(AIRNESS, "shipped-sbom", "airness-shipped-sbom", VERIFY);
+        Step signInInstall = new Step(SIGNER, "sign", "sign-artifacts", "install");
+        Step signInVerify = new Step(SIGNER, "sign", "sign-artifacts", VERIFY);
+        CompletionOrder order = new CompletionOrder(List.of(sbom, TREE, COMPLETE, signInInstall));
+        assertEquals(List.of(), order.early());
+        assertEquals(List.of(), order.late());
+        assertEquals(List.of(), new CompletionOrder(List.of(sbom, COMPLETE, signInVerify)).early());
+    }
+
+    @Test
+    void judgesNoSigningInAPlanThatNeverCompletes() {
+        Step sign = new Step(SIGNER, "sign", "sign-artifacts", "package");
+        assertEquals(List.of(), new CompletionOrder(List.of(sign)).early());
     }
 
     @Test

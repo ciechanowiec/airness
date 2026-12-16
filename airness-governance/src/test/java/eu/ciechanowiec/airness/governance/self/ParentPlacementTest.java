@@ -158,7 +158,7 @@ class ParentPlacementTest {
             .toList();
         assertEquals(
             List.of(
-                "release:sign-artifacts@verify", "airness-coverage-evidence@verify", "airness-governance@verify",
+                "airness-coverage-evidence@verify", "airness-governance@verify",
                 "airness-shipped-sbom@verify", "airness-artifact@verify", "airness-module-complete@verify",
                 "airness-coverage-report@verify",
                 "airness-coverage-check@verify"
@@ -166,7 +166,26 @@ class ParentPlacementTest {
             verify,
             "a profile's and a child parent's airness executions in verify run after every one the generic build "
                 + "binds, so only that build binds the plugin in verify, ending with module-complete; the JaCoCo "
-                + "plugin precedes it, and signing alone may follow it"
+                + "plugin precedes it, and signing binds to no verify execution at all"
+        );
+    }
+
+    /**
+     * Inheritance can put the signing plugin ahead of airness-maven-plugin, so a signature written in verify could
+     * precede shipped-sbom, which rewrites the attached SBOM there, and Central would refuse the signature. Only a
+     * later phase keeps signing after every file is final, whatever order a consumer's parent chain merges.
+     */
+    @Test
+    void signsInInstallAfterEveryFileIsFinal() {
+        List<String> signing = ProjectFiles.descendants(ProjectFiles.document(ProjectFiles.rootPom()), "execution")
+            .filter(
+                execution -> ProjectFiles.descendants(execution, "goal")
+                    .anyMatch(goal -> "sign".equals(goal.getTextContent().strip()))
+            ).map(ParentPlacementTest::idAtPhase)
+            .toList();
+        assertEquals(
+            List.of("release:sign-artifacts@install"), signing,
+            "the release signs in install, the first phase after verify finished every file it publishes"
         );
     }
 

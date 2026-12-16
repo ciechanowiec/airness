@@ -1814,13 +1814,17 @@
                         </configuration>
                         <executions>
                             <!--
-                                In verify, once every phase that can attach an artifact has run. In a module an
-                                Airness parent governs it follows module-complete, the one execution completion-order
-                                lets follow it: it reads the archives the verdict covers and writes their signatures.
+                                In install, the first phase after verify, because a signature must be the last thing
+                                written about a file. Verify still finishes what ships: shipped-sbom rewrites the
+                                attached SBOM there. Inside one phase, Maven orders executions by the plugin order it
+                                merged from the parent chain, and in a consumer that order put this plugin ahead of
+                                airness-maven-plugin, so the signature of the SBOM no longer matched the file and
+                                Central refused the deployment. A phase boundary holds whatever the merged order is,
+                                and completion-order refuses a plan that signs before module-complete.
                             -->
                             <execution>
                                 <id>sign-artifacts</id>
-                                <phase>verify</phase>
+                                <phase>install</phase>
                                 <goals>
                                     <goal>sign</goal>
                                 </goals>
