@@ -12,6 +12,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
@@ -44,6 +45,10 @@ class SelfNpmRegistryRouteTest {
 
     private static final String ROUTE = "@airness:registry=http://127.0.0.1:";
 
+    private static final String TOKEN = "//registry.npmjs.org/:_authToken=fixture-not-a-real-token\n";
+
+    private static final String OWNER_ONLY = "rw-------";
+
     private static final Duration LIMIT = Duration.ofSeconds(20);
 
     // Starts the registry the remaining arguments name under this shell, waits for its port file as the starters'
@@ -73,6 +78,25 @@ class SelfNpmRegistryRouteTest {
         running.registry().destroy();
         assertEquals(0, running.exit(), "the build's SIGTERM is how a registry is meant to end");
         assertEquals(OWN, Files.readString(npmrc));
+    }
+
+    @Test
+    @SneakyThrows
+    void keepsAFileThatHoldsATokenReadableByItsOwnerAlone() {
+        Path npmrc = Files.writeString(this.directory.resolve(".npmrc"), TOKEN);
+        Files.setPosixFilePermissions(npmrc, PosixFilePermissions.fromString(OWNER_ONLY));
+        Running running = this.started();
+        assertEquals(OWNER_ONLY, PosixFilePermissions.toString(Files.getPosixFilePermissions(npmrc)));
+        running.registry().destroy();
+        running.exit();
+        assertEquals(TOKEN, Files.readString(npmrc));
+        assertEquals(OWNER_ONLY, PosixFilePermissions.toString(Files.getPosixFilePermissions(npmrc)));
+        try (Stream<Path> files = Files.list(this.directory)) {
+            assertEquals(
+                List.of(), files.map(Path::toString).filter(name -> name.endsWith(".partial")).toList(),
+                "no copy of the token outlives the write"
+            );
+        }
     }
 
     @Test
