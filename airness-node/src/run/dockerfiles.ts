@@ -4,6 +4,7 @@
 // builds the environment the member is developed in rather than an image the member ships, so it is none of them.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { isArray } from '#src/json-shapes'
 import type { Member } from '#src/project'
 import { memberFiles } from '#src/source-selection'
 import { workingTreeFiles } from '#src/working-tree'
@@ -43,13 +44,18 @@ const PACKAGE_INSTALLS: readonly RegExp[] = [
   /\bbun\s+(?:install|i|add)\b/u,
 ]
 
-// A `RUN` instruction, with the lines a trailing backslash continues joined to it and every comment line left out.
-const runInstructions = (dockerfile: string): readonly string[] =>
+// Every instruction, with the lines a trailing backslash continues joined to it and every comment and blank line left
+// out.
+const instructions = (dockerfile: string): readonly string[] =>
   dockerfile
     .replaceAll(/\\\r?\n/gu, ' ')
     .split(/\r?\n/u)
     .map((line: string): string => line.trim())
-    .filter((line: string): boolean => /^RUN\s/iu.test(line))
+    .filter((line: string): boolean => line !== '' && !line.startsWith('#'))
+
+// A `RUN` instruction.
+const runInstructions = (dockerfile: string): readonly string[] =>
+  instructions(dockerfile).filter((line: string): boolean => /^RUN\s/iu.test(line))
 
 /**
  * Whether a Dockerfile installs packages from a registry while it builds.
@@ -60,3 +66,63 @@ export const doesInstallPackages = (dockerfile: string): boolean =>
   runInstructions(dockerfile).some((instruction: string): boolean =>
     PACKAGE_INSTALLS.some((install: RegExp): boolean => install.test(instruction)),
   )
+
+/** A `COPY` instruction of a Dockerfile's final stage. */
+export interface StageCopy {
+  /** Whether it copies from the build context, rather than from another stage or an image with `--from`. */
+  readonly fromContext: boolean
+  /** The paths it copies, relative to the build context, without a leading `./` or `/` or a trailing `/` or `/.`. */
+  readonly sources: readonly string[]
+}
+
+const COPY_INSTRUCTION: RegExp = /^COPY\s/iu
+const FLAG_PREFIX: string = '--'
+const FROM_FLAG: RegExp = /^--from=/iu
+
+// A source as Docker resolves it against the build context, which a leading `./` or `/`, a trailing `/` or `/.`, and an
+// empty or `.` segment between two others leave unchanged.
+const normalised = (source: string): string =>
+  source
+    .split('/')
+    .filter((segment: string): boolean => segment !== '' && segment !== '.')
+    .join('/')
+
+// The paths of a `COPY` in its JSON form, none when it is no JSON array.
+const jsonPaths = (text: string): readonly string[] => {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return isArray(parsed) ? parsed.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+// The flags and the paths of a `COPY`, in its shell form or in its JSON form, which follows the flags.
+const copyOf = (instruction: string): StageCopy | undefined => {
+  if (!COPY_INSTRUCTION.test(instruction)) {
+    return undefined
+  }
+  const words: readonly string[] = instruction.split(/\s+/u).slice(1)
+  const firstPath: number = words.findIndex((word: string): boolean => !word.startsWith(FLAG_PREFIX))
+  const flags: readonly string[] = firstPath === -1 ? words : words.slice(0, firstPath)
+  const rest: string = words.slice(flags.length).join(' ')
+  const paths: readonly string[] = rest.startsWith('[') ? jsonPaths(rest) : rest.split(' ')
+  return {
+    fromContext: !flags.some((flag: string): boolean => FROM_FLAG.test(flag)),
+    sources: paths.slice(0, -1).map((source: string): string => normalised(source)),
+  }
+}
+
+/**
+ * The `COPY` instructions of a Dockerfile's final stage, the one Docker builds when no target is named.
+ * @param dockerfile the Dockerfile's text.
+ * @returns each copy, with whether it reads the build context and the paths it copies.
+ */
+export const finalStageCopies = (dockerfile: string): readonly StageCopy[] => {
+  const all: readonly string[] = instructions(dockerfile)
+  const start: number = all.findLastIndex((line: string): boolean => /^FROM\s/iu.test(line))
+  return all
+    .slice(start + 1)
+    .map((instruction: string): StageCopy | undefined => copyOf(instruction))
+    .filter((copy: StageCopy | undefined): copy is StageCopy => copy !== undefined)
+}

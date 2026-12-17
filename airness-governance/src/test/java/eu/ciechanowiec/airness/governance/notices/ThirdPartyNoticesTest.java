@@ -85,7 +85,9 @@ class ThirdPartyNoticesTest {
 
                   sample-tool is licensed under MIT-0, as PRODUCT-LICENSE.txt, next to this
                   file, states. Each component below stays under its own license, which this
-                  file names.
+                  file names. When sample-tool ships as a container image, the components of its
+                  base image are not listed in this file; they stay under the licenses that the
+                  base image carries.
 
                   If you pass sample-tool on to others, pass this file on with it.
 
@@ -362,7 +364,15 @@ class ThirdPartyNoticesTest {
                 )
             ),
             () -> assertTrue(
-                text.contains("\n  Each component below stays under its own license, which this file names.\n")
+                text.contains(
+                    """
+
+                          Each component below stays under its own license, which this file names. When
+                          this product ships as a container image, the components of its base image are
+                          not listed in this file; they stay under the licenses that the base image
+                          carries.
+                        """
+                )
             ),
             () -> assertTrue(text.contains("\n  If you pass this product on to others, pass this file on with it.\n")),
             () -> assertTrue(text.contains("such as \"[2]\".")),

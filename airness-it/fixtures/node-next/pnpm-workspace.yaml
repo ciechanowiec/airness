@@ -1,5 +1,19 @@
 allowBuilds: {}
 
+# A Next.js application installs the Linux musl builds of native packages beside the host's own, which the
+# wiring gate requires, so the notices name the builds an Alpine image ships.
+supportedArchitectures:
+  os:
+    - current
+    - linux
+  cpu:
+    - current
+    - x64
+    - arm64
+  libc:
+    - current
+    - musl
+
 minimumReleaseAge: 1440
 
 minimumReleaseAgeStrict: true

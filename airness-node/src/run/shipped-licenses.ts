@@ -1,14 +1,16 @@
 // The third-party obligations of what a node project ships. The Java goal `airness:third-party-notices` writes, at
 // prepare-package, the notices of every component the module ships and the list of those components into the module's
-// build directory. The build gate carries the notices into a Next.js standalone output, which a Dockerfile copies
-// whole, so the image ships them. LGPL lets a closed product ship a library only while the recipient can replace it,
-// so every package licensed under LGPL alone must ship as its own unmodified package: present in the standalone output
-// byte for byte as installed. A bundler that merged it into the build leaves no such package, and a project with no
-// standalone output keeps none.
+// build directory. The build gate carries the notices into a Next.js standalone output, and the image gate holds the
+// final stage of every Dockerfile to copying that output, or the notices themselves, from the build context, so the
+// image ships them: a stage that builds the application again inside the image runs no gate and carries none. LGPL lets
+// a closed product ship a library only while the recipient can replace it, so every package licensed under LGPL alone
+// must ship as its own unmodified package: present in the standalone output byte for byte as installed. A bundler that
+// merged it into the build leaves no such package, and a project with no standalone output keeps none.
 import { copyFileSync, type Dirent, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { asRecord, asText, isArray, isRecord } from '#src/json-shapes'
 import { MANIFEST, readJson } from '#src/project'
+import { finalStageCopies, type StageCopy } from './dockerfiles.js'
 
 /** The notices file the Java goal writes and the standalone output carries at its root. */
 const NOTICES_FILE: string = 'THIRD-PARTY-NOTICES.txt'
@@ -113,6 +115,55 @@ export const packedOutputsOf = (location: NoticesLocation): readonly string[] =>
   const file: string = path.join(location.directory, COMPONENTS_FILE)
   const outputs: unknown = existsSync(file) ? asRecord(readJson(file))['outputs'] : undefined
   return isArray(outputs) ? outputs.map((output: unknown): string => asText(output)).filter(Boolean) : []
+}
+
+/**
+ * Whether the module has notices to ship, which it has only when it ships a third-party component.
+ * @param location the module's notices.
+ * @returns true when the notices file exists.
+ */
+export const hasNotices = (location: NoticesLocation): boolean =>
+  existsSync(path.join(location.directory, NOTICES_FILE))
+
+/** The directory a Next.js build writes its standalone output to, whatever build directory holds it. */
+export const STANDALONE_DIRECTORY: string = 'standalone'
+
+const lastSegment = (source: string): string => source.slice(source.lastIndexOf('/') + 1)
+
+/**
+ * Why the image a Dockerfile builds would ship without the notices: its final stage copies from the build context
+ * neither a standalone output, which the build gate carries the notices into, nor both notices files.
+ * @param dockerfile the Dockerfile's path, as findings name it.
+ * @param text the Dockerfile's text.
+ * @param notices the notices directory relative to the build context with forward slashes, or undefined when it lies
+ * outside the context.
+ * @param standalone the standalone output relative to the build context, which the repair names when the notices lie
+ * outside it.
+ * @returns the finding, none when the image carries the notices.
+ */
+export const imageNoticesFindings = (
+  dockerfile: string,
+  text: string,
+  notices: string | undefined,
+  standalone: string,
+): readonly string[] => {
+  const copied: readonly string[] = finalStageCopies(text)
+    .filter((copy: StageCopy): boolean => copy.fromContext)
+    .flatMap((copy: StageCopy): readonly string[] => copy.sources)
+  const files: readonly string[] = [NOTICES_FILE, PRODUCT_LICENSE_FILE]
+  const carriesNotices: boolean =
+    notices !== undefined &&
+    (copied.includes(notices) || files.every((file: string): boolean => copied.includes(`${notices}/${file}`)))
+  if (carriesNotices || copied.some((source: string): boolean => lastSegment(source) === STANDALONE_DIRECTORY)) {
+    return []
+  }
+  const copiedFiles: string = files.map((file: string): string => `${notices ?? ''}/${file}`).join(' ')
+  const line: string = notices === undefined ? `COPY ${standalone}/ ./` : `COPY ${copiedFiles} ./`
+  return [
+    `${dockerfile}: the final stage copies from the build context neither the standalone output, which carries the ` +
+      `third-party notices, nor ${files.join(' and ')}, so the image ships without them; add "${line}" to the ` +
+      'final stage',
+  ]
 }
 
 /**

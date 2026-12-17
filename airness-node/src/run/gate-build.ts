@@ -22,10 +22,10 @@ import {
   type NoticesLocation,
   noticesLocationOf,
   packedOutputsOf,
+  STANDALONE_DIRECTORY,
 } from './shipped-licenses.js'
 import { withPretest } from './test-invocation.js'
 
-const STANDALONE_DIRECTORY: string = 'standalone'
 // The directory of a Next.js build whose files the server hands to the browser as they are.
 const STATIC_DIRECTORY: string = 'static'
 const NO_CONTEXT: GateContext = { evidenceDirectory: undefined }

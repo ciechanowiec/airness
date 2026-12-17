@@ -3,6 +3,7 @@ import {
   type InstallConfigInputs,
   layoutFindings,
   rewriteFindings,
+  supportedArchitectureFindings,
   workspaceCycleFindings,
 } from '@/install/install-config.js'
 
@@ -74,6 +75,41 @@ describe('the install configuration', () => {
       'pnpm-workspace.yaml ignoreWorkspaceCycles: silences the cycle pnpm refuses; remove it',
       '.npmrc disallow-workspace-cycles: overrides the cycle setting of pnpm-workspace.yaml; remove it',
       '.npmrc ignore-workspace-cycles: overrides the cycle setting of pnpm-workspace.yaml; remove it',
+    ])
+  })
+})
+
+const REQUIRED_ARCHITECTURES: Readonly<Record<string, readonly string[]>> = {
+  os: ['current', 'linux'],
+  cpu: ['current', 'x64', 'arm64'],
+  libc: ['current', 'musl'],
+}
+
+const withArchitectures = (key: string, entries: unknown): unknown => ({
+  supportedArchitectures: { ...REQUIRED_ARCHITECTURES, [key]: entries },
+})
+
+describe('the platforms a Next.js application installs native packages for', () => {
+  it("are complete when the workspace names the Linux builds an Alpine image ships beside this machine's", () => {
+    const workspace: unknown = { supportedArchitectures: REQUIRED_ARCHITECTURES }
+    expect(supportedArchitectureFindings({ ...NONE, workspace })).toEqual([])
+  })
+
+  it('may name more than the Linux builds an image ships', () => {
+    const workspace: unknown = withArchitectures('libc', ['current', 'musl', 'glibc'])
+    expect(supportedArchitectureFindings({ ...NONE, workspace })).toEqual([])
+  })
+
+  it.each([
+    { case: 'a workspace without them', workspace: { disallowWorkspaceCycles: true } },
+    { case: 'no workspace file', workspace: undefined },
+    { case: 'a setting that is no mapping', workspace: { supportedArchitectures: ['linux'] } },
+    { case: 'libc without musl', workspace: withArchitectures('libc', ['current']) },
+    { case: 'cpu without arm64', workspace: withArchitectures('cpu', ['current', 'x64']) },
+    { case: 'os given as one string', workspace: withArchitectures('os', 'linux') },
+  ])('are incomplete in $case, which the finding names', ({ workspace }: { readonly workspace: unknown }) => {
+    expect(supportedArchitectureFindings({ ...NONE, workspace })).toEqual([
+      expect.stringMatching(/^pnpm-workspace\.yaml supportedArchitectures: must list os current and linux, /u),
     ])
   })
 })
