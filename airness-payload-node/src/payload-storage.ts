@@ -9,7 +9,7 @@
 // is, and how the project spelled the collection, does not matter. A deployment that keeps one server with a
 // persistent volume on purpose records the collection under `airnessPayload.localStorage` with its reason.
 import { isArray, readKey } from '@airness/node/json-shapes'
-import { parsePayloadReport } from './payload-defaults.js'
+import { isUploadCollection, parsePayloadReport } from './payload-defaults.js'
 import type { LocalStorage } from './payload-settings.js'
 
 /** One upload collection of the built configuration, and whether it writes its files to the local disk. */
@@ -38,15 +38,14 @@ export const uploadStorageOf = (config: unknown): UploadStorageReport => {
   }
   return {
     uploadStorage: collections.flatMap((collection: unknown): readonly UploadStorageEntry[] => {
-      const upload: unknown = readKey(collection, 'upload')
-      if (upload === undefined || upload === false) {
+      if (!isUploadCollection(collection)) {
         return []
       }
       const slug: unknown = readKey(collection, 'slug')
       if (typeof slug !== 'string') {
         throw new TypeError('an upload collection has no resolved slug')
       }
-      return [{ slug, local: readKey(upload, 'disableLocalStorage') !== true }]
+      return [{ slug, local: readKey(readKey(collection, 'upload'), 'disableLocalStorage') !== true }]
     }),
   }
 }

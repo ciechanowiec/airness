@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { INHERITED_ACCESS_REPORT_MARKER } from '@/payload-defaults.js'
 import {
   findMissingLivePreview,
+  findUploadLivePreview,
   type LivePreviewReport,
   livePreviewOf,
   parseLivePreviewReport,
@@ -16,6 +17,10 @@ const printed = (report: unknown): string =>
 
 const findingsOf = (config: unknown): readonly string[] => findMissingLivePreview(livePreviewOf(config))
 
+const uploadFindingsOf = (config: unknown): readonly string[] => findUploadLivePreview(livePreviewOf(config))
+
+const UPLOAD: { readonly disableLocalStorage: true } = { disableLocalStorage: true }
+
 describe('livePreviewOf', () => {
   it('reads Live Preview enabled on the entity itself, with a url function or a url string', () => {
     const report: LivePreviewReport = livePreviewOf({
@@ -26,9 +31,9 @@ describe('livePreviewOf', () => {
       globals: [{ slug: 'home', versions: DRAFTS, admin: { livePreview: { url: '/' } } }],
     })
     expect(report.livePreview).toStrictEqual([
-      { kind: 'collection', slug: 'posts', enabled: true, hasUrl: true },
-      { kind: 'collection', slug: 'pages', enabled: true, hasUrl: true },
-      { kind: 'global', slug: 'home', enabled: true, hasUrl: true },
+      { kind: 'collection', slug: 'posts', upload: false, enabled: true, hasUrl: true },
+      { kind: 'collection', slug: 'pages', upload: false, enabled: true, hasUrl: true },
+      { kind: 'global', slug: 'home', upload: false, enabled: true, hasUrl: true },
     ])
   })
 
@@ -39,8 +44,8 @@ describe('livePreviewOf', () => {
       globals: [{ slug: 'home', versions: DRAFTS }],
     })
     expect(report.livePreview).toStrictEqual([
-      { kind: 'collection', slug: 'posts', enabled: true, hasUrl: true },
-      { kind: 'global', slug: 'home', enabled: true, hasUrl: true },
+      { kind: 'collection', slug: 'posts', upload: false, enabled: true, hasUrl: true },
+      { kind: 'global', slug: 'home', upload: false, enabled: true, hasUrl: true },
     ])
   })
 
@@ -80,8 +85,27 @@ describe('livePreviewOf', () => {
   it('refuses a configuration it cannot read rather than reporting nothing', () => {
     expect(() => livePreviewOf({ collections: [] })).toThrow('has no collections or globals array')
     expect(() => livePreviewOf({ collections: [{ versions: DRAFTS }], globals: [] })).toThrow(
-      'a collection that keeps drafts has no resolved slug',
+      'a collection that keeps drafts or stores uploads has no resolved slug',
     )
+    expect(() => livePreviewOf({ collections: [{ upload: true }], globals: [] })).toThrow(
+      'a collection that keeps drafts or stores uploads has no resolved slug',
+    )
+  })
+
+  it('reports every upload collection, with drafts or without, by its type whatever it is called', () => {
+    expect(
+      livePreviewOf({
+        collections: [
+          { slug: 'files', upload: true },
+          { slug: 'documents', upload: UPLOAD, versions: DRAFTS },
+          { slug: 'media', upload: false },
+        ],
+        globals: [{ slug: 'banner', upload: true }],
+      }).livePreview,
+    ).toStrictEqual([
+      { kind: 'collection', slug: 'files', upload: true, enabled: false, hasUrl: false },
+      { kind: 'collection', slug: 'documents', upload: true, enabled: false, hasUrl: false },
+    ])
   })
 })
 
@@ -127,8 +151,75 @@ describe('findMissingLivePreview', () => {
   })
 })
 
+describe('the Live Preview of an upload collection', () => {
+  it('lets an upload collection keep drafts without a Live Preview', () => {
+    const config: unknown = {
+      collections: [
+        { slug: 'media', upload: UPLOAD, versions: DRAFTS },
+        { slug: 'documents', upload: true, versions: { drafts: { autosave: true } } },
+      ],
+      globals: [],
+    }
+    expect(findingsOf(config)).toStrictEqual([])
+    expect(uploadFindingsOf(config)).toStrictEqual([])
+  })
+
+  it("refuses an upload collection's own Live Preview, whether it keeps drafts or not", () => {
+    const config: unknown = {
+      collections: [
+        { slug: 'media', upload: UPLOAD, versions: DRAFTS, admin: { livePreview: { url: pageUrl } } },
+        { slug: 'files', upload: true, admin: { livePreview: { url: '/files' } } },
+      ],
+      globals: [],
+    }
+    expect(findingsOf(config)).toStrictEqual([])
+    expect(uploadFindingsOf(config)).toStrictEqual([
+      expect.stringMatching(/^upload collection "media" enables Live Preview, but an uploaded file has no page/u),
+      expect.stringMatching(/^upload collection "files" enables Live Preview.*admin\.livePreview\.collections$/u),
+    ])
+  })
+
+  it('refuses an upload collection the root Live Preview names, whether it keeps drafts or not', () => {
+    const config: unknown = {
+      admin: { livePreview: { url: pageUrl, collections: ['media', 'files'] } },
+      collections: [
+        { slug: 'media', upload: UPLOAD, versions: DRAFTS },
+        { slug: 'files', upload: true },
+      ],
+      globals: [],
+    }
+    expect(findingsOf(config)).toStrictEqual([])
+    expect(uploadFindingsOf(config)).toStrictEqual([
+      expect.stringContaining('upload collection "media" enables Live Preview'),
+      expect.stringContaining('upload collection "files" enables Live Preview'),
+    ])
+  })
+
+  it('still requires a Live Preview of a collection that keeps drafts and is no upload, whatever it is called', () => {
+    const config: unknown = {
+      collections: [
+        { slug: 'media', versions: DRAFTS },
+        { slug: 'posts', upload: false, versions: DRAFTS },
+      ],
+      globals: [{ slug: 'banner', upload: true, versions: DRAFTS }],
+    }
+    expect(findingsOf(config)).toStrictEqual([
+      expect.stringContaining('collection "media" keeps drafts but has no Live Preview'),
+      expect.stringContaining('collection "posts" keeps drafts but has no Live Preview'),
+      expect.stringContaining('global "banner" keeps drafts but has no Live Preview'),
+    ])
+    expect(uploadFindingsOf(config)).toStrictEqual([])
+  })
+})
+
 describe('parseLivePreviewReport', () => {
-  const entry: Readonly<Record<string, unknown>> = { kind: 'collection', slug: 'posts', enabled: true, hasUrl: true }
+  const entry: Readonly<Record<string, unknown>> = {
+    kind: 'collection',
+    slug: 'posts',
+    upload: false,
+    enabled: true,
+    hasUrl: true,
+  }
 
   it('reads the Live Preview half of the report the probe printed', () => {
     expect(parseLivePreviewReport(printed({ livePreview: [entry] }))).toStrictEqual({ livePreview: [entry] })
@@ -139,6 +230,9 @@ describe('parseLivePreviewReport', () => {
     expect(parseLivePreviewReport(printed({}))).toBeUndefined()
     expect(parseLivePreviewReport(printed({ livePreview: [{ ...entry, kind: 'block' }] }))).toBeUndefined()
     expect(parseLivePreviewReport(printed({ livePreview: [{ ...entry, hasUrl: 'yes' }] }))).toBeUndefined()
+    expect(parseLivePreviewReport(printed({ livePreview: [{ ...entry, upload: 'no' }] }))).toBeUndefined()
+    const { upload: _upload, ...withoutUpload }: Readonly<Record<string, unknown>> = entry
+    expect(parseLivePreviewReport(printed({ livePreview: [withoutUpload] }))).toBeUndefined()
     expect(parseLivePreviewReport(printed({ livePreview: ['posts'] }))).toBeUndefined()
   })
 })

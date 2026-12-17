@@ -79,6 +79,17 @@ export type AnonymousRead =
  */
 export const hasDrafts = (entity: unknown): boolean => Boolean(readKey(readKey(entity, 'versions'), 'drafts'))
 
+/**
+ * Whether a collection of the built configuration is an upload collection. Payload treats `upload` as on unless it
+ * is absent or `false`, so `upload: true` and an upload object both count, whatever the collection is called.
+ * @param collection a collection of the built configuration.
+ * @returns whether the collection stores uploaded files.
+ */
+export const isUploadCollection = (collection: unknown): boolean => {
+  const upload: unknown = readKey(collection, 'upload')
+  return upload !== undefined && upload !== false
+}
+
 /** One entity that keeps drafts, and what its read rule answers a caller with no credentials. */
 export interface DraftReadEntry {
   readonly kind: PayloadSubjectKind

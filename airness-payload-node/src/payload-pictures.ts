@@ -10,7 +10,7 @@
 // keeps the original as it was on purpose, such as an archive of photographs whose capture data is the point,
 // records the collection under `airnessPayload.keptMetadata` with its reason.
 import { isArray, readKey } from '@airness/node/json-shapes'
-import { parsePayloadReport } from './payload-defaults.js'
+import { isUploadCollection, parsePayloadReport } from './payload-defaults.js'
 import type { KeptMetadata } from './payload-settings.js'
 
 // The types Payload hands to sharp, which is what `canResizeImage` in Payload's uploads lists. A collection that
@@ -55,10 +55,10 @@ const declaresPictures = (upload: unknown): boolean => {
 }
 
 const entryOf = (collection: unknown): readonly PictureHandlingEntry[] => {
-  const upload: unknown = readKey(collection, 'upload')
-  if (upload === undefined || upload === false) {
+  if (!isUploadCollection(collection)) {
     return []
   }
+  const upload: unknown = readKey(collection, 'upload')
   const slug: unknown = readKey(collection, 'slug')
   if (typeof slug !== 'string') {
     throw new TypeError('an upload collection has no resolved slug')

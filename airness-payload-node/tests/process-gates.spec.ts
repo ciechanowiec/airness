@@ -215,6 +215,15 @@ const postsWithDraftsAnd = (admin: string): string =>
   `export default { collections: [{ slug: 'posts', versions: { drafts: true }, access: decided${admin} }], ` +
   'globals: [] }\n'
 
+// A configuration whose one upload collection keeps drafts, stores off the local disk, admits no picture and decides
+// every access, with the given text appended inside the collection and inside the root.
+const documentsWithDraftsAnd = (admin: string, root: string = ''): string =>
+  'const decided = { create: () => false, read: () => false, update: () => false, delete: () => false, ' +
+  'readVersions: () => false }\n' +
+  "export default { collections: [{ slug: 'documents', versions: { drafts: true }, " +
+  "upload: { disableLocalStorage: true, mimeTypes: ['application/pdf'] }, " +
+  `access: decided${admin} }], globals: []${root} }\n`
+
 describe('payload-defaults against a started probe', PROCESS_TIME, () => {
   it('fails a probe that could not build the configuration, with its output', () => {
     const result: GateResult = payloadDefaults(memberProbing("throw new Error('no secret')\n"))
@@ -314,6 +323,24 @@ describe('payload-defaults against a started probe', PROCESS_TIME, () => {
       memberProbing(postsWithDraftsAnd(", admin: { livePreview: { url: () => '/preview/posts' } }")),
     )
     expect(shown.findings).toStrictEqual([])
+  })
+
+  it('lets an upload collection keep drafts without a Live Preview, and refuses one at either level', () => {
+    expect(payloadDefaults(memberProbing(documentsWithDraftsAnd(''))).findings).toStrictEqual([])
+    const own: GateResult = payloadDefaults(
+      memberProbing(documentsWithDraftsAnd(", admin: { livePreview: { url: '/documents' } }")),
+    )
+    expect(own.ok).toBe(false)
+    expect(own.summary).toBe('1 upload collection(s) enable a Live Preview')
+    expect(own.findings).toStrictEqual([expect.stringContaining('upload collection "documents" enables Live Preview')])
+    const listed: GateResult = payloadDefaults(
+      memberProbing(documentsWithDraftsAnd('', ", admin: { livePreview: { url: '/', collections: ['documents'] } }")),
+    )
+    expect(listed.ok).toBe(false)
+    expect(listed.summary).toBe('1 upload collection(s) enable a Live Preview')
+    expect(listed.findings).toStrictEqual([
+      expect.stringContaining('upload collection "documents" enables Live Preview'),
+    ])
   })
 
   it('judges the session cookie as production resolves it, so a cookie decided from NODE_ENV passes', () => {
