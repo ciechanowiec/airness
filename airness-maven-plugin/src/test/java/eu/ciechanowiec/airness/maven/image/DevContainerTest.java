@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The dev container is listed once per image, each package once and without its architecture, and its findings are
- * judged as those of packages a Dockerfile installs itself, an entry naming the package and the advisory excusing
- * one.
+ * judged as those of packages a Dockerfile installs itself, an entry Airness recorded naming the package and the
+ * advisory excusing one.
  */
 class DevContainerTest {
 
@@ -102,10 +102,10 @@ class DevContainerTest {
             system(OPENSSL_URL, "openssl", OPENSSL_CVE, true), system(ZLIB_URL, "zlib", ZLIB_CVE, false),
             undici()
         );
-        List<ReportAdvisory> open = CONTAINER.judged(findings, List.of(), TODAY);
-        List<ReportAdvisory> excused = CONTAINER.judged(
-            findings, List.of(entry(UNDICI_URL, UNDICI_ADVISORY), entry(ZLIB_URL, ZLIB_CVE)), TODAY
-        );
+        List<ReportAdvisory> open = CONTAINER.judged(findings, TODAY);
+        List<ReportAdvisory> excused = new DevContainer(
+            IMAGE, CONTAINER.inventory(), List.of(entry(UNDICI_URL, UNDICI_ADVISORY), entry(ZLIB_URL, ZLIB_CVE))
+        ).judged(findings, TODAY);
         ReportMitigation awaiting = open.get(1).mitigation().orElseThrow();
         assertAll(
             () -> assertTrue(open.getFirst().open()),
@@ -118,22 +118,17 @@ class DevContainerTest {
             () -> assertTrue(excused.getFirst().open()),
             () -> assertTrue(excused.get(1).mitigated()),
             () -> assertTrue(excused.get(2).mitigated()),
-            () -> assertEquals(ReportMitigation.Kind.PROJECT, excused.get(2).mitigation().orElseThrow().kind())
+            () -> assertEquals(ReportMitigation.Kind.HARNESS, excused.get(2).mitigation().orElseThrow().kind())
         );
     }
 
     @Test
-    void lendsAnAdvisoryTheNotesOfAirnessUnlessTheProjectRecordedItsOwn() {
+    void namesTheEntriesOfAirnessThatExcuseNothing() {
         DevContainer assessed = new DevContainer(
             IMAGE, CONTAINER.inventory(), List.of(entry(UNDICI_URL, UNDICI_ADVISORY), entry(ZLIB_URL, "CVE-gone"))
         );
         List<OsvAdvisory> findings = List.of(undici());
-        ReportMitigation airness = assessed.judged(findings, List.of(), TODAY).getFirst().mitigation().orElseThrow();
-        ReportMitigation project = assessed.judged(findings, List.of(entry(UNDICI_URL, UNDICI_ADVISORY)), TODAY)
-            .getFirst().mitigation().orElseThrow();
         assertAll(
-            () -> assertEquals(ReportMitigation.Kind.HARNESS, airness.kind()),
-            () -> assertEquals(ReportMitigation.Kind.PROJECT, project.kind()),
             () -> assertEquals(List.of(ZLIB_URL + " [CVE-gone]"), assessed.stale(findings)),
             () -> assertEquals(
                 List.of("[CVE-gone]"),
@@ -142,18 +137,6 @@ class DevContainerTest {
                     List.of(new SuppressionEntry(Optional.empty(), List.of("CVE-gone"), NOTES))
                 ).stale(findings)
             )
-        );
-    }
-
-    @Test
-    void namesTheEntriesOfItsPackagesThatExcuseNothing() {
-        List<OsvAdvisory> findings = List.of(system(OPENSSL_URL, "openssl", OPENSSL_CVE, true));
-        SuppressionEntry used = entry(OPENSSL_URL, OPENSSL_CVE);
-        SuppressionEntry replaced = entry("pkg:apk/alpine/zlib@1.3.1-r0", ZLIB_CVE);
-        SuppressionEntry maven = entry("pkg:maven/org.example/lib@1.0", ZLIB_CVE);
-        assertEquals(
-            List.of("pkg:apk/alpine/zlib@1.3.1-r0 [" + ZLIB_CVE + "]"),
-            CONTAINER.unused(findings, List.of(used, replaced, maven))
         );
     }
 

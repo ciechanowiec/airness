@@ -1,28 +1,18 @@
 package eu.ciechanowiec.airness.governance.report;
 
 import eu.ciechanowiec.airness.governance.Xml;
-import java.io.StringWriter;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Predicate;
-import javax.xml.XMLConstants;
-import javax.xml.transform.TransformerConfigurationException;
-import javax.xml.transform.TransformerException;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 /**
- * The entries of a suppression document read as the package URLs and advisories they name, and the document written
- * out again without some of them.
+ * The entries of a suppression document read as the package URLs and advisories they name.
  *
- * <p>Dependency-Check reads a suppression document for the dependencies of a module, while some of its entries may
- * excuse a finding in a package no module depends on, such as one of the dev container. Those entries are judged
- * apart from the scan, which is handed the document without them.
+ * <p>Dependency-Check reads a suppression document for the dependencies of a module, while the entries Airness
+ * records for its dev container excuse findings in packages no module depends on. Those entries are judged apart
+ * from the scan.
  */
 public final class PackageSuppressions {
 
@@ -47,7 +37,7 @@ public final class PackageSuppressions {
      * Reads one suppression document from its text, such as one a release carries on its class path.
      *
      * @param text the document
-     * @return the document's entries and their writer
+     * @return the document's entries
      */
     public static PackageSuppressions parsed(String text) {
         return new PackageSuppressions(Xml.parse(text));
@@ -60,31 +50,6 @@ public final class PackageSuppressions {
      */
     public List<SuppressionEntry> entries() {
         return suppressions(this.document).stream().map(PackageSuppressions::entry).toList();
-    }
-
-    /**
-     * The document without the entries a test picks, written out as XML.
-     *
-     * @param removed picks the entries to leave out
-     * @return the remaining document
-     * @throws IllegalStateException when the document cannot be written
-     */
-    public String without(Predicate<SuppressionEntry> removed) {
-        Document copy = (Document) this.document.cloneNode(true);
-        suppressions(copy).stream().filter(element -> removed.test(entry(element)))
-            .forEach(element -> Objects.requireNonNull(element.getParentNode()).removeChild(element));
-        try {
-            TransformerFactory factory = TransformerFactory.newInstance();
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
-            StringWriter written = new StringWriter();
-            factory.newTransformer().transform(new DOMSource(copy), new StreamResult(written));
-            return written.toString();
-        } catch (TransformerConfigurationException exception) {
-            throw new IllegalStateException("No XML writer is available for a suppression document", exception);
-        } catch (TransformerException exception) {
-            throw new IllegalStateException("A suppression document cannot be written", exception);
-        }
     }
 
     private static List<Element> suppressions(Document document) {

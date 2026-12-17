@@ -3,7 +3,6 @@ package eu.ciechanowiec.airness.maven.lifecycle;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.report.SuppressionDocument;
 import eu.ciechanowiec.airness.maven.CommaList;
-import eu.ciechanowiec.airness.maven.report.DevContainerReport;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -31,7 +30,7 @@ final class SuppressionEntries {
     /**
      * Where a module keeps its suppression document, relative to the module, which the default value names.
      */
-    static final String DEFAULT = DevContainerReport.DOCUMENT;
+    static final String DEFAULT = ".airness/dependency-check-suppressions.xml";
     private static final String PROPERTY = "airness.dependency-check.suppression.file";
     // A URI scheme: two characters at least, so a Windows drive letter still reads as a path.
     private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]+:");
