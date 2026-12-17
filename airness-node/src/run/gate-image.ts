@@ -13,11 +13,13 @@
 // filesystem it cannot write, no capability and no way to gain a privilege, so a path the application writes is one the
 // image declares as a volume. Before an image is removed, the packages it holds are listed beside the gate's result,
 // which is the only moment the image can be read, for the closing step's vulnerability check. Every image is removed
-// afterwards, also when the gate is stopped.
+// afterwards, also when the gate is stopped. Before any image is built, the final stage of every Dockerfile of a
+// Next.js application must copy the standalone output, or the module's third-party notices, from the build context,
+// so the image ships the notices the build gate carried.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { RunResult } from '#src/exec'
-import { isBrowserApp } from '#src/facets'
+import { isBrowserApp, isNextApp } from '#src/facets'
 import { failed, type GateContext, type GateResult, notApplicable, passed } from '#src/gate-result'
 import { isHarnessPackage } from '#src/harness-packages'
 import { asRecord, declaredDependencies, parseJsonc } from '#src/json-shapes'
@@ -25,6 +27,13 @@ import type { Member } from '#src/project'
 import { doesInstallPackages, memberDockerfiles } from './dockerfiles.js'
 import { type CatalogueOutcome, catalogue, type ImageRun, tailOf } from './image-catalogue.js'
 import { type BootOutcome, type ImageMachine, SYSTEM_IMAGE_MACHINE } from './image-machine.js'
+import {
+  hasNotices,
+  imageNoticesFindings,
+  type NoticesLocation,
+  noticesLocationOf,
+  STANDALONE_DIRECTORY,
+} from './shipped-licenses.js'
 
 const TCP: string = '/tcp'
 const ROOT_NAMES: ReadonlySet<string> = new Set<string>(['', 'root', '0'])
@@ -236,6 +245,28 @@ const waitingDockerfiles = (
         doesInstallPackages(readFileSync(path.join(member.root, dockerfile), 'utf8')),
       )
 
+// A path relative to the build context with forward slashes, or undefined when it lies outside the context.
+const contextPath = (context: string, target: string): string | undefined => {
+  const relative: string = path.relative(context, target)
+  return relative.startsWith('..') || path.isAbsolute(relative) ? undefined : relative.split(path.sep).join('/')
+}
+
+// Every Dockerfile of a Next.js application whose image would ship without the module's third-party notices. It reads
+// the Dockerfiles alone, so it holds also those whose build waits for a released harness. A gate run outside
+// airness:node-gate knows no module, and a module that ships no third-party component has no notices.
+const noticesFindings = (member: Member, context: GateContext, dockerfiles: readonly string[]): readonly string[] => {
+  const location: NoticesLocation | undefined = noticesLocationOf(context.evidenceDirectory)
+  if (location === undefined || !isNextApp(member) || !hasNotices(location)) {
+    return []
+  }
+  const notices: string | undefined = contextPath(member.projectRoot, location.directory)
+  const standalone: string =
+    contextPath(member.projectRoot, path.join(member.root, '.next', STANDALONE_DIRECTORY)) ?? ''
+  return dockerfiles.flatMap((dockerfile: string): readonly string[] =>
+    imageNoticesFindings(dockerfile, readFileSync(path.join(member.root, dockerfile), 'utf8'), notices, standalone),
+  )
+}
+
 /**
  * Build every Dockerfile of a member, list the packages of each image, and boot the image of one that serves an
  * application.
@@ -243,7 +274,8 @@ const waitingDockerfiles = (
  * @param context the gate's context, beside whose result the packages of every built image are written.
  * @param machine the machine, replaced only by tests.
  * @returns not applicable for a member without a Dockerfile, or whose every Dockerfile installs a harness not yet
- * released; otherwise the verdict over every image it can build, listing the evidence it wrote.
+ * released; a failure, before any image is built, for a Next.js application whose image would ship without the
+ * module's third-party notices; otherwise the verdict over every image it can build, listing the evidence it wrote.
  */
 export const image = async (
   member: Member,
@@ -253,6 +285,10 @@ export const image = async (
   const dockerfiles: readonly string[] = memberDockerfiles(member)
   if (dockerfiles.length === 0) {
     return notApplicable(`${member.path} holds no Dockerfile`)
+  }
+  const unnoticed: readonly string[] = noticesFindings(member, context, dockerfiles)
+  if (unnoticed.length > 0) {
+    return failed(`an image of ${member.path} would ship without the third-party notices`, unnoticed)
   }
   const snapshots: readonly string[] = snapshotHarnessPackages(member)
   const waiting: readonly string[] = waitingDockerfiles(member, dockerfiles, snapshots)

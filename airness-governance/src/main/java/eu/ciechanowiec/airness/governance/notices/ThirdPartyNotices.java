@@ -19,6 +19,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The one third-party notices file a product that ships third-party code carries.
  *
+ * <p>It names no component of the base image a product ships in as a container image, and says so in its opening:
+ * those stay under the licenses that image carries.
+ *
  * <p>It is written from the data the license check judges, so the product and the compliance report cannot
  * disagree about what it holds. It is written for a reader who opens it without knowing what it is: it opens by
  * saying so and by showing how to find one's way, then follows in parts. A summary counts the components under each
@@ -181,7 +184,8 @@ public final class ThirdPartyNotices {
                 license -> license.described() + ", as " + ProductLicense.FILE + ", next to"
                     + " this file, states. "
             ).orElse("") + "Each component below stays under its own license, which"
-                + " this file names."
+                + " this file names. When " + name.object() + " ships as a container image, the components of its"
+                + " base image are not listed in this file; they stay under the licenses that the base image carries."
         ).blank().wrapped(INDENT, "If you pass " + name.object() + " on to others, pass this file on with it.")
             .blank();
     }

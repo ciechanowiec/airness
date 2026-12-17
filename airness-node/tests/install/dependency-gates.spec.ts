@@ -82,6 +82,17 @@ describe('wiring', PROCESS_TIME, () => {
     })
   })
 
+  it('asks only a Next.js application for the Linux builds of native packages', async () => {
+    await withProject({ 'pnpm-lock.yaml': LOCKFILE, 'pnpm-workspace.yaml': WORKSPACE }, (root: string): void => {
+      process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.0'
+      expect(findingsOf(wiring(memberAt(root)))).not.toContain('supportedArchitectures')
+      expect(findingsOf(wiring({ ...memberAt(root), hasOwnRuntime: true }))).toContain(
+        'pnpm-workspace.yaml supportedArchitectures: must list',
+      )
+      delete process.env['AIRNESS_HARNESS_VERSIONS']
+    })
+  })
+
   it('fails a project without a lockfile', async () => {
     await withProject({}, (root: string): void => {
       expect(findingsOf(wiring(memberAt(root)))).toContain('pnpm-lock.yaml is missing; run pnpm install to write it')

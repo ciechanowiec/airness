@@ -7,11 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.SelfModules;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.PathMatcher;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,10 @@ class SelfIgnorePatternsTest {
     private static final String DOCKER_IGNORE = ".dockerignore";
     private static final String ASSET = ".asset";
     private static final String FIXTURE = ".fixture";
+    private static final String SEPARATOR = "/";
+    private static final List<String> NOTICES = List.of(
+        "target/airness/notices/THIRD-PARTY-NOTICES.txt", "target/airness/notices/PRODUCT-LICENSE.txt"
+    );
     private static final List<String> SHIPPED = List.of(
         "src/main/resources/airness/files", "src/main/resources/airness/project-files"
     );
@@ -89,6 +96,48 @@ class SelfIgnorePatternsTest {
                     .toList()
             )
         );
+    }
+
+    // The image of a Next.js application may copy the module's third-party notices from the build context, so no
+    // shipped block of a .dockerignore may keep them out of it, whatever block a later change adds.
+    @Test
+    void keepsTheThirdPartyNoticesInTheBuildContextOfAnImage() {
+        List<IgnorePattern> patterns = IgnoreFile.parse(DOCKER_IGNORE, shipped(DOCKER_IGNORE)).patterns();
+        assertAll(
+            () -> assertTrue(patterns.size() > 1, "a check that read no block proves nothing about the shipped ones"),
+            () -> assertEquals(List.of(), NOTICES.stream().filter(file -> dockerExcludes(patterns, file)).toList()),
+            () -> assertTrue(
+                dockerExcludes(IgnoreFile.parse(DOCKER_IGNORE, "target/\n").patterns(), NOTICES.getFirst()),
+                "an exclusion of a directory above the notices reaches them"
+            ),
+            () -> assertFalse(
+                dockerExcludes(
+                    IgnoreFile.parse(DOCKER_IGNORE, "*\n!target/airness/notices\n").patterns(),
+                    NOTICES.getFirst()
+                ), "a later negation of the notices directory keeps them"
+            )
+        );
+    }
+
+    // Whether Docker leaves a path of the build context out: the last pattern that matches the path, or a directory
+    // above it, read from the context's root, excludes it unless it negates.
+    private static boolean dockerExcludes(List<IgnorePattern> patterns, String file) {
+        List<String> segments = List.of(file.split(SEPARATOR));
+        List<Path> reached = IntStream.rangeClosed(1, segments.size())
+            .mapToObj(count -> Path.of(String.join(SEPARATOR, segments.subList(0, count))))
+            .toList();
+        return patterns.stream()
+            .filter(pattern -> reached.stream().anyMatch(matcherOf(pattern)::matches))
+            .reduce((_, later) -> later)
+            .filter(last -> !last.negated())
+            .isPresent();
+    }
+
+    private static PathMatcher matcherOf(IgnorePattern pattern) {
+        String body = pattern.negated() ? pattern.text().substring(1) : pattern.text();
+        String rooted = body.startsWith(SEPARATOR) ? body.substring(1) : body;
+        String glob = rooted.endsWith(SEPARATOR) ? rooted.substring(0, rooted.length() - 1) : rooted;
+        return FileSystems.getDefault().getPathMatcher("glob:" + glob);
     }
 
     // Every shipped block of one kind of ignore file, each between the markers of the layer that ships it, in the

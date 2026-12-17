@@ -1,6 +1,7 @@
 // The harness installed as the module's parents decide: read from the project's lockfile, the harness's
 // own manifest, and the versions airness:node-gate supplies from the module's parent chain.
 import path from 'node:path'
+import { isNextApp } from '#src/facets'
 import { failed, type GateResult, passed } from '#src/gate-result'
 import {
   HARNESS_VERSIONS_VARIABLE,
@@ -15,7 +16,12 @@ import { accessibilityLevelFindings } from '#src/settings-findings'
 import { coverageCandidates } from '#src/vitest/coverage-policy'
 import { presentWorkingTreeFiles } from '#src/working-tree'
 import { shippedResolutions } from './harness-resolutions.js'
-import { type InstallConfigInputs, rewriteFindings, workspaceCycleFindings } from './install-config.js'
+import {
+  type InstallConfigInputs,
+  rewriteFindings,
+  supportedArchitectureFindings,
+  workspaceCycleFindings,
+} from './install-config.js'
 import { installConfigOf } from './install-config-files.js'
 import { LOCKFILE, type Lockfile, lockfileDefect, type ResolvedPackage, readLockfile } from './lockfile.js'
 import { isFromItsRegistry, type NpmConfig, npmConfigOf } from './npmrc.js'
@@ -31,6 +37,10 @@ const harnessPins = (): Readonly<Record<string, string>> => {
   const manifest: unknown = readJson(path.join(harnessDirectory(), 'package.json'))
   return asStringRecord(readKey(manifest, 'dependencies'))
 }
+
+// A Next.js application installs the Linux builds of native packages its image ships, which nothing else needs.
+const platformFindings = (member: Member, installation: InstallConfigInputs): readonly string[] =>
+  isNextApp(member) ? supportedArchitectureFindings(installation) : []
 
 /** The member resolves the harness at its parents' versions, and the libraries the harness decides at its own. */
 export const wiring = (member: Member): GateResult => {
@@ -49,6 +59,7 @@ export const wiring = (member: Member): GateResult => {
     rewrites: [
       ...rewriteFindings(installation, approved),
       ...workspaceCycleFindings(installation),
+      ...platformFindings(member, installation),
       ...(member.path === '.' || readKey(readKey(member.packageJson, 'airness'), 'vulnerabilityAllowlist') === undefined
         ? []
         : ['airness.vulnerabilityAllowlist belongs in the root package.json of the declared Node project']),
