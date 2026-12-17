@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:522696a667565686",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:6b494fb27de2a283",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -192,14 +192,14 @@
     } ]
   }, {
     "name" : "dpkg",
-    "version" : "1.23.7ubuntu1",
-    "purl" : "pkg:deb/ubuntu/dpkg@1.23.7ubuntu1?distro=ubuntu-26.04",
+    "version" : "1.23.7ubuntu1.1",
+    "purl" : "pkg:deb/ubuntu/dpkg@1.23.7ubuntu1.1?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "dpkg"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
-      "value" : "1.23.7ubuntu1"
+      "value" : "1.23.7ubuntu1.1"
     } ]
   }, {
     "name" : "e2fsprogs",
@@ -666,42 +666,42 @@
     } ]
   }, {
     "name" : "libavahi-client3",
-    "version" : "0.8-18ubuntu1.1",
-    "purl" : "pkg:deb/ubuntu/libavahi-client3@0.8-18ubuntu1.1?distro=ubuntu-26.04",
+    "version" : "0.8-18ubuntu1.1.26.04.1",
+    "purl" : "pkg:deb/ubuntu/libavahi-client3@0.8-18ubuntu1.1.26.04.1?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "avahi"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "18ubuntu1.1"
+      "value" : "18ubuntu1.1.26.04.1"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "0.8"
     } ]
   }, {
     "name" : "libavahi-common-data",
-    "version" : "0.8-18ubuntu1.1",
-    "purl" : "pkg:deb/ubuntu/libavahi-common-data@0.8-18ubuntu1.1?distro=ubuntu-26.04",
+    "version" : "0.8-18ubuntu1.1.26.04.1",
+    "purl" : "pkg:deb/ubuntu/libavahi-common-data@0.8-18ubuntu1.1.26.04.1?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "avahi"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "18ubuntu1.1"
+      "value" : "18ubuntu1.1.26.04.1"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "0.8"
     } ]
   }, {
     "name" : "libavahi-common3",
-    "version" : "0.8-18ubuntu1.1",
-    "purl" : "pkg:deb/ubuntu/libavahi-common3@0.8-18ubuntu1.1?distro=ubuntu-26.04",
+    "version" : "0.8-18ubuntu1.1.26.04.1",
+    "purl" : "pkg:deb/ubuntu/libavahi-common3@0.8-18ubuntu1.1.26.04.1?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "avahi"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "18ubuntu1.1"
+      "value" : "18ubuntu1.1.26.04.1"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "0.8"
@@ -1874,14 +1874,14 @@
     } ]
   }, {
     "name" : "libperl5.40",
-    "version" : "5.40.1-7ubuntu0.5",
-    "purl" : "pkg:deb/ubuntu/libperl5.40@5.40.1-7ubuntu0.5?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.6",
+    "purl" : "pkg:deb/ubuntu/libperl5.40@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.5"
+      "value" : "7ubuntu0.6"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
@@ -2971,8 +2971,8 @@
     } ]
   }, {
     "name" : "login.defs",
-    "version" : "1:4.17.4-2ubuntu3.1",
-    "purl" : "pkg:deb/ubuntu/login.defs@4.17.4-2ubuntu3.1?distro=ubuntu-26.04&epoch=1",
+    "version" : "1:4.17.4-2ubuntu3.2",
+    "purl" : "pkg:deb/ubuntu/login.defs@4.17.4-2ubuntu3.2?distro=ubuntu-26.04&epoch=1",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcEpoch",
       "value" : "1"
@@ -2981,7 +2981,7 @@
       "value" : "shadow"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "2ubuntu3.1"
+      "value" : "2ubuntu3.2"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "4.17.4"
@@ -3153,8 +3153,8 @@
     } ]
   }, {
     "name" : "passwd",
-    "version" : "1:4.17.4-2ubuntu3.1",
-    "purl" : "pkg:deb/ubuntu/passwd@4.17.4-2ubuntu3.1?distro=ubuntu-26.04&epoch=1",
+    "version" : "1:4.17.4-2ubuntu3.2",
+    "purl" : "pkg:deb/ubuntu/passwd@4.17.4-2ubuntu3.2?distro=ubuntu-26.04&epoch=1",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcEpoch",
       "value" : "1"
@@ -3163,49 +3163,49 @@
       "value" : "shadow"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "2ubuntu3.1"
+      "value" : "2ubuntu3.2"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "4.17.4"
     } ]
   }, {
     "name" : "perl-base",
-    "version" : "5.40.1-7ubuntu0.5",
-    "purl" : "pkg:deb/ubuntu/perl-base@5.40.1-7ubuntu0.5?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.6",
+    "purl" : "pkg:deb/ubuntu/perl-base@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.5"
+      "value" : "7ubuntu0.6"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
     } ]
   }, {
     "name" : "perl-modules-5.40",
-    "version" : "5.40.1-7ubuntu0.5",
-    "purl" : "pkg:deb/ubuntu/perl-modules-5.40@5.40.1-7ubuntu0.5?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.6",
+    "purl" : "pkg:deb/ubuntu/perl-modules-5.40@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.5"
+      "value" : "7ubuntu0.6"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
     } ]
   }, {
     "name" : "perl",
-    "version" : "5.40.1-7ubuntu0.5",
-    "purl" : "pkg:deb/ubuntu/perl@5.40.1-7ubuntu0.5?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.6",
+    "purl" : "pkg:deb/ubuntu/perl@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.5"
+      "value" : "7ubuntu0.6"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
@@ -5913,8 +5913,8 @@
     "properties" : [ ]
   }, {
     "name" : "exe.linux-arm64",
-    "version" : "12.29.0",
-    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.29.0",
+    "version" : "12.30.0",
+    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.30.0",
     "properties" : [ ]
   }, {
     "name" : "bundle",
