@@ -7,7 +7,8 @@
 // upload collection stores its files once every storage adapter has run, which no source rule can read, whether
 // it keeps what a camera wrote into an uploaded picture, and what each auth collection resolves its session cookie
 // to in production, which a login the anonymous sweep never makes is the only other way to observe. It also shows
-// whether each entity that keeps drafts enables Live Preview, which the configuration enables at two levels.
+// whether each entity that keeps drafts enables Live Preview, which the configuration enables at two levels, and
+// whether an upload collection, which has no page to show, enables one at either.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { RunResult } from '@airness/node/exec'
@@ -19,7 +20,12 @@ import {
   type InheritedAccessReport,
   parseInheritedAccessReport,
 } from '#src/payload-defaults'
-import { findMissingLivePreview, type LivePreviewReport, parseLivePreviewReport } from '#src/payload-live-preview'
+import {
+  findMissingLivePreview,
+  findUploadLivePreview,
+  type LivePreviewReport,
+  parseLivePreviewReport,
+} from '#src/payload-live-preview'
 import { installedPayloadDirectory, type PayloadMember } from '#src/payload-member'
 import { findKeptPictureMetadata, type PictureHandlingReport, parsePictureHandlingReport } from '#src/payload-pictures'
 import {
@@ -48,6 +54,7 @@ interface FindingCounts {
   readonly storage: number
   readonly pictures: number
   readonly livePreview: number
+  readonly uploadLivePreview: number
 }
 
 const summariseFindings = (counts: FindingCounts): string =>
@@ -62,6 +69,9 @@ const summariseFindings = (counts: FindingCounts): string =>
     ...(counts.pictures > 0 ? [`${String(counts.pictures)} upload collection(s) keep what a camera wrote`] : []),
     ...(counts.livePreview > 0
       ? [`${String(counts.livePreview)} collection(s) or global(s) keep drafts without a Live Preview`]
+      : []),
+    ...(counts.uploadLivePreview > 0
+      ? [`${String(counts.uploadLivePreview)} upload collection(s) enable a Live Preview`]
       : []),
   ].join('; ')
 
@@ -119,6 +129,7 @@ const judgeProbe = (
   const storageFindings: readonly string[] = findLocalUploadStorage(storage, declared.localStorage)
   const pictureFindings: readonly string[] = findKeptPictureMetadata(pictures, declared.keptMetadata)
   const livePreviewFindings: readonly string[] = findMissingLivePreview(livePreview)
+  const uploadLivePreviewFindings: readonly string[] = findUploadLivePreview(livePreview)
   const findings: readonly string[] = [
     ...inherited,
     ...draftReads,
@@ -126,6 +137,7 @@ const judgeProbe = (
     ...storageFindings,
     ...pictureFindings,
     ...livePreviewFindings,
+    ...uploadLivePreviewFindings,
   ]
   const summary: string =
     securityFindings.length > 0
@@ -136,6 +148,7 @@ const judgeProbe = (
           storage: storageFindings.length,
           pictures: pictureFindings.length,
           livePreview: livePreviewFindings.length,
+          uploadLivePreview: uploadLivePreviewFindings.length,
         })
   return findings.length > 0
     ? failed(summary, findings)
@@ -143,15 +156,17 @@ const judgeProbe = (
         'every collection and global decides its access, framework-built ones included, no drafts read serves ' +
           'an unapproved document to a stranger, no auth collection keeps native login, every session cookie ' +
           'is Secure in production, no upload collection stores its files on the local disk, none keeps ' +
-          'what a camera wrote into a picture, unless the project declares it, and every collection and global ' +
-          'that keeps drafts shows its page beside the editing form through Live Preview',
+          'what a camera wrote into a picture, unless the project declares it, every collection and global ' +
+          'that keeps drafts, other than an upload collection, shows its page beside the editing form through ' +
+          'Live Preview, and no upload collection enables one',
       )
 }
 
 /**
  * Import the member's built configuration and fail on every operation it leaves to Payload's default, and on
  * every upload collection it stores on the local disk or keeps a picture's metadata in without a declaration, and on
- * every entity that keeps drafts without a Live Preview.
+ * every entity other than an upload collection that keeps drafts without a Live Preview, and on every upload
+ * collection that enables one.
  * @param target the member being judged.
  * @returns the gate result.
  */

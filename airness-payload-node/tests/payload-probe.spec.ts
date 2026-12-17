@@ -108,12 +108,14 @@ describe('inheritedAccessProbe', () => {
         "export default { admin: { livePreview: { url: '/preview', globals: ['home'] } }, collections: [",
         `  { slug: 'posts', versions: { drafts: true }, access: ${decided} },`,
         `  { slug: 'tags', access: ${decided} },`,
+        `  { slug: 'media', upload: true, admin: { livePreview: { url: '/media' } }, access: ${decided} },`,
         `], globals: [{ slug: 'home', versions: { drafts: true }, access: { read: () => false, update: () => false } }] }`,
       ].join('\n'),
     )
     expect(parseLivePreviewReport(output)?.livePreview).toStrictEqual([
-      { kind: 'collection', slug: 'posts', enabled: false, hasUrl: true },
-      { kind: 'global', slug: 'home', enabled: true, hasUrl: true },
+      { kind: 'collection', slug: 'posts', upload: false, enabled: false, hasUrl: true },
+      { kind: 'collection', slug: 'media', upload: true, enabled: true, hasUrl: true },
+      { kind: 'global', slug: 'home', upload: false, enabled: true, hasUrl: true },
     ])
   })
 
