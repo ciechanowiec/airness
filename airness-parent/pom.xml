@@ -28,9 +28,8 @@
     <properties>
         <!--
             The Dependency-Check exceptions of a project. The profile at the end of this file activates on
-            that document existing, and the plugin-inputs goal hands the scan the documents this names, the
-            one at the repository root as a copy without the entries of the dev container, so keeping the
-            document where the guide says is the whole of what puts it in front of the scan.
+            that document existing, and the plugin-inputs goal hands the scan the documents this names, so
+            keeping the document where the guide says is the whole of what puts it in front of the scan.
 
             The activation names basedir because Maven decides activation before a project model exists.
             This names project.basedir, the form the rest of the harness uses, because it is read as plugin
@@ -885,9 +884,7 @@
                         <configuration>
                             <!--
                                 The documents the setting names, which the plugin-inputs goal sets for the
-                                scan of each module, reading the one at the repository root as a copy without
-                                the entries that excuse a finding of the dev container. The scan never reads
-                                the dev container, and the closing step judges those entries.
+                                scan of each module.
                             -->
                             <suppressionFiles combine.children="append">
                                 <suppressionFile>${airness.dependency-check.suppressions}</suppressionFile>

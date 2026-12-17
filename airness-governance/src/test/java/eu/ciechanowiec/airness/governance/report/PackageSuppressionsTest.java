@@ -1,9 +1,6 @@
 package eu.ciechanowiec.airness.governance.report;
 
-import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,8 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * An entry is read as the package URL it names literally and the advisories it names, and the document is written
- * out again without the entries a test picks, every other entry and the namespace kept.
+ * An entry is read as the package URL it names literally and the advisories it names.
  */
 class PackageSuppressionsTest {
 
@@ -63,22 +59,6 @@ class PackageSuppressionsTest {
     void readsTheSameEntriesFromTheTextOfADocument() {
         assertEquals(
             new PackageSuppressions(this.document()).entries(), PackageSuppressions.parsed(DOCUMENT.strip()).entries()
-        );
-    }
-
-    @Test
-    @SneakyThrows
-    void writesTheDocumentWithoutThePickedEntries() {
-        Path document = this.document();
-        String remaining = new PackageSuppressions(document).without(entry -> entry.packageUrl().isPresent());
-        Path written = Files.writeString(this.directory.resolve("written.xml"), remaining);
-        List<SuppressionEntry> entries = new PackageSuppressions(written).entries();
-        assertAll(
-            () -> assertEquals(2, entries.size()),
-            () -> assertFalse(remaining.contains(CURL)),
-            () -> assertTrue(remaining.contains("dependency-suppression.1.3.xsd")),
-            () -> assertTrue(remaining.contains("org.example:kept:1.0")),
-            () -> assertEquals(3, new PackageSuppressions(document).entries().size())
         );
     }
 

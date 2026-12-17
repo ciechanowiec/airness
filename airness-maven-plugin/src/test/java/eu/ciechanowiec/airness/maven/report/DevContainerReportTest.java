@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The dev container is judged where the repository runs the one Airness lists, an entry of the document at the root
- * excusing a finding, and its findings join the first module's.
+ * The dev container is judged only in the Airness repository while it runs the one Airness lists, a governed
+ * repository never asking about it, and its findings join the first module's.
  */
 class DevContainerReportTest {
 
@@ -49,25 +49,39 @@ class DevContainerReportTest {
         )
     );
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 13);
-    private static final String ENTRY = """
-        <suppress>
-            <notes>Only the build runs it. Added 2026-12-13. Mitigation: The next release.</notes>
-            <packageUrl>%s</packageUrl>
-            <cve>%s</cve>
-        </suppress>
-        """;
 
     @TempDir
     private Path root;
 
     @Test
-    void leavesARepositoryWithoutADevContainerOrWithAnotherOneUnjudged() {
+    void neverJudgesNorLooksUpAnythingForAGovernedRepository() {
+        this.configure(IMAGE);
+        List<String> logged = new ArrayList<>();
+        try (OsvStub osv = new OsvStub()) {
+            listing(osv);
+            DevContainerReport governed = DevContainerReport.read(
+                this.root, false, new DevContainerReport.Sources(CONTAINER, osv.scan(), TODAY), logged::add
+            );
+            assertAll(
+                () -> assertEquals(List.of(), governed.advisories()),
+                () -> assertEquals(List.of(), governed.findings()),
+                () -> assertEquals(List.of(), logged),
+                () -> assertEquals(List.of(), osv.asked()),
+                () -> assertEquals(
+                    List.of(), DevContainerReport.read(this.root, false, logged::add).findings()
+                )
+            );
+        }
+    }
+
+    @Test
+    void leavesAirnessWithoutADevContainerOrWithAnotherOneUnjudged() {
         List<String> logged = new ArrayList<>();
         try (OsvStub osv = new OsvStub()) {
             DevContainerReport.Sources sources = new DevContainerReport.Sources(CONTAINER, osv.scan(), TODAY);
-            DevContainerReport none = DevContainerReport.read(this.root, false, sources, logged::add);
+            DevContainerReport none = DevContainerReport.read(this.root, true, sources, logged::add);
             this.configure("ghcr.io/example/own:1");
-            DevContainerReport other = DevContainerReport.read(this.root, false, sources, logged::add);
+            DevContainerReport other = DevContainerReport.read(this.root, true, sources, logged::add);
             assertAll(
                 () -> assertEquals(List.of(), none.advisories()),
                 () -> assertEquals(List.of(), other.findings()),
@@ -79,33 +93,24 @@ class DevContainerReportTest {
     }
 
     @Test
-    void failsTheOpenFindingsWithTheirRemedyAndTheEntriesThatExcuseNothing() {
+    void failsTheOpenFindingsWithTheRefreshAndTheEntriesOfAirnessThatExcuseNothing() {
         this.configure(IMAGE);
-        this.suppress(ENTRY.formatted(GLOB_URL, GLOB_ADVISORY) + ENTRY.formatted("pkg:npm/undici@6.0.0", "GHSA-old"));
         try (OsvStub osv = new OsvStub()) {
             listing(osv);
-            DevContainerReport governed = DevContainerReport.read(
-                this.root, false, new DevContainerReport.Sources(CONTAINER, osv.scan(), TODAY), _ -> {
-                }
-            );
             DevContainerReport self = DevContainerReport.read(
                 this.root, true, new DevContainerReport.Sources(CONTAINER, osv.scan(), TODAY), _ -> {
                 }
             );
-            Findings open = governed.findings().getFirst();
+            Findings open = self.findings().getFirst();
             assertAll(
-                () -> assertEquals(List.of(UNDICI_ADVISORY + " in " + UNDICI_URL), open.offences()),
-                () -> assertTrue(open.headline().contains("upgrade Airness")),
-                () -> assertTrue(self.findings().getFirst().headline().contains("mvn airness:toolchain-refresh")),
                 () -> assertEquals(
-                    List.of("pkg:npm/undici@6.0.0 [GHSA-old]"), governed.findings().get(1).offences()
+                    List.of(GLOB_ADVISORY + " in " + GLOB_URL, UNDICI_ADVISORY + " in " + UNDICI_URL),
+                    open.offences().stream().sorted().toList()
                 ),
-                () -> assertEquals(List.of(), governed.findings().get(2).offences()),
-                () -> assertEquals(List.of(UNDICI_URL + " [GHSA-gone]"), self.findings().get(2).offences()),
-                () -> assertTrue(
-                    governed.advisories().stream().filter(advisory -> GLOB_URL.equals(advisory.artifact()))
-                        .allMatch(ReportAdvisory::mitigated)
-                )
+                () -> assertTrue(open.headline().contains("mvn airness:toolchain-refresh")),
+                () -> assertTrue(open.headline().contains("airness/devcontainer/suppressions.xml")),
+                () -> assertEquals(List.of(UNDICI_URL + " [GHSA-gone]"), self.findings().get(1).offences()),
+                () -> assertTrue(self.advisories().stream().allMatch(ReportAdvisory::open))
             );
         }
     }
@@ -116,7 +121,7 @@ class DevContainerReportTest {
         try (OsvStub osv = new OsvStub()) {
             listing(osv);
             DevContainerReport report = DevContainerReport.read(
-                this.root, false, new DevContainerReport.Sources(CONTAINER, osv.scan(), TODAY), _ -> {
+                this.root, true, new DevContainerReport.Sources(CONTAINER, osv.scan(), TODAY), _ -> {
                 }
             );
             ReportModule first = new ReportModule("com.example:first:1", List.of(), List.of(), Map.of());
@@ -141,15 +146,5 @@ class DevContainerReportTest {
     private void configure(String image) {
         Files.createDirectories(this.root.resolve(".devcontainer"));
         Files.writeString(this.root.resolve(".devcontainer/devcontainer.json"), "{\"image\": \"" + image + "\"}\n");
-    }
-
-    @SneakyThrows
-    private void suppress(String entries) {
-        Files.createDirectories(this.root.resolve(".airness"));
-        Files.writeString(
-            this.root.resolve(DevContainerReport.DOCUMENT),
-            "<suppressions xmlns=\"https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd\">"
-                + entries + "</suppressions>\n"
-        );
     }
 }

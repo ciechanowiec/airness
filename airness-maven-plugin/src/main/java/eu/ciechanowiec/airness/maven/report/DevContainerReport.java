@@ -2,9 +2,7 @@ package eu.ciechanowiec.airness.maven.report;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.report.PackageSuppressions;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.report.SuppressionEntry;
 import eu.ciechanowiec.airness.maven.image.DevContainer;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
@@ -25,22 +23,17 @@ import java.util.stream.Stream;
  * The dev container's part of the closing step of Extended verification: its findings, which join the compliance
  * report beside the modules' own, and the verdicts that name what answers them.
  *
- * <p>The dev container is judged once for the repository, from the list of its packages this Airness release
- * carries, and only where the repository's dev container configuration names the image that list was made from. A
- * repository that has taken the dev container over builds another image, which the list does not describe.
+ * <p>The dev container is judged only in the Airness repository, which moves its snapshot of the Ubuntu archive when a
+ * finding has a fix, from the list of its packages this build carries, and only while the dev container
+ * configuration names the image that list was made from. A governed repository's build only builds and checks the
+ * repository in it and ships none of its packages, so it is not judged there.
  *
  * @param advisories the dev container's findings, judged
  * @param findings   the open findings with their remedy, and the entries that excuse nothing
  */
 public record DevContainerReport(List<ReportAdvisory> advisories, List<Findings> findings) {
 
-    /**
-     * The suppression document whose entries may excuse a finding of the dev container, at the repository root.
-     */
-    public static final String DOCUMENT = ".airness/dependency-check-suppressions.xml";
-
-    private static final String ENTRY = "or record an entry naming the advisory and, as packageUrl, the package's URL"
-        + " in " + DOCUMENT + " at the repository root, with the notes every entry carries";
+    private static final String ASSESSED = "airness-assets/src/main/resources/" + DevContainer.ASSESSED;
 
     public DevContainerReport {
         advisories = List.copyOf(advisories);
@@ -51,9 +44,9 @@ public record DevContainerReport(List<ReportAdvisory> advisories, List<Findings>
      * Judges the dev container of a repository with the dev container this release ships and the public OSV.
      *
      * @param root the repository root
-     * @param self whether the repository is Airness itself
+     * @param self whether the repository is Airness itself, the only one whose dev container is judged
      * @param log  where a dev container left unjudged is reported
-     * @return the dev container's part
+     * @return the dev container's part, empty outside the Airness repository
      */
     public static DevContainerReport read(Path root, boolean self, Consumer<String> log) {
         return read(
@@ -66,43 +59,35 @@ public record DevContainerReport(List<ReportAdvisory> advisories, List<Findings>
      * Judges the dev container of a repository.
      *
      * @param root    the repository root
-     * @param self    whether the repository is Airness itself, which answers a finding with a release
-     * @param sources the dev container this Airness release ships and where its findings are read from
+     * @param self    whether the repository is Airness itself, the only one whose dev container is judged
+     * @param sources the dev container this build carries and where its findings are read from
      * @param log     where a dev container left unjudged is reported
-     * @return the dev container's part, empty when the repository runs another dev container or none
+     * @return the dev container's part, empty outside the Airness repository and when the configuration names
+     *         another image than the list
      */
     static DevContainerReport read(Path root, boolean self, Sources sources, Consumer<String> log) {
         DevContainer container = sources.container();
-        Optional<String> unjudged = unjudged(configured(root), container.image());
-        if (unjudged.isPresent()) {
-            log.accept(unjudged.orElseThrow());
+        Optional<String> unjudged = self ? unjudged(configured(root), container.image()) : Optional.empty();
+        if (!self || unjudged.isPresent()) {
+            unjudged.ifPresent(log);
             return new DevContainerReport(List.of(), List.of());
         }
-        Path document = root.resolve(DOCUMENT);
-        List<SuppressionEntry> entries = Files.isRegularFile(document) ? new PackageSuppressions(document).entries()
-            : List.of();
         List<OsvAdvisory> findings = container.findings(sources.osv());
-        List<ReportAdvisory> judged = container.judged(findings, entries, sources.today());
-        String remedy = self
-            ? "move the snapshot and the toolchain with mvn airness:toolchain-refresh, list the image again with"
-                + " mvn airness:devcontainer-inventory and release Airness, " + ENTRY
-            : "upgrade Airness to a release whose dev container holds the fix, " + ENTRY;
+        List<ReportAdvisory> judged = container.judged(findings, sources.today());
         return new DevContainerReport(
             judged, List.of(
                 new Findings(
-                    "Dev container packages with an open vulnerability (" + remedy + ")",
+                    "Dev container packages with an open vulnerability (move the snapshot and the toolchain with mvn"
+                        + " airness:toolchain-refresh and list the image again with mvn"
+                        + " airness:devcontainer-inventory, or record an entry naming the advisory and, as packageUrl,"
+                        + " the package's URL in " + ASSESSED + ", with the notes every entry carries)",
                     judged.stream().filter(ReportAdvisory::open)
                         .map(advisory -> advisory.identity() + " in " + advisory.artifact()).distinct().toList()
                 ),
                 new Findings(
-                    "Entries of " + DOCUMENT + " that name a dev container package and excuse none of its findings"
-                        + " (remove each)",
-                    container.unused(findings, entries)
-                ),
-                new Findings(
-                    "Entries Airness recorded for its dev container that excuse none of its findings (remove each from"
-                        + " airness-assets/src/main/resources/" + DevContainer.ASSESSED + ")",
-                    self ? container.stale(findings) : List.of()
+                    "Entries Airness recorded for its dev container that excuse none of its findings (remove each from "
+                        + ASSESSED + ")",
+                    container.stale(findings)
                 )
             )
         );

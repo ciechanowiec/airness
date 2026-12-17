@@ -17,8 +17,8 @@ import org.apache.maven.project.MavenProject;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Builds the dev container image this repository names and writes the list of its packages, which the Airness
- * release carries to every repository it governs, as {@link DevContainer} describes.
+ * Builds the dev container image this repository names and writes the list of its packages, which the Extended
+ * verification of this repository alone looks up, as {@link DevContainer} describes.
  *
  * <p>The image is built by the repository's own {@code .devcontainer/build.sh}, as the dev container tools build it,
  * and listed by the pinned scanner as a shipped image is. The list names the image it was made from, and a test of
@@ -39,7 +39,7 @@ public final class DevcontainerInventoryMojo extends AbstractMojo {
             .getTopLevelProject();
         if (!RepositoryProjects.selfRepository(top)) {
             throw new MojoFailureException(
-                "The dev container belongs to Airness, which lists its packages for every governed repository;"
+                "The dev container belongs to Airness, which lists its packages for its own Extended verification;"
                     + " list it in the Airness repository"
             );
         }

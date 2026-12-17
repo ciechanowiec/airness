@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
     The entries Airness records for the findings of its dev container that it assessed when it listed the image,
-    which every governed repository reads beside its own. Each names the package by its URL and the advisories it
-    excuses, and its notes say why the build does not reach them, what limits the risk, and what removes them.
-    In this repository, an entry that excuses none of the findings fails the build, so a refresh that installs
-    the fix removes the entry with it.
+    which only the Extended verification of this repository reads. Each names the package by its URL and the
+    advisories it excuses, and its notes say why the build does not reach them, what limits the risk, and what
+    removes them. An entry that excuses none of the findings fails the build, so a refresh that installs the fix
+    removes the entry with it.
 -->
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
     <suppress>

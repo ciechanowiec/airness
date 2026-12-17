@@ -31,15 +31,13 @@ import java.util.stream.Stream;
  * image holds, which each Airness release carries.
  *
  * <p>The image is the same for every repository of one release, so Airness lists it once, when the image changes,
- * and every repository's Extended verification asks OSV about that list as it asks about the images the project
- * ships. Its findings are judged as those of the packages a Dockerfile installs itself: a system package fails once
- * Ubuntu has published a fixed version, which a later snapshot of the archive then holds, and is reported as awaiting
- * a fix until then, and a language package, such as an npm package Node.js bundles or a Go module a Docker
- * executable is built from, fails like any other. A finding is answered by an Airness release whose dev container
- * holds the fix or by an entry of the suppression document at the repository root that names the advisory and the
- * package's URL, with the same notes as every other entry. The release also carries the entries Airness itself
- * recorded for the findings it assessed when it listed the image, which answer for Airness in every repository, so
- * a repository acts only on the findings published after its release.
+ * and its own Extended verification asks OSV about that list, which keeps Airness moving the snapshot of the archive
+ * as fixes are published. A governed repository asks nothing about it: the dev container only builds and checks the
+ * repository, which ships none of its packages. Its findings are judged as those of the packages a Dockerfile
+ * installs itself: a system package fails once Ubuntu has published a fixed version, which a later snapshot of the
+ * archive then holds, and is reported as awaiting a fix until then, and a language package, such as an npm package
+ * Node.js bundles or a Go module a Docker executable is built from, fails like any other. A finding is answered by a
+ * refresh whose image holds the fix or by an entry Airness records for it, with the same notes as every other entry.
  *
  * <p>The archives the toolchain installs, the JDK, Node.js and Chromium among them, belong to no ecosystem OSV reads,
  * and Java archives are left to the dependency scan, so the toolchain's freshness check is what holds them current.
@@ -171,32 +169,15 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
     }
 
     /**
-     * The findings as reported: those an entry of the project names are mitigated by its notes, then those an entry
-     * of Airness names by Airness's notes, those of a system package Ubuntu has published no fixed version of await
-     * a fix, and every other one is open.
+     * The findings as reported: those an entry of Airness names are mitigated by its notes, those of a system package
+     * Ubuntu has published no fixed version of await a fix, and every other one is open.
      *
      * @param findings the advisories OSV holds about the dev container
-     * @param entries  the entries of the suppression document at the repository root
      * @param today    the date the harness records its accounts on
      * @return the findings, judged
      */
-    public List<ReportAdvisory> judged(List<OsvAdvisory> findings, List<SuppressionEntry> entries, LocalDate today) {
-        return findings.stream().map(finding -> this.verdict(finding, entries, today)).toList();
-    }
-
-    /**
-     * The entries that name a package of the dev container, by its package URL with any version, and excuse none of
-     * its findings, such as one written for a version an Airness upgrade replaced.
-     *
-     * @param findings the advisories OSV holds about the dev container
-     * @param entries  the entries of the suppression document at the repository root
-     * @return each such entry, as its package URL and advisories
-     */
-    public List<String> unused(List<OsvAdvisory> findings, List<SuppressionEntry> entries) {
-        return entries.stream().filter(this::names)
-            .filter(entry -> findings.stream().noneMatch(finding -> excuses(entry, finding)))
-            .map(entry -> entry.packageUrl().orElseThrow() + ' ' + entry.advisories())
-            .toList();
+    public List<ReportAdvisory> judged(List<OsvAdvisory> findings, LocalDate today) {
+        return findings.stream().map(finding -> this.verdict(finding, today)).toList();
     }
 
     /**
@@ -232,13 +213,10 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
         ).isPresent();
     }
 
-    private ReportAdvisory verdict(OsvAdvisory finding, List<SuppressionEntry> entries, LocalDate today) {
+    private ReportAdvisory verdict(OsvAdvisory finding, LocalDate today) {
         ReportAdvisory advisory = finding.advisory();
-        Optional<ReportMitigation> mitigation = entries.stream().filter(entry -> excuses(entry, finding)).findFirst()
-            .map(entry -> ReportMitigation.of(entry.notes(), false)).or(
-                () -> this.assessed.stream().filter(entry -> excuses(entry, finding)).findFirst()
-                    .map(entry -> ReportMitigation.of(entry.notes(), true))
-            );
+        Optional<ReportMitigation> mitigation = this.assessed.stream().filter(entry -> excuses(entry, finding))
+            .findFirst().map(entry -> ReportMitigation.of(entry.notes(), true));
         boolean system = this.inventory.held(advisory.artifact()).filter(ImagePackage::system).isPresent();
         Optional<ReportMitigation> account = mitigation.or(
             () -> Optional.of(this.awaiting(advisory, today)).filter(_ -> system && !finding.fixed())

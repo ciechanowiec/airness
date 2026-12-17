@@ -1,8 +1,8 @@
 package eu.ciechanowiec.airness.maven.report;
 
 import eu.ciechanowiec.airness.maven.AbstractPreflightMojo;
+import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
-import eu.ciechanowiec.airness.maven.image.DevContainer;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.scanner.ScannerResources;
 import java.nio.file.Files;
@@ -40,8 +40,7 @@ import org.jspecify.annotations.Nullable;
  * That reports replaced versions and misses their replacements. Maven's own resolver applies those
  * overrides. The execution plan also distinguishes active tools from unused lifecycle defaults.
  *
- * <p>It also names the project's suppression documents for the scan, the one at the repository root as a copy
- * without the entries of the dev container, which the scan never reads, as {@link ProjectSuppressions} describes.
+ * <p>It also names the project's suppression documents for the scan.
  */
 @Mojo(name = "plugin-inputs", defaultPhase = LifecyclePhase.PREPARE_PACKAGE, threadSafe = true)
 public final class PluginInputsMojo extends AbstractPreflightMojo {
@@ -119,12 +118,8 @@ public final class PluginInputsMojo extends AbstractPreflightMojo {
         boolean spring = artifacts.keySet().stream()
             .anyMatch(coordinate -> coordinate.startsWith("org.springframework.boot:spring-boot-loader-tools:"));
         policy(spring, "spring-tool-suppressions.xml", directory);
-        Path basedir = this.project().getBasedir().toPath();
         this.project().getProperties().setProperty(
-            SUPPRESSIONS, new ProjectSuppressions(
-                this.repositoryRoot(), basedir.resolve(this.project().getBuild().getDirectory()),
-                () -> DevContainer.shipped()::names
-            ).read(this.suppressionFile, basedir)
+            SUPPRESSIONS, String.join(",", CommaList.entries(this.suppressionFile))
         );
         this.getLog().info("Plugin vulnerability inputs: " + artifacts.size() + " resolved artifact(s)");
         return List.of();
