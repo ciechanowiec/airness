@@ -130,9 +130,18 @@ export const STANDALONE_DIRECTORY: string = 'standalone'
 
 const lastSegment = (source: string): string => source.slice(source.lastIndexOf('/') + 1)
 
+// The files the repair copies are build output, so an image built from a working tree no build ran in finds none, and
+// a build under -DskipTests that installs no node project writes them without the npm packages its inventory names.
+const PREREQUISITE: string =
+  "; the module's build writes those files at prepare-package, so build the image after that build, in the same " +
+  'working tree, or hand a separate image build the notices it wrote, and not after a build under -DskipTests ' +
+  'unless the module builds its frontend with airness:node-run, since such a build writes them without the npm ' +
+  'packages'
+
 /**
  * Why the image a Dockerfile builds would ship without the notices: its final stage copies from the build context
- * neither a standalone output, which the build gate carries the notices into, nor both notices files.
+ * neither a standalone output, which the build gate carries the notices into, nor both notices files. A repair that
+ * copies the notices files names the build that must precede the image build, since only that build writes them.
  * @param dockerfile the Dockerfile's path, as findings name it.
  * @param text the Dockerfile's text.
  * @param notices the notices directory relative to the build context with forward slashes, or undefined when it lies
@@ -162,7 +171,7 @@ export const imageNoticesFindings = (
   return [
     `${dockerfile}: the final stage copies from the build context neither the standalone output, which carries the ` +
       `third-party notices, nor ${files.join(' and ')}, so the image ships without them; add "${line}" to the ` +
-      'final stage',
+      `final stage${notices === undefined ? '' : PREREQUISITE}`,
   ]
 }
 

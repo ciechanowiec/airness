@@ -77,6 +77,15 @@ describe('an image of a Next.js application', () => {
     expect(found[0]).toContain(`add "${NOTICES_COPY}" to the final stage`)
   })
 
+  it('names the build that must run before the image build when the repair copies the notices files', () => {
+    const found: string = findings(REBUILDING, NOTICES)[0] ?? ''
+    expect(found).toContain(
+      "the module's build writes those files at prepare-package, so build the image after that build, in the same " +
+        'working tree, or hand a separate image build the notices it wrote',
+    )
+    expect(found).toContain('not after a build under -DskipTests unless the module builds its frontend with')
+  })
+
   it('ships them when it copies the standalone output the host built', () => {
     expect(findings(HOST_BUILT, NOTICES)).toEqual([])
   })
@@ -119,6 +128,7 @@ describe('an image of a Next.js application', () => {
     const found: readonly string[] = findings(withFinalStage(NOTICES_COPY), undefined)
     expect(found).toHaveLength(1)
     expect(found[0]).toContain(`add "COPY ${STANDALONE}/ ./" to the final stage`)
+    expect(found[0]).not.toContain('mvn package')
   })
 })
 
