@@ -115,7 +115,7 @@ export interface TextColour {
   readonly alpha: number
 }
 
-/** One line of a text as the shot holds it beneath the text, in device pixels. */
+/** One line of a text as a shot holds it, in device pixels. */
 interface LineShot {
   /** RGBA bytes, row by row. */
   readonly pixels: ArrayLike<number>
@@ -154,6 +154,65 @@ const percentileOf = (ratios: readonly number[]): number => {
   return sorted[Math.floor(WINDOW_PERCENTILE * (sorted.length - 1))] ?? Number.POSITIVE_INFINITY
 }
 
+const HALF: number = 0.5
+
+/**
+ * How far in from the line's edges its outermost probes lie, as a share of its height: half the share of a window's
+ * pixels allowed below its contrast. A box over a strip of the line no deeper than that covers too few pixels of any
+ * window to decide its percentile, and a deeper one covers a probe.
+ */
+const EDGE_SHARE: number = WINDOW_PERCENTILE * HALF
+
+/** The heights at which a line is probed for a box over it, as shares of the line's height, after its middle. */
+const PROBE_ROWS: readonly number[] = [EDGE_SHARE, HALF, 1 - EDGE_SHARE]
+
+/** The most columns a line is probed in, so a very long line costs a bounded number of hit tests. */
+const MAX_PROBE_COLUMNS: number = 32
+
+/** A point in the viewport, in CSS pixels: its x, then its y. */
+export type ViewportPoint = readonly [number, number]
+
+/**
+ * The points at which a line is probed for a box that covers it, where a reader sees that box rather than the text.
+ * The first is the line's middle. The rest lie near its top, at its middle and near its bottom, in columns from near
+ * its start to near its end no farther apart than one line height. A box over enough of the line's top or bottom to
+ * decide a window, as an open menu's edge over the top of a label is, covers a probe in each row it reaches, and so
+ * does one over its start or its end. A box narrower than a line height inside the line, touching neither edge, can
+ * fall between the columns.
+ * @param box the line's box in the viewport.
+ * @param box.left its left edge.
+ * @param box.top its top edge.
+ * @param box.right its right edge.
+ * @param box.bottom its bottom edge.
+ * @returns the line's middle, then the points across it.
+ */
+export const lineProbePoints = (box: {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly bottom: number
+}): readonly ViewportPoint[] => {
+  const width: number = box.right - box.left
+  const height: number = box.bottom - box.top
+  const inset: number = height * EDGE_SHARE
+  const span: number = Math.max(0, width - inset - inset)
+  const gaps: number = Math.min(MAX_PROBE_COLUMNS - 1, Math.ceil(span / Math.max(height, 1)))
+  const columns: readonly number[] =
+    gaps === 0
+      ? [box.left + width * HALF]
+      : Array.from(
+          { length: gaps + 1 },
+          (_unused: unknown, index: number): number => box.left + inset + (span * index) / gaps,
+        )
+  const middle: ViewportPoint = [box.left + width * HALF, box.top + height * HALF]
+  return [
+    middle,
+    ...PROBE_ROWS.flatMap((row: number): readonly ViewportPoint[] =>
+      columns.map((across: number): ViewportPoint => [across, box.top + height * row]),
+    ),
+  ]
+}
+
 // The left edges of the windows along a line: stepped by half a window, the last one flush with the line's end.
 const windowStarts = (width: number, size: number): readonly number[] => {
   if (width <= size) {
@@ -164,13 +223,26 @@ const windowStarts = (width: number, size: number): readonly number[] => {
   return [...Array.from({ length: count }, (_unused: unknown, index: number): number => index * step), width - size]
 }
 
+// Whether any pixel of a window differs between the line shot with its text and without it: where none does, no ink of
+// the text reaches the screen, because something opaque is drawn over it.
+const carriesInk = (shots: { readonly shot: LineShot; readonly ink: LineShot }, left: number, size: number): boolean =>
+  Array.from({ length: shots.shot.height }, (_unused: unknown, row: number): number => row).some(
+    (row: number): boolean => {
+      const start: number = (row * shots.shot.width + left) * RGBA_BYTES
+      const end: number = start + size * RGBA_BYTES
+      return Array.from({ length: end - start }, (_unused: unknown, offset: number): number => start + offset).some(
+        (index: number): boolean => shots.shot.pixels[index] !== shots.ink.pixels[index],
+      )
+    },
+  )
+
 /**
  * The contrast of one line of text: that of its worst window, each window judged by its 10th-percentile pixel.
  * @param shot the line's background with the text hidden.
  * @param colour the text's colour.
  * @returns the ratio, or infinity for a line with no pixels.
  */
-const lineContrast = (shot: LineShot, colour: TextColour): number => {
+const lineContrast = (shot: LineShot, colour: TextColour, ink?: LineShot): number => {
   if (shot.width <= 0 || shot.height <= 0) {
     return Number.POSITIVE_INFINITY
   }
@@ -179,8 +251,11 @@ const lineContrast = (shot: LineShot, colour: TextColour): number => {
     (_unused: unknown, index: number) => textContrastAt(colour, shot.pixels, index * RGBA_BYTES),
   )
   const size: number = Math.min(shot.width, shot.height)
+  const inked: readonly number[] = windowStarts(shot.width, size).filter(
+    (left: number): boolean => ink === undefined || carriesInk({ shot, ink }, left, size),
+  )
   return Math.min(
-    ...windowStarts(shot.width, size).map((left: number): number =>
+    ...inked.map((left: number): number =>
       percentileOf(
         Array.from({ length: shot.height }, (_unused: unknown, row: number): readonly number[] =>
           ratios.slice(row * shot.width + left, row * shot.width + left + size),
@@ -193,7 +268,12 @@ const lineContrast = (shot: LineShot, colour: TextColour): number => {
 /** One line of a block's text, with the colour it is set in and the contrast its size asks of it. */
 export interface JudgedLine {
   /** The line's background with the text hidden, in device pixels: RGBA bytes, row by row. */
-  readonly shot: { readonly pixels: ArrayLike<number>; readonly width: number; readonly height: number }
+  readonly shot: LineShot
+  /**
+   * The same region with the text shown. A window where it matches the background pixel for pixel shows none of the
+   * text, which something opaque covers there, and is not judged; a line with no such window is not judged at all.
+   */
+  readonly ink?: LineShot
   readonly colour: TextColour
   readonly required: number
 }
@@ -215,7 +295,10 @@ export const worstLine = (lines: readonly JudgedLine[]): LineVerdict | undefined
   lines
     .filter((line: JudgedLine): boolean => line.colour.alpha > 0)
     .map(
-      (line: JudgedLine): LineVerdict => ({ measured: lineContrast(line.shot, line.colour), required: line.required }),
+      (line: JudgedLine): LineVerdict => ({
+        measured: lineContrast(line.shot, line.colour, line.ink),
+        required: line.required,
+      }),
     )
     .filter((verdict: LineVerdict): boolean => verdict.measured < verdict.required)
     .reduce<LineVerdict | undefined>(

@@ -4,7 +4,7 @@
 // the page as text. `sweep-text-contrast` drives them.
 import type { ComputedStyleOf, DomDocument, DomElement } from '#src/browser/sweep/sweep-records'
 import type { UndecidedContrast } from './a11y-incomplete.js'
-import type { DrawingFacts } from './text-contrast-policy.js'
+import type { DrawingFacts, ViewportPoint } from './text-contrast-policy.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
 declare const document: DomDocument
@@ -160,17 +160,20 @@ export const linesInPage = ([attribute, blocks]: readonly [string, readonly Bloc
   })
 }
 
-/** A point at the middle of a line, and the block whose text sets the line. */
+/** The points across a line, its middle first, and the block whose text sets the line. */
 export interface LineProbe {
   readonly block: number
-  readonly x: number
-  readonly y: number
+  readonly points: readonly ViewportPoint[]
 }
 
-/** What lies at the middle of a line. */
+/** What lies at a line's points. */
 export interface LineHit {
-  /** Whether the line's own block, or what holds it, is what a reader sees there, rather than a box over it. */
+  /**
+   * Whether the line's own block, or what holds it, is what a reader sees at every point, rather than a box over
+   * any part of the line.
+   */
   readonly isUncovered: boolean
+  /** Whether a canvas or a video lies beneath the line's middle. */
   readonly isOverMedia: boolean
 }
 
@@ -179,11 +182,16 @@ export const hitsInPage = ([attribute, probes]: readonly [string, readonly LineP
     const block: DomElement | null = document.querySelector(
       `[${CSS.escape(attribute)}="${CSS.escape(String(probe.block))}"]`,
     )
-    const hit: Element | null = document.elementFromPoint(probe.x, probe.y)
+    const isUncoveredAt = ([across, down]: ViewportPoint): boolean => {
+      const hit: Element | null = document.elementFromPoint(across, down)
+      return block !== null && hit !== null && (block.contains(hit) || hit.contains(block))
+    }
+    const [middleX, middleY]: ViewportPoint = probe.points[0] ?? [0, 0]
     return {
-      isUncovered: block !== null && hit !== null && (block.contains(hit) || hit.contains(block)),
+      isUncovered:
+        probe.points.length > 0 && probe.points.every((point: ViewportPoint): boolean => isUncoveredAt(point)),
       isOverMedia: document
-        .elementsFromPoint(probe.x, probe.y)
+        .elementsFromPoint(middleX, middleY)
         .some((element: Element): boolean => ['VIDEO', 'CANVAS'].includes(element.tagName)),
     }
   })
@@ -218,18 +226,54 @@ export const toggleHiddenInPage = ([attribute, hidden, blocks, isOn]: readonly [
   }
 }
 
-// Brings the block into the middle of the viewport, as a reader scrolling to it would see it.
-export const centreBlockInPage = ([attribute, index]: readonly [string, number]): void => {
-  document.querySelector(`[${CSS.escape(attribute)}="${CSS.escape(String(index))}"]`)?.scrollIntoView({
+// Brings the block into the middle of the viewport, as a reader scrolling to it would see it. `scrollIntoView` also
+// scrolls every box around the block that has more content than room, a box that hides its overflow among them, which
+// no reader can scroll: such a box is put back at once along that axis. Each box the call leaves moved keeps its first
+// offsets in `kept`, for `restoreScrollInPage` to put back.
+export const centreBlockInPage = ([attribute, index, kept]: readonly [string, number, string]): void => {
+  const block: DomElement | null = document.querySelector(`[${CSS.escape(attribute)}="${CSS.escape(String(index))}"]`)
+  const boxesAround = (element: DomElement | null): readonly DomElement[] =>
+    element === null ? [] : [element, ...boxesAround(element.parentElement)]
+  const boxes: readonly DomElement[] = boxesAround(block?.parentElement ?? null)
+  const before: readonly (readonly [number, number])[] = boxes.map((box: DomElement): readonly [number, number] => [
+    box.scrollLeft,
+    box.scrollTop,
+  ])
+  block?.scrollIntoView({
     block: 'center',
     inline: 'nearest',
     behavior: 'instant',
   })
+  // The overflow values that leave a box no reader can scroll.
+  const unscrollable: ReadonlySet<string> = new Set(['hidden', 'clip'])
+  const putBack = (box: DomElement, [left, top]: readonly [number, number]): void => {
+    const style: CSSStyleDeclaration = getComputedStyle(box)
+    box.scrollTo({
+      left: unscrollable.has(style.overflowX) ? left : box.scrollLeft,
+      top: unscrollable.has(style.overflowY) ? top : box.scrollTop,
+      behavior: 'instant',
+    })
+    if (!box.hasAttribute(kept)) {
+      box.setAttribute(kept, `${String(left)} ${String(top)}`)
+    }
+  }
+  for (const [position, box] of boxes.entries()) {
+    const offsets: readonly [number, number] | undefined = before[position]
+    if (offsets !== undefined && (box.scrollLeft !== offsets[0] || box.scrollTop !== offsets[1])) {
+      putBack(box, offsets)
+    }
+  }
 }
 
 export const scrollPositionInPage = (): readonly [number, number] => [scrollX, scrollY]
 
-export const restoreScrollInPage = ([left, top]: readonly [number, number]): void => {
+// Puts the page back where the measurement found it: every box a centring moved, then the window.
+export const restoreScrollInPage = ([left, top, kept]: readonly [number, number, string]): void => {
+  for (const box of document.querySelectorAll(`[${CSS.escape(kept)}]`)) {
+    const [boxLeft, boxTop]: readonly number[] = (box.getAttribute(kept) ?? '').split(' ').map(Number)
+    box.scrollTo({ left: boxLeft ?? 0, top: boxTop ?? 0, behavior: 'instant' })
+    box.removeAttribute(kept)
+  }
   scrollTo({ left, top, behavior: 'instant' })
 }
 

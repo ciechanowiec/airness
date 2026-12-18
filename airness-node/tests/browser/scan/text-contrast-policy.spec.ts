@@ -3,10 +3,12 @@ import {
   type DrawingFacts,
   type JudgedLine,
   type LineVerdict,
+  lineProbePoints,
   requiredRatio,
   type TextColour,
   textContrastMessage,
   unjudgedReason,
+  type ViewportPoint,
   worstLine,
 } from '@/browser/scan/text-contrast-policy'
 
@@ -181,6 +183,40 @@ describe('the worst line of a block', () => {
   })
 })
 
+// A pale first half and a navy second half, 80 device pixels wide: white text fails on the first and passes on the second.
+const HALVES: LineShot = shotOf(80, (column: number): Rgb => (column < 40 ? PALE : NAVY))
+
+// The same line with the text shown from a column on: every pixel before it as the background, each after it lighter.
+const shownFrom = (shot: LineShot, from: number): LineShot =>
+  shotOf(shot.width, (column: number, row: number): Rgb => {
+    const offset: number = (row * shot.width + column) * 4
+    const at: Rgb = [shot.pixels[offset] ?? 0, shot.pixels[offset + 1] ?? 0, shot.pixels[offset + 2] ?? 0]
+    return column < from ? at : [Math.min(255, at[0] + 1), at[1], at[2]]
+  })
+
+describe('the stretches of a line its text shows in', () => {
+  it('does not judge a line whose text changes no pixel, as a box drawn over it hides it', () => {
+    expect(worstLine([{ shot: HALVES, ink: HALVES, colour: WHITE, required: 4.5 }])).toBeUndefined()
+  })
+
+  it('judges only the windows where the text shows', () => {
+    expect([
+      worstLine([{ shot: HALVES, ink: shownFrom(HALVES, 60), colour: WHITE, required: 4.5 }]),
+      worstLine([{ shot: HALVES, ink: shownFrom(HALVES, 0), colour: WHITE, required: 4.5 }])?.required,
+    ]).toEqual([undefined, 4.5])
+  })
+
+  it('still judges text a single step away from the colour beneath it', () => {
+    const navy: LineShot = shotOf(40, (): Rgb => NAVY)
+    const barely: TextColour = { red: NAVY[0] + 1, green: NAVY[1], blue: NAVY[2], alpha: 1 }
+    expect(worstLine([{ shot: navy, ink: shownFrom(navy, 0), colour: barely, required: 3 }])?.required).toBe(3)
+  })
+
+  it('judges every window of a line shot only without its text', () => {
+    expect(worstLine([{ shot: HALVES, colour: WHITE, required: 4.5 }])?.required).toBe(4.5)
+  })
+})
+
 describe('text contrast', () => {
   it('passes text that reaches its contrast', () => {
     expect(textContrastMessage('p.lead', 4.5, 4.5, 'bgGradient')).toBeUndefined()
@@ -196,5 +232,39 @@ describe('text contrast', () => {
       'h2.title sets text whose least legible part contrasts 1.20:1 with what lies beneath it, below 3:1; ' +
         'darken or lighten the ground under every part of the text, or lay an opaque colour beneath it',
     ])
+  })
+})
+
+// A label 122 pixels wide on a line 20 pixels tall, as a pill under an open menu is.
+const LABEL: Parameters<typeof lineProbePoints>[0] = { left: 100, top: 286, right: 222, bottom: 306 }
+
+const acrossOf = (points: readonly ViewportPoint[]): readonly number[] => [
+  ...new Set(points.slice(1).map(([across]: ViewportPoint): number => across)),
+]
+
+describe('the points a line is probed at for a box over it', () => {
+  it('starts at the middle of the line', () => {
+    expect(lineProbePoints(LABEL)[0]).toEqual([161, 296])
+  })
+
+  it('probes within a twentieth of the top and the bottom, so a box over a tenth of the height covers a point', () => {
+    const rows: ReadonlySet<number> = new Set(lineProbePoints(LABEL).map(([, down]: ViewportPoint): number => down))
+    expect([...rows].toSorted((lower: number, higher: number): number => lower - higher)).toEqual([287, 296, 305])
+  })
+
+  it('places columns from near the start to near the end, no farther apart than one line height', () => {
+    expect(acrossOf(lineProbePoints(LABEL))).toEqual([101, 121, 141, 161, 181, 201, 221])
+  })
+
+  it('probes a line narrower than it is tall near both its ends', () => {
+    expect(acrossOf(lineProbePoints({ left: 0, top: 0, right: 10, bottom: 20 }))).toEqual([1, 9])
+  })
+
+  it('probes a line no wider than its insets at its middle column', () => {
+    expect(acrossOf(lineProbePoints({ left: 0, top: 0, right: 1, bottom: 20 }))).toEqual([0.5])
+  })
+
+  it('bounds the columns of a very long line', () => {
+    expect(acrossOf(lineProbePoints({ left: 0, top: 0, right: 4000, bottom: 10 }))).toHaveLength(32)
   })
 })

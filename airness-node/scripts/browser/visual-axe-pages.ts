@@ -31,10 +31,22 @@ const splitHeading = (repair: string): string =>
 // Text over a gradient, in the defect mode a light-to-dark one whose light end the text cannot be read on, repaired
 // a dark one. Beside it a heading with a text shadow, on the light gradient in both modes, which the sweep leaves
 // unjudged rather than guess at.
+// In both modes a legible line below the fold whose colour eases slowly: the sweep reaches it only after its first shot
+// has hidden and shown the page's marked text again, so it reads that line's colour at once, not halfway back.
+// Below it, in both modes, a band that hides its overflow while a glow reaches past its foot, so it holds more than it
+// shows, with two disclosures under its heading and a legible line on a gradient low in it. Centring that line scrolls
+// the band, which no reader can do; the band must stand where it stood when the next disclosure's scan measures it.
 const gradientPage = (repair: string): string =>
   `<p className="gradient-lead${repair}">Tickets for the opening matches go on sale a fortnight before.</p>` +
   splitHeading(repair) +
-  '<h2 className="gradient-shadowed">Shadowed heading</h2>'
+  '<h2 className="gradient-shadowed">Shadowed heading</h2>' +
+  '<div className="gradient-spacer"></div>' +
+  '<p className="gradient-easing">Gates open two hours before the first match.</p>' +
+  '<section className="gradient-band"><h2>Match day</h2>' +
+  '<details><summary>Getting there</summary><p>Trams run every five minutes.</p></details>' +
+  '<details><summary>Bags</summary><p>Small bags only.</p></details>' +
+  '<p className="gradient-band-lead">The stadium opens two hours before kick-off.</p>' +
+  '<div className="gradient-band-glow"></div></section>'
 
 const RESULTS_HEADER: string = '<tr><th scope="col">Team</th><th scope="col">Won</th><th scope="col">Lost</th></tr>'
 const RESULTS_ROW: string = '<tr><td>North</td><td>3</td><td>1</td></tr>'
@@ -79,7 +91,10 @@ export const AXE_PAGES: Readonly<Record<string, AxeVariant>> = {
       `<table><caption>League table</caption><thead><tr>${headerCells(LEAGUE_HEADER)}</tr></thead>` +
       `<tbody>${dataRows(LEAGUE_BODY)}</tbody></table>`,
   },
-  'text-contrast-gradient': { defect: gradientPage(''), valid: gradientPage(' deep') },
+  'text-contrast-gradient': {
+    defect: gradientPage(''),
+    valid: gradientPage(' deep'),
+  },
   // A card whose hover lays a pale veil under its white title, which axe cannot read past; repaired, it darkens.
   'text-contrast-hover': {
     defect: '<a href="/" className="hover-card"><span>Season tickets</span></a>',
@@ -108,6 +123,15 @@ export const AXE_STYLES: string = `
 .gradient-lead.deep, .gradient-split.deep { background: linear-gradient(90deg, #1e293b, #0f172a); }
 .gradient-split span { display: inline-block; }
 .gradient-shadowed { text-shadow: 0 1px 2px #000000; }
+.gradient-spacer { height: 150vh; }
+.gradient-easing { margin: 0; padding: 12px; color: #ffffff; background: linear-gradient(90deg, #1e293b, #0f172a);
+  transition: color 4s linear; }
+.gradient-band { position: relative; overflow: hidden; padding: 24px 12px 48px; background: #0f172a; color: #ffffff; }
+.gradient-band h2 { margin: 0 0 12px; }
+.gradient-band summary { min-height: 44px; }
+.gradient-band-lead { margin: 360px 0 0; padding: 12px; background: linear-gradient(90deg, #1e293b, #0f172a); }
+.gradient-band-glow { position: absolute; right: 0; bottom: -96px; left: 0; height: 160px;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 8%), transparent); }
 .hover-card { position: relative; display: block; padding: 16px; background: #1e293b; color: #ffffff;
   text-decoration: none; }
 .hover-card::before { content: ''; position: absolute; inset: 0; background: transparent; }
