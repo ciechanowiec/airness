@@ -4,6 +4,7 @@ import {
   applyExemptions,
   type DeclaredExemption,
   declaredExemptions,
+  declaredFor,
   type ExemptionCarrier,
   exemptionRules,
   judgeCarried,
@@ -129,6 +130,13 @@ describe('stale exemptions', () => {
 
   it('cannot judge a rule that never ran', () => {
     expect(staleExemptions(declared, [], ['overflow'], 'chromium')).toEqual([])
+  })
+
+  it('narrows what a pass declares to the rules it judges, and drops what it judges none of', () => {
+    expect(declaredFor(declared, ['small-text', 'overflow'])).toEqual([
+      { location: PLACE.location, key: 'body/figure:0', label: 'figure.poster', rules: ['small-text'] },
+    ])
+    expect(declaredFor(declared, ['overflow'])).toEqual([])
   })
 })
 

@@ -9,6 +9,7 @@
 import { type Page, test } from '@playwright/test'
 import { measurePage } from '#src/browser/layout/layout'
 import { type JudgedPage, judgeLayout, REFLOW_RULES } from '#src/browser/layout/layout-defects'
+import { declaredFor } from '#src/browser/scan/browser-exemptions'
 import type { BrowserFinding, FindingPlace } from '#src/browser/scan/browser-findings'
 import { settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
@@ -99,7 +100,10 @@ const shortVisit = async (page: Page, item: ShortPlace): Promise<Visit> => {
   const walked: Visit = await walkVisit(page, item)
   const crossed: Visit = item.isCrossed ? await scrolledVisit(page, item) : EMPTY_VISIT
   const place: FindingPlace = placeAt(page, item.location, item.viewport, SHORT_STATE)
-  return merged([still, walked, crossed, await healthOf(page, place)])
+  const visit: Visit = merged([still, walked, crossed, await healthOf(page, place)])
+  // A short window can render other siblings, which moves an element's key, so an exemption declared here counts
+  // only for the rules judged here; the other passes declare it where the rest are judged.
+  return { ...visit, declared: declaredFor(visit.declared, SHORT_VIEWPORT_RULES) }
 }
 
 /**

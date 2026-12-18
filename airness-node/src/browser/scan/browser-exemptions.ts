@@ -78,7 +78,10 @@ export const exemptionRules = (value: string | undefined): readonly string[] => 
 /** An exemption an element declares. */
 export interface DeclaredExemption {
   readonly location: string
-  /** The element's position in its document, the same across viewports, states and engines. */
+  /**
+   * The element's position in its document. It holds across states and engines, and across viewports while the page
+   * renders the same elements; a page that renders other siblings at a viewport gives the element another key there.
+   */
   readonly key: string
   readonly label: string
   readonly rules: readonly string[]
@@ -222,6 +225,23 @@ export const malformedExemptions = (snapshot: LayoutSnapshot, place: FindingPlac
           ]
         : []),
     ]
+  })
+
+/**
+ * The exemptions a pass declares for the rules it judges itself. A pass measuring at viewports no other pass shares
+ * keeps only these: where a page renders other siblings an element takes another key, which a rule judged only at
+ * the other viewports can never use, so its exemption would read as stale.
+ * @param declared the exemptions the pass's pages declare.
+ * @param rules the rules the pass judges.
+ * @returns each declaration narrowed to those rules, and none left with no rule.
+ */
+export const declaredFor = (
+  declared: readonly DeclaredExemption[],
+  rules: readonly string[],
+): readonly DeclaredExemption[] =>
+  declared.flatMap((entry: DeclaredExemption): readonly DeclaredExemption[] => {
+    const judged: readonly string[] = entry.rules.filter((rule: string): boolean => rules.includes(rule))
+    return judged.length === 0 ? [] : [{ ...entry, rules: judged }]
   })
 
 /**
