@@ -11,9 +11,9 @@ import {
 } from '@/browser/scan/axe-rules.js'
 import { asRecord, asText, isArray } from '@/json-shapes.js'
 
-// Both costly rules at AA, as every project is held to them, and both raised to AAA, as a project opts in.
-const AA_LEVELS: AccessibilityLevels = { targetSize: 'AA', contrast: 'AA' }
-const AAA_LEVELS: AccessibilityLevels = { targetSize: 'AAA', contrast: 'AAA' }
+// Both costly axe rules at AA, as every project is held to them, and both raised to AAA, as a project opts in.
+const AA_LEVELS: AccessibilityLevels = { targetSize: 'AA', contrast: 'AA', focusObscured: 'AA' }
+const AAA_LEVELS: AccessibilityLevels = { targetSize: 'AAA', contrast: 'AAA', focusObscured: 'AA' }
 
 // The rules a scan turns on, read off the options it hands axe rather than off a second list.
 const enabledRules = (options: AxeRunOptions): readonly string[] =>
@@ -113,7 +113,7 @@ describe('the shipped axe options file', () => {
   })
 
   it('refuses a raised level the file does not name, rather than measuring it at AA', () => {
-    expect(() => axeRunOptions([], { targetSize: 'AAA', contrast: 'AA' }, {})).toThrow(
+    expect(() => axeRunOptions([], { targetSize: 'AAA', contrast: 'AA', focusObscured: 'AA' }, {})).toThrow(
       'configs/axe-options.json names no AAA level for targetSize',
     )
   })
@@ -146,7 +146,9 @@ describe('the axe rule set', () => {
   it('adds the enhanced contrast for a project that raises the contrast of text', () => {
     expect(AAA_ENABLED_RULES).toEqual([...AXE_ENABLED_RULES, 'color-contrast-enhanced'])
     expect(doesRun('color-contrast-enhanced', axeRunOptions([]))).toBe(false)
-    expect(doesRun('color-contrast-enhanced', axeRunOptions([], { targetSize: 'AA', contrast: 'AAA' }))).toBe(true)
+    expect(
+      doesRun('color-contrast-enhanced', axeRunOptions([], { targetSize: 'AA', contrast: 'AAA', focusObscured: 'AA' })),
+    ).toBe(true)
   })
 
   it('names only rules the pinned axe-core defines', () => {
@@ -216,7 +218,9 @@ describe('the target size', () => {
   })
 
   it('measures a raised target against 44 CSS pixels', () => {
-    expect(checkOption(TARGET_SIZE_CHECK, axeRunOptions([], { targetSize: 'AAA', contrast: 'AA' }))).toMatchObject({
+    expect(
+      checkOption(TARGET_SIZE_CHECK, axeRunOptions([], { targetSize: 'AAA', contrast: 'AA', focusObscured: 'AA' })),
+    ).toMatchObject({
       enabled: true,
       options: { minSize: 44 },
     })

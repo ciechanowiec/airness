@@ -2,6 +2,7 @@
 // resting scan's element candidates, which add the media rules of media-rules.ts. Each threshold is a fixed
 // constant: a false positive is a defect of the rule and is repaired here, never by a project setting.
 
+import type { AccessibilityLevel } from '#src/accessibility-levels'
 import { findJustifiedText, findLongLines, findUnevenWrap } from '#src/browser/layout/layout-lines'
 import { findReorderedText } from '#src/browser/layout/layout-order'
 import { findSeeThroughPins, STICKY_SEE_THROUGH_RULE } from '#src/browser/layout/layout-pinned'
@@ -228,19 +229,24 @@ export interface FocusObscuring {
 }
 
 /**
- * Whether any part of a focused element is hidden by fixed or sticky content, or, when the element lies on fixed or
- * sticky content itself, by content drawn over it (rule `focus-obscured`). WCAG 2.4.12 Focus Not Obscured
- * (Enhanced) allows no part of it hidden, where 2.4.11 allows all but the whole.
+ * Whether a focused element is hidden by fixed or sticky content, or, when the element lies on fixed or sticky
+ * content itself, by content drawn over it (rule `focus-obscured`): at AA, WCAG 2.4.11 Focus Not Obscured (Minimum),
+ * only when none of it shows; at AAA, 2.4.12 Focus Not Obscured (Enhanced), when any part of it is hidden.
  * @param samples points spread over the part of the element inside the viewport.
- * @returns what covers it, or undefined when every sample of the element shows.
+ * @param level the level the project holds focus under pinned content to.
+ * @returns what covers it, or undefined when the level allows what of the element shows.
  */
-export const obscuringContent = (samples: readonly FocusSample[]): FocusObscuring | undefined => {
+export const obscuringContent = (
+  samples: readonly FocusSample[],
+  level: AccessibilityLevel,
+): FocusObscuring | undefined => {
   const covered: readonly FocusSample[] = samples.filter((sample: FocusSample): boolean => sample.isCovered)
-  return covered.length === 0
+  const isEntire: boolean = covered.length === samples.length
+  return covered.length === 0 || (level === 'AA' && !isEntire)
     ? undefined
     : {
         coveredBy: [...new Set<string>(covered.map((sample: FocusSample): string => sample.coveredBy))].join(', '),
-        isEntire: covered.length === samples.length,
+        isEntire,
       }
 }
 

@@ -147,24 +147,34 @@ describe('the application settings', () => {
     })
   })
 
-  it('holds the size of a pointer target and the contrast of text to AA unless the project raises one', () => {
-    expect(accessibilityLevels(readSettings({}))).toEqual({ targetSize: 'AA', contrast: 'AA' })
+  it('holds target size, text contrast and focus under pinned content to AA unless the project raises one', () => {
+    expect(accessibilityLevels(readSettings({}))).toEqual({ targetSize: 'AA', contrast: 'AA', focusObscured: 'AA' })
     expect(accessibilityLevels(readSettings({ airness: { accessibilityTargetSize: 'AAA' } }))).toEqual({
       targetSize: 'AAA',
       contrast: 'AA',
+      focusObscured: 'AA',
     })
     expect(accessibilityLevels(readSettings({ airness: { accessibilityContrast: 'AAA' } }))).toEqual({
       targetSize: 'AA',
       contrast: 'AAA',
+      focusObscured: 'AA',
+    })
+    expect(accessibilityLevels(readSettings({ airness: { accessibilityFocusObscured: 'AAA' } }))).toEqual({
+      targetSize: 'AA',
+      contrast: 'AA',
+      focusObscured: 'AAA',
     })
   })
 
   it('reports a level that names neither AA nor AAA, which would otherwise read as AA', () => {
     expect(
-      accessibilityLevelFindings({ airness: { accessibilityTargetSize: 'aaa', accessibilityContrast: 7 } }),
+      accessibilityLevelFindings({
+        airness: { accessibilityTargetSize: 'aaa', accessibilityContrast: 7, accessibilityFocusObscured: 'A' },
+      }),
     ).toEqual([
       'airness.accessibilityTargetSize is "aaa"; name "AA", the default, or "AAA"',
       'airness.accessibilityContrast is 7; name "AA", the default, or "AAA"',
+      'airness.accessibilityFocusObscured is "A"; name "AA", the default, or "AAA"',
     ])
     expect(
       accessibilityLevelFindings({ airness: { accessibilityTargetSize: 'AA', accessibilityContrast: 'AAA' } }),

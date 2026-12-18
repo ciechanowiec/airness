@@ -4,6 +4,7 @@
 // element, which the walk forward cannot reach the way a reader coming back up the page does. The page functions
 // are self-contained: Playwright ships them as text.
 import type { Page } from '@playwright/test'
+import type { AccessibilityLevel } from '#src/accessibility-levels'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
 import { type FindingPlace, findingAt } from '#src/browser/scan/browser-findings'
 import {
@@ -26,6 +27,7 @@ import {
   merged,
   type Visit,
 } from '#src/browser/sweep/sweep-shared'
+import { projectSettings } from '#src/project-settings'
 import type { CarryFinding } from './sweep-pointer-only.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
@@ -146,6 +148,9 @@ export interface WalkStop<Carry> {
   readonly carry: Carry | undefined
 }
 
+// The level the project holds focus under pinned content to: a control hidden whole at AA, any part at AAA.
+const FOCUS_OBSCURED_LEVEL: AccessibilityLevel = projectSettings.accessibilityFocusObscured
+
 /**
  * Whether content hides any part of the focused element, as the focus rules report it.
  * @param place where the element is focused.
@@ -160,7 +165,7 @@ export const obscuredVisit = (
   samples: readonly FocusSample[],
   carry: CarryFinding,
 ): Visit => {
-  const covering: FocusObscuring | undefined = obscuringContent(samples)
+  const covering: FocusObscuring | undefined = obscuringContent(samples, FOCUS_OBSCURED_LEVEL)
   if (covering === undefined) {
     return EMPTY_VISIT
   }

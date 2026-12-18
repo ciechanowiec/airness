@@ -5,6 +5,7 @@ import {
   type AccessibilityLevel,
   accessibilityLevelOf,
   CONTRAST_SETTING,
+  FOCUS_OBSCURED_SETTING,
   TARGET_SIZE_SETTING,
 } from './accessibility-levels.js'
 // The facts a node project may declare under the `airness` key of its package.json. Every field is
@@ -113,6 +114,8 @@ export interface Settings extends InvocationSettings {
   readonly accessibilityTargetSize: AccessibilityLevel
   /** The level the contrast of text is measured at: AA's 4.5:1, or AAA's 7:1 when the project raises it. */
   readonly accessibilityContrast: AccessibilityLevel
+  /** The level focus under pinned content is judged at: AA fails a control hidden whole, AAA any part hidden. */
+  readonly accessibilityFocusObscured: AccessibilityLevel
   /**
    * How many viewports' worth of composited layers a page may keep near what it shows, beside the document
    * itself and its scrolling areas; a project may only lower it.
@@ -336,6 +339,7 @@ const appSettings = (
   | 'accessibilityRouteBudget'
   | 'accessibilityTargetSize'
   | 'accessibilityContrast'
+  | 'accessibilityFocusObscured'
   | 'layerAreaBudget'
   | 'layoutMinimumGap'
   | 'layoutViewports'
@@ -357,6 +361,7 @@ const appSettings = (
     accessibilityRouteBudget: clampedCeiling(raw['accessibilityRouteBudget'], ACCESSIBILITY_ROUTE_BUDGET),
     accessibilityTargetSize: accessibilityLevelOf(raw[TARGET_SIZE_SETTING]),
     accessibilityContrast: accessibilityLevelOf(raw[CONTRAST_SETTING]),
+    accessibilityFocusObscured: accessibilityLevelOf(raw[FOCUS_OBSCURED_SETTING]),
     layerAreaBudget: clampedCeiling(raw['layerAreaBudget'], LAYER_AREA_BUDGET),
     layoutMinimumGap: Math.max(LAYOUT_MINIMUM_GAP, asPositiveInteger(raw['layoutMinimumGap'], LAYOUT_MINIMUM_GAP)),
     layoutViewports: asLayoutViewports(raw['layoutViewports']),

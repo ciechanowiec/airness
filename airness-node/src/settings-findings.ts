@@ -3,7 +3,7 @@
 // defaults is settings.ts; judging what was declared is here, so each gate that reports a declaration reads it
 // from one place.
 
-import { CONTRAST_SETTING, TARGET_SIZE_SETTING } from './accessibility-levels.js'
+import { CONTRAST_SETTING, FOCUS_OBSCURED_SETTING, TARGET_SIZE_SETTING } from './accessibility-levels.js'
 import { hasExtension, JAVASCRIPT_EXTENSIONS, matchesGlob, matchesRole } from './file-roles.js'
 import { isJavascriptRuntime, JAVASCRIPT_RUNTIMES } from './javascript-runtimes.js'
 import { readKey } from './json-shapes.js'
@@ -18,7 +18,7 @@ import {
 
 const LEVELS: ReadonlySet<unknown> = new Set(['AA', 'AAA'])
 
-const LEVEL_SETTINGS: readonly string[] = [TARGET_SIZE_SETTING, CONTRAST_SETTING]
+const LEVEL_SETTINGS: readonly string[] = [TARGET_SIZE_SETTING, CONTRAST_SETTING, FOCUS_OBSCURED_SETTING]
 
 /**
  * Why a level setting reads as nothing it can mean, so a mistyped "AAA" is not taken for the AA it falls back to.

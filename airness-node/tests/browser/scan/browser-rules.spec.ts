@@ -6,6 +6,7 @@ import {
   disclosureDefects,
   type FocusArea,
   type FocusPosition,
+  type FocusSample,
   findUnloadedFonts,
   focusSampleShares,
   hasContrastingFocus,
@@ -291,28 +292,30 @@ const isContrastingChange = (unfocused: readonly number[], focused: readonly num
 const pixels = (count: number, colour: readonly number[]): readonly number[] =>
   Array.from({ length: count }, (): readonly number[] => colour).flat()
 
+// Points of a focused element: under the site header, under a cookie bar, and showing.
+const SITE_HEADER: FocusSample = { isCovered: true, coveredBy: 'header.site' }
+const COOKIE_BAR: FocusSample = { isCovered: true, coveredBy: 'div#cookies' }
+const SHOWN: FocusSample = { isCovered: false, coveredBy: '' }
+
 describe('focus and disclosures', () => {
-  it('reports a focused element any part of which is covered, and whether all of it is', () => {
+  it('reports at AAA a focused element any part of which is covered, and whether all of it is', () => {
     expect([
-      obscuringContent([
-        { isCovered: true, coveredBy: 'header.site' },
-        { isCovered: true, coveredBy: 'header.site' },
-      ]),
-      obscuringContent([
-        { isCovered: true, coveredBy: 'header.site' },
-        { isCovered: false, coveredBy: '' },
-        { isCovered: true, coveredBy: 'div#cookies' },
-      ]),
-      obscuringContent([
-        { isCovered: false, coveredBy: '' },
-        { isCovered: false, coveredBy: '' },
-      ]),
-      obscuringContent([]),
+      obscuringContent([SITE_HEADER, SITE_HEADER], 'AAA'),
+      obscuringContent([SITE_HEADER, SHOWN, COOKIE_BAR], 'AAA'),
+      obscuringContent([SHOWN, SHOWN], 'AAA'),
+      obscuringContent([], 'AAA'),
     ]).toEqual([
       { coveredBy: 'header.site', isEntire: true },
       { coveredBy: 'header.site, div#cookies', isEntire: false },
       undefined,
       undefined,
+    ])
+  })
+
+  it('reports at AA only a focused element covered whole, as WCAG 2.4.11 asks', () => {
+    expect([obscuringContent([SITE_HEADER, SHOWN], 'AA'), obscuringContent([SITE_HEADER, COOKIE_BAR], 'AA')]).toEqual([
+      undefined,
+      { coveredBy: 'header.site, div#cookies', isEntire: true },
     ])
   })
 

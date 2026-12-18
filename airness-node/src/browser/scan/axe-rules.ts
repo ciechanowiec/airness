@@ -17,7 +17,7 @@ import { asRecord, isRecord } from '#src/json-shapes'
 import { harnessDirectory } from '#src/project'
 
 // Both rules at AA, the level a project is held to unless it raises one.
-const AA_LEVELS: AccessibilityLevels = { targetSize: 'AA', contrast: 'AA' }
+const AA_LEVELS: AccessibilityLevels = { targetSize: 'AA', contrast: 'AA', focusObscured: 'AA' }
 
 /**
  * The rules a contrast probe of one hovered or focused element runs.
