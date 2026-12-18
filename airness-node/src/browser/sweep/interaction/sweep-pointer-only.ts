@@ -195,7 +195,9 @@ const standInFactsInPage = (query: CandidateQuery): readonly StandInFacts[] => {
 
 // Brings an element into the viewport by scrolling the window alone. Scrolling it into view the way a locator
 // does would scroll a carousel's track as well, and a slide brought in that way is one the page's own
-// controls bring in; left clipped by its track, it answers nothing at its centre and is not reported.
+// controls bring in; left clipped by its track, it answers nothing at its centre and is not reported. An element
+// in the window that something else answers for at its centre, such as a sticky header the page scrolled it under,
+// is brought to the middle of the window as well, where a reader scrolling the page would bring it.
 export const revealInWindowInPage = (selector: string): void => {
   const element: DomElement | null = document.querySelector(selector)
   if (element === null) {
@@ -204,7 +206,12 @@ export const revealInWindowInPage = (selector: string): void => {
   const halves: number = 2
   const box: DomRect = element.getBoundingClientRect()
   const height: number = document.documentElement.clientHeight
-  if (box.top < 0 || box.bottom > height) {
+  const answering: DomElement | null = document.elementFromPoint(
+    box.left + box.width / halves,
+    box.top + box.height / halves,
+  )
+  const isCovered: boolean = answering === null || !element.contains(answering)
+  if (isCovered || box.top < 0 || box.bottom > height) {
     scrollBy({ top: box.top + box.height / halves - height / halves, behavior: 'instant' })
   }
 }

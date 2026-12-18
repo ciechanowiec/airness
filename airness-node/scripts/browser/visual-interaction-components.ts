@@ -14,7 +14,8 @@ interface InteractionVariant {
  * reach - a `div` with a pointer cursor and a click handler, a `role="button"` without a tab stop, an inline
  * `onclick` - or repaired as native buttons. Around them, what must pass in both modes: a clickable card whose
  * title is a real link, a radio group whose unselected radio, which Tab skips, shows a pointer, and a label
- * that shows one for its checkbox.
+ * that shows one for its checkbox. A fourth, at the foot of the page, is left by the keyboard walk's last stop
+ * under the sticky bar at the top, where it answers nothing until the window is scrolled to it.
  */
 const CLICKABLE: string = [
   "'use client'",
@@ -25,6 +26,7 @@ const CLICKABLE: string = [
   '  const press = (): void => setCount(count + 1)',
   '  return (',
   '    <div className="clickables">',
+  '      <nav className="clickables-bar" aria-label="Pages"><a href="/">All pages</a></nav>',
   '      <p>Pressed {count} times.</p>',
   '      {keyboard ? (',
   '        <>',
@@ -50,6 +52,14 @@ const CLICKABLE: string = [
   '        <label><input className="choice" type="radio" name="size" /> Large</label>',
   '        <label className="remember"><input type="checkbox" name="remember" /> Remember the size</label>',
   '      </fieldset>',
+  '      <div className="tucked-tail">',
+  '        {keyboard ? (',
+  '          <button type="button" className="tucked-action" onClick={press}>Tucked action</button>',
+  '        ) : (',
+  '          <div className="tucked-action" onClick={press}>Tucked action</div>',
+  '        )}',
+  '        <a href="/">Back to all pages</a>',
+  '      </div>',
   '    </div>',
   '  )',
   '}',
@@ -221,7 +231,11 @@ export const INTERACTION_PAGES: Readonly<Record<string, InteractionVariant>> = {
 /** The styles of these pages. */
 export const INTERACTION_STYLES: string = `
 .clickables { display: flex; flex-direction: column; gap: 16px; }
-.clickable-card, .role-action, .inline-action { display: block; cursor: pointer; padding: 12px; border: 1px solid #1d4ed8; }
+.clickable-card, .role-action, .inline-action, .tucked-action { display: block; cursor: pointer; padding: 12px; border: 1px solid #1d4ed8; }
+html:has(.clickables-bar) { scroll-padding-top: 80px; }
+.clickables-bar { position: sticky; top: 0; z-index: 1; min-height: 64px; display: flex; align-items: center; background: #ffffff; border-bottom: 1px solid #1d4ed8; }
+.tucked-tail { display: flex; flex-direction: column; justify-content: space-between; min-height: 100vh; }
+.tucked-action { margin-top: 24px; text-align: start; font: inherit; color: inherit; background: none; }
 .choices { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; border: 0; padding: 0; margin: 0; }
 .choices input { display: inline-block; width: 24px; height: 24px; min-width: 0; min-height: 0; margin: 0 8px 0 0; }
 .choice, .remember { cursor: pointer; }

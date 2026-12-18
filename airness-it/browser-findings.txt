@@ -72,6 +72,7 @@ size-large has no effect: size-small on the same element sets font-size under th
 [pointer-only] /pointer-only @390x844 (chromium, keyboard): div.clickable-card "Open details" presents as operable (a pointer cursor of its own)
 [pointer-only] /pointer-only @390x844 (chromium, keyboard): div.role-action "Role action" presents as operable (role "button")
 [pointer-only] /pointer-only @390x844 (chromium, keyboard): span.inline-action "Inline action" presents as operable (an inline onclick handler)
+[pointer-only] /pointer-only @390x844 (chromium, keyboard): div.tucked-action "Tucked action" presents as operable (a pointer cursor of its own)
 [unrequested-change] /unrequested-navigation (chromium,
 [unrequested-change] /unrequested-popup (chromium,
 [paste-blocked] /paste-blocked @390x844 (chromium, resting): input#username cancels a paste
