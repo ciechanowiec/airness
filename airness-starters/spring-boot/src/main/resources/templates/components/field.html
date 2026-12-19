@@ -51,3 +51,12 @@
         What is wrong
     </p>
 </div>
+
+<!--/*
+    The button of a row of labelled fields, under an empty label of the same face as theirs, so it stands level with
+    their boxes whatever a field shows under its box, a hint or what is wrong. The row aligns its items to their tops.
+*/-->
+<div th:fragment="beside(button)" class="fieldset" xmlns:th="http://www.thymeleaf.org">
+    <span class="fieldset-legend text-sm font-semibold" aria-hidden="true">&#160;</span>
+    <th:block th:replace="${button}"></th:block>
+</div>

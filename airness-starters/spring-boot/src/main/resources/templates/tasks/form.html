@@ -160,7 +160,7 @@
                     </li>
                 </ul>
                 <form
-                    class="flex flex-wrap items-end gap-3"
+                    class="flex flex-wrap items-start gap-3"
                     method="post"
                     enctype="multipart/form-data"
                     th:action="@{/tasks/{reference}/attachments(reference=${task.reference()})}"
@@ -181,7 +181,16 @@
                             accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif,application/pdf"
                         />
                     </div>
-                    <button class="btn btn-primary press" type="submit" th:text="#{attachments.upload}">Attach</button>
+                    <div th:replace="~{components/field :: beside(~{:: #attachment-upload})}">
+                        <button
+                            id="attachment-upload"
+                            class="btn btn-primary press"
+                            type="submit"
+                            th:text="#{attachments.upload}"
+                        >
+                            Attach
+                        </button>
+                    </div>
                 </form>
             </section>
             <dialog th:if="${existing}" id="delete-task" class="modal" aria-labelledby="delete-task-title">

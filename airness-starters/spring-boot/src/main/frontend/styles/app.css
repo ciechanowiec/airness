@@ -161,6 +161,14 @@ html {
 }
 
 /*
+ * A labelled field ends where its box ends. daisyUI pads a fieldset below its box too, so a button at the end of a
+ * row of fields stood that much lower than the boxes beside it.
+ */
+.fieldset {
+    padding-block-end: 0;
+}
+
+/*
  * A paragraph is held to a measure, so no line of it runs past the 80 characters WCAG 2.2 AAA allows, whatever
  * the width of the panel it stands in. A ch is the width of a zero, wider than the average letter of a
  * proportional face, so 50 of them hold a line of about 70 characters.

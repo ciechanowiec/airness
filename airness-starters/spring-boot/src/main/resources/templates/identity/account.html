@@ -36,7 +36,7 @@
                         th:replace="~{components/avatar :: avatar(${readerName}, ${readerPortrait}, 'size-20 text-2xl')}"
                     ></span>
                     <form
-                        class="flex min-w-0 grow flex-wrap items-end gap-3"
+                        class="flex min-w-0 grow flex-wrap items-start gap-3"
                         method="post"
                         enctype="multipart/form-data"
                         th:action="@{/account/portrait}"
@@ -56,9 +56,16 @@
                                 accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif"
                             />
                         </div>
-                        <button class="btn btn-primary press" type="submit" th:text="#{account.portrait.upload}">
-                            Use this picture
-                        </button>
+                        <div th:replace="~{components/field :: beside(~{:: #portrait-upload})}">
+                            <button
+                                id="portrait-upload"
+                                class="btn btn-primary press"
+                                type="submit"
+                                th:text="#{account.portrait.upload}"
+                            >
+                                Use this picture
+                            </button>
+                        </div>
                     </form>
                     <form
                         th:if="${readerPortrait.rendering().drawable()}"
