@@ -15,6 +15,10 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
@@ -51,14 +55,20 @@ class SelfNpmRegistryRouteTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(20);
 
+    // How long the first line of the shell below may take. It is longer than the shell waits for the port file, so a
+    // registry that never serves fails the test with the shell's own verdict, and it bounds a read that something
+    // holding the output open would otherwise keep waiting for to the end of the build.
+    private static final Duration STARTUP = Duration.ofMinutes(1);
+
     // Starts the registry the remaining arguments name under this shell, waits for its port file as the starters'
     // harness-registry-ready execution does, prints the registry's process id once it serves, and then waits for it,
-    // ending with its exit status. A registry that never serves ends the shell with nothing printed.
+    // ending with its exit status. A registry that never serves is stopped, and the shell ends with nothing printed:
+    // a registry left running would hold the output open, and the read of its first line would never end.
     private static final String READY = """
         "$@" & registry=$!
         waited=0
         until [ -s "$0" ]; do
-            [ "$waited" -ge 200 ] && exit 1
+            [ "$waited" -ge 200 ] && { kill "$registry"; exit 1; }
             sleep 0.1
             waited=$((waited + 1))
         done
@@ -161,13 +171,30 @@ class SelfNpmRegistryRouteTest {
                 new InputStreamReader(shell.getInputStream(), StandardCharsets.UTF_8)
             )
         ) {
-            long registry = output.lines()
-                .findFirst()
+            long registry = firstLine(shell, output)
                 .map(String::strip)
                 .filter(line -> !line.isEmpty())
                 .map(Long::parseLong)
                 .orElseThrow(() -> new AssertionError("the registry did not start"));
             return new Running(shell, ProcessHandle.of(registry).orElseThrow());
+        }
+    }
+
+    // Reads the first line the shell prints on a thread of its own, waiting no longer than STARTUP for it. Ending the
+    // shell and every process under it closes the output, so after a timeout the read ends and the reader closes
+    // rather than waiting for it.
+    @SneakyThrows
+    private static Optional<String> firstLine(Process shell, BufferedReader output) {
+        FutureTask<Optional<String>> first = new FutureTask<>(() -> output.lines().findFirst());
+        Thread.ofVirtual().name("registry-output").start(first);
+        try {
+            return first.get(STARTUP.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException timeout) {
+            shell.descendants().forEach(ProcessHandle::destroyForcibly);
+            shell.destroyForcibly();
+            throw new AssertionError(
+                "the registry neither served nor ended within " + STARTUP.toSeconds() + " seconds", timeout
+            );
         }
     }
 
