@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:6b494fb27de2a283",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:2dc77161f8caaf1a",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -125,14 +125,14 @@
     } ]
   }, {
     "name" : "curl",
-    "version" : "8.18.0-1ubuntu2.8",
-    "purl" : "pkg:deb/ubuntu/curl@8.18.0-1ubuntu2.8?distro=ubuntu-26.04",
+    "version" : "8.18.0-1ubuntu2.9",
+    "purl" : "pkg:deb/ubuntu/curl@8.18.0-1ubuntu2.9?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "curl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "1ubuntu2.8"
+      "value" : "1ubuntu2.9"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "8.18.0"
@@ -893,28 +893,28 @@
     } ]
   }, {
     "name" : "libcurl3t64-gnutls",
-    "version" : "8.18.0-1ubuntu2.8",
-    "purl" : "pkg:deb/ubuntu/libcurl3t64-gnutls@8.18.0-1ubuntu2.8?distro=ubuntu-26.04",
+    "version" : "8.18.0-1ubuntu2.9",
+    "purl" : "pkg:deb/ubuntu/libcurl3t64-gnutls@8.18.0-1ubuntu2.9?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "curl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "1ubuntu2.8"
+      "value" : "1ubuntu2.9"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "8.18.0"
     } ]
   }, {
     "name" : "libcurl4t64",
-    "version" : "8.18.0-1ubuntu2.8",
-    "purl" : "pkg:deb/ubuntu/libcurl4t64@8.18.0-1ubuntu2.8?distro=ubuntu-26.04",
+    "version" : "8.18.0-1ubuntu2.9",
+    "purl" : "pkg:deb/ubuntu/libcurl4t64@8.18.0-1ubuntu2.9?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "curl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "1ubuntu2.8"
+      "value" : "1ubuntu2.9"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "8.18.0"
@@ -1874,14 +1874,14 @@
     } ]
   }, {
     "name" : "libperl5.40",
-    "version" : "5.40.1-7ubuntu0.6",
-    "purl" : "pkg:deb/ubuntu/libperl5.40@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.7",
+    "purl" : "pkg:deb/ubuntu/libperl5.40@5.40.1-7ubuntu0.7?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.6"
+      "value" : "7ubuntu0.7"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
@@ -3170,42 +3170,42 @@
     } ]
   }, {
     "name" : "perl-base",
-    "version" : "5.40.1-7ubuntu0.6",
-    "purl" : "pkg:deb/ubuntu/perl-base@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.7",
+    "purl" : "pkg:deb/ubuntu/perl-base@5.40.1-7ubuntu0.7?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.6"
+      "value" : "7ubuntu0.7"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
     } ]
   }, {
     "name" : "perl-modules-5.40",
-    "version" : "5.40.1-7ubuntu0.6",
-    "purl" : "pkg:deb/ubuntu/perl-modules-5.40@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.7",
+    "purl" : "pkg:deb/ubuntu/perl-modules-5.40@5.40.1-7ubuntu0.7?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.6"
+      "value" : "7ubuntu0.7"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
     } ]
   }, {
     "name" : "perl",
-    "version" : "5.40.1-7ubuntu0.6",
-    "purl" : "pkg:deb/ubuntu/perl@5.40.1-7ubuntu0.6?distro=ubuntu-26.04",
+    "version" : "5.40.1-7ubuntu0.7",
+    "purl" : "pkg:deb/ubuntu/perl@5.40.1-7ubuntu0.7?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "7ubuntu0.6"
+      "value" : "7ubuntu0.7"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "5.40.1"
@@ -5913,8 +5913,8 @@
     "properties" : [ ]
   }, {
     "name" : "exe.linux-arm64",
-    "version" : "12.30.0",
-    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.30.0",
+    "version" : "12.30.1",
+    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.30.1",
     "properties" : [ ]
   }, {
     "name" : "bundle",
