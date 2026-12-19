@@ -28,6 +28,7 @@ import {
   typeAwareParsing,
   vitestPlugin,
 } from './eslint-core.js'
+import { motionStyleBlock } from './eslint-motion-style.js'
 import { componentTestBlocks, END_TO_END_FILES, endToEndBlocks, nextBlocks } from './eslint-next.js'
 import { cloudFrontBlock } from './eslint-runtime.js'
 
@@ -106,6 +107,9 @@ const config: ReturnType<typeof compose> = compose(
       ...testSuiteSyntaxRules,
     },
   } satisfies FlatConfigBlock,
+  // A Motion element's style keeps its keys across renders in every JSX file, Next.js or not: the rule fires only
+  // on elements Motion makes, so a project without Motion meets nothing it judges.
+  motionStyleBlock,
   ...(isNextProject ? nextBlocks : []),
   ...(isBrowserProject ? endToEndBlocks : []),
   ...(isBrowserProject ? componentTestBlocks : []),
