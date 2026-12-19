@@ -27,6 +27,21 @@ export interface LayoutBorders {
   readonly left: LayoutBorder
 }
 
+/** The horizontal radius of each computed corner, in whole CSS pixels: 0 for a square corner. */
+export interface LayoutCorners {
+  readonly topLeft: number
+  readonly topRight: number
+  readonly bottomRight: number
+  readonly bottomLeft: number
+}
+
+/**
+ * What a form control is to a reader: a `field` a value is typed or chosen into, such as a text input, a select, a
+ * text area or a file input, or a `button`, such as a `<button>`, an `<input type="submit">` or an element with the
+ * role `button`.
+ */
+export type LayoutControl = 'button' | 'field'
+
 /** The side of a box that faces a neighbour. */
 export type LayoutSide = keyof LayoutBorders
 
@@ -85,6 +100,10 @@ export interface LayoutNode {
   readonly isBackgroundClippedToText: boolean
   readonly boxShadow: string
   readonly borders: LayoutBorders
+  /** The computed radius of each corner. */
+  readonly corners: LayoutCorners
+  /** What the element is as a form control, or undefined for an element that is none. */
+  readonly control: LayoutControl | undefined
   /** Whether the element itself carries `aria-hidden="true"`. */
   readonly isAriaHidden: boolean
   /** An inert subtree is an inactive state, such as a carousel's other slides. */
@@ -248,7 +267,7 @@ const isOpaqueColor = (color: string): boolean => {
  * @param color a computed colour string.
  * @returns false for `transparent` and any colour whose alpha is zero.
  */
-const isVisibleColor = (color: string): boolean => {
+export const isVisibleColor = (color: string): boolean => {
   const trimmed: string = color.trim()
   if (trimmed === 'transparent' || trimmed === '') {
     return false

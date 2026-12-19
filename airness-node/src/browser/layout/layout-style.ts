@@ -1,9 +1,16 @@
-// The steps of the layout measurement that read one element's computed style alone: its borders, its line
-// height, how it is painted against the others, and the order its boxes are shown in.
+// The steps of the layout measurement that read one element's computed style alone: its borders and corners, its
+// line height, how it is painted against the others, and the order its boxes are shown in.
 //
 // Each is handed to the page with the rest of the layout tools, by its source, so it reads nothing outside its
 // own parameters.
-import type { FlowStyle, LayoutBorder, LayoutBorders, LayoutInsets, LayoutNode } from './layout-snapshot.js'
+import type {
+  FlowStyle,
+  LayoutBorder,
+  LayoutBorders,
+  LayoutCorners,
+  LayoutInsets,
+  LayoutNode,
+} from './layout-snapshot.js'
 
 /** An element's computed style, as the page reports it. */
 export interface PageStyle {
@@ -27,6 +34,31 @@ export const bordersOf = (style: PageStyle): LayoutBorders => {
     right: side('right'),
     bottom: side('bottom'),
     left: side('left'),
+  }
+}
+
+/**
+ * The horizontal radius of each computed corner. A computed radius is a length, or a percentage of the box where
+ * one was set, followed by the vertical radius where that differs.
+ * @param style the element's computed style.
+ * @param width the width of the element's border box, which a percentage is of.
+ * @returns each corner's radius in whole CSS pixels, 0 for a square corner.
+ */
+export const cornersOf = (style: PageStyle, width: number): LayoutCorners => {
+  const whole: number = 100
+  const corner = (name: string): number => {
+    const horizontal: string = style.getPropertyValue(`border-${name}-radius`).trim().split(/\s+/u, 1)[0] ?? ''
+    const value: number = Number(horizontal.replace(/px$|%$/u, ''))
+    if (!Number.isFinite(value)) {
+      return 0
+    }
+    return Math.round(horizontal.endsWith('%') ? (value * width) / whole : value)
+  }
+  return {
+    topLeft: corner('top-left'),
+    topRight: corner('top-right'),
+    bottomRight: corner('bottom-right'),
+    bottomLeft: corner('bottom-left'),
   }
 }
 

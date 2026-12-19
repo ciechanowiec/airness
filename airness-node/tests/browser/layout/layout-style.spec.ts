@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   bordersOf,
+  cornersOf,
   flowOf,
   isClippedToTextOf,
   lineHeightOf,
@@ -32,6 +33,21 @@ describe('the computed style of one element', () => {
       bottom: { width: 0, style: '', color: '' },
       left: { width: 0, style: 'none', color: '' },
     })
+  })
+
+  it('gives each corner its horizontal radius in whole pixels, a percentage of the width, and none as square', () => {
+    expect(
+      cornersOf(
+        styleOf({
+          'border-top-left-radius': '8px',
+          'border-top-right-radius': '12.4px 6px',
+          'border-bottom-right-radius': '50%',
+          'border-bottom-left-radius': '0px',
+        }),
+        200,
+      ),
+    ).toEqual({ topLeft: 8, topRight: 12, bottomRight: 100, bottomLeft: 0 })
+    expect(cornersOf(styleOf({}), 200)).toEqual({ topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 })
   })
 
   it('reads a line height in pixels, and normal as none', () => {

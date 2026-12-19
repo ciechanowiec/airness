@@ -3,7 +3,15 @@
 // their source into the page function; these are only the shapes they agree on.
 import type { overrideStyle, PageInlineStyle } from './layout-override.js'
 import type { ElementPlace, UnmeasuredElement } from './layout-scope.js'
-import type { FontFaceFacts, LayoutBorders, LayoutNode, LayoutRect, MediaFacts } from './layout-snapshot.js'
+import type {
+  FontFaceFacts,
+  LayoutBorders,
+  LayoutControl,
+  LayoutCorners,
+  LayoutNode,
+  LayoutRect,
+  MediaFacts,
+} from './layout-snapshot.js'
 import type { SizesTools, SourceSizes } from './layout-sources.js'
 import type { stuckOffsetOf } from './layout-stuck.js'
 import type { flowOf, PageStyle } from './layout-style.js'
@@ -91,6 +99,8 @@ export interface LayoutTools extends SizesTools, ElementTools {
   readonly ownText: (element: PageElement, tools: LayoutTools) => readonly PageText[]
   readonly textOf: (element: PageElement, style: PageStyle, tools: LayoutTools) => OwnText
   readonly bordersOf: (style: PageStyle) => LayoutBorders
+  readonly cornersOf: (style: PageStyle, width: number) => LayoutCorners
+  readonly controlOf: (element: PageElement) => LayoutControl | undefined
   readonly lineHeightOf: (style: PageStyle) => number
   readonly labelOf: (element: PageElement, tools: LayoutTools) => string
   readonly paintOrderOf: (style: PageStyle) => Pick<LayoutNode, 'rotate' | 'transform' | 'zIndex'>

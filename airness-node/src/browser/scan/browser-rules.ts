@@ -3,6 +3,8 @@
 // constant: a false positive is a defect of the rule and is repaired here, never by a project setting.
 
 import type { AccessibilityLevel } from '#src/accessibility-levels'
+import { CONTROL_LEVEL_RULE, findUnlevelControls } from '#src/browser/layout/layout-controls'
+import { findRoundedEdges, ROUNDED_EDGE_RULE } from '#src/browser/layout/layout-edges'
 import { findJustifiedText, findLongLines, findUnevenWrap } from '#src/browser/layout/layout-lines'
 import { findReorderedText } from '#src/browser/layout/layout-order'
 import { findSeeThroughPins, STICKY_SEE_THROUGH_RULE } from '#src/browser/layout/layout-pinned'
@@ -30,7 +32,7 @@ export const FOCUS_RING_WIDTH: number = 4
 /**
  * The element rules of the resting scan beyond geometry: T4, text a missing value leaked into, M1 to M5,
  * `image-heavy`, WCAG 1.4.8's text presentation, the wrapping of a block's last lines, WCAG 1.3.2's reading order,
- * and the ground of a pinned box.
+ * the ground of a pinned box, a button level with the field beside it, and the edge of a rounded box.
  */
 export const RESTING_ELEMENT_RULES: readonly string[] = [
   'small-text',
@@ -47,6 +49,8 @@ export const RESTING_ELEMENT_RULES: readonly string[] = [
   'text-wrap',
   'reading-order',
   STICKY_SEE_THROUGH_RULE,
+  CONTROL_LEVEL_RULE,
+  ROUNDED_EDGE_RULE,
 ]
 
 /** The page rule of the resting scan: T6. */
@@ -427,7 +431,7 @@ export const instability = (first: GeometrySnapshot, second: GeometrySnapshot): 
  * Every element candidate the resting scan's text and media rules find on one page.
  * @param snapshot the measured page.
  * @returns the candidates of T4, `placeholder-text`, M1 to M5, `image-heavy`, `text-justified`, `line-length`, `text-wrap`,
- *   `reading-order` and `sticky-see-through`.
+ *   `reading-order`, `sticky-see-through`, `control-level` and `rounded-edge`.
  */
 export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateFinding[] => [
   ...findSmallText(snapshot),
@@ -438,4 +442,6 @@ export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateF
   ...findUnevenWrap(snapshot),
   ...findReorderedText(snapshot),
   ...findSeeThroughPins(snapshot),
+  ...findUnlevelControls(snapshot),
+  ...findRoundedEdges(snapshot),
 ]

@@ -13,6 +13,7 @@
 import type { Page } from '@playwright/test'
 import type { Viewport } from '#src/browser/scan/browser-findings'
 import { projectSettings } from '#src/project-settings'
+import { controlOf } from './layout-controls.js'
 import { layoutViewportsWith } from './layout-defects.js'
 import {
   isClosedDetails,
@@ -56,6 +57,7 @@ import { SIZES_STEPS, type SourceSizes } from './layout-sources.js'
 import { stuckOffsetOf } from './layout-stuck.js'
 import {
   bordersOf,
+  cornersOf,
   flowOf,
   isClippedToTextOf,
   lineHeightOf,
@@ -209,6 +211,8 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
     isBackgroundClippedToText: tools.isClippedToTextOf(style),
     boxShadow: read('box-shadow'),
     borders: tools.bordersOf(style),
+    corners: tools.cornersOf(style, element.getBoundingClientRect().width),
+    control: tools.controlOf(element),
     isAriaHidden: element.getAttribute('aria-hidden') === 'true',
     isInert: element.getAttribute('inert') !== null,
     isInOpenedDialog: element.closest('[data-airness-dialog]') !== null,
@@ -396,6 +400,8 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   ownText,
   textOf,
   bordersOf,
+  cornersOf,
+  controlOf,
   lineHeightOf,
   labelOf,
   paintOrderOf,
