@@ -293,7 +293,8 @@ jobs:
       # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
       # answer of an earlier day is never read, so no earlier day is restored.
       - name: 'Restore the Maven Central answers of the day'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: day-answers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/maven-metadata
           key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-release-${{ github.run_id }}-${{ github.run_attempt }}
@@ -413,6 +414,15 @@ jobs:
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven-repository.outputs.cache-primary-key }}
+
+      # Kept whether the build passed or failed, since each answer is written the moment Central gives it: a build
+      # that Central throttles still keeps the answers it got, and the next attempt asks only for the rest.
+      - name: 'Keep the Maven Central answers of the day'
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: ${{ steps.day-answers.outputs.cache-primary-key }}
 
   # Holds id-token and runs no build: it installs the pinned Node from its official archive, checked against
   # the SHA-256 the toolchain pins, and publishes the tarballs the release job verified. npm authenticates it
@@ -708,7 +718,8 @@ jobs:
       # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
       # answer of an earlier day is never read, so no earlier day is restored.
       - name: 'Restore the Maven Central answers of the day'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: day-answers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/maven-metadata
           key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -758,6 +769,15 @@ jobs:
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven-repository.outputs.cache-primary-key }}
+
+      # Kept whether the build passed or failed, since each answer is written the moment Central gives it: a build
+      # that Central throttles still keeps the answers it got, and the next attempt asks only for the rest.
+      - name: 'Keep the Maven Central answers of the day'
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: ${{ steps.day-answers.outputs.cache-primary-key }}
 
   # The image of the dev container this release pins, which every build of that dev container reads as a cache.
   devcontainer-image:

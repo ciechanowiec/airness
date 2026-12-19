@@ -158,7 +158,8 @@ jobs:
       # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
       # answer of an earlier day is never read, so no earlier day is restored.
       - name: 'Restore the Maven Central answers of the day'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: day-answers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/maven-metadata
           key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -212,6 +213,15 @@ jobs:
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven-repository.outputs.cache-primary-key }}
+
+      # Kept whether the build passed or failed, since each answer is written the moment Central gives it: a build
+      # that Central throttles still keeps the answers it got, and the next attempt asks only for the rest.
+      - name: 'Keep the Maven Central answers of the day'
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/maven-metadata
+          key: ${{ steps.day-answers.outputs.cache-primary-key }}
 
   # A governed project builds in the dev container the harness ships it. An application airness:new makes from a
   # starter starts its own dev container from the managed files assets-init wrote, which is the image this
