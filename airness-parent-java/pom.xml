@@ -42,18 +42,6 @@
         -->
         <airness.coverage.excluded.classes></airness.coverage.excluded.classes>
         <!--
-            The phase at which each source-shaping tool applies its changes. Only the applying half is a
-            property. The checking half is bound to a literal phase and cannot be moved by anyone.
-
-            The asymmetry prevents a consumer from moving a checking phase to "none" in its own pom.
-            Setting an applying phase can only add work: the tool applies its changes first and the
-            check still runs afterwards, so the check confirms that the apply did its job.
-
-            The format profile below is what sets them. Each applying execution is declared ahead of its
-            checking one, so within the shared phase the apply runs first.
-        -->
-        <airness.source.formatting.apply>false</airness.source.formatting.apply>
-        <!--
             Whether the lock refresh a project binds with a SNAPSHOT harness leaves a stale lock alone. That
             refresh rewrites the tracked pnpm-lock.yaml whenever the installed harness package no longer matches
             the integrity it records, which happens each time a harness is installed from another tree under the
@@ -76,6 +64,18 @@
         -->
         <airness.test.timeout>30 s</airness.test.timeout>
         <airness.coverage.skip>${skipTests}</airness.coverage.skip>
+        <!--
+            The phase at which each source-shaping tool applies its changes. Only the applying half is a
+            property. The checking half is bound to a literal phase and cannot be moved by anyone.
+
+            The asymmetry prevents a consumer from moving a checking phase to "none" in its own pom.
+            Setting an applying phase can only add work: the tool applies its changes first and the
+            check still runs afterwards, so the check confirms that the apply did its job.
+
+            The format profile below, and the switch airness.source.formatting.apply the generic parent's format profile
+            sets, are what turn them on. Each applying execution is declared ahead of its
+            checking one, so within the shared phase the apply runs first.
+        -->
         <airness.prettier.goal>check</airness.prettier.goal>
         <!--
             The two file patterns that decide which Checkstyle rules a project answers to. The shipped
@@ -929,7 +929,6 @@
             -->
             <id>format</id>
             <properties>
-                <airness.source.formatting.apply>true</airness.source.formatting.apply>
                 <airness.lock.refresh.skip>true</airness.lock.refresh.skip>
                 <airness.prettier.goal>write</airness.prettier.goal>
             </properties>

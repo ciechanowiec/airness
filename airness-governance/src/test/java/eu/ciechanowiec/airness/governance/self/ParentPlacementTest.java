@@ -51,7 +51,7 @@ class ParentPlacementTest {
                     "license-metadata",
                     "linear-history", "markdown",
                     "module-complete",
-                    "node-dependencies", "node-gate", "node-projects", "npm-dependencies", "opentofu",
+                    "node-dependencies", "node-format", "node-gate", "node-projects", "npm-dependencies", "opentofu",
                     "plugin-inputs", "project-settings",
                     "publication-content", "publication-metadata", "repository-policy", "require-full-history",
                     "require-online", "require-report-browser", "required-profiles", "runner-images", "scan-secrets",
@@ -124,11 +124,11 @@ class ParentPlacementTest {
             .toList();
         assertEquals(
             List.of(
-                "node-gate-wiring@prepare-package", "node-gate-npm-inventory@prepare-package",
-                "node-gate-types@prepare-package", "node-gate-biome@prepare-package",
-                "node-gate-oxlint@prepare-package", "node-gate-eslint@prepare-package",
-                "node-gate-source-rules@prepare-package", "node-gate-config-refs@prepare-package",
-                "node-gate-javascript-allowlist@prepare-package", "node-gate-css@prepare-package",
+                "node-gate-npm-inventory@prepare-package", "node-gate-wiring@process-test-classes",
+                "node-gate-biome@process-test-classes", "node-gate-css@process-test-classes",
+                "node-gate-types@prepare-package", "node-gate-oxlint@prepare-package",
+                "node-gate-eslint@prepare-package", "node-gate-source-rules@prepare-package",
+                "node-gate-config-refs@prepare-package", "node-gate-javascript-allowlist@prepare-package",
                 "node-gate-tailwind-tokens@prepare-package", "node-gate-arch@prepare-package",
                 "node-gate-type-coverage@prepare-package", "node-gate-knip@prepare-package",
                 "node-gate-generated@prepare-package", "node-gate-install-scripts@prepare-package",
@@ -139,9 +139,10 @@ class ParentPlacementTest {
                 "extended:node-gate-e2e@post-integration-test", "extended:node-gate-image@post-integration-test"
             ),
             gates,
-            "wiring judges the harness before npm-inventory writes evidence the package-phase policies read and "
-                + "before the Default gates, which follow in prepare-package, the static ones first and tests last, "
-                + "so they fail before the slower phases run, and the Extended ones only in its profile, before "
+            "wiring judges the harness, and Biome and the stylesheets the shape of the sources, before the tests "
+                + "run, so a reformatting fails in seconds; npm-inventory writes evidence the package-phase policies "
+                + "read, and the other Default gates follow in prepare-package, the static ones first and tests "
+                + "last, so they fail before the slower phases run, and the Extended ones only in its profile, before "
                 + "verify, since a profile's verify executions would follow module-complete"
         );
     }

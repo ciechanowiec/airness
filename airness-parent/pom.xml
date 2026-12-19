@@ -43,6 +43,12 @@
             let it stay unset, and that preflight is bound here, so the default is declared here too.
         -->
         <airness.package.root>UNSET</airness.package.root>
+        <!--
+            Whether the source-shaping goals rewrite the sources they judge rather than only report them: the
+            formatters of the declared node projects here, and the Java formatter and the template formatter the
+            Java parent adds. Only the format profile below sets it.
+        -->
+        <airness.source.formatting.apply>false</airness.source.formatting.apply>
         <skipTests>false</skipTests>
         <!-- One switch controls whether findings fail the build. skipTests is the separate bypass. -->
         <airness.enforce>true</airness.enforce>
@@ -150,23 +156,22 @@
                         </goals>
                     </execution>
                     <!--
-                        wiring first, at prepare-package: past a harness at the wrong version, or one an override
-                        or a patch changed, no later verdict is about the gates this release vouches for, and no
-                        evidence it writes is either. Then the npm dependency evidence of every declared node
-                        project, written at prepare-package so the dependency policies of the package phase can
-                        read it. It judges nothing itself.
+                        The formatters of every declared node project, Biome, ESLint and Stylelint, applied only
+                        under the format profile, at the phase the Java parent rewrites the Java sources, so one
+                        command shapes every source of a module and the gates of the same build confirm it.
                     -->
                     <execution>
-                        <id>node-gate-wiring</id>
-                        <phase>prepare-package</phase>
+                        <id>airness-node-format</id>
+                        <phase>process-resources</phase>
                         <goals>
-                            <goal>node-gate</goal>
+                            <goal>node-format</goal>
                         </goals>
-                        <configuration>
-                            <gate>wiring</gate>
-                            <command>airness-node gate wiring</command>
-                        </configuration>
                     </execution>
+                    <!--
+                        The npm dependency evidence of every declared node project, written at prepare-package, after
+                        wiring has judged the harness, so the dependency policies of the package phase can read it. It
+                        judges nothing itself.
+                    -->
                     <execution>
                         <id>node-gate-npm-inventory</id>
                         <phase>prepare-package</phase>
@@ -304,14 +309,56 @@
                         </goals>
                     </execution>
                     <!--
+                        The node gates that answer in seconds and judge the shape of the sources, bound at
+                        process-test-classes after the governance source checks, for the reason those run there: a
+                        stylesheet or a script Biome or Stylelint would reformat is reported before the whole test
+                        suite runs, not after it. wiring comes first: past a harness at the wrong version, or one an
+                        override or a patch changed, no later verdict is about the gates this release vouches for,
+                        and no evidence it writes is either. The node projects' dependencies are installed at
+                        initialize, so each gate finds its tools.
+                    -->
+                    <execution>
+                        <id>node-gate-wiring</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>node-gate</goal>
+                        </goals>
+                        <configuration>
+                            <gate>wiring</gate>
+                            <command>airness-node gate wiring</command>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>node-gate-biome</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>node-gate</goal>
+                        </goals>
+                        <configuration>
+                            <gate>biome</gate>
+                            <command>airness-node gate biome</command>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>node-gate-css</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>node-gate</goal>
+                        </goals>
+                        <configuration>
+                            <gate>css</gate>
+                            <command>airness-node gate css</command>
+                        </configuration>
+                    </execution>
+                    <!--
                         The node gates, one execution per gate, each run by node-gate in every declared node project
                         through the harness's pnpm as pnpm exec airness-node gate <id>, from the @airness/node the
-                        project installed. A module that declares no node project runs none. They are bound in
-                        prepare-package after wiring, which judges the harness first, and so after every node-run
-                        a project binds before prepare-package, the static gates first and tests last. They run
-                        before package, the integration tests and the extended profile's slower gates, so a
-                        defect they find fails the build in minutes. The extended profile's gates cannot be bound
-                        in verify: a profile's verify executions merge after module-complete.
+                        project installed. A module that declares no node project runs none. Besides wiring, Biome
+                        and the stylesheets, which run before the tests, they are bound in prepare-package, and so
+                        after every node-run a project binds before prepare-package, the static gates first and
+                        tests last. They run before package, the integration tests and the extended profile's slower
+                        gates, so a defect they find fails the build in minutes. The extended profile's gates cannot
+                        be bound in verify: a profile's verify executions merge after module-complete.
                     -->
                     <execution>
                         <id>node-gate-types</id>
@@ -322,17 +369,6 @@
                         <configuration>
                             <gate>types</gate>
                             <command>airness-node gate types</command>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>node-gate-biome</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>node-gate</goal>
-                        </goals>
-                        <configuration>
-                            <gate>biome</gate>
-                            <command>airness-node gate biome</command>
                         </configuration>
                     </execution>
                     <execution>
@@ -391,21 +427,10 @@
                         </configuration>
                     </execution>
                     <!--
-                        The stylesheet and Tailwind facets. Each runs in every node project and reads as not
-                        applicable where its facet is absent: a member without a stylesheet, or one that does not
-                        declare tailwindcss.
+                        The Tailwind facet, which runs in every node project and reads as not applicable where a
+                        member does not declare tailwindcss. The stylesheet facet, css, runs before the tests and
+                        reads as not applicable in a member without a stylesheet.
                     -->
-                    <execution>
-                        <id>node-gate-css</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>node-gate</goal>
-                        </goals>
-                        <configuration>
-                            <gate>css</gate>
-                            <command>airness-node gate css</command>
-                        </configuration>
-                    </execution>
                     <execution>
                         <id>node-gate-tailwind-tokens</id>
                         <phase>prepare-package</phase>
@@ -577,6 +602,18 @@
         <profile>
             <!-- Additive to extended: only the automatic browser sweep is scoped to the change. -->
             <id>delta</id>
+        </profile>
+        <profile>
+            <!--
+                Applies what the ordinary build only reports, then checks it in the same build: mvn
+                process-resources -Pformat. It is opt-in because the alternative is a build that edits the sources
+                it is judging, after which a green result no longer tells a tree that was acceptable as committed
+                from one the build changed. The Java parent's profile of the same id adds its own tools.
+            -->
+            <id>format</id>
+            <properties>
+                <airness.source.formatting.apply>true</airness.source.formatting.apply>
+            </properties>
         </profile>
         <profile>
             <!-- Findings remain visible, but compilation and tool failures remain fatal. -->
