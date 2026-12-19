@@ -93,6 +93,10 @@ jobs:
             group: 'group-5'
           - part: 'consumers, group-6'
             group: 'group-6'
+          - part: 'consumers, group-7'
+            group: 'group-7'
+          - part: 'consumers, group-8'
+            group: 'group-8'
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:

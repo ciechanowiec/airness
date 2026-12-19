@@ -14,7 +14,7 @@
         packed under airness/starters-shared, beside the starters rather than among them, and airness:new writes
         it into every application after the starter. It holds resources only and is built like airness-assets,
         under the aggregator's own checks. The starters domain of airness-it makes an application from each
-        starter and verifies it.
+        starter outside a stack and verifies it, and a stack's own domain does the same for the stack's starter.
     -->
     <parent>
         <groupId>eu.ciechanowiec</groupId>

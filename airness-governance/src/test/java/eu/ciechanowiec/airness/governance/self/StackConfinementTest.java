@@ -112,8 +112,8 @@ class StackConfinementTest {
                 WORD, "payload.sh", "payload_package", "payload_mismatched_package", "prepare_payload_packages",
                 "run_payload_cases", "run_payload_starter_cases"
             ),
-            "the payload integration domain: its name, its case file, its lane, the packages its registry serves and"
-                + " the stack's starter, which the starters domain verifies"
+            "the payload integration domain: its name, its case file, its lane, its CI group, the packages its registry"
+                + " serves and the stack's starter, which the domain verifies"
         ),
         new Entry(
             ".claude/settings.json", Set.of(NODE_MODULE),

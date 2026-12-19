@@ -72,8 +72,9 @@ run_browser_defect_cases() {
     done < "${repository}/airness-it/browser-findings.txt"
 }
 
-run_node_browser_cases() {
-    run_browser_evidence_cases
+# The repaired visual pages, with the scaffold and delta-profile cases that share their fixture, in a domain of their
+# own, so that this sweep, one of the longest cases of the suite, runs on a machine of its own in CI.
+run_browser_visual_cases() {
     prepare_browser_fixture browser-visual
     # A scaffold is created only by initialization, remains editable, and stays deleted after normal sync.
     prepare_maven browser_init node "${browser_fixture}" --quiet airness:assets-init
@@ -98,7 +99,10 @@ run_node_browser_cases() {
         airness:node-gate@node-gate-build airness:node-gate@node-gate-e2e
     expect_exit browser_valid 'browser sweep: repaired real pages pass the Chromium sweep' 0
     expect_browser_line browser_valid '[airness-sweep]'
+}
 
+run_node_browser_cases() {
+    run_browser_evidence_cases
     prepare_browser_fixture browser-layout
     browser_generate create-layout-pages "${browser_fixture}" repaired
     commit_browser_fixture 'repaired layout pages'

@@ -650,7 +650,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [group-1, group-2, group-3, group-4, group-5, group-6]
+        group: [group-1, group-2, group-3, group-4, group-5, group-6, group-7, group-8]
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     permissions:

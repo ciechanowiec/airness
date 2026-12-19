@@ -1,7 +1,8 @@
-# The starters domain: an application airness:new makes from a starter passes Extended verification as it is
-# made, and the goal refuses a request it cannot make. It needs Docker, because the application's tests and its
-# browser sweep start their own services, the image gate boots the application's image against empty ones, and
-# Extended runs its scanners in containers.
+# The starters domain: an application airness:new makes from a starter outside a stack passes Extended verification as
+# it is made, and the goal refuses a request it cannot make. A stack's own domain verifies the stack's starter with
+# verify_starter, so that CI runs each starter's Extended build, one of the longest cases, on a machine of its own. It
+# needs Docker, because the application's tests and its browser sweep start their own services, the image gate boots the
+# application's image against empty ones, and Extended runs its scanners in containers.
 
 starter_goal="eu.ciechanowiec:airness-maven-plugin:${harness_version}:new"
 starter_organization='-Dairness.organization=Sample Organization'
