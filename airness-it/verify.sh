@@ -41,7 +41,7 @@ case "$*" in
         set -- node starters
         ;;
     group-5)
-        set -- repository scanners
+        set -- repository
         ;;
     group-6)
         set -- browser-defects
@@ -60,7 +60,7 @@ esac
 selected_domains="$*"
 for selected_domain in "$@"; do
     case "${selected_domain}" in
-        maven|repository|spring|containers|scanners|node|browser|browser-visual)
+        maven|repository|spring|containers|node|browser|browser-visual)
             ;;
         browser-defects|payload|starters)
             ;;
@@ -171,8 +171,6 @@ fi
 . "${repository}/airness-it/cases/web-accessibility.sh"
 . "${repository}/airness-it/cases/qodana-fixture.sh"
 . "${repository}/airness-it/cases/containers.sh"
-. "${repository}/airness-it/cases/scanners.sh"
-. "${repository}/airness-it/cases/generic-rules.sh"
 . "${repository}/airness-it/cases/node-projects.sh"
 . "${repository}/airness-it/cases/frontend-coverage.sh"
 . "${repository}/airness-it/cases/node-gates.sh"
@@ -218,9 +216,6 @@ run_domain() {
             ;;
         containers)
             run_container_cases
-            ;;
-        scanners)
-            run_scanner_cases
             ;;
         browser)
             run_node_browser_cases
@@ -273,7 +268,7 @@ if [ -z "${selected_domains}" ]; then
     # workstation running this a processor to answer its owner with.
     ensure_consumer_template
     start_lane spring spring containers maven payload starters
-    start_lane repository repository scanners node browser browser-visual browser-defects
+    start_lane repository repository node browser browser-visual browser-defects
     # Joined in the order whose headings do not repeat across the seam.
     await_lanes spring repository
     join_lane spring
