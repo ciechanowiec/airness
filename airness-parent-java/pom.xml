@@ -719,6 +719,7 @@
                                 <testSourceDirectory>${project.basedir}/../airness-spring-evidence/src/test/java</testSourceDirectory>
                                 <testSourceDirectory>${project.basedir}/../airness-web-evidence/src/test/java</testSourceDirectory>
                                 <testSourceDirectory>${project.basedir}/../airness-network-guard/src/test/java</testSourceDirectory>
+                                <testSourceDirectory>${project.basedir}/../airness-it/src/test/java</testSourceDirectory>
                             </testSourceDirectories>
                         </configuration>
                     </execution>

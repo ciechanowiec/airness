@@ -6,9 +6,8 @@
 
     <parent>
         <groupId>eu.ciechanowiec</groupId>
-        <artifactId>airness-parent-java</artifactId>
+        <artifactId>airness</artifactId>
         <version>1.0.20-SNAPSHOT</version>
-        <relativePath>../airness-parent-java/pom.xml</relativePath>
     </parent>
 
     <artifactId>airness-it</artifactId>
@@ -16,92 +15,164 @@
 
     <name>airness-it</name>
     <description>
-        The harness seen from a consumer's side of it. This module inherits airness-parent-java the way a real
-        project does and carries no analysis configuration of its own, so a finding it reports came off
-        the plugin classpath and nowhere else.
+        The consumer suite: the harness seen from a consumer's side of it. Each test makes an isolated consumer
+        project outside this clone, builds it with the Airness artifacts this build installed, and asserts the
+        verdict and the messages a consumer receives.
 
-        It is deliberately not a module of the airness build. A consumer inherits the parent rather than
-        being built by it, and building this on its own is what makes it a test of inheritance rather
-        than of aggregation. Run 'mvn clean package' here once the parent and the configuration jar are
-        installed. A build that fails is the expected outcome: the sources violate rules on purpose, and
-        the findings are the evidence the configuration resolved.
+        The root project lists this module only under the extended profile and after every other module, so
+        Extended verification runs it once the rest of the harness is installed in the clone's own local
+        repository, and Default verification leaves it out. Each test class carries the tag of its domain, and
+        -Dgroups selects domains, as the CI workflow does to run them on machines of their own.
     </description>
 
     <properties>
         <airness.package.root>eu.ciechanowiec.airness.it</airness.package.root>
+        <!-- One consumer build takes up to a few minutes, and a test class runs several of them in its setup. -->
+        <airness.test.timeout>30 m</airness.test.timeout>
     </properties>
 
-    <profiles>
-        <profile>
-            <!--
-                Adds the Error Prone fixture to the sources. A finding from it is a compile error rather
-                than a report, so a fixture kept under src/main/java would end every build in this module
-                before the case under test reached anything.
+    <dependencies>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 
-                It gets a source root of its own rather than sharing one with the null-checker fixture,
-                because javac stops after the first file that fails and only that file's finding is
-                reported. Two fixtures in one root would mean one case passing and the other reporting
-                nothing, for a reason that has nothing to do with the check it is about.
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- What a consumer build needs to read the harness this build installed. -->
+                    <systemPropertyVariables>
+                        <airness.it.version>${project.version}</airness.it.version>
+                        <airness.it.clone>${maven.multiModuleProjectDirectory}</airness.it.clone>
+                        <airness.it.repository>${settings.localRepository}</airness.it.repository>
+                        <airness.it.repository.tail>${maven.repo.local.tail}</airness.it.repository.tail>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-self-enforce-dependencies</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-self-pmd</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>check</goal>
+                            <goal>cpd-check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-self-spotbugs</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-self-analyze-dependencies</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>analyze-only</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-self-check-dependency-licenses</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>add-third-party</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.owasp</groupId>
+                <artifactId>dependency-check-maven</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-self-known-vulnerabilities</id>
+                        <phase>${airness.self.vulnerabilities.phase}</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                Joins the modules the closing step waits for, so closing runs here, after the suite, and reads this
+                module's compliance evidence once this build has written it. The snapshot closing compares the tree
+                with is taken once per session, so it is taken here only when this module builds alone, as a CI
+                group builds it.
             -->
-            <id>errorprone-fixture</id>
-            <activation>
-                <property>
-                    <name>airness.it.errorprone</name>
-                </property>
-            </activation>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>build-helper-maven-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>add-errorprone-fixture</id>
-                                <phase>generate-sources</phase>
-                                <goals>
-                                    <goal>add-source</goal>
-                                </goals>
-                                <configuration>
-                                    <sources>
-                                        <source>src/compiler-checks/errorprone/java</source>
-                                    </sources>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <!-- The null-checker fixture, kept apart from the one above for the reason given there. -->
-            <id>nullaway-fixture</id>
-            <activation>
-                <property>
-                    <name>airness.it.nullaway</name>
-                </property>
-            </activation>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>build-helper-maven-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>add-nullaway-fixture</id>
-                                <phase>generate-sources</phase>
-                                <goals>
-                                    <goal>add-source</goal>
-                                </goals>
-                                <configuration>
-                                    <sources>
-                                        <source>src/compiler-checks/nullaway/java</source>
-                                    </sources>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-    </profiles>
+            <plugin>
+                <groupId>eu.ciechanowiec</groupId>
+                <artifactId>airness-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-tree-snapshot</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>tree-snapshot</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>airness-module-complete</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>module-complete</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

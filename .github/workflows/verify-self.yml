@@ -65,10 +65,11 @@ jobs:
       packages: write
     uses: ./.github/workflows/devcontainer-image.yml
 
-  # The self-verification build and the consumer suite run side by side, each on its own runner. The consumer
-  # suite runs as the groups of its domains that verify.sh defines, which together are the complete suite, and
-  # each group verifies artifacts it installs from this commit without the gates the build entry runs, which
-  # packs the same bytes.
+  # The self-verification build and the consumer suite run side by side, each on its own runner. The build runs
+  # Extended verification without the consumer suite module, airness-it, and the consumer suite runs as groups of
+  # its domains: those of the module, which -Dgroups selects, and those verify.sh still runs. Together they are
+  # the complete suite, and each group verifies artifacts it installs from this commit without the gates the build
+  # entry runs, which packs the same bytes.
   verify:
     name: 'verify (${{ matrix.part }})'
     needs: devcontainer-image
@@ -97,6 +98,7 @@ jobs:
             group: 'group-7'
           - part: 'consumers, group-8'
             group: 'group-8'
+            domains: 'templates | stylesheets'
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
@@ -176,7 +178,7 @@ jobs:
 
       - name: 'Build, fully verify, and install Airness artifacts'
         if: ${{ !matrix.group }}
-        run: devcontainer exec --workspace-folder . mvn clean install -Pextended
+        run: devcontainer exec --workspace-folder . mvn clean install -Pextended -pl '!airness-it'
 
       # The consumer suite installs its node fixtures from npm, so a released harness is verified as a consumer
       # only once it is published, which the release workflow does after it publishes.
@@ -194,6 +196,12 @@ jobs:
         env:
           GROUP: ${{ matrix.group }}
         run: devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
+
+      - name: 'Verify isolated consumers of the suite module'
+        if: ${{ matrix.domains && steps.harness.outputs.ready == 'true' }}
+        env:
+          DOMAINS: ${{ matrix.domains }}
+        run: devcontainer exec --workspace-folder . mvn --batch-mode -Pextended -pl airness-it verify "-Dgroups=$DOMAINS"
 
       # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
       # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
