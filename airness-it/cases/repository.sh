@@ -33,10 +33,11 @@ color : red ;
      background:blue}
 CSS
     # A stylesheet a Java module serves belongs to a frontend tooling project; the module itself is one here.
-    # It holds the lockfile every declared project must have, since node-dependencies refuses one without.
+    # It holds the lockfile every declared project must have, since node-dependencies refuses one without, and it
+    # declares @airness/node, as every node project does, whose formatters the format profile runs in it.
     write_node_consumer "${formatting_consumer}" '.' ''
-    printf '{\n  "name": "formatting-state",\n  "private": true,\n  "license": "LicenseRef-Proprietary",\n  "airness": { "sourceRoots": ["src/main/resources/static"] }\n}\n' \
-        > "${formatting_consumer}/package.json"
+    printf '{\n  "name": "formatting-state",\n  "private": true,\n  "license": "LicenseRef-Proprietary",\n  "devDependencies": { "@airness/node": "%s" },\n  "airness": { "sourceRoots": ["src/main/resources/static"] }\n}\n' \
+        "${harness_version}" > "${formatting_consumer}/package.json"
     install_airness_node "${formatting_consumer}"
     prepare_maven formatting_assets repository "${formatting_consumer}" --quiet airness:assets-sync
     run_maven formatting_before repository "${formatting_consumer}" process-resources
