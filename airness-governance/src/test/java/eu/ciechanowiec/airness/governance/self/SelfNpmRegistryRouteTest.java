@@ -189,11 +189,11 @@ class SelfNpmRegistryRouteTest {
         Thread.ofVirtual().name("registry-output").start(first);
         try {
             return first.get(STARTUP.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException timeout) {
+        } catch (TimeoutException exception) {
             shell.descendants().forEach(ProcessHandle::destroyForcibly);
             shell.destroyForcibly();
             throw new AssertionError(
-                "the registry neither served nor ended within " + STARTUP.toSeconds() + " seconds", timeout
+                "the registry neither served nor ended within " + STARTUP.toSeconds() + " seconds", exception
             );
         }
     }
