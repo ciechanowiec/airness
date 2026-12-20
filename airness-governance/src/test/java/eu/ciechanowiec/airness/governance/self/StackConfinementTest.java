@@ -69,8 +69,9 @@ class StackConfinementTest {
      * and the one test per core module that holds its registration.
      */
     private static final List<String> STACK_PATHS = List.of(
-        "airness-payload-assets/", "airness-parent-payload/", "airness-payload-node/", "airness-it/cases/payload.sh",
-        "airness-it/fixtures/payload/", "airness-starters/" + STARTER + "/",
+        "airness-payload-assets/", "airness-parent-payload/", "airness-payload-node/", "airness-it/fixtures/payload/",
+        "airness-it/src/test/java/eu/ciechanowiec/airness/it/Payload",
+        "airness-starters/" + STARTER + "/",
         GOVERNANCE_TESTS + "asset/PayloadRegistrationTest.java", PLUGIN_TESTS + "starter/PayloadRegistrationTest.java",
         "airness-node/tests/install/payload-registration.spec.ts"
     );
@@ -107,13 +108,12 @@ class StackConfinementTest {
                 + " the one line a release commit may change beyond the version"
         ),
         new Entry(
-            "airness-it/verify.sh",
-            Set.of(
-                WORD, "payload.sh", "payload_package", "payload_mismatched_package", "prepare_payload_packages",
-                "run_payload_cases", "run_payload_starter_cases"
-            ),
-            "the payload integration domain: its name, its case file, its lane, its CI group, the packages its registry"
-                + " serves and the stack's starter, which the domain verifies"
+            ".github/workflows/verify-self.yml", Set.of(WORD),
+            "the payload domain of the consumer suite, in the tag expression of the CI group that runs it"
+        ),
+        new Entry(
+            ".github/workflows/release.yml", Set.of(WORD),
+            "the payload domain of the consumer suite, in the tag expression of the CI group that runs it"
         ),
         new Entry(
             ".claude/settings.json", Set.of(NODE_MODULE),

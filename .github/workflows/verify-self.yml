@@ -94,7 +94,8 @@ jobs:
             group: 'group-3'
           - part: 'consumers, group-4'
             group: 'group-4'
-            domains: 'node'
+            domains: 'node | starters'
+            shell: 'none'
           - part: 'consumers, group-5'
             group: 'group-5'
             domains: 'repository | analysis | scanners'
@@ -105,7 +106,8 @@ jobs:
             group: 'group-7'
           - part: 'consumers, group-8'
             group: 'group-8'
-            domains: 'templates | stylesheets'
+            domains: 'templates | stylesheets | payload'
+            shell: 'none'
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
