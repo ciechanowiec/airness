@@ -113,7 +113,10 @@ record CompletionOrder(List<Step> plan) {
     }
 
     /**
-     * The {@code verify} executions a project model declares rather than an Airness parent.
+     * The {@code verify} executions a project model declares rather than an Airness parent. Completion itself is not
+     * one: a module that declares it, as a module of the Airness build does to join the modules closing waits for,
+     * adds no step after completion, and a second completion still runs after the first, which {@link #late()}
+     * refuses.
      *
      * @param declared whether a project model declares an execution
      * @return one problem per such execution
@@ -121,6 +124,7 @@ record CompletionOrder(List<Step> plan) {
     List<String> declared(Predicate<Step> declared) {
         return this.plan.stream()
             .filter(step -> VERIFY.equals(step.phase()))
+            .filter(step -> !step.completes())
             .filter(declared)
             .map(step -> step.label() + " is a verify execution the project declares" + REPAIR)
             .toList();
