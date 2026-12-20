@@ -38,8 +38,8 @@ class SpringIntegrationTest {
      */
     private static final class Run {
 
-        private static final Consumer APPLICATION = SpringApplicationFixtures.withContextTest(
-            SpringApplicationFixtures.application("failsafe-spring", "setup_failsafe_spring")
+        private static final Consumer APPLICATION = SpringFixtures.contextTest(
+            SpringFixtures.application("failsafe-spring", "setup_failsafe_spring")
         );
         private static final Consumer CONSUMER = ConsumerSteps.move(APPLICATION, CONTEXT_TEST, CONTEXT_IT)
             .edit(CONTEXT_IT, test -> test.replace("ContextTest", "ContextIT"))

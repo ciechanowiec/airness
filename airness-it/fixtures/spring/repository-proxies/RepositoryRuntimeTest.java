@@ -1,33 +1,3 @@
-#!/usr/bin/env sh
-
-run_repository_proxy_cases() {
-    repository_proxy_app="${scratch}/repository-proxy-app"
-    clone_tree "${spring_app}" "${repository_proxy_app}"
-    # Exception translation is exercised only by these real-context tests, not by the application.
-    perl -0pi -e 's|^    </dependencies>|        <dependency>\n            <groupId>org.springframework</groupId>\n            <artifactId>spring-tx</artifactId>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>|m' "${repository_proxy_app}/pom.xml"
-    cat > "${repository_proxy_app}/src/main/java/org/sample/Catalogue.java" <<'JAVA'
-package org.sample;
-
-import org.springframework.stereotype.Repository;
-
-/**
- * A catalogue whose public lookup can be called through a Spring proxy.
- */
-@Repository
-public class Catalogue {
-
-    /**
-     * Reads a normalized catalogue key.
-     *
-     * @param key the requested key
-     * @return the normalized key
-     */
-    public String lookup(String key) {
-        return key.strip();
-    }
-}
-JAVA
-    cat > "${repository_proxy_app}/src/test/java/org/sample/RepositoryRuntimeTest.java" <<'JAVA'
 package org.sample;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -114,17 +84,4 @@ class RepositoryRuntimeTest {
             return key.strip();
         }
     }
-}
-JAVA
-    git -C "${repository_proxy_app}" add --all
-    run_maven repository_proxy_verify spring "${repository_proxy_app}" clean verify
-    expect_exit repository_proxy_verify 'spring: a concrete repository verifies with the installed finality exemption' 0
-    expect_match repository_proxy_verify 'spring: all real repository proxy controls execute successfully' \
-        'Tests run: 4, Failures: 0, Errors: 0, Skipped: 0.*RepositoryRuntimeTest'
-    expect_match repository_proxy_verify 'spring: the repository consumer reaches the full verification verdict' \
-        'BUILD SUCCESS'
-
-    # The two finality variants, an ordinary component under the Spring parent and a repository under the
-    # plain parent, are rule questions. CheckstyleVariantTest decides the first in process, and the plain
-    # parent's wiring is asserted by the batched analysis consumer, which plants the same repository.
 }

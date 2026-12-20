@@ -84,6 +84,8 @@ jobs:
           - part: 'build'
           - part: 'consumers, group-1'
             group: 'group-1'
+            domains: 'spring'
+            shell: 'none'
           - part: 'consumers, group-2'
             group: 'group-2'
             domains: 'maven'
@@ -194,7 +196,7 @@ jobs:
         run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
 
       - name: 'Verify isolated consumers'
-        if: ${{ matrix.group && steps.harness.outputs.ready == 'true' }}
+        if: ${{ matrix.group && matrix.shell != 'none' && steps.harness.outputs.ready == 'true' }}
         env:
           GROUP: ${{ matrix.group }}
         run: devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"

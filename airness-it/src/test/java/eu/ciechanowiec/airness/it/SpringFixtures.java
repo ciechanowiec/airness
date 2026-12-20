@@ -3,14 +3,16 @@ package eu.ciechanowiec.airness.it;
 import lombok.experimental.UtilityClass;
 
 /**
- * The Spring Boot consumer application and the composed context test that starts it, as the shell suite's
- * {@code build_spring_application} and {@code build_spring_context_test} write them.
+ * The Spring Boot consumer: an application with one component, its own security chain and one entry point, which
+ * every case that needs a started Spring application builds a copy of, then gives the composed context test that
+ * starts it, and a web module behind that chain when the case needs one.
  */
 @UtilityClass
-final class SpringApplicationFixtures {
+final class SpringFixtures {
 
-    private static final String SOURCES = "src/main/java/org/sample/";
-    private static final String TESTS = "src/test/java/org/sample/";
+    private static final String MAIN = "src/main/java/org/sample/";
+    private static final String TEST = "src/test/java/org/sample/";
+    private static final String OPENED = "@OPENED@";
 
     private static final String POM = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -124,8 +126,6 @@ final class SpringApplicationFixtures {
         }
         """;
 
-    // The application declares its own chain, because the one Spring Boot supplies where it declares none signs
-    // people in with form login and HTTP Basic, which the context goal refuses. This one signs nobody in itself.
     private static final String SECURITY = """
         package org.sample;
 
@@ -216,20 +216,12 @@ final class SpringApplicationFixtures {
         }
         """;
 
-    // The application runs on virtual threads, which the startup evidence of every ready run is held to.
-    private static final String PROPERTIES = """
-        spring.threads.virtual.enabled=true
-        """;
-
     private static final String INSTRUCTIONS = """
         # Consumer instructions
 
         Run the Maven verification before committing a change.
         """;
 
-    // The marker is composed, so neither the test class nor the evidence goal has to name @SpringBootTest. Its
-    // classes member deliberately names the real production application: an explicit source that still performs the
-    // production component scan is valid, while a narrowed source is not.
     private static final String APPLICATION_TEST = """
         package org.sample;
 
@@ -279,46 +271,138 @@ final class SpringApplicationFixtures {
         }
         """;
 
+    private static final String ORDERS = """
+        package org.sample;
+
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.RestController;
+
+        /**
+         * The orders the application publishes.
+         */
+        @RestController
+        public final class Orders {
+
+            /**
+             * Answers with every order.
+             *
+             * @return the orders
+             */
+            @GetMapping("/api/orders")
+            public String list() {
+                return "[]";
+            }
+        }
+        """;
+
+    private static final String FAILURES = """
+        package org.sample;
+
+        import org.springframework.http.ResponseEntity;
+        import org.springframework.web.bind.annotation.ExceptionHandler;
+        import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+        /**
+         * The answer every unhandled failure of this module is turned into.
+         */
+        @RestControllerAdvice
+        public final class Failures {
+
+            /**
+             * Answers a failure without naming what it was.
+             *
+             * @return the answer
+             */
+            @ExceptionHandler(RuntimeException.class)
+            public ResponseEntity<String> failed() {
+                return ResponseEntity.internalServerError().body("failed");
+            }
+        }
+        """;
+
+    private static final String OPENED_SECURITY = """
+        package org.sample;
+
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+        import org.springframework.security.web.SecurityFilterChain;
+
+        /**
+         * What this application asks of a caller.
+         */
+        @Configuration(proxyBeanMethods = false)
+        public final class Security {
+
+            /**
+             * Builds the chain every request is decided by.
+             *
+             * @param http the chain under construction
+             * @return the built chain
+             * @throws Exception when the chain cannot be built
+             */
+            @Bean
+            SecurityFilterChain chain(HttpSecurity http) throws Exception {
+                return http.authorizeHttpRequests(
+                    registry -> registry.requestMatchers("@OPENED@").permitAll()
+                        .requestMatchers("/error").permitAll()
+                        .anyRequest().authenticated()
+                ).build();
+            }
+        }
+        """;
+
     /**
-     * Writes the Spring Boot consumer application from nothing and commits it, naming its own assets execution.
-     *
-     * <p>No format step, deliberately, and the fixture verifies without one. That is the guard on the Java 25 recipe
-     * set: spring-boot-starter-test carries Mockito transitively, and while the upstream migration wired Mockito's
-     * agent into surefire, every Spring Boot project failed its first build until it had accepted that wiring into its
-     * own project file. A format step here would absorb the same thing silently if it ever came back.
+     * Writes the Spring Boot consumer and commits it. The managed files are synchronized and nothing is formatted,
+     * deliberately: spring-boot-starter-test carries Mockito transitively, and a format step would silently absorb
+     * a recipe that rewired its agent into the project file, which every Spring Boot project would then meet on its
+     * first build.
      *
      * @param name   the name of its directory, unique within the run
      * @param assets the execution id of its assets synchronization, unique within the run
-     * @return the committed application
+     * @return the committed application, without a test that starts it
      */
     static Consumer application(String name, String assets) {
-        return Consumer.empty(name)
+        Consumer application = Consumer.empty(name)
             .write("pom.xml", PomEdits.ownMetadata(POM, "spring-app"))
-            .write(SOURCES + "package-info.java", PACKAGE)
-            .write(SOURCES + "Application.java", APPLICATION)
-            .write(SOURCES + "Security.java", SECURITY)
-            .write(SOURCES + "Greetings.java", GREETINGS)
-            .write(TESTS + "GreetingsTest.java", GREETINGS_TEST)
-            .write("src/main/resources/application.properties", PROPERTIES)
+            .write(MAIN + "package-info.java", PACKAGE)
+            .write(MAIN + "Application.java", APPLICATION)
+            .write(MAIN + "Security.java", SECURITY)
+            .write(MAIN + "Greetings.java", GREETINGS)
+            .write(TEST + "GreetingsTest.java", GREETINGS_TEST)
+            .write("src/main/resources/application.properties", "spring.threads.virtual.enabled=true\n")
             .write("AGENTS.md", INSTRUCTIONS)
-            .initialize()
-            .prepare(assets, "--quiet", "airness:assets-sync")
-            .commit(
-                "test(it): create a Spring Boot consumer fixture",
-                "The fixture carries one bean and one entry point, so a consumer build has something to report on."
-            );
+            .initialize();
+        return application.prepare(assets, "--quiet", "airness:assets-sync").commit(
+            "test(it): create a Spring Boot consumer fixture",
+            "The fixture carries one bean and one entry point, so a consumer build has something to report on."
+        );
     }
 
     /**
-     * Adds the composed context test the ready-application cases need and commits it. Separate from the application
-     * itself, because a case that proves unit tests alone are not startup evidence has to run before it exists.
+     * Adds the composed context test that starts the production application, and commits it. Its marker is
+     * composed, so neither the test class nor the evidence goal names {@code @SpringBootTest}, and it names the
+     * production application as its source, which still performs the production component scan.
      *
-     * @param application the application
+     * @param application the application {@link #application(String, String)} wrote
      * @return the application
      */
-    static Consumer withContextTest(Consumer application) {
-        return application.write(TESTS + "ApplicationTest.java", APPLICATION_TEST)
-            .write(TESTS + "ContextTest.java", CONTEXT_TEST)
+    static Consumer contextTest(Consumer application) {
+        return application.write(TEST + "ApplicationTest.java", APPLICATION_TEST)
+            .write(TEST + "ContextTest.java", CONTEXT_TEST)
             .commit("test(it): prove the Spring application reaches ready");
+    }
+
+    /**
+     * Adds an endpoint, the advice a module with controllers owes, and a chain that opens one pattern to
+     * unauthenticated requests beside the error address. Nothing is staged.
+     *
+     * @param application the application {@link #application(String, String)} wrote
+     * @param opened      the pattern the chain opens
+     * @return the application
+     */
+    static Consumer webModule(Consumer application, String opened) {
+        return application.write(MAIN + "Orders.java", ORDERS).write(MAIN + "Failures.java", FAILURES)
+            .write(MAIN + "Security.java", OPENED_SECURITY.replace(OPENED, opened));
     }
 }
