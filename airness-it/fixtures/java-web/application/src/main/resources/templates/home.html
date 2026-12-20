@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Home</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}">
+</head>
+<body>
+    <a class="skip-link" href="#content">Skip to the content</a>
+    <main id="content">
+        <h1>Home</h1>
+        <img class="mark" src="/img/mark.svg" alt="The mark of the application" width="48" height="48">
+        <ul class="links">
+            <li><a th:href="@{/about}">About</a></li>
+            <li><a th:href="@{/account}">Account</a></li>
+        </ul>
+        <div hx-get="/fragment/row" hx-trigger="load">Loading the row</div>
+    </main>
+</body>
+</html>

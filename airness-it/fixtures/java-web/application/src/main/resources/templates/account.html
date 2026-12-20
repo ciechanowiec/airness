@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Account</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}">
+</head>
+<body>
+    <a class="skip-link" href="#content">Skip to the content</a>
+    <main id="content">
+        <h1>Account</h1>
+        <p>The account of the signed-in visitor.</p>
+        <ul class="links">
+            <li><a th:href="@{/bye}">Sign out</a></li>
+        </ul>
+    </main>
+</body>
+</html>
