@@ -405,8 +405,6 @@ JAVA
 # lanes and both lanes share that one server for the whole run. A lane that starts one of its own, as a single
 # domain does, gets its own port file and staging directory: sharing them let a lane read the port of the other
 # lane's server and lose it, mid-case, when that lane finished first.
-# Further tarballs a caller names, such as a stack layer's packages, are served as fresh releases beside
-# @airness/node. The registry is started once per run, so a caller that needs them starts it first.
 start_airness_node_registry() {
     if [ -n "${airness_node_registry-}" ]; then
         return
@@ -423,7 +421,7 @@ start_airness_node_registry() {
     done
     python3 "${repository}/airness-assets/src/main/resources/airness/project-files/node/.airness/npm-registry.py.asset" \
         --port-file "${registry_port_file}" \
-        --fresh "${registry_archive}" "$@" --old "${registry_staging}"/packages/*.tgz \
+        --fresh "${registry_archive}" --old "${registry_staging}"/packages/*.tgz \
         > "${registry_staging}/registry.log" 2>&1 &
     registry_waited=0
     while [ ! -s "${registry_port_file}" ]; do
