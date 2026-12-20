@@ -656,9 +656,11 @@ jobs:
             domains: 'spring'
             shell: 'none'
           - group: group-2
-            domains: 'maven'
+            domains: 'maven | containers'
+            shell: 'none'
           - group: group-5
-            domains: 'analysis | scanners'
+            domains: 'repository | analysis | scanners'
+            shell: 'none'
           - group: group-8
             domains: 'templates | stylesheets'
     runs-on: ubuntu-26.04

@@ -109,102 +109,6 @@ collect_findings() {
     fi
 }
 
-# Asserts one finding of the machine-readable findings table: the tool that reported it, where, and a
-# pattern read against its rule and message. The location is a path suffix, optionally with :line, and
-# matches at a path boundary, so 'A.java:12' matches 'src/main/java/x/A.java:12' and not 'XA.java:12'.
-expect_finding() {
-    finding_arguments "$@"
-    finding_unreadable
-    if [ "${finding_is_unreadable}" = yes ]; then
-        return
-    fi
-    finding_matches "${finding_table}"
-    if [ "${finding_did_match}" = yes ]; then
-        pass "${finding_label}"
-    else
-        fail "${finding_label}" "execution ${finding_execution} has no ${finding_tool} finding at \
-${finding_location} matching /${finding_pattern}/"
-        sed -n '1,120p' "${finding_table}" >&2
-    fi
-}
-
-# The negative counterpart, for a clean control beside planted defects. It requires a report from the
-# named tool, so a tool that wrote nothing, or nothing readable, cannot pass a control by having said
-# nothing.
-expect_no_finding() {
-    finding_arguments "$@"
-    finding_unreadable
-    if [ "${finding_is_unreadable}" = yes ]; then
-        return
-    fi
-    finding_matches "${finding_table}"
-    if [ "${finding_did_match}" = yes ]; then
-        fail "${finding_label}" "execution ${finding_execution} unexpectedly has a ${finding_tool} finding at \
-${finding_location} matching /${finding_pattern}/"
-        sed -n '1,120p' "${finding_table}" >&2
-    else
-        pass "${finding_label}"
-    fi
-}
-
-finding_arguments() {
-    finding_execution="$1"
-    finding_label="$2"
-    finding_tool="$3"
-    finding_location="$4"
-    finding_pattern="$5"
-    finding_table="$(execution_findings "${finding_execution}")"
-}
-
-# Fails the assertion when the table is missing or the named tool wrote no report into it.
-finding_unreadable() {
-    finding_is_unreadable=no
-    if [ ! -f "${finding_table}" ]; then
-        fail "${finding_label}" "execution ${finding_execution} left no readable findings table"
-        sed -n '1,40p' "${execution_logs}/${finding_execution}.findings.log" >&2 2>/dev/null || true
-        finding_is_unreadable=yes
-        return 0
-    fi
-    if ! grep -qx "#report	${finding_tool}" "${finding_table}"; then
-        fail "${finding_label}" "execution ${finding_execution} has no ${finding_tool} report to read"
-        finding_is_unreadable=yes
-        return 0
-    fi
-    return 0
-}
-
-# The values reach awk through the environment rather than -v, which would process backslash escapes
-# and silently change a pattern such as '\['.
-finding_matches() {
-    finding_did_match=no
-    if FINDING_TOOL="${finding_tool}" FINDING_LOCATION="${finding_location}" FINDING_PATTERN="${finding_pattern}" \
-        awk -F '\t' '
-        function at(where, wanted,    offset, before) {
-            if (index(wanted, ":") == 0) {
-                sub(/:[0-9]+$/, "", where)
-            }
-            if (length(where) < length(wanted)) {
-                return 0
-            }
-            offset = length(where) - length(wanted)
-            if (substr(where, offset + 1) != wanted) {
-                return 0
-            }
-            before = substr(where, offset, 1)
-            return offset == 0 || before == "/"
-        }
-        BEGIN {
-            tool = ENVIRON["FINDING_TOOL"]
-            location = ENVIRON["FINDING_LOCATION"]
-            pattern = ENVIRON["FINDING_PATTERN"]
-        }
-        $1 == tool && at($2, location) && ($3 " " $4) ~ pattern { found = 1 }
-        END { exit !found }
-    ' "$1"; then
-        finding_did_match=yes
-    fi
-}
-
 record_timing() {
     operation_seconds="$1"
     operation_domain="$2"
@@ -342,39 +246,6 @@ expect_no_match() {
     fi
 }
 
-expect_before() {
-    assertion_execution="$1"
-    assertion_log="$(execution_log "${assertion_execution}")"
-    assertion_label="$2"
-    if awk -v earlier_pattern="$3" -v later_pattern="$4" '
-        $0 ~ earlier_pattern && !earlier { earlier = NR }
-        $0 ~ later_pattern && !later { later = NR }
-        END { exit !(earlier && later && earlier < later) }
-    ' "${assertion_log}"; then
-        pass "${assertion_label}"
-    else
-        fail "${assertion_label}" "execution ${assertion_execution} did not run /$3/ before /$4/"
-    fi
-}
-
-# Asserts a pattern matches exactly the given number of lines of an execution's log, for a step that must run
-# once rather than at least once.
-expect_count() {
-    assertion_execution="$1"
-    assertion_log="$(execution_log "${assertion_execution}")"
-    assertion_label="$2"
-    assertion_pattern="$3"
-    assertion_expected="$4"
-    assertion_actual="$(grep -Ec -e "${assertion_pattern}" "${assertion_log}" || true)"
-    if [ "${assertion_actual}" -eq "${assertion_expected}" ]; then
-        pass "${assertion_label}"
-    else
-        fail "${assertion_label}" \
-            "execution ${assertion_execution} matched /${assertion_pattern}/ ${assertion_actual} time(s), expected ${assertion_expected}"
-        excerpt_log "${assertion_log}" >&2
-    fi
-}
-
 expect_file_match() {
     assertion_file="$1"
     assertion_label="$2"
@@ -444,13 +315,6 @@ own_metadata() {
         s{\n(    <properties>)}{\n$scm$1} or s{\n(</project>)}{\n\n$scm$1}
             or die "no place to put the source control\n";
     ' "$1"
-}
-
-# Declares a property at the end of a consumer's own properties block, so properties declared in the order the
-# pom first reads them keep the order the harness requires. The block is the one indented under the project.
-declare_property() {
-    PROPERTY_LINE="        <$2>$3</$2>" perl -0pi -e \
-        's{\n(    </properties>\n)}{\n$ENV{PROPERTY_LINE}\n$1} or die "no project properties block\n"' "$1"
 }
 
 build_consumer() {
