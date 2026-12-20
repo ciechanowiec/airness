@@ -75,6 +75,44 @@ describe('a button level with the field beside it', () => {
     expect(shown(row(rect(0, 20, 250, 60), rect(210, 24, 246, 56)))).toEqual([])
   })
 
+  // A delete confirmation, as the Spring Boot starter's: the open dialog's "Keep it" stands over the page, 11px
+  // above the status select of the form beneath it.
+  const confirmation = (isFieldInDialog: boolean): LayoutSnapshot =>
+    snapshotOf([
+      BODY,
+      nodeOf({ index: 1, parent: 0, tag: 'form', rects: [rect(0, 0, 390, 100)] }),
+      nodeOf({ index: 2, parent: 0, tag: 'dialog', rects: [rect(0, 0, 390, 100)], backgroundColor: WHITE }),
+      nodeOf({
+        index: 3,
+        parent: isFieldInDialog ? 2 : 1,
+        tag: 'select',
+        label: 'select#status',
+        control: 'field',
+        rects: [rect(0, 20, 250, 60)],
+        ...FRAMED,
+      }),
+      nodeOf({
+        index: 4,
+        parent: 2,
+        tag: 'button',
+        label: 'button.btn "Keep it"',
+        control: 'button',
+        rects: [rect(266, 9, 340, 49)],
+        ...FILLED,
+      }),
+    ])
+
+  it('passes a button of an open dialog beside a field of the page beneath it', () => {
+    expect(shown(confirmation(false))).toEqual([])
+  })
+
+  it('reports a button not level with a field of the same dialog', () => {
+    expect(shown(confirmation(true))).toEqual([
+      'button not level with the field beside it (top 11px higher, bottom 11px higher): ' +
+        'button.btn "Keep it"  <->  select#status',
+    ])
+  })
+
   it('judges the label that draws a field box around its input, not the input', () => {
     const snapshot: LayoutSnapshot = snapshotOf([
       BODY,
