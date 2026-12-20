@@ -14,11 +14,3 @@ expect_analysis_before_qodana() {
     expect_before "$1" "lifecycle: PMD precedes CPD in $1" \
         '--- pmd:[^ ]+:check ' '--- pmd:[^ ]+:cpd-check '
 }
-
-expect_static_refusal() {
-    run_maven "$2" analysis "$1" clean verify -Pextended
-    expect_exit "$2" "lifecycle: $2 fails enforcement" 1
-    expect_match "$2" "lifecycle: $2 reports its intended source violation" "$3"
-    expect_no_match "$2" "lifecycle: $2 stops before Qodana starts" \
-        'airness:[^ ]+:qodana [(]airness-qodana[)]'
-}

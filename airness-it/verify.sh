@@ -28,9 +28,6 @@ pnpm_home="$(dirname "${pnpm_executable}")"
 # and the Extended verification of the two starters, sits in a group no other long case shares, and the shorter
 # domains fill the groups up to about the length of the longest case.
 case "$*" in
-    group-1)
-        set -- spring
-        ;;
     group-2)
         set -- containers
         ;;
@@ -60,7 +57,7 @@ esac
 selected_domains="$*"
 for selected_domain in "$@"; do
     case "${selected_domain}" in
-        repository|spring|containers|node|browser|browser-visual)
+        repository|containers|node|browser|browser-visual)
             ;;
         browser-defects|payload|starters)
             ;;
@@ -154,12 +151,6 @@ fi
 . "${repository}/airness-it/cases/artifact-packaging.sh"
 . "${repository}/airness-it/cases/shipped-licenses.sh"
 . "${repository}/airness-it/cases/spring.sh"
-. "${repository}/airness-it/cases/repository-proxies.sh"
-. "${repository}/airness-it/cases/request-maps.sh"
-. "${repository}/airness-it/cases/streaming-timeouts.sh"
-. "${repository}/airness-it/cases/server-errors.sh"
-. "${repository}/airness-it/cases/template-messages.sh"
-. "${repository}/airness-it/cases/web-accessibility.sh"
 . "${repository}/airness-it/cases/qodana-fixture.sh"
 . "${repository}/airness-it/cases/containers.sh"
 . "${repository}/airness-it/cases/node-projects.sh"
@@ -182,7 +173,7 @@ if [ -n "${selected_domains}" ]; then
     printf '  %spartial domains: %s; this run cannot claim the full integration verdict%s\n' \
         "${style_dim}" "${selected_domains}" "${style_off}"
 else
-    printf '  %stwo lanes: spring, containers, payload, starters | %s%s\n' \
+    printf '  %stwo lanes: containers, payload, starters | %s%s\n' \
         "${style_dim}" 'repository, node, browser' "${style_off}"
     printf '  %seach lane is replayed whole when it is joined; follow one live under %s%s\n' \
         "${style_dim}" "${lane_results}" "${style_off}"
@@ -194,13 +185,6 @@ run_domain() {
     case "$1" in
         repository)
             run_repository_cases
-            ;;
-        spring)
-            run_spring_cases
-            run_streaming_timeout_cases
-            run_server_error_cases
-            run_template_message_cases
-            run_web_accessibility_cases
             ;;
         containers)
             run_container_cases
@@ -255,11 +239,11 @@ if [ -z "${selected_domains}" ]; then
     # lane returned. Two leave the runner subscribed rather than oversubscribed, and leave a
     # workstation running this a processor to answer its owner with.
     ensure_consumer_template
-    start_lane spring spring containers payload starters
+    start_lane containers containers payload starters
     start_lane repository repository node browser browser-visual browser-defects
     # Joined in the order whose headings do not repeat across the seam.
-    await_lanes spring repository
-    join_lane spring
+    await_lanes containers repository
+    join_lane containers
     join_lane repository
 else
     for selected_domain in "$@"; do

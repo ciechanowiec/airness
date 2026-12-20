@@ -187,8 +187,10 @@ class StackConfinementTest {
             GOVERNANCE_TESTS + "report/TreeFingerprintTest.java", Set.of(WORD),
             "the content of a file the fingerprint reads"
         ),
-        new Entry("airness-it/cases/request-maps.sh", Set.of(WORD), SPRING_REQUEST),
-        new Entry("airness-it/cases/spring.sh", Set.of(WORD), SPRING_REQUEST),
+        new Entry("airness-it/fixtures/spring/request-maps/Parameters.java", Set.of(WORD), SPRING_REQUEST),
+        new Entry(
+            "airness-it/src/test/java/eu/ciechanowiec/airness/it/SpringViewsTest.java", Set.of(WORD), SPRING_REQUEST
+        ),
         new Entry("airness-node/src/file-roles.ts", Set.of(PLURAL), "binary content after a text header"),
         new Entry("airness-node/tests/file-roles.spec.ts", Set.of("0payload"), "binary content after a NUL byte"),
         new Entry(
