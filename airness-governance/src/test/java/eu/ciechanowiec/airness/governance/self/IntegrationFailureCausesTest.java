@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -127,7 +128,7 @@ class IntegrationFailureCausesTest {
             """;
         assertEquals(
             List.of("FirstTest.java: Run.SHARED"),
-            List.of(unexplained("FirstTest.java", first), unexplained("SecondTest.java", second)).stream()
+            Stream.of(unexplained("FirstTest.java", first), unexplained("SecondTest.java", second))
                 .flatMap(List::stream).toList()
         );
     }
