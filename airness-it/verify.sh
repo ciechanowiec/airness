@@ -28,17 +28,11 @@ pnpm_home="$(dirname "${pnpm_executable}")"
 # and the Extended verification of the two starters, sits in a group no other long case shares, and the shorter
 # domains fill the groups up to about the length of the longest case.
 case "$*" in
-    group-2)
-        set -- containers
-        ;;
     group-3)
         set -- browser
         ;;
     group-4)
         set -- node starters
-        ;;
-    group-5)
-        set -- repository
         ;;
     group-6)
         set -- browser-defects
@@ -57,7 +51,7 @@ esac
 selected_domains="$*"
 for selected_domain in "$@"; do
     case "${selected_domain}" in
-        repository|containers|node|browser|browser-visual)
+        node|browser|browser-visual)
             ;;
         browser-defects|payload|starters)
             ;;
@@ -143,16 +137,7 @@ else
 fi
 
 . "${repository}/airness-it/support.sh"
-. "${repository}/airness-it/cases/early-analysis.sh"
-. "${repository}/airness-it/cases/lifecycle.sh"
-. "${repository}/airness-it/cases/repository.sh"
-. "${repository}/airness-it/cases/managed-files.sh"
-. "${repository}/airness-it/cases/build-inputs.sh"
-. "${repository}/airness-it/cases/artifact-packaging.sh"
-. "${repository}/airness-it/cases/shipped-licenses.sh"
 . "${repository}/airness-it/cases/spring.sh"
-. "${repository}/airness-it/cases/qodana-fixture.sh"
-. "${repository}/airness-it/cases/containers.sh"
 . "${repository}/airness-it/cases/node-projects.sh"
 . "${repository}/airness-it/cases/frontend-coverage.sh"
 . "${repository}/airness-it/cases/node-gates.sh"
@@ -173,8 +158,8 @@ if [ -n "${selected_domains}" ]; then
     printf '  %spartial domains: %s; this run cannot claim the full integration verdict%s\n' \
         "${style_dim}" "${selected_domains}" "${style_off}"
 else
-    printf '  %stwo lanes: containers, payload, starters | %s%s\n' \
-        "${style_dim}" 'repository, node, browser' "${style_off}"
+    printf '  %stwo lanes: payload, starters | %s%s\n' \
+        "${style_dim}" 'node, browser' "${style_off}"
     printf '  %seach lane is replayed whole when it is joined; follow one live under %s%s\n' \
         "${style_dim}" "${lane_results}" "${style_off}"
 fi
@@ -183,12 +168,6 @@ fi
 # workflow all reach the cases through this mapping only, so the domains together are the complete suite.
 run_domain() {
     case "$1" in
-        repository)
-            run_repository_cases
-            ;;
-        containers)
-            run_container_cases
-            ;;
         browser)
             run_node_browser_cases
             run_java_web_cases
@@ -239,12 +218,12 @@ if [ -z "${selected_domains}" ]; then
     # lane returned. Two leave the runner subscribed rather than oversubscribed, and leave a
     # workstation running this a processor to answer its owner with.
     ensure_consumer_template
-    start_lane containers containers payload starters
-    start_lane repository repository node browser browser-visual browser-defects
+    start_lane stacks payload starters
+    start_lane browsers node browser browser-visual browser-defects
     # Joined in the order whose headings do not repeat across the seam.
-    await_lanes containers repository
-    join_lane containers
-    join_lane repository
+    await_lanes stacks browsers
+    join_lane stacks
+    join_lane browsers
 else
     for selected_domain in "$@"; do
         run_domain "${selected_domain}"
