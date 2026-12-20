@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("spring")
+@ResourceLock("spring")
 class SpringStartupEvidenceTest {
 
     private static final String NOT_STARTED = "Spring application context not started by this build";

@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The image of a Java module that holds no node project: no image gate builds it, so the compliance report lists it
 // itself, once the module is packaged, by the same pinned scanner, and judges it beside the module's dependencies.
 // Report-only mode lets the run finish whatever the scanners say of the fixture's Dockerfile.
 @Tag("containers")
+@ResourceLock("containers")
 class ModuleImageTest {
 
     private static final String DOCKERFILE = """

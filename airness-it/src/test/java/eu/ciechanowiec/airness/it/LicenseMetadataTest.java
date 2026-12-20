@@ -7,8 +7,10 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class LicenseMetadataTest {
 
     private static final String METADATA = "target/airness/licenses/THIRD-PARTY.properties";

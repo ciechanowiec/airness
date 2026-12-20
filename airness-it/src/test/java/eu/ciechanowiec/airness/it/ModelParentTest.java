@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * A consumer whose parent is a company parent beside it, outside the reactor, which inherits the harness in turn.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class ModelParentTest {
 
     private static final String TEXT_VERSION = "commons-text.version";

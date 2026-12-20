@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class SbomPublicationTest {
 
     private static final String BOM = "target/bom.json";
@@ -57,7 +59,7 @@ class SbomPublicationTest {
         private static final Execution BUILD = CONSUMER.maven("sbom_pom_build", "package", SKIP_TESTS, GOAL);
         private static final Execution PATH = CONSUMER.write(BOM, "{\"local\":\"" + CONSUMER.directory() + "\"}\n")
             .maven("sbom_pom_path", GOAL, SKIP_TESTS);
-        private static final Execution MISSING = ConsumerSteps.delete(CONSUMER, BOM)
+        private static final Execution MISSING = CONSUMER.delete(BOM)
             .maven("sbom_pom_missing", GOAL, SKIP_TESTS);
     }
 }

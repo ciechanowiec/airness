@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class LifecycleBindingsTest {
 
     private static final String PASSED = "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, .* in org[.]sample[.]";

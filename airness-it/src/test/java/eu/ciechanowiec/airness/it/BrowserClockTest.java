@@ -7,10 +7,12 @@ import java.time.Year;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Pages that read the clock, whose specification reads the year it expects from EXPECTED_YEAR: first under the fixed
 // verification clock, then under the real one the manifest asks for.
 @Tag("browser")
+@ResourceLock("browser")
 class BrowserClockTest {
 
     private static final String EXPECTED_YEAR = "EXPECTED_YEAR";

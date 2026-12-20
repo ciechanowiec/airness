@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The notices, product license and manifest of a shaded archive, taken out of the first archive the consumer packs.
 @Tag("repository")
+@ResourceLock("repository")
 class ShippedNoticesTest {
 
     private static final String NOTICES = "notices.txt";

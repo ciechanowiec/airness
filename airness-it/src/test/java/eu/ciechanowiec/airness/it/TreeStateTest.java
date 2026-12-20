@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A tracked file a build changes after the lifecycle took its snapshot of the tree fails verification.
 @Tag("repository")
+@ResourceLock("repository")
 class TreeStateTest {
 
     @Test

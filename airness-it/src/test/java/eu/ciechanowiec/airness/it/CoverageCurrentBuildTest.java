@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A production module whose build ran no test has no coverage evidence of its own build, which report-only mode
 // still names.
 @Tag("repository")
+@ResourceLock("repository")
 class CoverageCurrentBuildTest {
 
     private static final String MISSING_EVIDENCE = "Missing current-build JaCoCo evidence";
@@ -38,8 +40,8 @@ class CoverageCurrentBuildTest {
      */
     private static final class Run {
 
-        private static final Consumer CONSUMER = RepositoryFixtures.deleted(
-            Consumer.copy("coverage-current-build"), "src/test/java/org/sample/ExampleTest.java"
+        private static final Consumer CONSUMER = Consumer.copy("coverage-current-build").delete(
+            "src/test/java/org/sample/ExampleTest.java"
         );
         private static final Execution MISSING = CONSUMER.maven("coverage_missing", "clean", "verify");
         private static final Execution REPORT_ONLY = CONSUMER.maven(

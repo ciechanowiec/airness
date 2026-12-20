@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // An ignore line that repeats a declaration git already applies is named, whether it repeats a managed line of its
 // own file or an un-anchored line of the .gitignore above it; a managed line and an anchored one never are. A
 // negation beneath an excluded directory is named too, and one beneath the managed .vscode contents is not.
 @Tag("repository")
+@ResourceLock("repository")
 class IgnorePatternsTest {
 
     private static final String IGNORE_PATTERNS = "airness:ignore-patterns";

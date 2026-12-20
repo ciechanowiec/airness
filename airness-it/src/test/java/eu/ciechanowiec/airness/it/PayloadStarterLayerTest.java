@@ -6,11 +6,13 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // What the Payload layer adds to the application made from the payload-cms starter: its first lockfile also resolves
 // the installed @airness/payload, assets-init writes the Payload layer's guide, and every Payload gate passes in the
 // same Extended build. The files are read once the verification is over, as the shell read them.
 @Tag("payload")
+@ResourceLock("payload")
 @Timeout(value = StarterApplication.VERIFICATION_MINUTES, unit = TimeUnit.MINUTES)
 class PayloadStarterLayerTest {
 

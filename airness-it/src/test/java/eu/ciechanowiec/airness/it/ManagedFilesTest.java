@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Managed files follow layers rather than the parent chain. One monorepo proves both wiring facts: its root inherits
 // only the generic parent yet carries the Java and node blocks, and the Java module's embedded frontend receives the
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 // airness-governance; these runs prove the installed goals read the whole repository's models, from the root and
 // from inside one member.
 @Tag("repository")
+@ResourceLock("repository")
 class ManagedFilesTest {
 
     private static final String POM = "pom.xml";
@@ -158,7 +160,7 @@ class ManagedFilesTest {
     @Test
     void theFrontendEmbeddedInAJavaModuleReceivesTheNodeBlock() {
         assertTrue(
-            RepositoryFixtures.lineMatches(Run.SYNCED_FRONTEND, NODE_BLOCK), "the frontend AGENTS.md did not match"
+            ConsumerSteps.anyLineMatches(Run.SYNCED_FRONTEND, NODE_BLOCK), "the frontend AGENTS.md did not match"
         );
     }
 
@@ -166,7 +168,7 @@ class ManagedFilesTest {
     void theEmbeddedFrontendCarriesNoRootBlock() {
         assertTrue(
             Run.SYNCED_FRONTEND.isPresent()
-                && !RepositoryFixtures.lineMatches(Run.SYNCED_FRONTEND, "MANAGED: (generic|java)"),
+                && !ConsumerSteps.anyLineMatches(Run.SYNCED_FRONTEND, "MANAGED: (generic|java)"),
             "the frontend AGENTS.md is missing or carries a root block"
         );
     }

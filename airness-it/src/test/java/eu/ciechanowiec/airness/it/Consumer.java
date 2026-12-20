@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 
@@ -22,6 +23,7 @@ import lombok.SneakyThrows;
 final class Consumer {
 
     private static final String VERSION = "@AIRNESS_VERSION@";
+    private static final List<String> MAVEN = List.of("mvn", "--batch-mode", "--no-transfer-progress");
 
     private final Path directory;
 
@@ -176,8 +178,12 @@ final class Consumer {
      * @param arguments the Git arguments
      * @return this project
      */
+    @SneakyThrows
     Consumer git(String... arguments) {
-        this.require(Stream.concat(Stream.of("git"), Stream.of(arguments)).toList());
+        List<String> command = Stream.concat(Stream.of("git"), Stream.of(arguments)).toList();
+        Execution.require(
+            this.directory.getFileName() + "_git_" + Integer.toHexString(command.hashCode()), this.directory, command
+        );
         return this;
     }
 
@@ -189,16 +195,30 @@ final class Consumer {
      * @param arguments the goals, phases and options of the build
      * @return the finished build
      */
-    @SneakyThrows
     Execution maven(String id, String... arguments) {
-        List<String> command = Stream.concat(
-            Stream.of("mvn", "--batch-mode", "--no-transfer-progress"), Stream.of(arguments)
-        ).toList();
+        return this.maven(id, Map.of(), arguments);
+    }
+
+    /**
+     * Builds the project with Maven, as {@link #maven(String, String...)} does, with variables set beside the
+     * inherited ones.
+     *
+     * @param id          the name the execution's log is written under, unique within the run
+     * @param environment the variables to set
+     * @param arguments   the goals, phases and options of the build
+     * @return the finished build
+     */
+    @SneakyThrows
+    Execution maven(String id, Map<String, String> environment, String... arguments) {
+        Map<String, String> variables = Stream.concat(
+            environment.entrySet().stream(), Stream.of(Map.entry("MAVEN_ARGS", Harness.mavenArguments()))
+        ).collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
         Path marker = Files.createDirectories(Harness.executionLogs()).resolve(id + ".started");
         Files.deleteIfExists(marker);
         Files.createFile(marker);
-        Execution built = Execution.run(id, this.directory, Map.of("MAVEN_ARGS", Harness.mavenArguments()), command);
-        return built.withFindings(Findings.collect(id, this.directory, marker));
+        List<String> command = Stream.concat(MAVEN.stream(), Stream.of(arguments)).toList();
+        Execution finished = Execution.run(id, this.directory, variables, command);
+        return finished.withFindings(Findings.collect(id, this.directory, marker));
     }
 
     /**
@@ -229,10 +249,62 @@ final class Consumer {
         return Execution.run(id, this.directory, Map.of(), command);
     }
 
+    /**
+     * Runs a check script under {@code airness-it}, such as {@code sbom-check.py}, in the project, handing it the
+     * repository this build installed the harness into, since a script that starts Maven reads no
+     * {@code .mvn/maven.config} either.
+     *
+     * @param id        the name the execution's log is written under, unique within the run
+     * @param script    the script's file name under {@code airness-it}
+     * @param arguments its arguments
+     * @return the finished execution
+     */
+    Execution check(String id, String script, String... arguments) {
+        List<String> command = Stream.concat(
+            Stream.of("python3", Harness.repository().resolve("airness-it").resolve(script).toString()),
+            Stream.of(arguments)
+        ).toList();
+        return Execution.run(id, this.directory, Map.of("MAVEN_ARGS", Harness.mavenArguments()), command);
+    }
+
+    /**
+     * Whether a file or directory of the project exists.
+     *
+     * @param relative the path, relative to the project root
+     * @return whether it exists
+     */
+    boolean exists(String relative) {
+        return Files.exists(this.directory.resolve(relative));
+    }
+
+    /**
+     * Removes a file or a directory of the project with everything under it, which must exist.
+     *
+     * @param relative the path, relative to the project root
+     * @return this project
+     */
     @SneakyThrows
-    private void require(List<String> command) {
-        Execution.require(
-            this.directory.getFileName() + "_git_" + Integer.toHexString(command.hashCode()), this.directory, command
-        );
+    Consumer delete(String relative) {
+        Path removed = this.directory.resolve(relative);
+        if (!Files.exists(removed)) {
+            throw new IOException(relative + " does not exist in " + this.directory);
+        }
+        Harness.delete(removed);
+        return this;
+    }
+
+    /**
+     * Moves a file or directory of the project, with any directory its new place needs.
+     *
+     * @param source the path it has, relative to the project root
+     * @param target the path it gets, relative to the project root
+     * @return this project
+     */
+    @SneakyThrows
+    Consumer move(String source, String target) {
+        Path moved = this.directory.resolve(target);
+        Files.createDirectories(moved.getParent());
+        Files.move(this.directory.resolve(source), moved);
+        return this;
     }
 }

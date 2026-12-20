@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * The licence check reads what a pom says about itself, and none of these five says anything: the MongoDB driver is
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
  * invoked directly, so the test source need not compile.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class BlocklistTest {
 
     private static final String GOAL = "airness:blocklist";

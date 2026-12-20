@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A versioned class that reaches the archive after its manifest was written. The plugin that packages an ordinary
 // archive declares a versioned class it can see, so the defect belongs to repackaging: a shade writes a manifest of
 // its own and says nothing about the versioned classes it copied in, and a runtime then reads none of them.
 @Tag("repository")
+@ResourceLock("repository")
 class ArtifactManifestTest {
 
     private static final String BYTECODE = """

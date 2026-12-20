@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A module whose archive names a main class is an application: what java -jar starts is its one entry, so a public
 // class the launcher never reaches is left behind, while the same class in a library is part of its interface.
 @Tag("repository")
+@ResourceLock("repository")
 class ExecutableUnusedClassTest {
 
     private static final String COMPILE = "compile";

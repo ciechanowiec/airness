@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Report-only mode reports a finding and goes on, but it cannot turn a compilation failure into one.
 @Tag("repository")
+@ResourceLock("repository")
 class ReportOnlyBoundariesTest {
 
     private static final String REPORT_ONLY = "-Dairness.enforce=false";

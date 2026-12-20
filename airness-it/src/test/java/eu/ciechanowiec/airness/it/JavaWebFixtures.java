@@ -128,7 +128,7 @@ final class JavaWebFixtures {
             NpmRegistry.shared().install(application);
             application.prepare("java_web_sync", "--quiet", "airness:assets-sync")
                 .prepare("java_web_format", "--quiet", "process-resources", "-Pformat", "-Dairness.enforce=false");
-            return ConsumerSteps.deleteTree(application, "target").commit(
+            return application.delete("target").commit(
                 "test(it): serve a Thymeleaf application to the browser sweep",
                 "The tooling project holds only the stylesheet and launches the packaged artifact."
             );

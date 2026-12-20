@@ -8,11 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * A consumer whose parent Maven resolves from the local repository rather than by a relative path.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class ModelInstalledParentTest {
 
     private static final String COMPANY = "<artifactId>company-parent</artifactId>";

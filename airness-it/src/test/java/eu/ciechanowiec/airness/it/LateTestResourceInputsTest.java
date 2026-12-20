@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // An ignored directory the build registers as a test resource only in generate-test-resources is outside the
 // preflight at the start of the build, and the check that runs before the tests names its file.
 @Tag("repository")
+@ResourceLock("repository")
 class LateTestResourceInputsTest {
 
     @Test

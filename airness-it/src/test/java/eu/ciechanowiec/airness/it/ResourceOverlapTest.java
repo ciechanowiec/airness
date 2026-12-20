@@ -9,11 +9,13 @@ import java.util.Optional;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Two dependencies that carry one resource with different bytes. The shade keeps the copy it reads first and only
 // warns, so the archive check names the dropped copy, and a transformer that merges both passes. A manifest without
 // the product's identity is refused by the same check.
 @Tag("repository")
+@ResourceLock("repository")
 class ResourceOverlapTest {
 
     private static final String ARTIFACT_CONTENT = "airness:artifact-content";
@@ -80,7 +82,7 @@ class ResourceOverlapTest {
     @Test
     void aDependencyTheArtifactSetLeavesOutIsExcluded() {
         assertTrue(
-            RepositoryFixtures.lineMatches(Run.BOM, "\"scope\" : \"excluded\""),
+            ConsumerSteps.anyLineMatches(Run.BOM, "\"scope\" : \"excluded\""),
             "target/bom.json did not match /\"scope\" : \"excluded\"/"
         );
     }

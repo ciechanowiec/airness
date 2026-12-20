@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Development metadata packaged in the finished archive is refused, also when a repackaging step put it there.
 @Tag("repository")
+@ResourceLock("repository")
 class ArtifactContentTest {
 
     private static final String DEVELOPMENT_FILES = "Source or development files packaged in the JAR";

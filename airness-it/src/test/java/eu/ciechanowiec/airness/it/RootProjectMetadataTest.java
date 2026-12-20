@@ -7,11 +7,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Maven hands a child its parent's description, address, licenses, developers and source control, and the chain above
 // a consumer ends in the Airness aggregator, so a consumer states each of them itself. Each case plants one departure
 // in a copy of the template consumer, whose own metadata passes, and reads the refusal validate prints.
 @Tag("analysis")
+@ResourceLock("analysis")
 class RootProjectMetadataTest {
 
     @Test

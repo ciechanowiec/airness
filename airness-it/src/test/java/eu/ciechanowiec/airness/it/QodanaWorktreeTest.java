@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A worktree made by git worktree add keeps its history in the main clone, and Qodana refused one mounted alone. It
 // now mounts the clone's Git directories beside the worktree, so a worktree reads as the clone does.
 @Tag("containers")
+@ResourceLock("containers")
 class QodanaWorktreeTest {
 
     @Test

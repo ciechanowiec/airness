@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The goal refuses a request it cannot make: a directory an application already occupies, a package a Java keyword
 // breaks, and an application nobody owns, at a repository it cannot reach safely, in the public domain.
 @Tag("starters")
+@ResourceLock("starters")
 class StarterRefusalsTest {
 
     private static final String GROUP = "-Dairness.groupId=org.sample";

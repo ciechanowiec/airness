@@ -117,13 +117,7 @@ final class BrowserFixtures {
      * @return the finished build
      */
     static Execution swept(Consumer fixture, String id, Map<String, String> environment) {
-        List<String> command = Stream.concat(
-            Stream.of("mvn", "--batch-mode", "--no-transfer-progress"), SWEEP.stream()
-        ).toList();
-        Map<String, String> variables = Stream.concat(
-            environment.entrySet().stream(), Stream.of(Map.entry("MAVEN_ARGS", Harness.mavenArguments()))
-        ).collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
-        return Execution.run(id, fixture.directory(), variables, command);
+        return fixture.maven(id, environment, SWEEP.toArray(String[]::new));
     }
 
     /**

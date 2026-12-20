@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class RepositoryTrafficTest {
 
     @Test
@@ -20,8 +22,8 @@ class RepositoryTrafficTest {
     private static final class Run {
 
         private static final Consumer CONSUMER = Consumer.copy("repository-traffic");
-        private static final Execution TRAFFIC = ConsumerSteps.check(
-            CONSUMER, "repository_traffic", "repository-routing.py", CONSUMER.directory().toString()
+        private static final Execution TRAFFIC = CONSUMER.check(
+            "repository_traffic", "repository-routing.py", CONSUMER.directory().toString()
         );
     }
 }

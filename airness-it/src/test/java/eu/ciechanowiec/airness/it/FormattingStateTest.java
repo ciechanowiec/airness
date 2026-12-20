@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // An unformatted Java source and an unformatted stylesheet fail the formatting check, and the format profile rewrites
 // both so the same phase then passes.
 @Tag("repository")
+@ResourceLock("repository")
 class FormattingStateTest {
 
     private static final String UNFORMATTED = "Incorrectly formatted file|Java sources that do not match";
@@ -25,28 +27,6 @@ class FormattingStateTest {
         .pill {
         color : red ;
              background:blue}
-        """;
-
-    private static final String NODE_POM = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <project xmlns="http://maven.apache.org/POM/4.0.0">
-            <modelVersion>4.0.0</modelVersion>
-
-            <parent>
-                <groupId>eu.ciechanowiec</groupId>
-                <artifactId>airness-parent-java</artifactId>
-                <version>@AIRNESS_VERSION@</version>
-            </parent>
-
-            <groupId>org.sample</groupId>
-            <artifactId>consumer</artifactId>
-            <version>9.4.2</version>
-
-            <properties>
-                <airness.node.projects>@PROJECTS@</airness.node.projects>
-                <airness.package.root>org.sample</airness.package.root>
-            </properties>@BUILD@
-        </project>
         """;
 
     private static final String PACKAGE = """
@@ -84,12 +64,6 @@ class FormattingStateTest {
         assertFalse(Run.AFTER.matches(UNFORMATTED), Run.AFTER::toString);
     }
 
-    // The consumer's own project file, declaring the node projects and any build the case adds after the properties.
-    private static Consumer writeNodeConsumer(Consumer consumer, String projects, String build) {
-        return consumer.write("pom.xml", NODE_POM.replace("@PROJECTS@", projects).replace("@BUILD@", build))
-            .edit("pom.xml", pom -> PomEdits.ownMetadata(pom, "consumer"));
-    }
-
     @SneakyThrows
     private static Consumer installed(Consumer consumer) {
         NpmRegistry.shared().install(consumer);
@@ -106,7 +80,7 @@ class FormattingStateTest {
         // holds the lockfile every declared project must have, since node-dependencies refuses one without, and it
         // declares @airness/node, as every node project does, whose formatters the format profile runs in it.
         private static final Consumer CONSUMER = installed(
-            writeNodeConsumer(
+            NodeProjectSteps.declareNodeProjects(
                 Consumer.copy("formatting-state").write("src/main/java/org/sample/Formatting.java", FORMATTING)
                     .write("src/main/resources/static/style.css", STYLE),
                 ".", ""

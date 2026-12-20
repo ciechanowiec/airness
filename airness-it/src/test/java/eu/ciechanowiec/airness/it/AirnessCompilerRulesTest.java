@@ -7,8 +7,10 @@ import java.nio.file.Files;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("analysis")
+@ResourceLock("analysis")
 class AirnessCompilerRulesTest {
 
     private static final String DRAW_SOURCE = "src/main/java/org/sample/Draw.java";

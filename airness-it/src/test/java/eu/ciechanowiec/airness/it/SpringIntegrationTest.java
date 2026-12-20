@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class SpringIntegrationTest {
 
     private static final String CONTEXT_TEST = "src/test/java/org/sample/ContextTest.java";
@@ -41,7 +43,7 @@ class SpringIntegrationTest {
         private static final Consumer APPLICATION = SpringFixtures.contextTest(
             SpringFixtures.application("failsafe-spring", "setup_failsafe_spring")
         );
-        private static final Consumer CONSUMER = ConsumerSteps.move(APPLICATION, CONTEXT_TEST, CONTEXT_IT)
+        private static final Consumer CONSUMER = APPLICATION.move(CONTEXT_TEST, CONTEXT_IT)
             .edit(CONTEXT_IT, test -> test.replace("ContextTest", "ContextIT"))
             .edit("pom.xml", pom -> ConsumerSteps.replaceFirst(pom, "<plugins>\n", "<plugins>\n" + PLUGIN));
         private static final Execution INTEGRATION = CONSUMER.maven("integration_spring", "clean", "verify");

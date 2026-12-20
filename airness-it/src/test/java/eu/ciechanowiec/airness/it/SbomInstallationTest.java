@@ -9,8 +9,10 @@ import java.nio.file.Path;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class SbomInstallationTest {
 
     private static final String POM = "pom.xml";
@@ -138,8 +140,8 @@ class SbomInstallationTest {
             .edit(POM, pom -> PomEdits.declareProperty(pom, "commons-codec.version", "1.19.0"));
         private static final Path GENERATED = CONSUMER.directory().resolve(BOM);
         private static final Execution INSTALL = CONSUMER.maven("sbom_install", "clean", "install", SKIP_TESTS);
-        private static final Execution INSTALL_CHECK = ConsumerSteps.check(
-            CONSUMER, "sbom_check_install", CHECK, GENERATED.toString(), NAME, CONSUMER.directory().toString()
+        private static final Execution INSTALL_CHECK = CONSUMER.check(
+            "sbom_check_install", CHECK, GENERATED.toString(), NAME, CONSUMER.directory().toString()
         );
         private static final boolean INSTALLED = ConsumerSteps.sameContent(
             GENERATED, Harness.localRepository().resolve(PUBLISHED)
@@ -162,10 +164,10 @@ class SbomInstallationTest {
             "-DincludeProvidedScope=false", "-DincludeRuntimeScope=false", "-DoutputName=hidden",
             "-DincludeTestScope=true", "-DexcludeTypes=jar", "-DincludeBomSerialNumber=true"
         );
-        private static final Execution OVERRIDE_CHECK = ConsumerSteps.check(
-            CONSUMER, "sbom_check_override", CHECK, GENERATED.toString(), NAME, CONSUMER.directory().toString()
+        private static final Execution OVERRIDE_CHECK = CONSUMER.check(
+            "sbom_check_override", CHECK, GENERATED.toString(), NAME, CONSUMER.directory().toString()
         );
-        private static final Execution MISSING = ConsumerSteps.delete(CONSUMER, BOM)
+        private static final Execution MISSING = CONSUMER.delete(BOM)
             .maven("sbom_missing", "enforcer:enforce@airness-sbom-output", SKIP_TESTS);
 
         @SneakyThrows
