@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.it;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -34,6 +35,38 @@ final class Harness {
      */
     static Path repository() {
         return Path.of(property("airness.it.clone"));
+    }
+
+    /**
+     * The local Maven repository this build installed the harness into, the clone's own.
+     *
+     * @return its directory
+     */
+    static Path localRepository() {
+        return Path.of(property("airness.it.repository"));
+    }
+
+    /**
+     * A file or directory under {@code airness-it/fixtures}.
+     *
+     * @param relative the path below the fixtures directory
+     * @return its absolute path
+     */
+    static Path fixture(String relative) {
+        return repository().resolve("airness-it/fixtures").resolve(relative);
+    }
+
+    /**
+     * An executable of the toolchain this suite runs with, such as {@code node} or {@code pnpm}, found on the path.
+     *
+     * @param name the executable's name
+     * @return its absolute path
+     */
+    static Path onPath(String name) {
+        return Stream.of(Optional.ofNullable(System.getenv("PATH")).orElse("").split(File.pathSeparator))
+            .filter(directory -> !directory.isBlank()).map(directory -> Path.of(directory, name))
+            .filter(Files::isExecutable).findFirst()
+            .orElseThrow(() -> new IllegalStateException(name + " is not on the path; run it with the toolchain"));
     }
 
     /**

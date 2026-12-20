@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 
@@ -14,11 +15,12 @@ import lombok.SneakyThrows;
  *
  * <p>Its log is read line by line, as {@code grep -E} reads one: a pattern matches a line when it is found in it.
  *
- * @param id     the name its log is written under
- * @param status its exit status
- * @param lines  the lines it printed, standard error merged into standard output
+ * @param id       the name its log is written under
+ * @param status   its exit status
+ * @param lines    the lines it printed, standard error merged into standard output
+ * @param findings the findings the analyzers reported during a Maven build, unreadable for any other process
  */
-record Execution(String id, int status, List<String> lines) {
+record Execution(String id, int status, List<String> lines, Findings findings) {
 
     // A log short enough is printed whole. A longer one is printed by its start, which names the command and what
     // was set up, and its end, where Maven names the goal that failed and why.
@@ -49,7 +51,7 @@ record Execution(String id, int status, List<String> lines) {
         Process process = builder.start();
         try {
             int status = process.waitFor();
-            return new Execution(id, status, Files.readAllLines(log));
+            return new Execution(id, status, Files.readAllLines(log), Findings.NONE);
         } catch (InterruptedException exception) {
             process.descendants().forEach(ProcessHandle::destroyForcibly);
             process.destroyForcibly();
@@ -74,6 +76,29 @@ record Execution(String id, int status, List<String> lines) {
     }
 
     /**
+     * The same execution with the findings its build reported.
+     *
+     * @param collected the findings
+     * @return the execution
+     */
+    Execution withFindings(Findings collected) {
+        return new Execution(this.id, this.status, this.lines, collected);
+    }
+
+    /**
+     * Whether a line matching one pattern comes before the first line matching another, both present.
+     *
+     * @param earlier a regular expression found within the earlier line
+     * @param later   a regular expression found within the later line
+     * @return whether both match and the earlier comes first
+     */
+    boolean before(String earlier, String later) {
+        int first = this.firstLine(earlier);
+        int second = this.firstLine(later);
+        return first >= 0 && second >= 0 && first < second;
+    }
+
+    /**
      * Whether any line of the log matches.
      *
      * @param pattern a regular expression found within one line
@@ -92,6 +117,12 @@ record Execution(String id, int status, List<String> lines) {
     long count(String pattern) {
         Pattern compiled = Pattern.compile(pattern);
         return this.lines.stream().filter(line -> compiled.matcher(line).find()).count();
+    }
+
+    private int firstLine(String pattern) {
+        Pattern compiled = Pattern.compile(pattern);
+        return IntStream.range(0, this.lines.size()).filter(index -> compiled.matcher(this.lines.get(index)).find())
+            .findFirst().orElse(-1);
     }
 
     /**
