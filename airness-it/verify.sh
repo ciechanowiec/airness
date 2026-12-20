@@ -32,7 +32,7 @@ case "$*" in
         set -- browser
         ;;
     group-4)
-        set -- node starters
+        set -- starters
         ;;
     group-6)
         set -- browser-defects
@@ -51,7 +51,7 @@ esac
 selected_domains="$*"
 for selected_domain in "$@"; do
     case "${selected_domain}" in
-        node|browser|browser-visual)
+        browser|browser-visual)
             ;;
         browser-defects|payload|starters)
             ;;
@@ -138,9 +138,6 @@ fi
 
 . "${repository}/airness-it/support.sh"
 . "${repository}/airness-it/cases/spring.sh"
-. "${repository}/airness-it/cases/node-projects.sh"
-. "${repository}/airness-it/cases/frontend-coverage.sh"
-. "${repository}/airness-it/cases/node-gates.sh"
 . "${repository}/airness-it/cases/node-browser.sh"
 . "${repository}/airness-it/cases/browser-evidence.sh"
 . "${repository}/airness-it/cases/java-web.sh"
@@ -159,7 +156,7 @@ if [ -n "${selected_domains}" ]; then
         "${style_dim}" "${selected_domains}" "${style_off}"
 else
     printf '  %stwo lanes: payload, starters | %s%s\n' \
-        "${style_dim}" 'node, browser' "${style_off}"
+        "${style_dim}" 'browser' "${style_off}"
     printf '  %seach lane is replayed whole when it is joined; follow one live under %s%s\n' \
         "${style_dim}" "${lane_results}" "${style_off}"
 fi
@@ -180,12 +177,6 @@ run_domain() {
             ;;
         browser-evidence)
             run_browser_evidence_cases
-            ;;
-        node)
-            run_node_project_cases
-            run_frontend_coverage_cases
-            run_node_gate_cases
-            run_node_next_cases
             ;;
         payload)
             run_payload_cases
@@ -219,7 +210,7 @@ if [ -z "${selected_domains}" ]; then
     # workstation running this a processor to answer its owner with.
     ensure_consumer_template
     start_lane stacks payload starters
-    start_lane browsers node browser browser-visual browser-defects
+    start_lane browsers browser browser-visual browser-defects
     # Joined in the order whose headings do not repeat across the seam.
     await_lanes stacks browsers
     join_lane stacks

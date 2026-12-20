@@ -1,0 +1,64 @@
+package eu.ciechanowiec.airness.it;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("node")
+class NodeNextDefaultTest {
+
+    @Test
+    void theAssetsGoalSeedsTheProxyOfANextJsApplication() {
+        assertTrue(
+            ConsumerSteps.anyLineMatches(
+                NodeNextFixtures.proxy(), "response[.]headers[.]set[(]'x-content-type-options', 'nosniff'[)]"
+            ),
+            NodeNextFixtures.proxy()::toString
+        );
+    }
+
+    @Test
+    void theSeededProxySendsTransportSecurityWhichTheEndToEndGateAsksOfTheProductionServer() {
+        assertTrue(
+            ConsumerSteps.anyLineMatches(
+                NodeNextFixtures.proxy(),
+                "response[.]headers[.]set[(]'strict-transport-security', 'max-age=63072000; includeSubDomains'[)]"
+            ),
+            NodeNextFixtures.proxy()::toString
+        );
+    }
+
+    @Test
+    void aConformingNextJsApplicationPassesDefaultVerification() {
+        assertEquals(0, NodeNextFixtures.defaultBuild().status(), NodeNextDefaultTest::log);
+    }
+
+    @Test
+    void theStylesheetFacetAppliesAndPasses() {
+        assertTrue(NodeNextFixtures.defaultBuild().matches("Node gate css in [.] passed"), NodeNextDefaultTest::log);
+    }
+
+    @Test
+    void theTailwindFacetDoesNotApplyWithoutTailwindcss() {
+        assertTrue(
+            NodeNextFixtures.defaultBuild().matches("Node gate tailwind-tokens in [.] not applicable"),
+            NodeNextDefaultTest::log
+        );
+    }
+
+    @Test
+    void theSuiteLeavesTheAppRouterEntryPointsAndTheProxyToEndToEnd() {
+        assertTrue(NodeNextFixtures.defaultBuild().matches("Node gate tests in [.] passed"), NodeNextDefaultTest::log);
+    }
+
+    @Test
+    void knipPassesAnExportAPageUsesAndASpecImports() {
+        assertTrue(NodeNextFixtures.defaultBuild().matches("Node gate knip in [.] passed"), NodeNextDefaultTest::log);
+    }
+
+    private static String log() {
+        return NodeNextFixtures.defaultBuild().toString();
+    }
+}

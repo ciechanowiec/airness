@@ -94,6 +94,7 @@ jobs:
             group: 'group-3'
           - part: 'consumers, group-4'
             group: 'group-4'
+            domains: 'node'
           - part: 'consumers, group-5'
             group: 'group-5'
             domains: 'repository | analysis | scanners'
