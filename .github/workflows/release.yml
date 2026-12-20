@@ -658,6 +658,8 @@ jobs:
           - group: group-2
             domains: 'maven | containers'
             shell: 'none'
+          - group: group-4
+            domains: 'node'
           - group: group-5
             domains: 'repository | analysis | scanners'
             shell: 'none'
