@@ -105,8 +105,12 @@ download() {
         shown="$(printf '%s' "${address}" | sed 's|^\([A-Za-z][A-Za-z0-9+.-]*://\)[^/]*@|\1|')"
     fi
     printf 'Downloading %s %s from %s\n' "${1}" "${version}" "${shown}" >&2
-    curl --fail --silent --show-error --location --retry 8 --retry-connrefused --output "${2}" "${address}" \
-        || fail "The ${1} archive could not be downloaded from ${shown}"
+    # Some curl releases, macOS's 8.14 among them, exit 0 under --retry for an answer they do not retry, such as 404,
+    # and write nothing, so an empty file is a failed download as well.
+    if ! curl --fail --silent --show-error --location --retry 8 --retry-connrefused --output "${2}" "${address}" \
+        || [ ! -s "${2}" ]; then
+        fail "The ${1} archive could not be downloaded from ${shown}"
+    fi
     actual="$(sha256 < "${2}")"
     if [ "${actual}" != "${expected}" ]; then
         fail "The ${1} archive from ${shown} has SHA-256 ${actual}, but ${manifest} pins ${expected}"

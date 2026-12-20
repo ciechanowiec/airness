@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:2dc77161f8caaf1a",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:8cf667e40f12950b",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
