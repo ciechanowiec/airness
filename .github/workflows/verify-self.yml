@@ -92,6 +92,7 @@ jobs:
             group: 'group-4'
           - part: 'consumers, group-5'
             group: 'group-5'
+            domains: 'analysis'
           - part: 'consumers, group-6'
             group: 'group-6'
           - part: 'consumers, group-7'

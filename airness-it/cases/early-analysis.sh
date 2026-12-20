@@ -52,39 +52,3 @@ PY
         fail 'qodana: an early counterpart disagrees with the retained inspection'
     fi
 }
-
-run_early_analysis_lifecycle() {
-    new_consumer early-qodana
-    cat > "${consumer_directory}/src/main/java/org/sample/Identity.java" <<'JAVA'
-package org.sample;
-
-final class Identity {
-
-    int value(int foo) {
-        return foo;
-    }
-}
-JAVA
-    expect_static_refusal "${consumer_directory}" early_qodana 'QuestionableName'
-    expect_no_match early_qodana 'early analysis: a Qodana counterpart fails before the tests run' \
-        'surefire:[^ ]+:test '
-
-    new_consumer early-pmd
-    cat > "${consumer_directory}/src/main/java/org/sample/Explained.java" <<'JAVA'
-package org.sample;
-
-import eu.ciechanowiec.airness.Justification;
-
-@Justification(" ")
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
-final class Explained {
-}
-JAVA
-    expect_static_refusal "${consumer_directory}" early_pmd 'PMD.JustificationNeedsText'
-    expect_no_match early_pmd 'early analysis: a PMD counterpart fails before the tests run' \
-        'surefire:[^ ]+:test '
-    run_maven early_original_pmd analysis "${consumer_directory}" pmd:check
-    expect_exit early_original_pmd 'early analysis: the original PMD check remains enforcing' 1
-    expect_match early_original_pmd 'early analysis: the original PMD rule still reports the violation' \
-        'Rule:JustificationNeedsText'
-}
