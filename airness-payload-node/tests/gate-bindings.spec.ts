@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { GATES } from '@/gates/gates.js'
 
-// The repository beside this package: the parent that binds the gates, and the fixture run that asserts them.
+// The repository beside this package: the parent that binds the gates, and the consumer suite that asserts them.
 const repository: string = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 const gateIds: readonly string[] = GATES.map((gate): string => gate.id)
@@ -21,10 +21,13 @@ const commandIds = (): readonly string[] => {
   )
 }
 
+// Each gate of the conforming application has one test of its own in the consumer suite, which asserts its pass.
 const assertedIds = (): readonly string[] => {
-  const script: string = readFileSync(path.join(repository, 'airness-it', 'cases', 'payload.sh'), 'utf8')
-  const list: string = /payload_gates='([^']*)'/u.exec(script)?.[1] ?? ''
-  return list.split(/\s+/u).filter((id: string): boolean => id.length > 0)
+  const suite: string = path.join(repository, 'airness-it', 'src', 'test', 'java')
+  const tests: string = readFileSync(path.join(suite, 'eu/ciechanowiec/airness/it/PayloadSiteTest.java'), 'utf8')
+  return [...tests.matchAll(/RunsThroughNodeGateAndPasses\(\) \{[^}]*?Node gate ([a-z-]+) in /gu)].map(
+    (match: RegExpExecArray): string => String(match[1]),
+  )
 }
 
 describe('the Payload gate list', () => {
