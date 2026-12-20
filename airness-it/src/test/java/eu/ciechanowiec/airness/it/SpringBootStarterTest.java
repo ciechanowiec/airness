@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // What every starter promises, held to the application made from the spring-boot starter: the goal names what it made,
 // the first lockfile resolves the installed harness, assets-init wrote the managed files, the result is one commit
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Timeout;
 // browser sweep start their own services, the image gate boots the application's image against empty ones, and
 // Extended runs its scanners in containers.
 @Tag("starters")
+@ResourceLock("starters")
 @Timeout(value = StarterApplication.VERIFICATION_MINUTES, unit = TimeUnit.MINUTES)
 class SpringBootStarterTest {
 

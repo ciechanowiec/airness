@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The layout is held at validate like the other practices: a block written straight after the one above it and a
 // nested element written on its parent's line are both refused, each named at its line.
 @Tag("analysis")
+@ResourceLock("analysis")
 class PomLayoutTest {
 
     @Test

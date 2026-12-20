@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A binary the project commits and a file its build downloads each need a declaration of where they came from, which
 // the generated notices then name.
 @Tag("repository")
+@ResourceLock("repository")
 class ProvenanceTest {
 
     @Test
@@ -32,7 +34,7 @@ class ProvenanceTest {
     @Test
     void theDeclaredBinaryIsNamedInTheNotices() {
         assertTrue(
-            RepositoryFixtures.lineMatches(
+            ConsumerSteps.anyLineMatches(
                 ShippedLicenseFixtures.declaredBinaryNotices(), "^ +src/main/resources/codec[.]wasm$"
             ),
             "THIRD-PARTY-NOTICES.txt did not name src/main/resources/codec.wasm"
@@ -63,7 +65,7 @@ class ProvenanceTest {
     @Test
     void theDeclaredDownloadIsNamedInTheNoticesByItsAddress() {
         assertTrue(
-            RepositoryFixtures.lineMatches(
+            ConsumerSteps.anyLineMatches(
                 ShippedLicenseFixtures.declaredDownloadNotices(),
                 "^ +https://models[.]example[.]invalid/v1/detection[.]onnx$"
             ),

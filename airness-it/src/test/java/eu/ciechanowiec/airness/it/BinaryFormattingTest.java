@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Audio, video, WebAssembly, fonts and character maps are binary to the editorconfig check, which reads them without
 // changing a byte, while ordinary text still needs its final newline, unless a generator owns the file.
 @Tag("repository")
+@ResourceLock("repository")
 class BinaryFormattingTest {
 
     private static final String RESOURCES = "src/main/resources/";
@@ -106,7 +108,7 @@ class BinaryFormattingTest {
             .maven("audio_text", EDITORCONFIG, "-Dairness.generated.files=src/main/resources/generated.txt");
 
         private static boolean kept(Path source) {
-            return RepositoryFixtures.identical(source, CONSUMER.directory().resolve(RESOURCES + source.getFileName()));
+            return ConsumerSteps.sameContent(source, CONSUMER.directory().resolve(RESOURCES + source.getFileName()));
         }
     }
 }

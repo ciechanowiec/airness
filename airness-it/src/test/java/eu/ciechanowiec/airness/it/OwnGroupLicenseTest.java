@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.util.regex.Matcher;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A proprietary project's own artifacts carry its own license, which the dependency allowlist does not admit and has
 // no business judging: a library its owner publishes under the same group passes the license check.
 @Tag("analysis")
+@ResourceLock("analysis")
 class OwnGroupLicenseTest {
 
     private static final String LIBRARY_POM = """

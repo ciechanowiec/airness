@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The gate is bound in the installed parent, builds with the daemon, starts the wrapper's services empty and reaches
 // them from the container on the run's network, and leaves no image behind.
 @Tag("containers")
+@ResourceLock("containers")
 class ImageBootTest {
 
     private static final String BOOTS = "image_boots";

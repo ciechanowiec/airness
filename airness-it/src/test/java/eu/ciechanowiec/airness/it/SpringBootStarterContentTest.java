@@ -8,11 +8,13 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // What the application made from the spring-boot starter takes from the request: its name, its package, the year, the
 // repository and the license, and the coverage floor and the Qodana verdict of its Extended verification. The files
 // are read once the verification is over, as the shell read them.
 @Tag("starters")
+@ResourceLock("starters")
 @Timeout(value = StarterApplication.VERIFICATION_MINUTES, unit = TimeUnit.MINUTES)
 class SpringBootStarterContentTest {
 

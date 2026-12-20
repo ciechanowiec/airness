@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Output a build writes to a path git ignores outside the build directory, as a compiled package writes its output.
 // The editorconfig check reads the files git lists as committable, so that output is never read, whenever the
 // build writes it, and a file git carries is still held to its .editorconfig.
 @Tag("repository")
+@ResourceLock("repository")
 class IgnoredOutputTest {
 
     private static final String IGNORED_OUTPUT = "dist/notes[.]txt";
@@ -19,7 +21,7 @@ class IgnoredOutputTest {
 
     @Test
     void theBuildWroteAnIgnoredFileWithTrailingWhitespace() {
-        assertTrue(RepositoryFixtures.lineMatches(Run.WRITTEN, " $"), "dist/notes.txt did not match / $/");
+        assertTrue(ConsumerSteps.anyLineMatches(Run.WRITTEN, " $"), "dist/notes.txt did not match / $/");
     }
 
     @Test

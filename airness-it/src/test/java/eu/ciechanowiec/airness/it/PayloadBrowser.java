@@ -94,8 +94,8 @@ final class PayloadBrowser {
                     "test(payload): prepare the real admin browser fixture",
                     "The fixture runs custom view scans and anonymous access checks against Payload and PostgreSQL."
                 );
-            return EnvironmentBuilds.maven(
-                browser, ID, environment, "-Pextended", "airness:node-gate@node-gate-admin-views",
+            return browser.maven(
+                ID, environment, "-Pextended", "airness:node-gate@node-gate-admin-views",
                 "airness:node-gate@node-gate-build", "airness:node-gate@node-gate-e2e"
             );
         }

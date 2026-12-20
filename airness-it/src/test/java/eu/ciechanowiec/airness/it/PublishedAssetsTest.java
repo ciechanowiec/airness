@@ -8,10 +8,12 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The assets archive this build installed carries the pinned software-project guideline and no other documentation
 // tooling of this repository.
 @Tag("repository")
+@ResourceLock("repository")
 class PublishedAssetsTest {
 
     private static final String GUIDELINE = "airness/files/generic/README-guideline-software-project.adoc.asset";

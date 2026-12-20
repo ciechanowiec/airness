@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("containers")
+@ResourceLock("containers")
 class SecretScanTest {
 
     private static final String SCAN = "airness:scan-secrets";
@@ -92,7 +94,7 @@ class SecretScanTest {
                 "commit", "--quiet", "--message", "test(secrets): add a committed scanner control", "--message",
                 "The credential-shaped fixture proves that the container reads complete Git history."
             );
-        private static final Execution HISTORY = ConsumerSteps.delete(HISTORY_CONSUMER, COMMITTED)
+        private static final Execution HISTORY = HISTORY_CONSUMER.delete(COMMITTED)
             .commit("test(secrets): remove the scanner control from the tree")
             .git("switch", "--quiet", "--create", "unmerged-work").write(UNMERGED, UNMERGED_KEY).git("add", UNMERGED)
             .git(

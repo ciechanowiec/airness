@@ -10,8 +10,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("node")
+@ResourceLock("node")
 class NodeLockRefreshTest {
 
     @Test
@@ -139,7 +141,7 @@ class NodeLockRefreshTest {
         );
         private static final boolean BUMPED_MOVED = !AUTO.fileMatches(LOCK, "0[.]0[.]1-earlier") && locked();
         // A node project's first build, before anything wrote its lock.
-        private static final Execution MISSING = refreshed(ConsumerSteps.deleteTree(AUTO, LOCK), "missing", "");
+        private static final Execution MISSING = refreshed(AUTO.delete(LOCK), "missing", "");
         private static final boolean MISSING_WRITTEN = locked();
 
         private static Consumer auto() {

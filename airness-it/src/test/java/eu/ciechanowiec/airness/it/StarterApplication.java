@@ -88,7 +88,7 @@ final class StarterApplication {
     static Execution request(String id, String... arguments) {
         String goal = "eu.ciechanowiec:airness-maven-plugin:" + Harness.version() + ":new";
         String[] command = Stream.concat(Stream.of(goal), Stream.of(arguments)).toArray(String[]::new);
-        return EnvironmentBuilds.maven(Consumer.empty(HOME), id, IDENTITY, command);
+        return Consumer.empty(HOME).maven(id, IDENTITY, command);
     }
 
     /**
@@ -98,9 +98,7 @@ final class StarterApplication {
      * @return the finished build
      */
     Execution verify() {
-        return EnvironmentBuilds.maven(
-            this.application, "starter_verify_" + id(this.starter), IDENTITY, "clean", "verify", "-Pextended"
-        );
+        return this.application.maven("starter_verify_" + id(this.starter), IDENTITY, "clean", "verify", "-Pextended");
     }
 
     /**

@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The installed Git goals read real repositories: a linear history, a shallow clone, a merge, a bad header a later
 // good commit follows, and a commit an AI agent authored.
 @Tag("repository")
+@ResourceLock("repository")
 class GitHistoryTest {
 
     private static final String COMMIT_HISTORY = "airness:commit-history";

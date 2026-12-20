@@ -7,11 +7,13 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Each Payload gate fails on the defect planted for it in the report-only build, and one enforcing build of the
 // defective tree proves the findings fail it: it stops at the first, preflight. That a post-integration-test gate's
 // finding fails an enforcing build is node-gate's generic proof.
 @Tag("payload")
+@ResourceLock("payload")
 @Timeout(value = PayloadFixtures.SETUP_MINUTES, unit = TimeUnit.MINUTES)
 class PayloadGateFailuresTest {
 

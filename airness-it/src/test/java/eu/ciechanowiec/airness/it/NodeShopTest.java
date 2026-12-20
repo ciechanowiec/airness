@@ -14,8 +14,10 @@ import java.util.zip.ZipFile;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("node")
+@ResourceLock("node")
 class NodeShopTest {
 
     private static final String FRONTEND = "src/main/frontend";
@@ -140,8 +142,8 @@ class NodeShopTest {
         private static final boolean APPROVED = NodeProjectSteps.postinstallRan(STORE, "fixture-approved");
         private static final boolean DENIED = NodeProjectSteps.postinstallRan(STORE, "fixture-denied");
         private static final boolean MEMBER = NodeProjectSteps.postinstallRan(STORE, "fixture-member");
-        private static final boolean LIFECYCLE = ConsumerSteps.exists(CONSUMER, FRONTEND + "/root-postinstall-ran")
-            || ConsumerSteps.exists(CONSUMER, FRONTEND + "/root-prepare-ran");
+        private static final boolean LIFECYCLE = CONSUMER.exists(FRONTEND + "/root-postinstall-ran")
+            || CONSUMER.exists(FRONTEND + "/root-prepare-ran");
         private static final Optional<String> INDEX = CONSUMER.read("target/classes/static/index.html");
         private static final Execution SKIP = CONSUMER.maven("node_shop_skip", "clean", "package", "-DskipTests");
         private static final Optional<String> PACKED_INDEX = entry(

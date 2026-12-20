@@ -7,8 +7,10 @@ import java.nio.file.Files;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("spring")
+@ResourceLock("spring")
 class SpringRequestMapsTest {
 
     private static final String MAIN = "src/main/java/org/sample/";

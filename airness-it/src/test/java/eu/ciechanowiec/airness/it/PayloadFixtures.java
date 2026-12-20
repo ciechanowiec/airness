@@ -148,6 +148,16 @@ final class PayloadFixtures {
         return Harness.fixture("payload/scripts").resolve(name).toString();
     }
 
+    // Builds with the placeholders removed from the environment, through env -u, because the conforming build must
+    // reach its settings the way a deployment does and not through what the case exported for the defect builds.
+    private static Execution withoutPlaceholders(Consumer site, String id, String... arguments) {
+        Stream<String> unset = PLACEHOLDERS.keySet().stream().sorted().flatMap(name -> Stream.of("-u", name));
+        List<String> command = Stream.of(
+            Stream.of("env"), unset, Stream.of("mvn", "--batch-mode", "--no-transfer-progress"), Stream.of(arguments)
+        ).flatMap(stream -> stream).toList();
+        return Execution.run(id, site.directory(), Map.of("MAVEN_ARGS", Harness.mavenArguments()), command);
+    }
+
     private static final class Packages {
 
         private static final NpmRegistry REGISTRY = NpmRegistry.serving(staged());
@@ -173,9 +183,7 @@ final class PayloadFixtures {
     private static final class Conforming {
 
         private static final Consumer SITE = prepared();
-        private static final Execution BUILD = EnvironmentBuilds.mavenWithout(
-            SITE, "payload_site", List.copyOf(PLACEHOLDERS.keySet()), "clean", "verify"
-        );
+        private static final Execution BUILD = withoutPlaceholders(SITE, "payload_site", "clean", "verify");
         private static final Optional<String> ESLINT = SITE.read("eslint.config.mjs");
         private static final Optional<String> SETTINGS = SITE.read(".claude/settings.json");
 
@@ -186,15 +194,13 @@ final class PayloadFixtures {
         private static Consumer prepared() {
             Consumer site = Consumer.empty("payload-site").copyFrom(Harness.fixture("payload/site"), ".");
             for (String stored : List.of(MANIFEST, "pom.xml")) {
-                ConsumerSteps.move(site, stored + FIXTURE_SUFFIX, stored).version(stored);
+                site.move(stored + FIXTURE_SUFFIX, stored).version(stored);
             }
             Packages.REGISTRY.install(site);
             generated(site);
             site.git("init", "--quiet", "--initial-branch=main").git("config", "user.name", "Fixture")
                 .git("config", "user.email", "fixture@example.invalid");
-            Execution assets = EnvironmentBuilds.maven(
-                site, "payload_assets", PLACEHOLDERS, "--quiet", "airness:assets-sync"
-            );
+            Execution assets = site.maven("payload_assets", PLACEHOLDERS, "--quiet", "airness:assets-sync");
             succeeded(site, assets);
             return site.commit(
                 "test(it): create the payload site fixture",
@@ -216,14 +222,12 @@ final class PayloadFixtures {
     private static final class Defective {
 
         private static final Consumer SITE = planted(PayloadBrowser.checkedSite());
-        private static final Execution REPORT = EnvironmentBuilds.maven(
-            SITE, "payload_report", PLACEHOLDERS, "verify", "-Dairness.enforce=false"
+        private static final Execution REPORT = SITE.maven(
+            "payload_report", PLACEHOLDERS, "verify", "-Dairness.enforce=false"
         );
         // One enforcing build of the defective tree proves the findings fail it; it stops at the first, preflight.
         // That a post-integration-test gate's finding fails an enforcing build is node-gate's generic proof.
-        private static final Execution ENFORCED = EnvironmentBuilds.maven(
-            SITE, "payload_enforced", PLACEHOLDERS, "verify"
-        );
+        private static final Execution ENFORCED = SITE.maven("payload_enforced", PLACEHOLDERS, "verify");
 
         // Plants one defect per Payload gate, each read by its own gate only, so none can mask another.
         @SneakyThrows

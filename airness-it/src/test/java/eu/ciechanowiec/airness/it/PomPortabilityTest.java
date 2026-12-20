@@ -7,9 +7,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Declarations that build differently by machine or reach outside the repository, each in the template consumer.
 @Tag("analysis")
+@ResourceLock("analysis")
 class PomPortabilityTest {
 
     private static final String PORTABILITY_BLOCKS = """

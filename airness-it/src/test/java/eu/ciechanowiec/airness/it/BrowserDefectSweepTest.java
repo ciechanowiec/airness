@@ -11,11 +11,13 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The planted defects of the visual pages, swept on a fixture of their own, so that this sweep and the sweep of the
 // repaired pages, the two longest cases of the suite, can run on separate machines. Both modes write the same pages,
 // so a fresh fixture holding only the defects sweeps what the repaired fixture holds, each page broken.
 @Tag("browser-defects")
+@ResourceLock("browser-defects")
 class BrowserDefectSweepTest {
 
     @Test

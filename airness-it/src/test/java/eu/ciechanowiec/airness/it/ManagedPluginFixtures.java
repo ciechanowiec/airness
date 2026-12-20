@@ -137,17 +137,17 @@ final class ManagedPluginFixtures {
         private static final Execution OPTIONAL = CONSUMER.maven(
             "optional_plugins", "clean", "verify", "-DskipITs=true"
         );
-        private static final Execution OPTIONAL_CHECK = ConsumerSteps.check(
-            CONSUMER, "optional_plugins_check", CHECK, CONSUMER.directory().toString()
+        private static final Execution OPTIONAL_CHECK = CONSUMER.check(
+            "optional_plugins_check", CHECK, CONSUMER.directory().toString()
         );
         // Both phases first cover the unchanged production class; the next invocation deliberately loses one branch.
         private static final Execution MISSING_BRANCH = CONSUMER.write(EVIDENCE, "stale.Application\nopen GET /stale\n")
             .edit(INTEGRATION_TEST, ManagedPluginFixtures::enabledAgain)
             .maven("incremental_missing_branch", "verify");
-        private static final boolean EVIDENCE_CLEARED = !ConsumerSteps.exists(CONSUMER, EVIDENCE);
+        private static final boolean EVIDENCE_CLEARED = !CONSUMER.exists(EVIDENCE);
         private static final Execution COMBINED = restored(CONSUMER).maven("incremental_combined", "verify");
-        private static final Execution COMBINED_CHECK = ConsumerSteps.check(
-            CONSUMER, "incremental_combined_check", CHECK, CONSUMER.directory().toString()
+        private static final Execution COMBINED_CHECK = CONSUMER.check(
+            "incremental_combined_check", CHECK, CONSUMER.directory().toString()
         );
         private static final Execution FAILURE = CONSUMER
             .edit(INTEGRATION_TEST, test -> ConsumerSteps.replaceFirst(test, FIRST_ASSERTION, FAILING_ASSERTION))
@@ -155,8 +155,8 @@ final class ManagedPluginFixtures {
         private static final Execution REPORT_ONLY = CONSUMER.maven(
             "integration_report_only", "-Dairness.enforce=false", INTEGRATION, FAILSAFE_VERIFY
         );
-        private static final Execution EMPTY = ConsumerSteps.delete(
-            ConsumerSteps.delete(CONSUMER, INTEGRATION_TEST), "target/test-classes/org/sample/DecisionIT.class"
+        private static final Execution EMPTY = CONSUMER.delete(INTEGRATION_TEST).delete(
+            "target/test-classes/org/sample/DecisionIT.class"
         ).maven("integration_empty", INTEGRATION, FAILSAFE_VERIFY);
     }
 }

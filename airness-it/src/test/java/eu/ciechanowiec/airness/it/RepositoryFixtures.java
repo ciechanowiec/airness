@@ -145,44 +145,6 @@ final class RepositoryFixtures {
         }
     }
 
-    /**
-     * Removes a file of the project.
-     *
-     * @param consumer the project
-     * @param relative the file, relative to the project root
-     * @return the project
-     */
-    @SneakyThrows
-    static Consumer deleted(Consumer consumer, String relative) {
-        Files.delete(consumer.directory().resolve(relative));
-        return consumer;
-    }
-
-    /**
-     * Whether a text a case kept, such as a file's content at one point of the case, has a line that matches, as
-     * {@code grep -E} reads it.
-     *
-     * @param text    the text, or nothing when the file did not exist
-     * @param pattern a regular expression found within one line
-     * @return whether a line matches; false when there is no text
-     */
-    static boolean lineMatches(Optional<String> text, String pattern) {
-        Pattern compiled = Pattern.compile(pattern);
-        return text.stream().flatMap(String::lines).anyMatch(line -> compiled.matcher(line).find());
-    }
-
-    /**
-     * Whether a file holds exactly the bytes of another, as {@code cmp -s} compares them.
-     *
-     * @param expected the original file
-     * @param actual   the file compared with it
-     * @return whether both exist and their bytes are the same
-     */
-    @SneakyThrows
-    static boolean identical(Path expected, Path actual) {
-        return Files.isRegularFile(actual) && Files.mismatch(expected, actual) < 0;
-    }
-
     private static String read(ZipFile zip, ZipEntry entry) throws IOException {
         try (InputStream stream = zip.getInputStream(entry)) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);

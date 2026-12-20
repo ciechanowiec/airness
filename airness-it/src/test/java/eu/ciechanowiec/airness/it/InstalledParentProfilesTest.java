@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class InstalledParentProfilesTest {
 
     private static final String MISSING = "requested profiles \\[missing-profile\\].*do not exist";

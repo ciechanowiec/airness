@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * Both phases first cover the unchanged production class; the next invocation deliberately loses one branch.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class IncrementalEvidenceTest {
 
     @Test

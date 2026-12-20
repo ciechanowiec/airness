@@ -7,8 +7,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("spring")
+@ResourceLock("spring")
 class ServerErrorsTest {
 
     private static final String UNDECLARED = "undeclared";

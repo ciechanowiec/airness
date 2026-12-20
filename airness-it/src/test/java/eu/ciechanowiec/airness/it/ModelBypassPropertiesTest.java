@@ -8,12 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * A property a bound goal reads in place of an unconfigured parameter is refused like the skip flags, since Maven
  * fills the parameter from it without the plugin ever being declared.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class ModelBypassPropertiesTest {
 
     @Test

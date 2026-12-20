@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * AssertJ is the project's to declare and the harness's to version: declared bare it passes, and its version is the
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
  * the project declares is accepted.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class ModelVersionPolicyTest {
 
     private static final String PROJECT_END = "</project>";

@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * Reuses the real, local advisory feed and patched tool graph of the scanner fixture. The reactor is a mixed
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
  * one SBOM that closing writes carry the Maven and the npm evidence together.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class ComplianceReportTest {
 
     private static final String CHECK = "compliance-report-check.py";
@@ -126,7 +128,7 @@ class ComplianceReportTest {
 
     @Test
     void skippedVerificationProducesNoReportPair() {
-        assertFalse(ConsumerSteps.exists(Run.CONSUMER, COMPLIANCE), Run.SKIPPED::toString);
+        assertFalse(Run.CONSUMER.exists(COMPLIANCE), Run.SKIPPED::toString);
     }
 
     private static String module(String name) {
@@ -184,11 +186,11 @@ class ComplianceReportTest {
 
         private static final Consumer CONSUMER = frontend(reactor(PluginVulnerabilityFixtures.scanned()));
         private static final Execution REPORT = evidence(CONSUMER, "compliance_report", "-T2");
-        private static final Execution PATCHED = ConsumerSteps.check(
-            CONSUMER, "compliance_check_patched", CHECK, CONSUMER.directory().toString(), "patched"
+        private static final Execution PATCHED = CONSUMER.check(
+            "compliance_check_patched", CHECK, CONSUMER.directory().toString(), "patched"
         );
-        private static final Execution MIXED = ConsumerSteps.check(
-            CONSUMER, "compliance_check_mixed", CHECK, CONSUMER.directory().toString(), "mixed", Harness.version()
+        private static final Execution MIXED = CONSUMER.check(
+            "compliance_check_mixed", CHECK, CONSUMER.directory().toString(), "mixed", Harness.version()
         );
         private static final Execution PARTIAL = evidence(CONSUMER, "compliance_partial", "-pl", "report-first");
         private static final String COMMIT = CONSUMER.run(
@@ -200,7 +202,7 @@ class ComplianceReportTest {
         private static final Execution STALE = CONSUMER.maven(
             "compliance_stale", EXTENDED, "airness:tree-snapshot", COMPLETE
         );
-        private static final Execution SKIPPED = ConsumerSteps.deleteTree(CONSUMER, COMPLIANCE)
+        private static final Execution SKIPPED = CONSUMER.delete(COMPLIANCE)
             .maven("compliance_skipped", EXTENDED, "-DskipTests", COMPLETE);
     }
 }

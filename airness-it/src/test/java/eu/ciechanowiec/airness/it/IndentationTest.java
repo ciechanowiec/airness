@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Indentation is held to the managed .editorconfig in every tracked text file: the whitespace indent_style names,
 // and in YAML each nesting step at indent_size. A format whose syntax is a tab, such as a make recipe, indents with
 // one, and tab-separated data is exempt by role, as the editorconfig check exempts it.
 @Tag("repository")
+@ResourceLock("repository")
 class IndentationTest {
 
     private static final String INDENTATION = "airness:indentation";

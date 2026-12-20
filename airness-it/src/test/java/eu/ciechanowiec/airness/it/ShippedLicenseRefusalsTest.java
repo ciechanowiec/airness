@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // What the shade may not do to the license obligations of what it packs: drop the inherited filters, ship a
 // dependency's license file at a generic path, or merge or relocate a library offered under LGPL alone.
 @Tag("repository")
+@ResourceLock("repository")
 class ShippedLicenseRefusalsTest {
 
     private static final String DROPPED_FILTERS = "Shade configurations that drop the inherited filters";

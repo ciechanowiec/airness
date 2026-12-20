@@ -11,8 +11,10 @@ import java.util.Optional;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class RepositoryRoutingTest {
 
     private static final String VALIDATE = "validate";
@@ -159,7 +161,7 @@ class RepositoryRoutingTest {
         private static final Execution OUTSIDE = SCRATCH.maven(
             "routing_outside", "-f", CHILD.directory().resolve("pom.xml").toString(), VALIDATE, SKIP_TESTS
         );
-        private static final Execution RESTORE = ConsumerSteps.delete(CONSUMER, SETTINGS)
+        private static final Execution RESTORE = CONSUMER.delete(SETTINGS)
             .maven("routing_restore", "-gs", "${maven.conf}/settings.xml", SYNC);
         private static final Execution RESTORED = CONSUMER.maven("routing_restored", VALIDATE, SKIP_TESTS);
         // The harness's own tree follows the startup configuration with the lines that give each clone a local

@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // These fixtures use the installed goal and Spring Boot's actual repackager. Preparation deliberately invokes
 // packaging goals alone; only the subsequent enforced artifact check supplies a verdict.
 @Tag("repository")
+@ResourceLock("repository")
 class BootPackagedOutputTest {
 
     private static final String ARCHIVE = "target/consumer-9.4.2.jar";

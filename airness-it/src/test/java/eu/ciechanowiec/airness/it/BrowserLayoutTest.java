@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Real layout pages swept through the installed harness: first repaired, then each holding its planted defect.
 @Tag("browser")
+@ResourceLock("browser")
 class BrowserLayoutTest {
 
     private static final String OPEN_DISCLOSURE = "/open-disclosure-overlap @%s (chromium, resting): overlapping text:";

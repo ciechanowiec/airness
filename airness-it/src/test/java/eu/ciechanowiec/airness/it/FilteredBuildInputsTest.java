@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The preflight reads the resource roots a project declares through their effective filters: a file a filter leaves
 // out is no input, and a file one selects is.
 @Tag("repository")
+@ResourceLock("repository")
 class FilteredBuildInputsTest {
 
     private static final String VALIDATE = "validate";

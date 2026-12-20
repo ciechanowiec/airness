@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // An aggregator holds no resource of its own, so each child module is checked for its ignored inputs by itself.
 @Tag("repository")
+@ResourceLock("repository")
 class ReactorBuildInputsTest {
 
     private static final String PACKAGING = "$1    <packaging>pom</packaging>\n";

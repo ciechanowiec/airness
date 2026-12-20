@@ -3,8 +3,10 @@ package eu.ciechanowiec.airness.it;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -27,6 +29,7 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
     private static final int WHOLE = 220;
     private static final int HEAD = 60;
     private static final int TAIL = 160;
+    private static final ReentrantLock EXCLUSIVE = new ReentrantLock(true);
 
     Execution {
         lines = List.copyOf(lines);
@@ -44,6 +47,33 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
      */
     @SneakyThrows
     static Execution run(String id, Path directory, Map<String, String> environment, List<String> command) {
+        if (!exclusive(command)) {
+            return finished(id, directory, environment, command);
+        }
+        EXCLUSIVE.lockInterruptibly();
+        try {
+            return finished(id, directory, environment, command);
+        } finally {
+            EXCLUSIVE.unlock();
+        }
+    }
+
+    // An Extended or Qodana build holds the Dependency-Check database under ~/.cache/airness and the memory one Qodana
+    // container wants, so the domains the suite runs side by side take turns at them.
+    private static boolean exclusive(List<String> command) {
+        return command.stream().anyMatch(Execution::holdsTheExclusiveResources);
+    }
+
+    private static boolean holdsTheExclusiveResources(String argument) {
+        boolean qodana = argument.startsWith("airness:qodana");
+        boolean extended = argument.startsWith("-P")
+            && Arrays.asList(argument.substring(2).split(",")).contains("extended");
+        return qodana || extended;
+    }
+
+    private static Execution finished(
+        String id, Path directory, Map<String, String> environment, List<String> command
+    ) throws IOException, InterruptedException {
         Path log = Harness.executionLogs().resolve(id + ".log");
         ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile()).redirectErrorStream(true)
             .redirectOutput(log.toFile());

@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class LifecycleOrderTest {
 
     private static final String TESTS = "--- surefire:[^ ]+:test ";
@@ -66,6 +68,6 @@ class LifecycleOrderTest {
     @Test
     void defaultVerificationProducesNoReportPair() {
         Execution run = MavenConsumerFixtures.lifecycle();
-        assertFalse(ConsumerSteps.exists(MavenConsumerFixtures.consumer(), "target/compliance"), run::toString);
+        assertFalse(MavenConsumerFixtures.consumer().exists("target/compliance"), run::toString);
     }
 }

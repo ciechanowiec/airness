@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * A gate bound or named after module-complete would run after the closing step judged the build, so the module is
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
  * command line after verify, which Maven would run after the whole lifecycle.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class ModuleCompletionOrderTest {
 
     private static final String PLUGINS = """

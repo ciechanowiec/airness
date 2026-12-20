@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Each contract script of airness-node runs its contract in every pinned browser engine, through the pinned browser
 // server the e2e gate starts, and fails when an engine breaks it.
 @Tag("browser")
+@ResourceLock("browser")
 class BrowserEnginesTest {
 
     @Test

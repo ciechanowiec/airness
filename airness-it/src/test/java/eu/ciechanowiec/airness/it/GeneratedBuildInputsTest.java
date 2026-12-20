@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Java and resources the build generates under a custom build directory are outputs, which a clean build recreates,
 // and never inputs a checkout must hold.
 @Tag("repository")
+@ResourceLock("repository")
 class GeneratedBuildInputsTest {
 
     private static final String EXAMPLE = "src/main/java/org/sample/Example.java";

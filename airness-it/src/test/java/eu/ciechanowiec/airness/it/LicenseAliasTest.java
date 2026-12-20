@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * Published POMs spell allowed licenses differently. JobRunr also offers a commercial alternative. The real goal must
  * recognize the open license without a consumer merge or an artifact exemption.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class LicenseAliasTest {
 
     private static final String DEPENDENCIES = """

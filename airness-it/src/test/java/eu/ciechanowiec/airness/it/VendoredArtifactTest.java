@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A dependency's own published bytes, which a shade copies into the archive unchanged, are that dependency's to
 // answer for. The goal is invoked on its own, as in the neighbouring cases, so the archives it exempts reach it only
 // through the dependencies the goal itself requires resolved.
 @Tag("repository")
+@ResourceLock("repository")
 class VendoredArtifactTest {
 
     private static final String WORKSPACE = """

@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * Repository-wide checks run only in the top-level project, so a plain aggregator above a governed module would let
  * the secret scan, the history checks and the managed-file check pass over the build in silence.
  */
 @Tag("maven")
+@ResourceLock("maven")
 class UnownedAggregatorTest {
 
     private static final String AGGREGATOR = """
@@ -47,9 +49,10 @@ class UnownedAggregatorTest {
      */
     private static final class Run {
 
-        private static final Consumer CONSUMER = ConsumerSteps.move(
-            ConsumerSteps.move(Consumer.copy("unowned-aggregator"), "pom.xml", "service/pom.xml"), "src", "service/src"
-        ).write("pom.xml", AGGREGATOR);
+        private static final Consumer CONSUMER = Consumer.copy("unowned-aggregator")
+            .move("pom.xml", "service/pom.xml")
+            .move("src", "service/src")
+            .write("pom.xml", AGGREGATOR);
         private static final Execution ROOT = CONSUMER.maven("unowned_root", "validate");
     }
 }

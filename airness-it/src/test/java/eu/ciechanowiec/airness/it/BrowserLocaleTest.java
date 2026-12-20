@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A locale-root layout and a redirected home must still expose their authored missing-page state. Each state is a
 // fixture of its own, swept once on first use.
 @Tag("browser")
 @Tag("browser-evidence")
+@ResourceLock("browser")
 class BrowserLocaleTest {
 
     @Test

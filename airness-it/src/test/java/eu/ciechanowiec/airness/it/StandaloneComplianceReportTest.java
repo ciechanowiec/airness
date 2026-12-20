@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("maven")
+@ResourceLock("maven")
 class StandaloneComplianceReportTest {
 
     @Test
@@ -27,9 +29,8 @@ class StandaloneComplianceReportTest {
         private static final Execution STANDALONE = CONSUMER.maven(
             "compliance_standalone", "-Pextended", "-Dairness.enforce=false", "airness:compliance-report"
         );
-        private static final Execution CHECK = ConsumerSteps.check(
-            CONSUMER, "compliance_check_standalone", "compliance-report-check.py", CONSUMER.directory().toString(),
-            "standalone"
+        private static final Execution CHECK = CONSUMER.check(
+            "compliance_check_standalone", "compliance-report-check.py", CONSUMER.directory().toString(), "standalone"
         );
     }
 }

@@ -7,10 +7,12 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The Payload application with one defect planted per Payload gate reports each one in a single report-only build,
 // with the Payload layer's ESLint rules among them.
 @Tag("payload")
+@ResourceLock("payload")
 @Timeout(value = PayloadFixtures.SETUP_MINUTES, unit = TimeUnit.MINUTES)
 class PayloadReportOnlyTest {
 

@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // A Java source and a runtime resource under a path git ignores never reach a checkout, so the preflight refuses
 // them, report-only included, until they are tracked.
 @Tag("repository")
+@ResourceLock("repository")
 class IgnoredBuildInputsTest {
 
     private static final String JAVA_INPUT = "src/main/java/org/sample/build/Local.java";

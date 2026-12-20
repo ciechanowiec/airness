@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Real application states prove the upstream motion, clipping, missing-page and completed-scan contracts. Each state
 // is a fixture of its own, swept once on first use.
 @Tag("browser")
 @Tag("browser-evidence")
+@ResourceLock("browser")
 class BrowserEvidenceTest {
 
     @Test

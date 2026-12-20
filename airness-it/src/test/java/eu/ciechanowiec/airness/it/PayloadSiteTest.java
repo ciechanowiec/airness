@@ -7,11 +7,13 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The conforming Payload application passes every gate, each bound in the installed parent and run through
 // airness:node-gate, and a copy of it on an isolated PostgreSQL passes the real custom admin view scan and the shipped
 // access-boundary specification.
 @Tag("payload")
+@ResourceLock("payload")
 @Timeout(value = PayloadFixtures.SETUP_MINUTES, unit = TimeUnit.MINUTES)
 class PayloadSiteTest {
 

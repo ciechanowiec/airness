@@ -8,8 +8,10 @@ import java.util.Optional;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 @Tag("node")
+@ResourceLock("node")
 class NodePortalTest {
 
     private static final String RESULT = "\"gate\": \"tests\"";

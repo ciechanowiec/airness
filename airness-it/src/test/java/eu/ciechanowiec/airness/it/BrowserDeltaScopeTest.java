@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // Two linked routes, of which only /alpha imports the badge, and /gamma, which no page links to, swept with the delta
 // profile after a change to /alpha alone, against the baseline the fixture records as its own origin's main branch.
 @Tag("browser")
+@ResourceLock("browser")
 class BrowserDeltaScopeTest {
 
     private static final String SCOPE = """

@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 // The repaired visual pages, with the scaffold and delta-profile cases that share their fixture, in a domain of their
 // own, so that this sweep, one of the longest cases of the suite, runs on a machine of its own in CI.
 @Tag("browser-visual")
+@ResourceLock("browser-visual")
 class BrowserVisualSweepTest {
 
     @Test
@@ -65,9 +67,9 @@ class BrowserVisualSweepTest {
         private static final Consumer FIXTURE = BrowserFixtures.prepared("browser-visual")
             .prepare("browser_init", QUIET, "airness:assets-init");
         private static final Optional<String> INITIALIZED = FIXTURE.read(WORKFLOW);
-        private static final boolean RECREATED = ConsumerSteps.exists(
-            ConsumerSteps.delete(FIXTURE, WORKFLOW).prepare("browser_resync", QUIET, "airness:assets-sync"), WORKFLOW
-        );
+        private static final boolean RECREATED = FIXTURE.delete(WORKFLOW)
+            .prepare("browser_resync", QUIET, "airness:assets-sync")
+            .exists(WORKFLOW);
         private static final Execution DELTA_ALONE = FIXTURE.maven(
             "browser_delta_alone", "-Pdelta", SKIP_TESTS, "validate"
         );
