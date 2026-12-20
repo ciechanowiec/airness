@@ -66,10 +66,10 @@ jobs:
     uses: ./.github/workflows/devcontainer-image.yml
 
   # The self-verification build and the consumer suite run side by side, each on its own runner. The build runs
-  # Extended verification without the consumer suite module, airness-it, and the consumer suite runs as groups of
-  # its domains: those of the module, which -Dgroups selects, and those verify.sh still runs. Together they are
-  # the complete suite, and each group verifies artifacts it installs from this commit without the gates the build
-  # entry runs, which packs the same bytes.
+  # Extended verification without the consumer suite module, airness-it, and the module runs as groups of its
+  # domains, each a JUnit tag expression that -Dgroups selects. Together they are the complete Extended verification,
+  # and each group verifies artifacts it installs from this commit without the gates the build entry runs, which packs
+  # the same bytes.
   verify:
     name: 'verify (${{ matrix.part }})'
     needs: devcontainer-image
@@ -85,29 +85,27 @@ jobs:
           - part: 'consumers, group-1'
             group: 'group-1'
             domains: 'spring'
-            shell: 'none'
           - part: 'consumers, group-2'
             group: 'group-2'
             domains: 'maven | containers'
-            shell: 'none'
           - part: 'consumers, group-3'
             group: 'group-3'
+            domains: 'browser'
           - part: 'consumers, group-4'
             group: 'group-4'
             domains: 'node | starters'
-            shell: 'none'
           - part: 'consumers, group-5'
             group: 'group-5'
             domains: 'repository | analysis | scanners'
-            shell: 'none'
           - part: 'consumers, group-6'
             group: 'group-6'
+            domains: 'browser-defects'
           - part: 'consumers, group-7'
             group: 'group-7'
+            domains: 'browser-visual'
           - part: 'consumers, group-8'
             group: 'group-8'
             domains: 'templates | stylesheets | payload'
-            shell: 'none'
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
@@ -201,13 +199,7 @@ jobs:
         run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
 
       - name: 'Verify isolated consumers'
-        if: ${{ matrix.group && matrix.shell != 'none' && steps.harness.outputs.ready == 'true' }}
-        env:
-          GROUP: ${{ matrix.group }}
-        run: devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
-
-      - name: 'Verify isolated consumers of the suite module'
-        if: ${{ matrix.domains && steps.harness.outputs.ready == 'true' }}
+        if: ${{ matrix.group && steps.harness.outputs.ready == 'true' }}
         env:
           DOMAINS: ${{ matrix.domains }}
         run: devcontainer exec --workspace-folder . mvn --batch-mode -Pextended -pl airness-it verify "-Dgroups=$DOMAINS"
