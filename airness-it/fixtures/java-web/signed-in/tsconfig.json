@@ -1,0 +1,5 @@
+{
+  "extends": "@airness/node/tsconfig.json",
+  "include": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+  "exclude": ["node_modules", "dist", "target"]
+}

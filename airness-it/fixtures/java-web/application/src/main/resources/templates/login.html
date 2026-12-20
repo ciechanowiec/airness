@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}">
+</head>
+<body>
+    <main>
+        <h1>Sign in</h1>
+        <form method="post" th:action="@{/oauth2/authorization/fixture}">
+            <button type="submit">Sign in</button>
+        </form>
+    </main>
+</body>
+</html>
