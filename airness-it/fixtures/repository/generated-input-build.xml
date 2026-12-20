@@ -1,0 +1,56 @@
+    <build>
+        <directory>build-output</directory>
+        <resources>
+            <resource>
+                <directory>${project.build.directory}/generated-resources</directory>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>${maven-antrun-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>produce-inputs</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <mkdir dir="${project.build.directory}/generated-sources/org/sample/generated" />
+                                <mkdir dir="${project.build.directory}/generated-resources" />
+                                <copy file="${project.basedir}/GeneratedValue.java.template"
+                                    tofile="${project.build.directory}/generated-sources/org/sample/generated/GeneratedValue.java"
+                                />
+                                <copy file="${project.basedir}/package-info.java.template"
+                                    tofile="${project.build.directory}/generated-sources/org/sample/generated/package-info.java"
+                                />
+                                <echo file="${project.build.directory}/generated-resources/generated.txt"
+                                >Generated resource&#10;</echo>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>generated-source-root</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.build.directory}/generated-sources</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
