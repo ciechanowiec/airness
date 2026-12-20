@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { formatCommand } from '@/cli/format-command.js'
 import { type Gate, gateById } from '@/cli/gates.js'
 import { type GateResult, passed } from '@/gate-result.js'
 import { configReferences } from '@/lint/gate-config-references.js'
@@ -320,6 +321,21 @@ describe('a stylesheet-only tooling project', PROCESS_TIME, () => {
     async () => {
       const result: GateResult = await withMember(Tooling, Manifest, css)
       expect(result).toMatchObject({ ok: true, summary: '1 stylesheet(s) pass Stylelint and formatting' })
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
+  // The format command applies what the gates judge, so it passes over the lint the eslint gate reports as not
+  // applicable here, which would otherwise fail on the tsconfig.json the member has no use for.
+  it(
+    'is formatted without asking for a tsconfig.json',
+    () => {
+      const root: string = temporaryProject({ ...Tooling, 'package.json': `${JSON.stringify(Manifest)}\n` })
+      try {
+        expect(formatCommand(root)).toBe(0)
+      } finally {
+        removeProject(root)
+      }
     },
     TOOL_TIMEOUT_MS,
   )

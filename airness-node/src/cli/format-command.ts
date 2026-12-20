@@ -1,5 +1,6 @@
 // Formatting is an explicit write operation. Its tools share the gates' selection and configuration.
 
+import { hasScriptSources } from '#src/facets'
 import type { GateResult } from '#src/gate-result'
 import { biomeWrite } from '#src/lint/gate-biome'
 import { cssWrite } from '#src/lint/gate-css'
@@ -8,8 +9,14 @@ import { type Member, membersOf } from '#src/project'
 
 const formatMember = (member: Member): number => {
   console.info(`Formatting ${member.path}`)
-  // ESLint fixes can change formatting, so the second Biome pass settles their output.
-  const results: readonly GateResult[] = [biomeWrite(member), eslintWrite(member), biomeWrite(member), cssWrite(member)]
+  // ESLint fixes can change formatting, so the second Biome pass settles their output. A member without a script
+  // source of its own, such as a stylesheet-only tooling project beside a Java application, skips both, as the eslint
+  // gate does: ESLint would fail on the tsconfig.json the member has no use for.
+  const results: readonly GateResult[] = [
+    biomeWrite(member),
+    ...(hasScriptSources(member) ? [eslintWrite(member), biomeWrite(member)] : []),
+    cssWrite(member),
+  ]
   for (const result of results) {
     console.info(result.output ?? result.summary)
   }
