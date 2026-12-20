@@ -1,0 +1,54 @@
+package eu.ciechanowiec.airness.it;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import lombok.SneakyThrows;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+// A module that inherits an Airness parent directly never passes through the root, so its metadata would come from
+// Airness unless it declares its own, and below the root it is named after its directory.
+@Tag("analysis")
+class InheritedProjectMetadataTest {
+
+    @Test
+    void aModuleOnAnAirnessParentInheritsNoAirnessLicense() {
+        assertTrue(Run.REACTOR.matches("<licenses> comes from eu[.]ciechanowiec:airness"), Run.REACTOR::toString);
+    }
+
+    @Test
+    void aModuleIsNamedAfterItsDirectory() {
+        assertTrue(Run.REACTOR.matches("artifactId api-module differs from its directory api"), Run.REACTOR::toString);
+    }
+
+    /**
+     * The build every test reads, run once, when the first test reaches it.
+     */
+    private static final class Run {
+
+        private static final Consumer CONSUMER = reactor();
+        private static final Execution REACTOR = CONSUMER.maven(
+            "metadata_reactor", "validate", "-Dairness.enforce=false"
+        );
+
+        // The module is a copy of the template consumer without its repository, moved under the reactor, whose
+        // own sources go.
+        @SneakyThrows
+        private static Consumer reactor() {
+            Consumer reactor = Consumer.copy("metadata-reactor").copyFrom(ConsumerTemplate.directory(), "api");
+            Harness.delete(reactor.directory().resolve("api/.git"));
+            Harness.delete(reactor.directory().resolve("src"));
+            return reactor.edit("pom.xml", Run::aggregating).edit("api/pom.xml", Run::undescribed);
+        }
+
+        private static String aggregating(String pom) {
+            return pom.replaceFirst("(    <version>9[.]4[.]2</version>\n)", "$1    <packaging>pom</packaging>\n")
+                .replaceFirst("(\n    <scm>)", "\n    <modules>\n        <module>api</module>\n    </modules>\n$1");
+        }
+
+        private static String undescribed(String pom) {
+            return pom.replaceFirst("<artifactId>consumer</artifactId>", "<artifactId>api-module</artifactId>")
+                .replaceFirst("(?s)\n    <name>.*?</scm>\n", "");
+        }
+    }
+}
