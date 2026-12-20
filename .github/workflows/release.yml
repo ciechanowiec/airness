@@ -653,7 +653,7 @@ jobs:
         group: [group-1, group-2, group-3, group-4, group-5, group-6, group-7, group-8]
         include:
           - group: group-5
-            domains: 'analysis'
+            domains: 'analysis | scanners'
           - group: group-8
             domains: 'templates | stylesheets'
     runs-on: ubuntu-26.04
