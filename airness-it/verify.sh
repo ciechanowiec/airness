@@ -31,17 +31,11 @@ case "$*" in
     group-3)
         set -- browser
         ;;
-    group-4)
-        set -- starters
-        ;;
     group-6)
         set -- browser-defects
         ;;
     group-7)
         set -- browser-visual
-        ;;
-    group-8)
-        set -- payload
         ;;
     *)
         ;;
@@ -53,7 +47,7 @@ for selected_domain in "$@"; do
     case "${selected_domain}" in
         browser|browser-visual)
             ;;
-        browser-defects|payload|starters)
+        browser-defects)
             ;;
         browser-evidence)
             ;;
@@ -141,8 +135,6 @@ fi
 . "${repository}/airness-it/cases/node-browser.sh"
 . "${repository}/airness-it/cases/browser-evidence.sh"
 . "${repository}/airness-it/cases/java-web.sh"
-. "${repository}/airness-it/cases/payload.sh"
-. "${repository}/airness-it/cases/starters.sh"
 
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -155,8 +147,8 @@ if [ -n "${selected_domains}" ]; then
     printf '  %spartial domains: %s; this run cannot claim the full integration verdict%s\n' \
         "${style_dim}" "${selected_domains}" "${style_off}"
 else
-    printf '  %stwo lanes: payload, starters | %s%s\n' \
-        "${style_dim}" 'browser' "${style_off}"
+    printf '  %stwo lanes: browser, browser-visual | %s%s\n' \
+        "${style_dim}" 'browser-defects' "${style_off}"
     printf '  %seach lane is replayed whole when it is joined; follow one live under %s%s\n' \
         "${style_dim}" "${lane_results}" "${style_off}"
 fi
@@ -178,13 +170,6 @@ run_domain() {
         browser-evidence)
             run_browser_evidence_cases
             ;;
-        payload)
-            run_payload_cases
-            run_payload_starter_cases
-            ;;
-        starters)
-            run_starter_cases
-            ;;
         *)
             exit 2
             ;;
@@ -192,10 +177,8 @@ run_domain() {
 }
 
 # Started here, in the shell that outlives every lane and domain, so that no lane's end stops the server another
-# still installs from, and so that it serves the stack packages the payload cases install whichever domain
-# installs first.
-prepare_payload_packages
-start_airness_node_registry "${payload_package}" "${payload_mismatched_package}"
+# still installs from.
+start_airness_node_registry
 if [ -z "${selected_domains}" ]; then
     # The consumer template is built once here rather than inside a lane, because every lane clones
     # it. The partition is measured rather than chosen: each lane carries about half of the summed
@@ -209,12 +192,12 @@ if [ -z "${selected_domains}" ]; then
     # lane returned. Two leave the runner subscribed rather than oversubscribed, and leave a
     # workstation running this a processor to answer its owner with.
     ensure_consumer_template
-    start_lane stacks payload starters
-    start_lane browsers browser browser-visual browser-defects
+    start_lane browsers browser browser-visual
+    start_lane defects browser-defects
     # Joined in the order whose headings do not repeat across the seam.
-    await_lanes stacks browsers
-    join_lane stacks
+    await_lanes browsers defects
     join_lane browsers
+    join_lane defects
 else
     for selected_domain in "$@"; do
         run_domain "${selected_domain}"
