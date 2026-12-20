@@ -60,6 +60,11 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <!--
+                        The run's consumers are removed as the test JVM exits, gigabytes of installed node projects that
+                        take longer than the 30 seconds Surefire waits by default before it kills the JVM mid-removal.
+                    -->
+                    <forkedProcessExitTimeoutInSeconds>600</forkedProcessExitTimeoutInSeconds>
                     <!-- What a consumer build needs to read the harness this build installed. -->
                     <systemPropertyVariables>
                         <airness.it.version>${project.version}</airness.it.version>

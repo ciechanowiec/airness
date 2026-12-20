@@ -142,11 +142,25 @@ final class Harness {
             return directory;
         }
 
+        // The consumers of a run hold installed node projects and package stores, many gigabytes in hundreds of
+        // thousands of files, which rm removes far faster than a walk of the tree would.
         private static void remove(Path directory) {
+            int status = removal(directory);
+            if (status != 0) {
+                throw new IllegalStateException(
+                    "the consumer suite could not remove " + directory + ": rm exited " + status
+                );
+            }
+        }
+
+        private static int removal(Path directory) {
             try {
-                delete(directory);
+                return new ProcessBuilder("rm", "-rf", directory.toString()).inheritIO().start().waitFor();
             } catch (IOException exception) {
-                throw new UncheckedIOException("the consumer suite could not remove " + directory, exception);
+                throw new UncheckedIOException("the consumer suite could not start rm for " + directory, exception);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("the removal of " + directory + " was interrupted", exception);
             }
         }
     }
