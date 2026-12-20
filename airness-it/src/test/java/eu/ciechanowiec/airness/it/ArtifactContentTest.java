@@ -47,7 +47,7 @@ class ArtifactContentTest {
             .maven("artifact_reject", "airness:artifact-content");
         private static final Execution REPACKAGED = Consumer.copy("repackaged-content")
             .write("packaging/workspace.xml", WORKSPACE)
-            .edit("pom.xml", RepositoryFixtures.appended("repackaged-shade.xml"))
+            .edit("pom.xml", RepositoryFixtures.appended("repackaged-shade.xml.fixture"))
             .maven("artifact_repackaged", "clean", "verify", "-Dairness.enforce=false");
     }
 }
