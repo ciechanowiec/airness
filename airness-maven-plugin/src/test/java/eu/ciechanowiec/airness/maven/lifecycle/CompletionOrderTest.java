@@ -169,6 +169,28 @@ class CompletionOrderTest {
     }
 
     @Test
+    void acceptsTheCompletionAProjectDeclaresAndRefusesASecondOne() {
+        Step second = new Step(AIRNESS, CompletionOrder.GOAL, "own-complete", VERIFY);
+        CompletionOrder order = new CompletionOrder(List.of(TREE, COMPLETE, second));
+        assertEquals(
+            List.of(
+                "airness-maven-plugin:tree-verify (airness-governance) is a verify execution the project declares;"
+                    + " bind it to a phase before verify, such as post-integration-test"
+            ),
+            order.declared(_ -> true),
+            "completion is no step after completion, whoever declares it"
+        );
+        assertEquals(
+            List.of(
+                "airness-maven-plugin:module-complete (own-complete) runs after airness:module-complete, so after the"
+                    + " closing step judged the build; bind it to a phase before verify, such as post-integration-test"
+            ),
+            order.late(),
+            "a second completion still follows the first"
+        );
+    }
+
+    @Test
     void trustsWhatAnAirnessParentDeclares() {
         MavenProject parent = declaring(false, false);
         parent.setGroupId("eu.ciechanowiec");
