@@ -71,7 +71,7 @@ class ExecutableUnusedClassTest {
             .write("src/main/java/org/sample/Launcher.java", LAUNCHER);
         private static final Execution LIBRARY = CONSUMER.maven("executable_library", COMPILE, UNUSED_CLASSES);
         private static final Execution APPLICATION = CONSUMER
-            .edit("pom.xml", RepositoryFixtures.appended("executable-shade.xml"))
+            .edit("pom.xml", RepositoryFixtures.appended("executable-shade.xml.fixture"))
             .maven("executable_application", COMPILE, UNUSED_CLASSES);
     }
 }

@@ -124,7 +124,7 @@ final class ShippedLicenseFixtures {
     private static final class Run {
 
         private static final Consumer CONSUMER = shaded(
-            Consumer.copy("shipped-licenses").edit(POM, RepositoryFixtures.appended("shipped-shade.xml")),
+            Consumer.copy("shipped-licenses").edit(POM, RepositoryFixtures.appended("shipped-shade.xml.fixture")),
             "shipped_build"
         );
         private static final Execution ACCEPT = CONSUMER.maven("shipped_accept", ARTIFACT_CONTENT);

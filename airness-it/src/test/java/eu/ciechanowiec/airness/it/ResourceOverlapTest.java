@@ -113,7 +113,7 @@ class ResourceOverlapTest {
 
         private static final Consumer CONSUMER = part(
             part(Consumer.copy("resource-overlap"), "first", "red"), "second", "blue"
-        ).edit("pom.xml", RepositoryFixtures.appended("overlap-shade.xml"))
+        ).edit("pom.xml", RepositoryFixtures.appended("overlap-shade.xml.fixture"))
             .prepare("overlap_build", QUIET, JAR, SHADE, SKIP_TESTS);
         private static final Execution KEPT = CONSUMER.maven("overlap_kept", ARTIFACT_CONTENT);
         private static final Execution EXCLUDED = CONSUMER

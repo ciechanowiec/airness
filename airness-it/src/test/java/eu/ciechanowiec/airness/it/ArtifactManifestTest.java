@@ -38,7 +38,7 @@ class ArtifactManifestTest {
 
         private static final Execution REJECT = Consumer.copy("artifact-manifest")
             .write("packaging/Versioned.class", BYTECODE)
-            .edit("pom.xml", RepositoryFixtures.appended("manifest-shade.xml"))
+            .edit("pom.xml", RepositoryFixtures.appended("manifest-shade.xml.fixture"))
             .prepare("manifest_build", "--quiet", "clean", "package", "-DskipTests", "-Dairness.enforce=false")
             .maven("manifest_reject", "airness:artifact-content");
     }

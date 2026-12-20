@@ -47,7 +47,7 @@ class VendoredArtifactTest {
                 Consumer.copy("vendored-content").write("vendor/.idea/workspace.xml", WORKSPACE), "vendored_jar",
                 "jar", "--create", "--file", "vendor.jar", "-C", "vendor", ".idea/workspace.xml"
             )
-        ).edit("pom.xml", RepositoryFixtures.appended("vendored-shade.xml"))
+        ).edit("pom.xml", RepositoryFixtures.appended("vendored-shade.xml.fixture"))
             .prepare("vendored_build", "--quiet", "jar:jar", "shade:shade@repackage", "-DskipTests");
         private static final Execution LISTING = RepositoryFixtures.listing(
             CONSUMER, "vendored_listing", "target/consumer-9.4.2.jar"
