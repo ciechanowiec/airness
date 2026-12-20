@@ -654,19 +654,20 @@ jobs:
         include:
           - group: group-1
             domains: 'spring'
-            shell: 'none'
           - group: group-2
             domains: 'maven | containers'
-            shell: 'none'
+          - group: group-3
+            domains: 'browser'
           - group: group-4
             domains: 'node | starters'
-            shell: 'none'
           - group: group-5
             domains: 'repository | analysis | scanners'
-            shell: 'none'
+          - group: group-6
+            domains: 'browser-defects'
+          - group: group-7
+            domains: 'browser-visual'
           - group: group-8
             domains: 'templates | stylesheets | payload'
-            shell: 'none'
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     permissions:
@@ -759,13 +760,6 @@ jobs:
         run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress install -DskipTests
 
       - name: 'Verify isolated consumers'
-        if: ${{ matrix.shell != 'none' }}
-        env:
-          GROUP: ${{ matrix.group }}
-        run: devcontainer exec --workspace-folder . sh airness-it/verify.sh "$GROUP"
-
-      - name: 'Verify isolated consumers of the suite module'
-        if: ${{ matrix.domains }}
         env:
           DOMAINS: ${{ matrix.domains }}
         run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress -Pextended -pl airness-it verify "-Dgroups=$DOMAINS"
