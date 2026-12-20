@@ -8,7 +8,7 @@ import {
   type OwnershipFailure,
   ownerLabelArguments,
 } from '@/browser/owned-containers.js'
-import type { RunResult } from '@/exec.js'
+import { type RunResult, run } from '@/exec.js'
 
 const OWNER: ContainerOwner = {
   pid: 4321,
@@ -48,7 +48,7 @@ const machine =
   (removable: readonly string[], listing: RunResult, present: readonly string[] = []) =>
   (command: string, commandArguments: readonly string[]): RunResult => {
     const last: string = commandArguments.at(-1) ?? ''
-    if (command === 'ps') {
+    if (command === 'env' && commandArguments.includes('ps')) {
       return processStartOf(last)
     }
     const answers: Readonly<Record<string, RunResult>> = {
@@ -68,6 +68,11 @@ const LISTING: RunResult = answered(
     'elsewhere|400|Mon Oct 26 09:52:44 2026|another-machine',
   ].join('\n'),
 )
+
+// This machine as it is: the real `ps` reads the run's start time, and `docker` lists no container, so nothing is
+// removed.
+const machineStart = (command: string, commandArguments: readonly string[]): RunResult =>
+  command === 'docker' ? answered('') : run(command, commandArguments, { cwd: '.' })
 
 /** A claim on a machine, the containers it removed, and the `docker` calls it made. */
 interface Claimed {
@@ -142,6 +147,39 @@ describe('a run claiming the containers it starts', () => {
     )
     const unstarted: ContainerOwner | OwnershipFailure = claimOwnership('.', () => answered('', 1))
     expect(isOwnershipFailure(unstarted) && unstarted.problem).toContain('could not read its own start time')
+  })
+
+  it('reads every start time in one zone and one language, whoever reads it', () => {
+    const readings: (readonly string[])[] = []
+    claimOwnership('.', (command: string, commandArguments: readonly string[]): RunResult => {
+      if (command === 'env') {
+        readings.push(commandArguments)
+      }
+      return machine([], LISTING)(command, commandArguments)
+    })
+    expect(readings.length).toBeGreaterThan(0)
+    expect(readings.map((reading: readonly string[]): readonly string[] => reading.slice(0, 3))).toEqual(
+      readings.map((): readonly string[] => ['TZ=UTC', 'LC_ALL=C', 'ps']),
+    )
+  })
+
+  it('records the same start for a live run whatever zone the run that reads it is in', () => {
+    const startIn = (zone: string): ContainerOwner | OwnershipFailure => {
+      const previous: string | undefined = process.env['TZ']
+      process.env['TZ'] = zone
+      try {
+        return claimOwnership('.', machineStart)
+      } finally {
+        if (previous === undefined) {
+          Reflect.deleteProperty(process.env, 'TZ')
+        } else {
+          process.env['TZ'] = previous
+        }
+      }
+    }
+    const inUtc: ContainerOwner | OwnershipFailure = startIn('UTC')
+    expect(isOwnershipFailure(inUtc)).toBe(false)
+    expect(startIn('America/St_Johns')).toEqual(inUtc)
   })
 })
 /* eslint-enable functional/immutable-data -- nothing after the stand-ins records anything */

@@ -108,9 +108,15 @@ export interface OwnershipFailure {
 export const isOwnershipFailure = (claim: ContainerOwner | OwnershipFailure): claim is OwnershipFailure =>
   'problem' in claim
 
+// `ps` prints a start time in the zone and the language of the process that asks, and runs read each other's: a
+// run its gate moved into another zone, as the tests gate moves the wrapper that starts its services into the test
+// zone, read every other run's start as a different time and removed the containers of runs that were alive, and
+// those runs removed its own. Every start is therefore read in one zone and one language, whoever reads it.
+const START_READING: readonly string[] = ['TZ=UTC', 'LC_ALL=C']
+
 // When a process started, as `ps` reports it; undefined when no process holds the PID.
 const processStart = (execute: ProcessRunner, pid: number): string | undefined => {
-  const result: RunResult = execute('ps', ['-o', 'lstart=', '-p', String(pid)])
+  const result: RunResult = execute('env', [...START_READING, 'ps', '-o', 'lstart=', '-p', String(pid)])
   const started: string = result.output.trim().replaceAll(/\s+/gu, ' ')
   return started !== '' && result.code === 0 ? started : undefined
 }
