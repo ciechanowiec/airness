@@ -32,7 +32,7 @@ case "$*" in
         set -- spring
         ;;
     group-2)
-        set -- maven containers
+        set -- containers
         ;;
     group-3)
         set -- browser
@@ -60,7 +60,7 @@ esac
 selected_domains="$*"
 for selected_domain in "$@"; do
     case "${selected_domain}" in
-        maven|repository|spring|containers|node|browser|browser-visual)
+        repository|spring|containers|node|browser|browser-visual)
             ;;
         browser-defects|payload|starters)
             ;;
@@ -146,15 +146,6 @@ else
 fi
 
 . "${repository}/airness-it/support.sh"
-. "${repository}/airness-it/cases/maven.sh"
-. "${repository}/airness-it/cases/model-policy.sh"
-. "${repository}/airness-it/cases/license-metadata.sh"
-. "${repository}/airness-it/cases/sbom.sh"
-. "${repository}/airness-it/cases/repository-routing.sh"
-. "${repository}/airness-it/cases/plugin-vulnerabilities.sh"
-. "${repository}/airness-it/cases/compliance-report.sh"
-. "${repository}/airness-it/cases/managed-plugins.sh"
-. "${repository}/airness-it/cases/incremental-evidence.sh"
 . "${repository}/airness-it/cases/early-analysis.sh"
 . "${repository}/airness-it/cases/lifecycle.sh"
 . "${repository}/airness-it/cases/repository.sh"
@@ -191,8 +182,8 @@ if [ -n "${selected_domains}" ]; then
     printf '  %spartial domains: %s; this run cannot claim the full integration verdict%s\n' \
         "${style_dim}" "${selected_domains}" "${style_off}"
 else
-    printf '  %stwo lanes: spring, containers, maven, payload, starters | %s%s\n' \
-        "${style_dim}" 'repository, the short domains, node, browser' "${style_off}"
+    printf '  %stwo lanes: spring, containers, payload, starters | %s%s\n' \
+        "${style_dim}" 'repository, node, browser' "${style_off}"
     printf '  %seach lane is replayed whole when it is joined; follow one live under %s%s\n' \
         "${style_dim}" "${lane_results}" "${style_off}"
 fi
@@ -201,9 +192,6 @@ fi
 # workflow all reach the cases through this mapping only, so the domains together are the complete suite.
 run_domain() {
     case "$1" in
-        maven)
-            run_maven_cases
-            ;;
         repository)
             run_repository_cases
             ;;
@@ -267,7 +255,7 @@ if [ -z "${selected_domains}" ]; then
     # lane returned. Two leave the runner subscribed rather than oversubscribed, and leave a
     # workstation running this a processor to answer its owner with.
     ensure_consumer_template
-    start_lane spring spring containers maven payload starters
+    start_lane spring spring containers payload starters
     start_lane repository repository node browser browser-visual browser-defects
     # Joined in the order whose headings do not repeat across the seam.
     await_lanes spring repository

@@ -86,6 +86,7 @@ jobs:
             group: 'group-1'
           - part: 'consumers, group-2'
             group: 'group-2'
+            domains: 'maven'
           - part: 'consumers, group-3'
             group: 'group-3'
           - part: 'consumers, group-4'
