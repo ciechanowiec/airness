@@ -12,8 +12,11 @@
 // button with the nearest field box on each side of it in the same line: beside it, apart from it, at most 48 CSS
 // pixels away, and overlapping it from top to bottom. A field taller than any button, such as a text area with its
 // button at its foot, passes where their bottoms level. Only controls of one layer are compared: an open dialog stands
-// over the page, so a button in it and a field of the page beneath only happen to share a line of the screen.
+// over the page, so a button in it and a field of the page beneath only happen to share a line of the screen. Only
+// controls a reader can see are compared: a button a scroll container holds past its edge, as a row scrolled up out
+// of a long table, lies at the measured line of a field outside the container but stands beside nothing.
 import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
+import { visibleRectsOf } from './layout-clip.js'
 import type { PageElement } from './layout-page.js'
 import {
   hasPaintedBox,
@@ -108,9 +111,10 @@ const boxOf = (snapshot: LayoutSnapshot, field: LayoutNode): LayoutNode => {
   return drawn === undefined || containsOtherControl(snapshot, drawn, field) ? field : drawn
 }
 
-const placed = (node: LayoutNode, dialog: LayoutNode | undefined): readonly Placed[] => {
+// A control is placed where it lies in one piece and some of it shows past every ancestor that clips it.
+const placed = (snapshot: LayoutSnapshot, node: LayoutNode, dialog: LayoutNode | undefined): readonly Placed[] => {
   const rect: LayoutRect | undefined = rectOf(node)
-  return rect === undefined ? [] : [{ node, rect, dialog }]
+  return rect === undefined || visibleRectsOf(snapshot, node, [rect]).length === 0 ? [] : [{ node, rect, dialog }]
 }
 
 const isVerticalOverlap = (first: LayoutRect, second: LayoutRect): boolean =>
@@ -176,10 +180,10 @@ export const findUnlevelControls = (snapshot: LayoutSnapshot): readonly Candidat
   )
   const fields: readonly Placed[] = rendered
     .filter((node: LayoutNode): boolean => node.control === 'field')
-    .flatMap((node: LayoutNode): readonly Placed[] => placed(boxOf(snapshot, node), dialogOf(snapshot, node)))
+    .flatMap((node: LayoutNode): readonly Placed[] => placed(snapshot, boxOf(snapshot, node), dialogOf(snapshot, node)))
   return rendered
     .filter((node: LayoutNode): boolean => isButton(snapshot, node))
-    .flatMap((node: LayoutNode): readonly Placed[] => placed(node, dialogOf(snapshot, node)))
+    .flatMap((node: LayoutNode): readonly Placed[] => placed(snapshot, node, dialogOf(snapshot, node)))
     .flatMap((button: Placed): readonly CandidateFinding[] =>
       [nearestOnSide(button, fields, true), nearestOnSide(button, fields, false)]
         .filter((field: Placed | undefined): field is Placed => field !== undefined)
