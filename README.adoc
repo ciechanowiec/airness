@@ -297,6 +297,7 @@ image::.adocent/resources/visuals/build-lifecycle.drawio.png["Eight boxes run in
 .. fails when the build changed a tracked file,
 .. holds the xref:#suppression[suppressions] to their ceiling,
 .. fails every xref:#module[module] that holds code without inheriting an xref:#airness-parent[Airness parent].
+.. fails every Java source that no xref:#module[module] of the build compiles, such as one in a module that only an inactive profile declares, because no xref:#check[check] reads it.
 
 [[governed-areas]]
 == Governed Areas

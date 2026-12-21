@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
+import org.apache.maven.model.Resource;
 import org.apache.maven.project.MavenProject;
 
 /**
@@ -108,6 +109,25 @@ final class Closing {
                     + " or move the code into a module that inherits one"
             ).toList()
         );
+    }
+
+    /**
+     * The directories whose Java sources a module of the repository's build answers for: the source roots it
+     * compiles, the resource directories whose sources it reads as data, and the build directory it writes. Every
+     * module of the reactor counts, so a build of a few modules does not name the sources of the others.
+     *
+     * @param projects every module of the reactor
+     * @return the claimed directories
+     */
+    static List<Path> claimed(Collection<MavenProject> projects) {
+        return projects.stream().flatMap(
+            project -> Stream.of(
+                project.getCompileSourceRoots().stream(), project.getTestCompileSourceRoots().stream(),
+                Stream.concat(project.getResources().stream(), project.getTestResources().stream())
+                    .map(Resource::getDirectory),
+                Optional.ofNullable(project.getBuild().getDirectory()).stream()
+            ).flatMap(Function.identity())
+        ).map(Path::of).distinct().toList();
     }
 
     /**

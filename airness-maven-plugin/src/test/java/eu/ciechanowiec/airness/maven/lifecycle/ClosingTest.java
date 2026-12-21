@@ -14,6 +14,7 @@ import org.apache.maven.model.Build;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
+import org.apache.maven.model.Resource;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -85,6 +86,27 @@ class ClosingTest {
         assertTrue(
             Closing.ungoverned(allowed).clean(),
             "a distribution, an aggregator whose code belongs to its child module, and a governed module all pass"
+        );
+    }
+
+    @Test
+    void claimsTheSourceRootsResourcesAndOutputOfEveryModule(@TempDir Path root) {
+        MavenProject service = located(root, "service", true);
+        service.addCompileSourceRoot(root.resolve("service/src/main/java").toString());
+        service.addTestCompileSourceRoot(root.resolve("service/src/test/java").toString());
+        Resource data = new Resource();
+        data.setDirectory(root.resolve("service/src/test/resources").toString());
+        service.addTestResource(data);
+        MavenProject tools = located(root, "tools", false);
+        tools.addCompileSourceRoot(root.resolve("tools/generated").toString());
+        assertEquals(
+            List.of(
+                root.resolve("service/src/main/java"), root.resolve("service/src/test/java"),
+                root.resolve("service/src/test/resources"), root.resolve("service/target"),
+                root.resolve("tools/generated"), root.resolve("tools/target")
+            ),
+            Closing.claimed(List.of(service, tools)),
+            "every module answers for what it compiles, reads as data and writes, governed or not"
         );
     }
 
