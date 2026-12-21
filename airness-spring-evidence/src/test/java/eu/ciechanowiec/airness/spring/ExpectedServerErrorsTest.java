@@ -17,7 +17,7 @@ class ExpectedServerErrorsTest {
     void holdsEveryDeclarationOfAMethodInTheOrderWritten() {
         ExpectedServerErrors held = Provocations.class.getDeclaredMethod("declaredTwice")
             .getAnnotation(ExpectedServerErrors.class);
-        List<Class<?>> loggers = Arrays.stream(held.value()).<Class<?>>map(ExpectedServerError::logger).toList();
+        List<Class<?>> loggers = Arrays.stream(held.value()).map(ExpectedServerError::logger).toList();
         assertEquals(List.of(ServerErrorListenerTest.class, Provocations.class), loggers);
     }
 }
