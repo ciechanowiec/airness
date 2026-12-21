@@ -935,6 +935,78 @@ import java.io.*; import org.xml.sax.InputSource; class C { InputSource m(String
 import java.io.*; class C { void m(String s) { Reader r = new StringReader(s); n(r); } void n(Reader r) { } }
 ]]></source>
         </case>
+        <case name="rst1" flagged="true" scope="main">
+            <source><![CDATA[package example.rst1;
+
+import java.nio.file.*; import java.nio.charset.StandardCharsets; class C { String m(Path p) throws Exception { return new String(Files.readAllBytes(p), StandardCharsets.ISO_8859_1); } }
+]]></source>
+        </case>
+        <case name="rst2" flagged="true" scope="main">
+            <source><![CDATA[package example.rst2;
+
+import java.nio.file.*; class C { String m(Path p) throws Exception { return new String(Files.readAllBytes(p)); } }
+]]></source>
+        </case>
+        <case name="rst3" flagged="true" scope="main">
+            <source><![CDATA[package example.rst3;
+
+import static java.nio.file.Files.readAllBytes; import static java.nio.charset.StandardCharsets.UTF_8; import java.nio.file.Path; class C { String m(Path p) throws Exception { return new String((readAllBytes(p)), UTF_8); } }
+]]></source>
+        </case>
+        <case name="rst4" flagged="false" scope="main">
+            <source><![CDATA[package example.rst4;
+
+import java.nio.file.*; import java.nio.charset.Charset; class C { String m(Path p, Charset c) throws Exception { byte[] b = Files.readAllBytes(p); return new String(b, c); } }
+]]></source>
+        </case>
+        <case name="rst5" flagged="false" scope="main">
+            <source><![CDATA[package example.rst5;
+
+import java.nio.file.*; class C { String m(Path p) throws Exception { return new String(Files.readAllBytes(p), "UTF-8"); } }
+]]></source>
+        </case>
+        <case name="rst6" flagged="false" scope="main">
+            <source><![CDATA[package example.rst6;
+
+import java.nio.file.*; class C { String m(Path p) throws Exception { return new String(Files.readAllBytes(p), 0, 1); } }
+]]></source>
+        </case>
+        <case name="wst1" flagged="true" scope="main">
+            <source><![CDATA[package example.wst1;
+
+import java.nio.file.*; import java.nio.charset.StandardCharsets; class C { void m(Path p, String s) throws Exception { Files.write(p, s.getBytes(StandardCharsets.ISO_8859_1)); } }
+]]></source>
+        </case>
+        <case name="wst2" flagged="true" scope="main">
+            <source><![CDATA[package example.wst2;
+
+import java.nio.file.*; class C { void m(Path p, String s) throws Exception { Files.write(p, s.getBytes()); } }
+]]></source>
+        </case>
+        <case name="wst3" flagged="true" scope="main">
+            <source><![CDATA[package example.wst3;
+
+import static java.nio.file.Files.write; import java.nio.charset.Charset; import java.nio.file.*; class C { void m(Path p, String s, Charset c) throws Exception { write(p, (s.getBytes(c)), StandardOpenOption.APPEND); } }
+]]></source>
+        </case>
+        <case name="wst4" flagged="false" scope="main">
+            <source><![CDATA[package example.wst4;
+
+import java.nio.file.*; class C { void m(Path p, byte[] b) throws Exception { Files.write(p, b); } }
+]]></source>
+        </case>
+        <case name="wst5" flagged="false" scope="main">
+            <source><![CDATA[package example.wst5;
+
+import java.nio.file.*; class C { void m(Path p, String s) throws Exception { Files.write(p, s.getBytes("UTF-8")); } }
+]]></source>
+        </case>
+        <case name="wst6" flagged="false" scope="main">
+            <source><![CDATA[package example.wst6;
+
+import java.nio.file.*; import java.util.List; class C { void m(Path p, String s) throws Exception { Files.write(p, List.of(s)); } }
+]]></source>
+        </case>
     </rule>
     <rule tool="ErrorProne" id="AirnessJupiterAssertionIsDirect" kind="new">
         <case name="aen1" flagged="true" scope="test">
@@ -1921,7 +1993,7 @@ import java.util.*; class C { int m() { return Collections.<String>emptyList().s
 import java.util.*; class C { void m() { List<String> l = Collections.<String>emptyList(); n(l); } void n(List<String> l) { } }
 ]]></source>
         </case>
-        <case name="uta4" flagged="false" scope="main">
+        <case name="uta4" flagged="true" scope="main">
             <source><![CDATA[package example.uta4;
 
 import java.util.*; class C { void m() { n(Collections.<String>emptyList()); } void n(List<String> l) { } void n(Set<String> l) { } }
