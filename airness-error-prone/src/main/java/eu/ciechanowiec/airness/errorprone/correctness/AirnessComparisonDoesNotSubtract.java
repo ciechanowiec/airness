@@ -109,8 +109,16 @@ public final class AirnessComparisonDoesNotSubtract extends BugChecker
             return truncated;
         }
         boolean integral = kind == TypeKind.INT || kind == TypeKind.LONG;
-        return integral && Optional.ofNullable(ASTHelpers.constValue(difference)).isEmpty()
-            && !bothOperands(difference, operand -> NARROW.contains(kind(operand, state)))
+        boolean computed = Optional.ofNullable(ASTHelpers.constValue(difference)).isEmpty();
+        return integral && computed && mayOverflow(difference, state);
+    }
+
+    /**
+     * Whether the difference can overflow: neither are both operands narrower than an int nor are both sizes,
+     * which are never negative.
+     */
+    private static boolean mayOverflow(BinaryTree difference, VisitorState state) {
+        return !bothOperands(difference, operand -> NARROW.contains(kind(operand, state)))
             && !bothOperands(difference, operand -> measure(operand, state));
     }
 
