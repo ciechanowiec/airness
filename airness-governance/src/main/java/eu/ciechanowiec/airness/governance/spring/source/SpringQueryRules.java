@@ -116,7 +116,7 @@ final class SpringQueryRules {
     private static int arguments(String text, int opening) {
         String inside = text.substring(opening + 1, SpringMembers.closing(text, opening));
         String flat = flattened(inside);
-        return flat.isBlank() ? 0 : (int) flat.chars().filter(character -> character == COMMA).count() + 1;
+        return flat.isBlank() ? 0 : Math.toIntExact(flat.chars().filter(character -> character == COMMA).count()) + 1;
     }
 
     private static String flattened(String inside) {

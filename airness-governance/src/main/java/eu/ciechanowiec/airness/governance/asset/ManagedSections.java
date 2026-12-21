@@ -132,7 +132,7 @@ public final class ManagedSections {
     }
 
     private static int lineOf(String content, int offset) {
-        return (int) content.substring(0, offset).chars().filter(character -> character == '\n').count();
+        return Math.toIntExact(content.substring(0, offset).chars().filter(character -> character == '\n').count());
     }
 
     /**

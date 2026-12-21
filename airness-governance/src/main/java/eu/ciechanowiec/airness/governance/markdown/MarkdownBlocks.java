@@ -81,15 +81,19 @@ final class MarkdownBlocks {
     }
 
     private static boolean breaks(CharSequence line) {
-        int backslashes = (int) IntStream.iterate(line.length() - 1, index -> index >= 0, index -> index - 1)
-            .takeWhile(index -> line.charAt(index) == BACKSLASH)
-            .count();
+        int backslashes = Math.toIntExact(
+            IntStream.iterate(line.length() - 1, index -> index >= 0, index -> index - 1)
+                .takeWhile(index -> line.charAt(index) == BACKSLASH)
+                .count()
+        );
         return backslashes % 2 != 0;
     }
 
     private static int depth(Node list) {
-        return (int) Stream.iterate(list, Objects::nonNull, Node::getParent)
-            .filter(ListBlock.class::isInstance)
-            .count();
+        return Math.toIntExact(
+            Stream.iterate(list, Objects::nonNull, Node::getParent)
+                .filter(ListBlock.class::isInstance)
+                .count()
+        );
     }
 }

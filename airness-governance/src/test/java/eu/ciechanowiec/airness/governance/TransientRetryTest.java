@@ -132,7 +132,7 @@ class TransientRetryTest {
         URI uri = this.server(_ -> new Answer(TOO_MANY_REQUESTS, "0"));
         assertEquals(TOO_MANY_REQUESTS, this.retry().send(client(), get(uri)).statusCode(), "the rate limit stands");
         assertEquals(
-            Collections.nCopies((int) BUDGET.toSeconds(), Duration.ofSeconds(1)), this.waited,
+            Collections.nCopies(Math.toIntExact(BUDGET.toSeconds()), Duration.ofSeconds(1)), this.waited,
             "each Retry-After of zero waits a second, so the time allowed runs out"
         );
     }

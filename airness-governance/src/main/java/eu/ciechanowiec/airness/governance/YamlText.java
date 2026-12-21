@@ -153,8 +153,10 @@ public final class YamlText {
      */
     public static int balance(String text) {
         String read = blanked(uncommented(text));
-        return (int) (read.chars().filter(character -> FLOW_OPENINGS.indexOf(character) >= 0).count()
-            - read.chars().filter(character -> FLOW_CLOSINGS.indexOf(character) >= 0).count());
+        return Math.toIntExact(
+            read.chars().filter(character -> FLOW_OPENINGS.indexOf(character) >= 0).count()
+                - read.chars().filter(character -> FLOW_CLOSINGS.indexOf(character) >= 0).count()
+        );
     }
 
     private static String blanked(CharSequence text) {

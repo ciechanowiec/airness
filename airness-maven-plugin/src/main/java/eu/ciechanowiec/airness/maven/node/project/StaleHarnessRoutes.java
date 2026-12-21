@@ -126,7 +126,9 @@ public final class StaleHarnessRoutes {
 
     private static boolean answers(InetSocketAddress address) {
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(address.getHostString(), address.getPort()), (int) PROBE.toMillis());
+            socket.connect(
+                new InetSocketAddress(address.getHostString(), address.getPort()), Math.toIntExact(PROBE.toMillis())
+            );
             return true;
         } catch (IOException _) {
             // A refused or unanswered connection is what a registry that no longer runs gives.

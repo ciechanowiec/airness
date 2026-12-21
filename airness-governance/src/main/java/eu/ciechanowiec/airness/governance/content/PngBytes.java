@@ -87,7 +87,7 @@ final class PngBytes {
         ByteArrayOutputStream data = new ByteArrayOutputStream();
         chunks.stream()
             .filter(chunk -> IMAGE_DATA.equals(chunk.type()))
-            .forEach(chunk -> data.write(bytes, (int) chunk.payload(), (int) chunk.length()));
+            .forEach(chunk -> data.write(bytes, Math.toIntExact(chunk.payload()), Math.toIntExact(chunk.length())));
         return data.toByteArray();
     }
 
@@ -112,7 +112,7 @@ final class PngBytes {
     private record Chunk(String type, long payload, long length, boolean truncated) {
 
         static Chunk at(ByteBuffer buffer, long offset) {
-            int start = (int) offset;
+            int start = Math.toIntExact(offset);
             long length = Integer.toUnsignedLong(buffer.getInt(start));
             byte[] type = new byte[TYPE_BYTES];
             buffer.get(start + LENGTH_BYTES, type);

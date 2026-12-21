@@ -49,7 +49,9 @@ final class HiddenNegations {
         String body = negation.text().substring(1);
         String path = body.endsWith(SEPARATOR) ? body.substring(0, body.length() - SEPARATOR.length()) : body;
         List<String> segments = List.of((path.startsWith(SEPARATOR) ? path.substring(1) : path).split(SEPARATOR));
-        int literal = (int) segments.subList(0, segments.size() - 1).stream().takeWhile(GitGlob::literal).count();
+        int literal = Math.toIntExact(
+            segments.subList(0, segments.size() - 1).stream().takeWhile(GitGlob::literal).count()
+        );
         String base = negation.directory().isEmpty() ? "" : negation.directory() + SEPARATOR;
         return IntStream.rangeClosed(1, literal)
             .mapToObj(depth -> base + String.join(SEPARATOR, segments.subList(0, depth)))

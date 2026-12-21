@@ -75,9 +75,11 @@ public final class CoverageReport {
      */
     public int beyond(Collection<String> patterns) {
         List<Pattern> expressions = patterns.stream().map(CoverageReport::glob).toList();
-        return (int) this.measured.stream()
-            .filter(name -> expressions.stream().noneMatch(expression -> expression.matcher(name).matches()))
-            .count();
+        return Math.toIntExact(
+            this.measured.stream()
+                .filter(name -> expressions.stream().noneMatch(expression -> expression.matcher(name).matches()))
+                .count()
+        );
     }
 
     private boolean reaches(CharSequence pattern) {
