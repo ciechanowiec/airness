@@ -142,7 +142,7 @@ class AirnessResultIsNotAsyncTest {
                     }
                 }
             }
-            """.formatted("extends");
+            """.formatted(ErrorProneRule.EXTENDS);
         assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
     }
 

@@ -13,8 +13,7 @@ class AsciidoctorInheritanceCheckstyleTest {
     @Test
     void permitsTheAsciidoctorTreeExtensionPoint(@TempDir Path directory) {
         Fixture fixture = new Fixture(
-            "Sample.java", "final class Sample extends %s {}".formatted("Treeprocessor"),
-            "Inheritance is allowed", 1
+            "Sample.java", "final class Sample extends Treeprocessor {}", "Inheritance is allowed", 1
         );
         assertTrue(
             CheckstyleConfigurationTest.inspect(directory, fixture, false).stream()
@@ -26,18 +25,9 @@ class AsciidoctorInheritanceCheckstyleTest {
     @Test
     void refusesUnrelatedTreeProcessorBases(@TempDir Path directory) {
         List<Fixture> fixtures = List.of(
-            new Fixture(
-                "Sample.java", "final class Sample extends %s {}".formatted("CustomTreeprocessor"),
-                "Inheritance is allowed", 1
-            ),
-            new Fixture(
-                "Sample.java", "final class Sample extends %s {}".formatted("TreeprocessorExtension"),
-                "Inheritance is allowed", 1
-            ),
-            new Fixture(
-                "Sample.java", "final class Sample extends %s {}".formatted("CustomBase"),
-                "Inheritance is allowed", 1
-            )
+            extending("CustomTreeprocessor"),
+            extending("TreeprocessorExtension"),
+            extending("CustomBase")
         );
         for (Fixture fixture : fixtures) {
             assertTrue(
@@ -46,5 +36,11 @@ class AsciidoctorInheritanceCheckstyleTest {
                 () -> "the Treeprocessor exception must not allow " + fixture.source()
             );
         }
+    }
+
+    private static Fixture extending(String base) {
+        return new Fixture(
+            "Sample.java", "final class Sample extends %s {}".formatted(base), "Inheritance is allowed", 1
+        );
     }
 }

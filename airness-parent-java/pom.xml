@@ -208,6 +208,42 @@
                     class path, because the package belongs to the module, so the copy compiles, ships and
                     is ignored while the platform's own class runs in its place.
 
+                    Thirteen more checks are off by default in Error Prone and on here, each for a defect
+                    the default set leaves alone. CheckedExceptionNotThrown reports a throws clause naming a
+                    checked exception the body cannot throw, RedundantThrows one naming an exception another
+                    of its entries already covers, and ThrowsUncheckedException one naming an unchecked
+                    exception, because each sends a caller to handle a failure that never comes from there.
+                    RedundantNullCheck reports a null check on a value the language or the nullness
+                    annotations already prove present, which hides the cases where the check is the one that
+                    matters. RedundantOverride reports an override that only calls the method it overrides,
+                    FieldCanBeLocal a field every method using it assigns before reading, so a local would
+                    hold it, UnnecessaryFinal a final on a local or a parameter, which since Java 8 decides
+                    nothing a lambda may capture, UnnecessaryAnonymousClass an anonymous class standing in
+                    for a method reference, and StringFormatWithLiteral a format call whose arguments are
+                    all literals and whose result is therefore a literal too. FunctionalInterfaceClash
+                    reports overloads that take different functional interfaces in one position, between
+                    which a lambda argument cannot choose. PrimitiveArrayPassedToVarargsMethod reports a
+                    primitive array handed to an Object varargs parameter, which receives it as one element
+                    rather than as its values. MissingRuntimeRetention reports a scope or qualifier
+                    annotation without runtime retention, which an injector cannot read and so silently
+                    ignores. StaticQualifiedUsingExpression reports a static member reached through an
+                    instance, which reads as if the result depended on that instance.
+
+                    -Xlint names its categories one by one rather than through all, so a JDK upgrade that
+                    brings a new category changes nothing until the category is named here, and -Werror
+                    turns every warning of a named category into an error. Every category the pinned JDK
+                    offers is named, with identity standing for its deprecated alias synchronization, except
+                    three, which are turned off by name so none can return as a default. Two judge the build
+                    rather than the source. processing warns that no annotation processor claimed an
+                    annotation, which holds for nearly every source once Lombok and Error Prone sit on the
+                    processor path. path warns about a class path element that does not exist, which every
+                    module without production classes hands its own test compilation. The third, restricted,
+                    warns at every call of a restricted method of the foreign function interface. The
+                    runtime grants such a call through the launch, not the source: the artifact-content
+                    check holds a runnable archive whose classes make one to its Enable-Native-Access entry,
+                    and a library leaves the grant to whoever launches it. The warning would only demand a
+                    suppression beside a call that the grant already answers.
+
                     -parameters is a literal member of the protected compiler argument list rather than
                     a project property. It therefore reaches main and test compilation in every mode,
                     and a command-line maven.compiler.parameters value cannot remove it. The
@@ -235,9 +271,9 @@
                         <arg>-XDcompilePolicy=simple</arg>
                         <arg>--should-stop=ifError=FLOW</arg>
                         <arg>-parameters</arg>
-                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -Xep:BootclasspathShadowing:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
+                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -Xep:BootclasspathShadowing:ERROR -Xep:CheckedExceptionNotThrown:ERROR -Xep:RedundantThrows:ERROR -Xep:ThrowsUncheckedException:ERROR -Xep:RedundantNullCheck:ERROR -Xep:RedundantOverride:ERROR -Xep:FieldCanBeLocal:ERROR -Xep:UnnecessaryFinal:ERROR -Xep:UnnecessaryAnonymousClass:ERROR -Xep:StringFormatWithLiteral:ERROR -Xep:FunctionalInterfaceClash:ERROR -Xep:PrimitiveArrayPassedToVarargsMethod:ERROR -Xep:MissingRuntimeRetention:ERROR -Xep:StaticQualifiedUsingExpression:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
                         <arg>-Werror</arg>
-                        <arg>-Xlint:deprecation</arg>
+                        <arg>-Xlint:auxiliaryclass,cast,classfile,dangling-doc-comments,dep-ann,deprecation,divzero,empty,exports,fallthrough,finally,identity,incubating,lossy-conversions,missing-explicit-ctor,module,opens,options,output-file-clash,overloads,overrides,preview,rawtypes,removal,requires-automatic,requires-transitive-automatic,serial,static,strictfp,text-blocks,this-escape,try,unchecked,varargs,-path,-processing,-restricted</arg>
                         <arg>-Xdoclint:all,-missing</arg>
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
@@ -846,8 +882,8 @@
                                 <arg>-XDcompilePolicy=simple</arg>
                                 <arg>--should-stop=ifError=FLOW</arg>
                                 <arg>-parameters</arg>
-                                <arg>-Xplugin:ErrorProne -XepAllErrorsAsWarnings -Xep:NullAway:WARN -Xep:JSpecifyUnrecognizedAnnotationLocation:WARN -Xep:BootclasspathShadowing:WARN -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
-                                <arg>-Xlint:deprecation</arg>
+                                <arg>-Xplugin:ErrorProne -XepAllErrorsAsWarnings -Xep:NullAway:WARN -Xep:JSpecifyUnrecognizedAnnotationLocation:WARN -Xep:BootclasspathShadowing:WARN -Xep:CheckedExceptionNotThrown:WARN -Xep:RedundantThrows:WARN -Xep:ThrowsUncheckedException:WARN -Xep:RedundantNullCheck:WARN -Xep:RedundantOverride:WARN -Xep:FieldCanBeLocal:WARN -Xep:UnnecessaryFinal:WARN -Xep:UnnecessaryAnonymousClass:WARN -Xep:StringFormatWithLiteral:WARN -Xep:FunctionalInterfaceClash:WARN -Xep:PrimitiveArrayPassedToVarargsMethod:WARN -Xep:MissingRuntimeRetention:WARN -Xep:StaticQualifiedUsingExpression:WARN -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
+                                <arg>-Xlint:auxiliaryclass,cast,classfile,dangling-doc-comments,dep-ann,deprecation,divzero,empty,exports,fallthrough,finally,identity,incubating,lossy-conversions,missing-explicit-ctor,module,opens,options,output-file-clash,overloads,overrides,preview,rawtypes,removal,requires-automatic,requires-transitive-automatic,serial,static,strictfp,text-blocks,this-escape,try,unchecked,varargs,-path,-processing,-restricted</arg>
                                 <arg>-Xdoclint:all,-missing</arg>
                                 <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
                                 <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>

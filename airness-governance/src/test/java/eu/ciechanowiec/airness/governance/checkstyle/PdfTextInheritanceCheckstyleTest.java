@@ -17,8 +17,7 @@ class PdfTextInheritanceCheckstyleTest {
     @Test
     void permitsThePdfBoxTextPositionExtensionPoint(@TempDir Path directory) {
         Fixture fixture = new Fixture(
-            "Sample.java", "final class Sample extends %s {}".formatted("PDFTextStripper"),
-            "Inheritance is allowed", 1
+            "Sample.java", "final class Sample extends PDFTextStripper {}", "Inheritance is allowed", 1
         );
         assertTrue(
             CheckstyleConfigurationTest.inspect(directory, fixture, false).stream()
@@ -30,18 +29,9 @@ class PdfTextInheritanceCheckstyleTest {
     @Test
     void refusesUnrelatedTextStripperBases(@TempDir Path directory) {
         List<Fixture> fixtures = List.of(
-            new Fixture(
-                "Sample.java", "final class Sample extends %s {}".formatted("CustomPDFTextStripper"),
-                "Inheritance is allowed", 1
-            ),
-            new Fixture(
-                "Sample.java", "final class Sample extends %s {}".formatted("PDFTextStripperByArea"),
-                "Inheritance is allowed", 1
-            ),
-            new Fixture(
-                "Sample.java", "final class Sample extends %s {}".formatted("PDFTextStripperExtension"),
-                "Inheritance is allowed", 1
-            )
+            extending("CustomPDFTextStripper"),
+            extending("PDFTextStripperByArea"),
+            extending("PDFTextStripperExtension")
         );
         for (Fixture fixture : fixtures) {
             assertTrue(
@@ -50,5 +40,11 @@ class PdfTextInheritanceCheckstyleTest {
                 () -> "the PDFTextStripper exception must not allow " + fixture.source()
             );
         }
+    }
+
+    private static Fixture extending(String base) {
+        return new Fixture(
+            "Sample.java", "final class Sample extends %s {}".formatted(base), "Inheritance is allowed", 1
+        );
     }
 }

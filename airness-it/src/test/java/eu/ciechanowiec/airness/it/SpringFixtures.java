@@ -339,10 +339,9 @@ public final class SpringFixtures {
              *
              * @param http the chain under construction
              * @return the built chain
-             * @throws Exception when the chain cannot be built
              */
             @Bean
-            SecurityFilterChain chain(HttpSecurity http) throws Exception {
+            SecurityFilterChain chain(HttpSecurity http) {
                 return http.authorizeHttpRequests(
                     registry -> registry.requestMatchers("@OPENED@").permitAll()
                         .requestMatchers("/error").permitAll()

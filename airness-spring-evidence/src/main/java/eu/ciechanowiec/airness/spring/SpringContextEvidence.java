@@ -191,8 +191,7 @@ public final class SpringContextEvidence implements SpringApplicationRunListener
     private List<String> sources() {
         return this.application.getAllSources().stream()
             .filter(Class.class::isInstance)
-            .map(Class.class::cast)
-            .map(Class::getName)
+            .map(source -> ((Class<?>) source).getName())
             .distinct()
             .sorted()
             .toList();

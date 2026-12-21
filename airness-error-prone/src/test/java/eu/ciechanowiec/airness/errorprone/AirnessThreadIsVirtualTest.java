@@ -88,7 +88,7 @@ class AirnessThreadIsVirtualTest {
                 static final class Worker %s Thread {
                 }
             }
-            """.formatted("extends");
+            """.formatted(ErrorProneRule.EXTENDS);
         assertEquals(ErrorProneRule.marked(source), ErrorProneRule.findings(directory, CHECK, source));
     }
 
