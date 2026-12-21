@@ -2,7 +2,6 @@
 npm
 lockfile
 htmx
-Qodana
 PMD
 [Tt]oolchain
 Chromium
