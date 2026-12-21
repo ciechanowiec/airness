@@ -26,7 +26,7 @@ class SelfPackageCyclesTest {
     @Test
     void keepsItsOwnPackageDependenciesAcyclic() {
         Path repository = SelfModules.repository();
-        List<Path> modules = SelfModules.withProductionJava();
+        List<Path> modules = SelfModules.withJava();
         assertTrue(modules.size() > 1, "reading one module would not be reading this repository");
         List<PackageCycleCheck> checks = modules.stream()
             .map(module -> new PackageCycleCheck(repository, SelfModules.sourceRoots(module)))

@@ -15,25 +15,26 @@ import java.util.stream.Stream;
  * <p>The goal commits the application it makes, and a CI runner configures no Git identity, so every build here sets
  * the fixture identity.
  */
-final class StarterApplication {
+public final class StarterApplication {
 
     /**
      * The minutes a case that reaches a starter's Extended verification may take: the first case to reach it waits for
      * the goal and for an Extended build with every scanner, the browser sweep and the image gate.
      */
-    static final long VERIFICATION_MINUTES = 60;
+    public static final long VERIFICATION_MINUTES = 60;
 
     /**
      * The organization every request names.
      */
-    static final String ORGANIZATION = "-Dairness.organization=Sample Organization";
+    public static final String ORGANIZATION = "-Dairness.organization=Sample Organization";
 
     /**
      * The repository host every request names, followed by the artifact.
      */
-    static final String URL = "-Dairness.url=https://git.example.invalid/";
+    public static final String URL = "-Dairness.url=https://git.example.invalid/";
 
     private static final String HOME = "starters";
+    private static final String GROUP = "-Dairness.groupId=org.sample";
     private static final Map<String, String> IDENTITY = Map.of(
         "GIT_AUTHOR_NAME", "Fixture", "GIT_AUTHOR_EMAIL", "fixture@example.invalid",
         "GIT_COMMITTER_NAME", "Fixture", "GIT_COMMITTER_EMAIL", "fixture@example.invalid"
@@ -64,17 +65,15 @@ final class StarterApplication {
     /**
      * Makes an application from a starter, under the execution id {@code starter_new_<starter>}.
      *
-     * @param starter   the starter
-     * @param artifact  the artifact of the application, which names its directory and its repository
-     * @param arguments further arguments of the goal
+     * @param starter  the starter
+     * @param artifact the artifact of the application, which names its directory and its repository
      * @return the application, as it was right after the goal
      */
-    static StarterApplication make(String starter, String artifact, String... arguments) {
-        List<String> request = Stream.concat(
-            Stream.of("-Dairness.starter=" + starter, "-Dairness.artifactId=" + artifact, ORGANIZATION, URL + artifact),
-            Stream.of(arguments)
-        ).toList();
-        Execution made = request("starter_new_" + id(starter), request.toArray(String[]::new));
+    public static StarterApplication make(String starter, String artifact) {
+        Execution made = request(
+            "starter_new_" + id(starter), "-Dairness.starter=" + starter, "-Dairness.artifactId=" + artifact, GROUP,
+            ORGANIZATION, URL + artifact
+        );
         return new StarterApplication(starter, artifact, made);
     }
 
@@ -85,7 +84,7 @@ final class StarterApplication {
      * @param arguments the arguments of the goal
      * @return the finished goal
      */
-    static Execution request(String id, String... arguments) {
+    public static Execution request(String id, String... arguments) {
         String goal = "eu.ciechanowiec:airness-maven-plugin:" + Harness.version() + ":new";
         String[] command = Stream.concat(Stream.of(goal), Stream.of(arguments)).toArray(String[]::new);
         return Consumer.empty(HOME).maven(id, IDENTITY, command);
@@ -97,7 +96,7 @@ final class StarterApplication {
      *
      * @return the finished build
      */
-    Execution verify() {
+    public Execution verify() {
         return this.application.maven("starter_verify_" + id(this.starter), IDENTITY, "clean", "verify", "-Pextended");
     }
 
@@ -106,7 +105,7 @@ final class StarterApplication {
      *
      * @return the artifact
      */
-    String artifact() {
+    public String artifact() {
         return this.artifact;
     }
 
@@ -115,7 +114,7 @@ final class StarterApplication {
      *
      * @return the finished goal
      */
-    Execution made() {
+    public Execution made() {
         return this.made;
     }
 
@@ -124,18 +123,18 @@ final class StarterApplication {
      *
      * @return the application
      */
-    Consumer application() {
+    public Consumer application() {
         return this.application;
     }
 
     /**
-     * Whether the first lockfile resolved an npm package of the harness at the version under test.
+     * Whether the first lockfile resolved {@code @airness/node}, which every starter's node project depends on, at the
+     * version under test.
      *
-     * @param npmPackage the package, such as {@code @airness/node}
      * @return whether a line of the lockfile names the package at that version
      */
-    boolean lockfileResolves(String npmPackage) {
-        return ConsumerSteps.anyLineMatches(this.contents.lockfile(), "'" + npmPackage + "@" + Harness.version() + "'");
+    public boolean lockfileResolves() {
+        return ConsumerSteps.anyLineMatches(this.contents.lockfile(), "'@airness/node@" + Harness.version() + "'");
     }
 
     /**
@@ -143,7 +142,7 @@ final class StarterApplication {
      *
      * @return whether the agent guide names Airness
      */
-    boolean holdsTheManagedFiles() {
+    public boolean holdsTheManagedFiles() {
         return ConsumerSteps.anyLineMatches(this.contents.guide(), "Airness");
     }
 
@@ -152,7 +151,7 @@ final class StarterApplication {
      *
      * @return whether the skill names itself
      */
-    boolean holdsTheSharedFiles() {
+    public boolean holdsTheSharedFiles() {
         return ConsumerSteps.anyLineMatches(this.contents.skill(), "name: guideline-review");
     }
 
@@ -161,11 +160,11 @@ final class StarterApplication {
      *
      * @return whether Git counted one commit and reported no change
      */
-    boolean isOneCommitWithNothingLeft() {
+    public boolean isOneCommitWithNothingLeft() {
         Execution commits = this.history.commits();
         Execution changes = this.history.changes();
-        return commits.status() == 0 && List.of("1").equals(commits.lines()) && changes.status() == 0
-            && changes.lines().stream().allMatch(String::isEmpty);
+        boolean oneCommit = commits.status() == 0 && List.of("1").equals(commits.lines());
+        return oneCommit && changes.status() == 0 && changes.lines().stream().allMatch(String::isEmpty);
     }
 
     /**
@@ -173,7 +172,7 @@ final class StarterApplication {
      *
      * @return whether the body holds any text
      */
-    boolean firstCommitSaysWhy() {
+    public boolean firstCommitSaysWhy() {
         Execution body = this.history.body();
         return body.status() == 0 && body.lines().stream().anyMatch(line -> !line.isEmpty());
     }
@@ -184,7 +183,7 @@ final class StarterApplication {
      *
      * @return the description
      */
-    String history() {
+    public String history() {
         return Stream.of(this.history.commits(), this.history.changes(), this.history.body()).map(Execution::toString)
             .collect(Collectors.joining(System.lineSeparator()));
     }

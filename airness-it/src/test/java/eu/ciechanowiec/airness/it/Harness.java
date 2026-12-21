@@ -17,14 +17,14 @@ import lombok.experimental.UtilityClass;
  * over in system properties.
  */
 @UtilityClass
-final class Harness {
+public final class Harness {
 
     /**
      * The version of the harness under test, which every fixture names as its Airness parent.
      *
      * @return the version this build installed
      */
-    static String version() {
+    public static String version() {
         return property("airness.it.version");
     }
 
@@ -33,7 +33,7 @@ final class Harness {
      *
      * @return its root directory
      */
-    static Path repository() {
+    public static Path repository() {
         return Path.of(property("airness.it.clone"));
     }
 
@@ -42,7 +42,7 @@ final class Harness {
      *
      * @return its directory
      */
-    static Path localRepository() {
+    public static Path localRepository() {
         return Path.of(property("airness.it.repository"));
     }
 
@@ -52,7 +52,7 @@ final class Harness {
      * @param relative the path below the fixtures directory
      * @return its absolute path
      */
-    static Path fixture(String relative) {
+    public static Path fixture(String relative) {
         return repository().resolve("airness-it/fixtures").resolve(relative);
     }
 
@@ -62,7 +62,7 @@ final class Harness {
      * @param name the executable's name
      * @return its absolute path
      */
-    static Path onPath(String name) {
+    public static Path onPath(String name) {
         return Stream.of(Optional.ofNullable(System.getenv("PATH")).orElse("").split(File.pathSeparator))
             .filter(directory -> !directory.isBlank()).map(directory -> Path.of(directory, name))
             .filter(Files::isExecutable).findFirst()
@@ -77,7 +77,7 @@ final class Harness {
      *
      * @return the arguments, separated by blanks
      */
-    static String mavenArguments() {
+    public static String mavenArguments() {
         String repository = property("airness.it.repository");
         String tail = property("airness.it.repository.tail");
         return Stream.of(
@@ -95,7 +95,7 @@ final class Harness {
      *
      * @return the directory
      */
-    static Path scratch() {
+    public static Path scratch() {
         return Scratch.DIRECTORY;
     }
 
@@ -104,7 +104,7 @@ final class Harness {
      *
      * @return the directory
      */
-    static Path executionLogs() {
+    public static Path executionLogs() {
         return Logs.DIRECTORY;
     }
 
@@ -119,7 +119,7 @@ final class Harness {
      * @param tree the directory
      * @throws IOException when a file cannot be removed
      */
-    static void delete(Path tree) throws IOException {
+    public static void delete(Path tree) throws IOException {
         if (!Files.exists(tree)) {
             return;
         }

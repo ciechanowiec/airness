@@ -70,7 +70,7 @@ class StackConfinementTest {
      */
     private static final List<String> STACK_PATHS = List.of(
         "airness-payload-assets/", "airness-parent-payload/", "airness-payload-node/", "airness-it/fixtures/payload/",
-        "airness-it/src/test/java/eu/ciechanowiec/airness/it/Payload",
+        "airness-it/src/test/java/eu/ciechanowiec/airness/it/payload/",
         "airness-starters/" + STARTER + "/",
         GOVERNANCE_TESTS + "asset/PayloadRegistrationTest.java", PLUGIN_TESTS + "starter/PayloadRegistrationTest.java",
         "airness-node/tests/install/payload-registration.spec.ts"
@@ -189,7 +189,8 @@ class StackConfinementTest {
         ),
         new Entry("airness-it/fixtures/spring/request-maps/Parameters.java", Set.of(WORD), SPRING_REQUEST),
         new Entry(
-            "airness-it/src/test/java/eu/ciechanowiec/airness/it/SpringViewsTest.java", Set.of(WORD), SPRING_REQUEST
+            "airness-it/src/test/java/eu/ciechanowiec/airness/it/spring/SpringViewsTest.java", Set.of(WORD),
+            SPRING_REQUEST
         ),
         new Entry("airness-node/src/file-roles.ts", Set.of(PLURAL), "binary content after a text header"),
         new Entry("airness-node/tests/file-roles.spec.ts", Set.of("0payload"), "binary content after a NUL byte"),

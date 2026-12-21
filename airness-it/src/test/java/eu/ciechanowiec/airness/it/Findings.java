@@ -28,12 +28,12 @@ import org.jspecify.annotations.Nullable;
  * @param readable whether the table could be read
  * @param lines    its lines
  */
-record Findings(boolean readable, List<String> lines) {
+public record Findings(boolean readable, List<String> lines) {
 
     /**
      * The findings of a process that is no Maven build.
      */
-    static final Findings NONE = new Findings(false, List.of());
+    public static final Findings NONE = new Findings(false, List.of());
 
     private static final Set<String> REPORTS = Set.of(
         "checkstyle-result.xml", "pmd.xml", "cpd.xml", "qodana.sarif.json"
@@ -43,7 +43,7 @@ record Findings(boolean readable, List<String> lines) {
     private static final Pattern LINE_SUFFIX = Pattern.compile(":[0-9]+$");
     private static final int SHOWN = 120;
 
-    Findings {
+    public Findings {
         lines = List.copyOf(lines);
     }
 
@@ -92,12 +92,13 @@ record Findings(boolean readable, List<String> lines) {
      * @param pattern  a regular expression found within the rule and the message, joined by a blank
      * @return whether such a finding is in the table
      */
-    boolean has(String tool, String location, String pattern) {
+    public boolean has(String tool, String location, String pattern) {
         Pattern compiled = Pattern.compile(pattern);
         return this.readable && this.lines.stream().filter(line -> !line.startsWith(REPORT))
             .map(line -> line.split("\t", -1))
+            .filter(fields -> fields.length > 2 && fields[0].equals(tool))
             .anyMatch(
-                fields -> fields.length > 2 && fields[0].equals(tool) && at(fields[1], location)
+                fields -> at(fields[1], location)
                     && compiled.matcher(fields[2] + ' ' + (fields.length > 3 ? fields[3] : "")).find()
             );
     }
@@ -111,7 +112,7 @@ record Findings(boolean readable, List<String> lines) {
      * @param pattern  a regular expression found within the rule and the message, joined by a blank
      * @return whether the tool reported and the finding is absent
      */
-    boolean lacks(String tool, String location, String pattern) {
+    public boolean lacks(String tool, String location, String pattern) {
         return this.reported(tool) && !this.has(tool, location, pattern);
     }
 

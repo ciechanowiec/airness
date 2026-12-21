@@ -8,7 +8,7 @@ import lombok.experimental.UtilityClass;
  * starts it, and a web module behind that chain when the case needs one.
  */
 @UtilityClass
-final class SpringFixtures {
+public final class SpringFixtures {
 
     private static final String MAIN = "src/main/java/org/sample/";
     private static final String TEST = "src/test/java/org/sample/";
@@ -362,7 +362,7 @@ final class SpringFixtures {
      * @param assets the execution id of its assets synchronization, unique within the run
      * @return the committed application, without a test that starts it
      */
-    static Consumer application(String name, String assets) {
+    public static Consumer application(String name, String assets) {
         Consumer application = Consumer.empty(name)
             .write("pom.xml", PomEdits.ownMetadata(POM, "spring-app"))
             .write(MAIN + "package-info.java", PACKAGE)
@@ -387,7 +387,7 @@ final class SpringFixtures {
      * @param application the application {@link #application(String, String)} wrote
      * @return the application
      */
-    static Consumer contextTest(Consumer application) {
+    public static Consumer contextTest(Consumer application) {
         return application.write(TEST + "ApplicationTest.java", APPLICATION_TEST)
             .write(TEST + "ContextTest.java", CONTEXT_TEST)
             .commit("test(it): prove the Spring application reaches ready");
@@ -401,7 +401,7 @@ final class SpringFixtures {
      * @param opened      the pattern the chain opens
      * @return the application
      */
-    static Consumer webModule(Consumer application, String opened) {
+    public static Consumer webModule(Consumer application, String opened) {
         return application.write(MAIN + "Orders.java", ORDERS).write(MAIN + "Failures.java", FAILURES)
             .write(MAIN + "Security.java", OPENED_SECURITY.replace(OPENED, opened));
     }

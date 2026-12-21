@@ -64,6 +64,11 @@
         <module>airness-node</module>
         <module>airness-parent-payload</module>
         <module>airness-payload-node</module>
+        <!--
+            The consumer suite, last, so it tests the artifacts every module before it installed. Default verification
+            builds and checks it, and only Extended verification runs it.
+        -->
+        <module>airness-it</module>
     </modules>
 
     <properties>
@@ -1710,13 +1715,6 @@
         </profile>
         <profile>
             <id>extended</id>
-            <!--
-                The consumer suite, last, so it tests the artifacts every module before it installed. Modules are not
-                inherited, so a consumer's extended profile never sees this.
-            -->
-            <modules>
-                <module>airness-it</module>
-            </modules>
             <build>
                 <plugins>
                     <plugin>

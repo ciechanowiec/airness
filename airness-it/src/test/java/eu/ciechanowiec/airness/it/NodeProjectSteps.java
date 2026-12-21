@@ -15,7 +15,7 @@ import lombok.experimental.UtilityClass;
  * Python step on a file of the project.
  */
 @UtilityClass
-final class NodeProjectSteps {
+public final class NodeProjectSteps {
 
     private static final String NODE_FIXTURE = "node-project";
     private static final String NODE_VERSION = "@NODE_VERSION@";
@@ -52,7 +52,7 @@ final class NodeProjectSteps {
      * @return its version
      */
     @SneakyThrows
-    static String pinned(String tool) {
+    public static String pinned(String tool) {
         String key = tool + ".version=";
         try (Stream<String> lines = Files.lines(Harness.repository().resolve(".airness/toolchain.properties"))) {
             return lines.filter(line -> line.startsWith(key)).map(line -> line.substring(key.length())).findFirst()
@@ -66,7 +66,7 @@ final class NodeProjectSteps {
      * @param tool the tool, such as {@code node} or {@code pnpm}
      * @return the pattern
      */
-    static String pinnedPattern(String tool) {
+    public static String pinnedPattern(String tool) {
         return pinned(tool).replace(".", "[.]");
     }
 
@@ -76,7 +76,7 @@ final class NodeProjectSteps {
      *
      * @return the search path
      */
-    static String toolchainPath() {
+    public static String toolchainPath() {
         String inherited = Optional.ofNullable(System.getenv("PATH")).orElse("");
         return Harness.onPath("node").getParent() + File.pathSeparator + Harness.onPath("pnpm").getParent()
             + File.pathSeparator + inherited;
@@ -90,7 +90,7 @@ final class NodeProjectSteps {
      * @param relative where the node project goes, relative to the consumer root
      * @return the consumer
      */
-    static Consumer copyNodeFixture(Consumer consumer, String relative) {
+    public static Consumer copyNodeFixture(Consumer consumer, String relative) {
         consumer.copyFrom(Harness.fixture(NODE_FIXTURE), relative).version(relative + "/package.json");
         String node = pinned("node");
         return consumer.edit(relative + "/member/tests/total.spec.ts", spec -> spec.replace(NODE_VERSION, node));
@@ -103,7 +103,7 @@ final class NodeProjectSteps {
      * @param relative the node project, relative to the consumer root
      * @return the node project
      */
-    static Consumer project(Consumer consumer, String relative) {
+    public static Consumer project(Consumer consumer, String relative) {
         return Consumer.empty(Harness.scratch().relativize(consumer.directory().resolve(relative)).toString());
     }
 
@@ -116,7 +116,7 @@ final class NodeProjectSteps {
      * @param build    the text that follows the properties, empty when the case needs no build plugin
      * @return the consumer
      */
-    static Consumer declareNodeProjects(Consumer consumer, String projects, String build) {
+    public static Consumer declareNodeProjects(Consumer consumer, String projects, String build) {
         String pom = POM.replace(PROJECTS, projects).replace(BUILD, build);
         return consumer.write("pom.xml", PomEdits.ownMetadata(pom, "consumer"));
     }
@@ -130,7 +130,7 @@ final class NodeProjectSteps {
      * @param relatives the files and directories, relative to the project root
      * @return the copy
      */
-    static Consumer copyAside(Consumer source, String name, List<String> relatives) {
+    public static Consumer copyAside(Consumer source, String name, List<String> relatives) {
         Consumer copy = Consumer.empty(name);
         for (String relative : relatives) {
             Path original = source.directory().resolve(relative);
@@ -149,7 +149,7 @@ final class NodeProjectSteps {
      * @return whether a marker exists
      */
     @SneakyThrows
-    static boolean postinstallRan(Path store, String name) {
+    public static boolean postinstallRan(Path store, String name) {
         if (!Files.isDirectory(store)) {
             return false;
         }
@@ -168,7 +168,7 @@ final class NodeProjectSteps {
      * @return the consumer
      */
     @SneakyThrows
-    static Consumer python(Consumer consumer, String id, List<String> program) {
+    public static Consumer python(Consumer consumer, String id, List<String> program) {
         Execution.require(id, consumer.directory(), Stream.concat(Stream.of("python3"), program.stream()).toList());
         return consumer;
     }

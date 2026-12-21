@@ -1,0 +1,33 @@
+package eu.ciechanowiec.airness.it.browser;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import eu.ciechanowiec.airness.it.Execution;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+
+// Each contract script of airness-node runs its contract in every pinned browser engine, through the pinned browser
+// server the e2e gate starts, and fails when an engine breaks it.
+@Tag("browser")
+@ResourceLock("browser")
+class BrowserEnginesTest {
+
+    @Test
+    void engineWebglPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("engine-webgl");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
+    void settleFontsPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("settle-fonts");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
+    void serverLifecyclePassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("server-lifecycle");
+        assertEquals(0, run.status(), run::toString);
+    }
+}

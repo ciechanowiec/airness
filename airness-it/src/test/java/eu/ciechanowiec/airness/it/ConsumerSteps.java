@@ -14,7 +14,7 @@ import lombok.experimental.UtilityClass;
  * check script of this suite.
  */
 @UtilityClass
-final class ConsumerSteps {
+public final class ConsumerSteps {
 
     /**
      * Whether two files exist and hold the same bytes, as {@code cmp} asks.
@@ -24,7 +24,7 @@ final class ConsumerSteps {
      * @return whether both exist and are equal
      */
     @SneakyThrows
-    static boolean sameContent(Path first, Path second) {
+    public static boolean sameContent(Path first, Path second) {
         return Files.isRegularFile(first) && Files.isRegularFile(second) && Files.mismatch(first, second) < 0;
     }
 
@@ -36,7 +36,7 @@ final class ConsumerSteps {
      * @param replacement what replaces it, taken literally
      * @return the edited text
      */
-    static String replaceFirst(String text, String literal, String replacement) {
+    public static String replaceFirst(String text, String literal, String replacement) {
         return text.replaceFirst(Pattern.quote(literal), Matcher.quoteReplacement(replacement));
     }
 
@@ -48,7 +48,7 @@ final class ConsumerSteps {
      * @param pattern a regular expression found within one line
      * @return whether a line matches; false when the file did not exist
      */
-    static boolean anyLineMatches(Optional<String> text, String pattern) {
+    public static boolean anyLineMatches(Optional<String> text, String pattern) {
         Pattern compiled = Pattern.compile(pattern);
         return text.stream().flatMap(String::lines).anyMatch(line -> compiled.matcher(line).find());
     }

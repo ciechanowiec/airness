@@ -9,7 +9,7 @@ import lombok.experimental.UtilityClass;
  * class and its test, and is committed in a repository of its own, made once per run.
  */
 @UtilityClass
-final class ConsumerTemplate {
+public final class ConsumerTemplate {
 
     private static final Path DIRECTORY = create();
 
@@ -113,7 +113,7 @@ final class ConsumerTemplate {
      *
      * @return the directory
      */
-    static Path directory() {
+    public static Path directory() {
         return DIRECTORY;
     }
 }
