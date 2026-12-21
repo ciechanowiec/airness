@@ -306,6 +306,7 @@
                             <goal>skills</goal>
                             <goal>markdown</goal>
                             <goal>generated-denial</goal>
+                            <goal>data-files</goal>
                         </goals>
                     </execution>
                     <!--

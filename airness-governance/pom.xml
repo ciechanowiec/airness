@@ -24,12 +24,24 @@
     </description>
 
     <properties>
+        <jackson.version>2.23.0</jackson.version>
         <unbescape.version>1.1.8.RELEASE</unbescape.version>
-        <spring.version>7.1.0</spring.version>
         <snakeyaml.version>2.7</snakeyaml.version>
+        <spring.version>7.1.0</spring.version>
     </properties>
 
     <dependencies>
+        <!--
+            The streaming JSON parser the data file check reads every JSON file with, token by token, so a key
+            repeated in one object is found where it stands rather than lost to a map that keeps the last one.
+            It carries no dependency of its own.
+        -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${jackson.version}</version>
+            <scope>compile</scope>
+        </dependency>
         <dependency>
             <!--
                 Supplies the API for Airness's own Checkstyle checks. The analyzer plugin supplies the
@@ -130,6 +142,19 @@
             <version>${unbescape.version}</version>
             <scope>compile</scope>
         </dependency>
+        <!--
+            The YAML parser the data file check composes every YAML file with: composing builds the node graph
+            without constructing values, so a key repeated in one mapping and an alias no anchor defines are found
+            whatever tags a tool adds. It carries no dependency of its own. The Spring configuration tests read
+            fixtures through it as well, since SnakeYAML is optional in Spring Boot, and it stays at the version the
+            spring-boot-dependencies of that release manages.
+        -->
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <version>${snakeyaml.version}</version>
+            <scope>compile</scope>
+        </dependency>
         <dependency>
             <!-- The complete configuration also names QuLice's custom Checkstyle modules. -->
             <groupId>com.qulice</groupId>
@@ -194,9 +219,8 @@
             beside SpringConfiguration, so the reader is held to the keys and documents the container binds
             rather than to what this module believes it binds. Test scope alone: production code still reads
             configuration by hand. The test names Spring Framework's resource and property-source types, so
-            spring-core is declared at the version that Spring Boot release brings. SnakeYAML is optional in
-            Spring Boot, so it is named here, at the version the spring-boot-dependencies of the same release
-            manages.
+            spring-core is declared at the version that Spring Boot release brings. The SnakeYAML those loaders
+            need is the compile dependency above.
         -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -208,12 +232,6 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-core</artifactId>
             <version>${spring.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.yaml</groupId>
-            <artifactId>snakeyaml</artifactId>
-            <version>${snakeyaml.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

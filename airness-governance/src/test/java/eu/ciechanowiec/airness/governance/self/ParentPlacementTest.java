@@ -43,7 +43,7 @@ class ParentPlacementTest {
                 Stream.of(
                     "action-runtimes", "actions", "assets-check", "blocklist", "build-inputs", "build-practices",
                     "checkov", "commit-history", "commit-typography", "completion-order", "compose-isolation",
-                    "container-hardening",
+                    "container-hardening", "data-files",
                     "dependency-freshness", "docker", "dockerfile-upgrades", "editorconfig", "encoding",
                     "entry-files",
                     "environment",
