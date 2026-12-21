@@ -13,7 +13,6 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 @ResourceLock("containers")
 class ExtendedProfileTest {
 
-    private static final String QODANA = "--- airness:[^ ]+:qodana [(]airness-qodana[)]";
     private static final String CHECKSTYLE = "--- checkstyle:[^ ]+:check ";
     private static final String PMD = "--- pmd:[^ ]+:check ";
     private static final String CPD = "--- pmd:[^ ]+:cpd-check ";
@@ -41,53 +40,8 @@ class ExtendedProfileTest {
     }
 
     @Test
-    void theRealQodanaInspectionRunsInTheProfile() {
-        assertTrue(Run.EXTENDED.matches("Qodana - Detailed summary|Analysis results:"), Run.EXTENDED::toString);
-    }
-
-    @Test
     void reportOnlyKeepsTheHistoryFindingVisible() {
         assertTrue(Run.EXTENDED.matches("Commits that break the policy"), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void shellcheckPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before("--- airness:[^ ]+:shellcheck ", QODANA), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void checkovPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before("--- airness:[^ ]+:checkov ", QODANA), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void opentofuPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before("--- airness:[^ ]+:opentofu ", QODANA), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void dockerPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before("--- airness:[^ ]+:docker ", QODANA), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void actionsPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before("--- airness:[^ ]+:actions ", QODANA), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void checkstyleCheckPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before(CHECKSTYLE, QODANA), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void pmdCheckPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before(PMD, QODANA), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void pmdCpdCheckPrecedesQodanaInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before(CPD, QODANA), Run.EXTENDED::toString);
     }
 
     @Test

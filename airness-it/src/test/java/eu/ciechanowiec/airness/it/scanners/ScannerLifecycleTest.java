@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.it.scanners;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Consumer;
@@ -13,8 +12,6 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 @Tag("scanners")
 @ResourceLock("scanners")
 class ScannerLifecycleTest {
-
-    private static final String QODANA = "qodana \\(airness-qodana\\)";
 
     private static final String UNSAFE = """
         #!/bin/sh
@@ -43,11 +40,6 @@ class ScannerLifecycleTest {
     }
 
     @Test
-    void shellDefectsStopBeforeQodana() {
-        assertFalse(Run.SHELL.matches(QODANA), Run.SHELL::toString);
-    }
-
-    @Test
     void inheritedExtendedExecutionRejectsIacDefects() {
         assertEquals(1, Run.CHECKOV.status(), Run.CHECKOV::toString);
     }
@@ -55,11 +47,6 @@ class ScannerLifecycleTest {
     @Test
     void theIacGoalIsBoundInTheParent() {
         assertTrue(Run.CHECKOV.matches("checkov \\(airness-shell-and-iac\\)"), Run.CHECKOV::toString);
-    }
-
-    @Test
-    void iacDefectsStopBeforeQodana() {
-        assertFalse(Run.CHECKOV.matches(QODANA), Run.CHECKOV::toString);
     }
 
     /**

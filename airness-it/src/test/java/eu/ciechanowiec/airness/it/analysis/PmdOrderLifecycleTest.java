@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.it.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Consumer;
@@ -41,11 +40,6 @@ class PmdOrderLifecycleTest {
     @Test
     void pmdOrderReportsItsIntendedSourceViolation() {
         assertTrue(Run.EXTENDED.matches("Rule:AvoidLiteralsInIfCondition"), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void pmdOrderStopsBeforeQodanaStarts() {
-        assertFalse(Run.EXTENDED.matches("airness:[^ ]+:qodana [(]airness-qodana[)]"), Run.EXTENDED::toString);
     }
 
     /**

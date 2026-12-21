@@ -92,7 +92,7 @@ public final class OpentofuMojo extends AbstractRepositoryMojo {
         Path providers = Files.createDirectories(ScannerTree.cache().resolveSibling("opentofu").resolve("providers"));
         Path roots = Files.createDirectory(tree.location().resolve("roots"));
         HostRoots.write(roots.resolve("host.pem"));
-        return new OpentofuWorkspace(providers, roots, QodanaMojo.owner(tree.input()));
+        return new OpentofuWorkspace(providers, roots, OpentofuWorkspace.owner(tree.input()));
     }
 
     private static Path log(Path output) {

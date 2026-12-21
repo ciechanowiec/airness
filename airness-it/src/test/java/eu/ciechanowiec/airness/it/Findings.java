@@ -36,7 +36,7 @@ public record Findings(boolean readable, List<String> lines) {
     public static final Findings NONE = new Findings(false, List.of());
 
     private static final Set<String> REPORTS = Set.of(
-        "checkstyle-result.xml", "pmd.xml", "cpd.xml", "qodana.sarif.json"
+        "checkstyle-result.xml", "pmd.xml", "cpd.xml"
     );
     private static final Set<String> PRUNED = Set.of("node_modules", ".git");
     private static final String REPORT = "#report\t";

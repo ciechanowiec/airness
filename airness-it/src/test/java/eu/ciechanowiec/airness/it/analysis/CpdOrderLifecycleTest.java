@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.it.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Consumer;
@@ -59,11 +58,6 @@ class CpdOrderLifecycleTest {
     @Test
     void cpdOrderReportsItsIntendedSourceViolation() {
         assertTrue(Run.EXTENDED.matches("has found [0-9]+ duplication"), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void cpdOrderStopsBeforeQodanaStarts() {
-        assertFalse(Run.EXTENDED.matches("airness:[^ ]+:qodana [(]airness-qodana[)]"), Run.EXTENDED::toString);
     }
 
     /**

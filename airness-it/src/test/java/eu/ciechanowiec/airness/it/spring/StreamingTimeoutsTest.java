@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.it.spring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Execution;
@@ -35,11 +34,6 @@ class StreamingTimeoutsTest {
         assertTrue(
             Run.MISSING.matches("Streaming endpoints without a production timeout policy"), Run.MISSING::toString
         );
-    }
-
-    @Test
-    void missingStreamingPolicyStopsBeforeQodana() {
-        assertFalse(Run.MISSING.matches("qodana:.*:scan"), Run.MISSING::toString);
     }
 
     @Test

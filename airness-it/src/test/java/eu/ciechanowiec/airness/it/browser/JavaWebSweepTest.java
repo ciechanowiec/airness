@@ -179,9 +179,10 @@ class JavaWebSweepTest {
             "java_web_signed_in_routes", List.of("python3", "-c", SIGNED_IN_ROUTES, SWEEP + "/signed-in/discovery.json")
         );
 
-        // Extended binds Qodana and the vulnerability scan to package, which this case does not need, so it stops at
-        // prepare-package and packs the artifact with the two goals package would have run. Both are in the same
-        // invocation as the sweep, which is what lets the e2e gate hand the sweep the artifact this build packaged.
+        // Extended binds the history and secret checks and the vulnerability scan to package, which this case does not
+        // need, so it stops at prepare-package and packs the artifact with the two goals package would have run. Both
+        // are in the same invocation as the sweep, which is what lets the e2e gate hand the sweep the artifact this
+        // build packaged.
         // The static node gates are the ones a CSS-only tooling project answers.
         private static Execution sweep(String id) {
             return CONSUMER.maven(

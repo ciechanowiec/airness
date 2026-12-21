@@ -25,8 +25,8 @@ record MountProbe(List<String> command, Path mount, String unreadable) {
     /**
      * The listing proves the directory can be walked, the Git pointer proves a file can be opened whether
      * .git is a directory or the file a worktree leaves behind, and the top-level files prove it was not
-     * one lucky file. The shell is the POSIX one, because the gitleaks image carries busybox and the
-     * Qodana image carries dash.
+     * one lucky file. The shell is the POSIX one, because the gitleaks image carries busybox rather than
+     * bash.
      */
     private static final String REPOSITORY_PROBE = "set -e; cd /repo; ls -A . > /dev/null;"
         + " if [ -d .git ]; then cat .git/HEAD > /dev/null; else cat .git > /dev/null; fi;"

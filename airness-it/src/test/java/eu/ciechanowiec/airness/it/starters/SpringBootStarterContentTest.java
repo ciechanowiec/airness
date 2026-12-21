@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 // What the application made from the spring-boot starter takes from the request: its name, its package, the year, the
-// repository and the license, and the coverage floor and the Qodana verdict of its Extended verification. The files
-// are read once the verification is over, as the shell read them.
+// repository and the license, and the coverage floor of its Extended verification. The files are read once the
+// verification is over, as the shell read them.
 @Tag("starters")
 @ResourceLock("starters")
 @Timeout(value = StarterApplication.VERIFICATION_MINUTES, unit = TimeUnit.MINUTES)
@@ -43,12 +43,6 @@ class SpringBootStarterContentTest {
     void theCoverageFloorHoldsForTheApplication() {
         Execution verified = StarterFixtures.springBootVerification();
         assertTrue(verified.matches("All coverage checks have been met"), verified::toString);
-    }
-
-    @Test
-    void qodanaFindsNoProblemInTheApplication() {
-        Execution verified = StarterFixtures.springBootVerification();
-        assertTrue(verified.matches("Analysis results: 0 problem detected"), verified::toString);
     }
 
     @Test

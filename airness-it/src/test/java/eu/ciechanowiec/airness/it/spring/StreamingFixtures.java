@@ -153,15 +153,6 @@ final class StreamingFixtures {
             .orElseThrow(() -> new IllegalArgumentException("the streaming consumer has no build " + id));
     }
 
-    /**
-     * The streaming consumer, once every build of it has run.
-     *
-     * @return the consumer
-     */
-    static Consumer consumer() {
-        return Run.BUILT;
-    }
-
     private static final class Run {
 
         private static final Consumer CONSUMER = streaming();
@@ -180,13 +171,12 @@ final class StreamingFixtures {
         ).prepare("streaming_java_format", "process-resources", "-Pformat").git(STAGE, EVERYTHING)
             .maven("streaming_java", CLEAN, TEST, TIMEOUTS);
         // Also the Extended run of the conforming Spring Boot application: one full Extended lifecycle over the base
-        // fixture plus a web module proves what a second one over the bare fixture would, for one Qodana run.
+        // fixture plus a web module proves what a second one over the bare fixture would, for one Extended run.
         // Commits what the last case staged, without staging anything its build left.
         private static final Execution EXTENDED = CONSUMER.git(
             "commit", "--quiet", "--message", "test(it): exercise streaming timeout governance", "--message",
             "Real HTTP requests exercise direct and wrapped streaming with an explicit production timeout."
         ).maven("streaming_extended", CLEAN, "verify", "-Pextended");
-        private static final Consumer BUILT = CONSUMER;
         private static final Map<String, Execution> BY_ID = Stream.of(
             MISSING, PROPERTY, STALE, PROFILE, JAVA, EXTENDED
         ).collect(Collectors.toUnmodifiableMap(Execution::id, Function.identity()));

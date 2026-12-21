@@ -280,8 +280,8 @@
                         They run before the tests for the reason the Spring source checks run before package.
                         These read the tree and answer in about a second between them, while the phases after them
                         carry the analyzers, the whole test suite, and under the extended profile the
-                        vulnerability database and the inspection engine. Ordering them after it meant a
-                        banned code point in a document was reported only once every test had already run,
+                        vulnerability database. Ordering them after it meant a banned code point in a
+                        document was reported only once every test had already run,
                         and a child execution merges after the inherited ones, so the phase is the only place
                         that order can be settled.
                     -->
@@ -632,10 +632,8 @@
         <profile>
             <!--
                 The slow half of the harness. What lands here is what reads more than this module: the
-                whole commit history, the network and Docker, and in airness-parent-java the IntelliJ
-                inspection engine. None of
-                it belongs in the loop a developer runs a dozen times an
-                hour, and all of it runs on every push.
+                whole commit history, the network and Docker. None of it belongs in the loop a developer
+                runs a dozen times an hour, and all of it runs on every push.
 
                 These are executions in a profile rather than tests carrying a tag. A tag is honoured
                 only for as long as nobody overrides the excluded groups, whereas an execution that is
