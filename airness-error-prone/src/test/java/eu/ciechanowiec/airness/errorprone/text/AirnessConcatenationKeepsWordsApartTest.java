@@ -17,7 +17,7 @@ class AirnessConcatenationKeepsWordsApartTest {
     @ParameterizedTest
     @ValueSource(
         strings = {
-            "\"Found\" + \"items\"", "\"Found\" + count", "count + \"items\"", "\"Found\" + value",
+            "\"Found\" + \"items\"", "\"Found\" + count", "count + \"Items\"", "\"Found\" + value",
             "\"Found\" + boxed", "PREFIX + \"items\"", "\"Version\" + 2", "\"Found\" + 'x'", "(\"Found\") + count",
             "\"Found\" + (count)", "\"Ünder\" + \"ß\"", "\"Total\" + ratio", "\"Found\" + (count + 1)"
         }
@@ -44,8 +44,8 @@ class AirnessConcatenationKeepsWordsApartTest {
 
             class Messages {
                 String describe(int count, String name) {
-                    String first = "Found" + count + "items"; /* reported */ /* reported */
-                    String second = ("Found" + count) + ("items" + name); /* reported */ /* reported */
+                    String first = "Found" + count + "items"; /* reported */
+                    String second = ("Found" + count) + ("items" + name); /* reported */
                     String third = name + "Found" + count + " items"; /* reported */
                     String fourth = "SELECT column" /* reported */
                         + "FROM table";
@@ -76,7 +76,7 @@ class AirnessConcatenationKeepsWordsApartTest {
             "\"Found\" + builder", "\"Found\" + letter", "\"Found\" + boxedLetter", "\"Line%n\" + count",
             "\"\" + count", "count + \"\"", "\"Found\\n\" + count", "count + \"\\titems\"", "\"Found\" + \" items\"",
             "\"(\" + count + \")\"", "String.valueOf(count + other)", "name + other",
-            "count > other ? name : \"\""
+            "count > other ? name : \"\"", "\"item\" + count", "count + \"items\"", "\"use\" + \"case\""
         }
     )
     void acceptsABoundaryWithASeparatorOrAText(String concatenation, @TempDir Path directory) {

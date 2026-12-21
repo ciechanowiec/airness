@@ -34,6 +34,9 @@ import org.jspecify.annotations.Nullable;
  * ending in a separator, such as {@code /}, {@code .}, {@code -}, {@code _}, {@code =} or {@code :}, or in the
  * format newline {@code %n}, joins nothing.
  *
+ * <p>A boundary is judged only where a literal on it reads as prose: it holds a space or starts with a capital
+ * letter. A lower-case fragment such as {@code "item" + index} builds a name, which runs together by design.
+ *
  * <p>The compiler joins two adjacent literals into one before any check sees them, so the literals a single
  * constant was written as are read back from its source.
  */
@@ -76,7 +79,8 @@ public final class AirnessConcatenationKeepsWordsApart extends BugChecker
         ExpressionTree right = edge(concatenation.getRightOperand(), BinaryTree::getLeftOperand, state);
         Optional<String> leftText = text(left);
         Optional<String> rightText = text(right);
-        boolean literalBoundary = leftText.isPresent() || rightText.isPresent();
+        boolean literalBoundary = leftText.filter(AirnessConcatenationKeepsWordsApart::readsAsProse).isPresent()
+            || rightText.filter(AirnessConcatenationKeepsWordsApart::readsAsProse).isPresent();
         boolean leftJoins = joins(left, leftText, AirnessConcatenationKeepsWordsApart::endsInAWord, state);
         boolean rightJoins = joins(right, rightText, AirnessConcatenationKeepsWordsApart::startsAWord, state);
         return literalBoundary && leftJoins && rightJoins ? this.describeMatch(concatenation) : Description.NO_MATCH;
@@ -107,7 +111,13 @@ public final class AirnessConcatenationKeepsWordsApart extends BugChecker
             .map(AirnessConcatenationKeepsWordsApart::value)
             .toList();
         return IntStream.range(1, pieces.size())
-            .anyMatch(index -> endsInAWord(pieces.get(index - 1)) && startsAWord(pieces.get(index)));
+            .anyMatch(index -> runTogether(pieces.get(index - 1), pieces.get(index)));
+    }
+
+    private static boolean runTogether(String before, String after) {
+        boolean words = endsInAWord(before) && startsAWord(after);
+        boolean prose = readsAsProse(before) || readsAsProse(after);
+        return words && prose;
     }
 
     /**
@@ -160,6 +170,16 @@ public final class AirnessConcatenationKeepsWordsApart extends BugChecker
             .filter(judged -> !ASTHelpers.isSameType(judged, state.getSymtab().charType, state))
             .filter(judged -> !KnownTypes.isAnyOf(judged, TEXT, state))
             .isPresent();
+    }
+
+    /**
+     * Whether a literal reads as prose rather than as a fragment of a name: it holds a space or starts with a
+     * capital letter.
+     */
+    private static boolean readsAsProse(String value) {
+        boolean spaced = value.chars().anyMatch(Character::isWhitespace);
+        boolean capitalized = !value.isEmpty() && Character.isUpperCase(value.charAt(0));
+        return spaced || capitalized;
     }
 
     private static boolean endsInAWord(String value) {
