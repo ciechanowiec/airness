@@ -12,7 +12,6 @@
       "Edit(.airness/license-inventory.ftl)",
       "Edit(.airness/test.gitconfig)",
       "Edit(lombok.config)",
-      "Edit(qodana.yaml)",
       "Edit(.airness/agent-guide-java.md)",
       "Edit(airness-node/eslint.config.mjs)",
       "Edit(airness-node/vitest.config.mts)",

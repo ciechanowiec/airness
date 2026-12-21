@@ -6,7 +6,6 @@ Grotesk
 htmx
 Lucide
 npm
-Qodana
 Schibsted
 Testcontainers
 PMD

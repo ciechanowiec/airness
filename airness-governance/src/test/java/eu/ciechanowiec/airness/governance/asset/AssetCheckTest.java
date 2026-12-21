@@ -75,8 +75,8 @@ class AssetCheckTest {
     @Test
     void acceptsANormalizedNestedAssetPath() {
         assertEquals(
-            "qodana/profile.xml",
-            new ManagedAsset("qodana/profile.xml", AssetPolicy.PINNED).path(),
+            "analysis/profile.xml",
+            new ManagedAsset("analysis/profile.xml", AssetPolicy.PINNED).path(),
             "portable path validation compares path components rather than platform-specific separators"
         );
     }

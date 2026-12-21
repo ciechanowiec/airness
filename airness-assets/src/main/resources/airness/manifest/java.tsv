@@ -2,9 +2,9 @@
 # The columns and policies are the ones generic.tsv describes.
 
 lombok.config	PINNED
-qodana.yaml	PINNED
 .airness/agent-guide-java.md	PINNED
 AGENTS.md	SECTION
 .gitignore	SECTION
 rewrite.yml	FORBIDDEN
+qodana.yaml	FORBIDDEN
 qodana/profile.xml	FORBIDDEN
