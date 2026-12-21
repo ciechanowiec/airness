@@ -63,10 +63,9 @@ class SpringSecurityChainTest {
              *
              * @param http the chain under construction
              * @return the built chain
-             * @throws Exception when the chain cannot be built
              */
             @Bean
-            SecurityFilterChain chain(HttpSecurity http) throws Exception {
+            SecurityFilterChain chain(HttpSecurity http) {
                 return http.authorizeHttpRequests(
                     registry -> registry.requestMatchers(HttpMethod.GET, "/api/orders").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
@@ -96,10 +95,9 @@ class SpringSecurityChainTest {
              *
              * @param http the chain under construction
              * @return the built chain
-             * @throws Exception when the chain cannot be built
              */
             @Bean
-            SecurityFilterChain chain(HttpSecurity http) throws Exception {
+            SecurityFilterChain chain(HttpSecurity http) {
                 return http.authorizeHttpRequests(
                     registry -> registry.requestMatchers("/api/orders").permitAll()
                         .anyRequest().authenticated()

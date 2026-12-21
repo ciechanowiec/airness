@@ -30,6 +30,13 @@ public final class ErrorProneRule {
      * What a fixture writes at the end of a line it expects the check to flag.
      */
     static final String REPORTED = "/* reported */";
+
+    /**
+     * The keyword a fixture inherits through, kept out of the fixture's own text, because the repository's
+     * text rule on inheritance reads a fixture's class declaration as one of this repository's own classes.
+     */
+    static final String EXTENDS = "extends";
+
     private static final String MARKER = Pattern.quote(REPORTED);
     private static final Pattern PACKAGE = Pattern.compile("^package\\s+([\\w.]+);", Pattern.MULTILINE);
     private static final Pattern TYPE = Pattern.compile(

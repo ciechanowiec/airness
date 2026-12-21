@@ -258,7 +258,7 @@
         <exclude name="AvoidFieldNameMatchingMethodName"/>
         <exclude name="CallSuperFirst"/>
         <exclude name="CallSuperLast"/>
-        <exclude name="MissingSerialVersionUID"/> <!-- Disablement justification: https://github.com/projectlombok/lombok/wiki/WHY-NOT:-serialVersionUID -->
+        <exclude name="MissingSerialVersionUID"/> <!-- The serial lint category of javac reports the same class as a compiler error. -->
         <exclude name="NonSerializableClass"/>
         <exclude name="NonStaticInitializer"/>
         <exclude name="ReplaceJavaUtilCalendar"/>

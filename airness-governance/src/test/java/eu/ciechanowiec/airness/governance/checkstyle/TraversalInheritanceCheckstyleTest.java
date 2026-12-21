@@ -27,14 +27,17 @@ class TraversalInheritanceCheckstyleTest {
 
     @Test
     void stillRefusesAnUnrelatedTraversalBaseClass(@TempDir Path directory) {
-        Fixture fixture = new Fixture(
-            "Sample.java", "final class Sample extends %s<Void, Void> {}".formatted("CustomTreeScanner"),
-            "Inheritance is allowed", 1
-        );
+        Fixture fixture = extending("CustomTreeScanner<Void, Void>");
         assertTrue(
             CheckstyleConfigurationTest.inspect(directory, fixture, false).stream()
                 .anyMatch(finding -> finding.matches(fixture)),
             "the exception names the exact JDK base class"
+        );
+    }
+
+    private static Fixture extending(String base) {
+        return new Fixture(
+            "Sample.java", "final class Sample extends %s {}".formatted(base), "Inheritance is allowed", 1
         );
     }
 }

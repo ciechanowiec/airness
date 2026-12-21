@@ -36,7 +36,7 @@ class AirnessContextIsAScopedValueTest {
 
             class Tenant %s InheritableThreadLocal<String> {
             }
-            """.formatted("extends");
+            """.formatted(ErrorProneRule.EXTENDS);
         assertEquals(List.of(3L), ErrorProneRule.findings(directory, CHECK, source));
     }
 

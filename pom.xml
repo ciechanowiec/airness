@@ -1470,9 +1470,13 @@
                         <arg>-XDcompilePolicy=simple</arg>
                         <arg>--should-stop=ifError=FLOW</arg>
                         <arg>-parameters</arg>
-                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -Xep:BootclasspathShadowing:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
+                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -Xep:BootclasspathShadowing:ERROR -Xep:CheckedExceptionNotThrown:ERROR -Xep:RedundantThrows:ERROR -Xep:ThrowsUncheckedException:ERROR -Xep:RedundantNullCheck:ERROR -Xep:RedundantOverride:ERROR -Xep:FieldCanBeLocal:ERROR -Xep:UnnecessaryFinal:ERROR -Xep:UnnecessaryAnonymousClass:ERROR -Xep:StringFormatWithLiteral:ERROR -Xep:FunctionalInterfaceClash:ERROR -Xep:PrimitiveArrayPassedToVarargsMethod:ERROR -Xep:MissingRuntimeRetention:ERROR -Xep:StaticQualifiedUsingExpression:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
                         <arg>-Werror</arg>
-                        <arg>-Xlint:deprecation</arg>
+                        <!--
+                            Mirrors airness-parent-java, whose comment gives the reason for each Error Prone
+                            check above and for each lint category named or left out here.
+                        -->
+                        <arg>-Xlint:auxiliaryclass,cast,classfile,dangling-doc-comments,dep-ann,deprecation,divzero,empty,exports,fallthrough,finally,identity,incubating,lossy-conversions,missing-explicit-ctor,module,opens,options,output-file-clash,overloads,overrides,preview,rawtypes,removal,requires-automatic,requires-transitive-automatic,serial,static,strictfp,text-blocks,this-escape,try,unchecked,varargs,-path,-processing,-restricted</arg>
                         <!-- Mirrors airness-parent: a @param or {@link} that does not resolve is an error. -->
                         <arg>-Xdoclint:all,-missing</arg>
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
