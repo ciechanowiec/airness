@@ -9,8 +9,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * A package of exceptions alone is reported whether its exceptions come from the platform or from one another, and
- * an abstract class no class of the build, a test or an anonymous class included, is a subclass of is reported.
+ * A package of exceptions alone is reported whether its exceptions come from the platform or from one another, while a
+ * package only test sources hold is not, and an abstract class no class of the build, a test or an anonymous class
+ * included, is a subclass of is reported.
  */
 class HierarchyRulesTest {
 
@@ -60,6 +61,13 @@ class HierarchyRulesTest {
             }
         }
         """;
+    private static final String PROBED = StructureBuild.inherits(
+        """
+            package example.probe;
+            final class Probed inherits RuntimeException {
+            }
+            """
+    );
     private static final String SQUARE = StructureBuild.inherits(
         "package example;\nfinal class Square inherits Base {\n}\n"
     );
@@ -96,6 +104,16 @@ class HierarchyRulesTest {
             List.of("the package example.errors holds only the exceptions Missing, Refused, Unread"),
             build.offences(StructureRule.EXCEPTION_PACKAGE)
         );
+    }
+
+    @Test
+    void leavesAPackageOfExceptionsOnlyTestSourcesHoldAlone() {
+        StructureBuild build = StructureBuild.of(
+            this.directory,
+            Map.of("example/store/Gone.java", GONE, "example/store/Store.java", STORE),
+            Map.of("example/probe/Probed.java", PROBED)
+        );
+        assertEquals(List.of(), build.offences(StructureRule.EXCEPTION_PACKAGE));
     }
 
     @Test
