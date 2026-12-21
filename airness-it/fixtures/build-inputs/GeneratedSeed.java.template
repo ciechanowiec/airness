@@ -1,0 +1,16 @@
+package org.sample.generated;
+
+/**
+ * The seed a generated value starts from.
+ */
+final class GeneratedSeed {
+
+    /**
+     * Supplies the seed.
+     *
+     * @return the seed
+     */
+    int seed() {
+        return 1;
+    }
+}

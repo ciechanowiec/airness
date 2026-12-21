@@ -24,6 +24,9 @@
                                 <copy file="${project.basedir}/GeneratedValue.java.template"
                                     tofile="${project.build.directory}/generated-sources/org/sample/generated/GeneratedValue.java"
                                 />
+                                <copy file="${project.basedir}/GeneratedSeed.java.template"
+                                    tofile="${project.build.directory}/generated-sources/org/sample/generated/GeneratedSeed.java"
+                                />
                                 <copy file="${project.basedir}/package-info.java.template"
                                     tofile="${project.build.directory}/generated-sources/org/sample/generated/package-info.java"
                                 />

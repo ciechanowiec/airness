@@ -11,6 +11,6 @@ public final class GeneratedValue {
      * @return the value
      */
     public int value() {
-        return 1;
+        return new GeneratedSeed().seed();
     }
 }
