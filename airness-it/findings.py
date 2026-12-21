@@ -10,13 +10,11 @@ line per tool that wrote a report, and one line per finding:
     tool <TAB> path:line <TAB> rule <TAB> message
 
 The report lines let a negative assertion tell "the tool found nothing here" from "the tool wrote no
-report". Paths are relative to the fixture root and use forward slashes: Checkstyle, PMD and CPD name
-absolute files, and Qodana names repository-relative ones. A finding without a line carries the path
-alone. A report this cannot read fails the collection, because a table missing a tool would read as that
-tool having found nothing.
+report". Checkstyle, PMD and CPD name absolute files, and each path is written relative to the fixture
+root with forward slashes. A finding without a line carries the path alone. A report this cannot read
+fails the collection, because a table missing a tool would read as that tool having found nothing.
 """
 
-import json
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -26,7 +24,6 @@ REPORTS = {
     'checkstyle-result.xml': 'checkstyle',
     'pmd.xml': 'pmd',
     'cpd.xml': 'cpd',
-    'qodana.sarif.json': 'qodana',
 }
 
 
@@ -87,24 +84,10 @@ def cpd(root, report):
             yield located(path, element.get('line')), 'duplication', message
 
 
-def qodana(root, report):
-    document = json.loads(Path(report).read_text(encoding='utf-8'))
-    for run in document.get('runs', []):
-        for result in run.get('results', []):
-            message = flat(result.get('message', {}).get('text'))
-            locations = result.get('locations') or [{}]
-            for location in locations:
-                physical = location.get('physicalLocation', {})
-                path = physical.get('artifactLocation', {}).get('uri', '')
-                line = physical.get('region', {}).get('startLine')
-                yield located(path, line), result.get('ruleId', ''), message
-
-
 READERS = {
     'checkstyle': checkstyle,
     'pmd': pmd,
     'cpd': cpd,
-    'qodana': qodana,
 }
 
 
@@ -130,7 +113,7 @@ def main():
     for tool, report in sorted(reports(root, started)):
         try:
             findings = list(READERS[tool](root, report))
-        except (ET.ParseError, json.JSONDecodeError, OSError) as failure:
+        except (ET.ParseError, OSError) as failure:
             print(f'{report}: {failure}', file=sys.stderr)
             return 1
         rows.extend('\t'.join((tool, location, rule, message)) for location, rule, message in findings)

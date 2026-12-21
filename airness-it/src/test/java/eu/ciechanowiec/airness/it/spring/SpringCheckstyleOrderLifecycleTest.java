@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.it.spring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Consumer;
@@ -22,11 +21,6 @@ class SpringCheckstyleOrderLifecycleTest {
     @Test
     void springCheckstyleOrderReportsItsIntendedSourceViolation() {
         assertTrue(Run.EXTENDED.matches("Empty lines before a closing brace are not allowed"), Run.EXTENDED::toString);
-    }
-
-    @Test
-    void springCheckstyleOrderStopsBeforeQodanaStarts() {
-        assertFalse(Run.EXTENDED.matches("airness:[^ ]+:qodana [(]airness-qodana[)]"), Run.EXTENDED::toString);
     }
 
     /**

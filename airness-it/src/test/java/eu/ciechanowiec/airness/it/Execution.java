@@ -58,17 +58,14 @@ public record Execution(String id, int status, List<String> lines, Findings find
         }
     }
 
-    // An Extended or Qodana build holds the Dependency-Check database under ~/.cache/airness and the memory one Qodana
-    // container wants, so the domains the suite runs side by side take turns at them.
+    // An Extended build holds the Dependency-Check database under ~/.cache/airness, so the domains the suite runs side
+    // by side take turns at it.
     private static boolean exclusive(List<String> command) {
         return command.stream().anyMatch(Execution::holdsTheExclusiveResources);
     }
 
     private static boolean holdsTheExclusiveResources(String argument) {
-        boolean qodana = argument.startsWith("airness:qodana");
-        boolean extended = argument.startsWith("-P")
-            && Arrays.asList(argument.substring(2).split(",")).contains("extended");
-        return qodana || extended;
+        return argument.startsWith("-P") && Arrays.asList(argument.substring(2).split(",")).contains("extended");
     }
 
     private static Execution finished(

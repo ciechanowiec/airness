@@ -10,8 +10,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -75,30 +73,6 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
         return List.of();
     }
 
-    /**
-     * The findings this check can name from the report it leaves behind.
-     *
-     * <p>A check that writes no machine-readable report names none, and its failure message says only that
-     * the run found something. The container writes its own output to this build's console either way.
-     *
-     * @return one line per finding, in the order the report holds them
-     */
-    protected List<String> findings() {
-        return List.of();
-    }
-
-    /**
-     * Whether a finding remains once the check has set aside those the fleet does not hold against a project. A
-     * scanner whose own configuration can express every such exception reports none of them, so by default each
-     * finding it reports remains.
-     *
-     * @return true when the run still has a finding to report
-     * @throws MojoExecutionException when the report cannot be read or rewritten
-     */
-    boolean findingsRemain() throws MojoExecutionException {
-        return true;
-    }
-
     @Override
     public final void execute() throws MojoExecutionException, MojoFailureException {
         if (this.skip) {
@@ -134,21 +108,8 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
         if (exit != this.findingsCode()) {
             throw new MojoExecutionException("Docker check failed operationally with exit code " + exit);
         }
-        if (this.findingsRemain()) {
-            this.reportFindings(exit);
-        } else {
-            this.getLog().info("Every finding the Docker check reported is one Airness sets aside");
-        }
-    }
-
-    private void reportFindings(int exit) throws MojoFailureException {
         if (this.enforce) {
-            throw new MojoFailureException(
-                Stream.concat(
-                    Stream.of("Docker check reported findings (exit code " + exit + ")"),
-                    this.findings().stream().map(finding -> "  " + finding)
-                ).collect(Collectors.joining(System.lineSeparator()))
-            );
+            throw new MojoFailureException("Docker check reported findings (exit code " + exit + ")");
         }
         this.getLog().warn("airness.enforce is false, so the Docker findings above do not fail this build");
     }

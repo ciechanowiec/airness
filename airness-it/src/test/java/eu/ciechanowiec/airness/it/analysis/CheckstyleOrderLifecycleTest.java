@@ -28,11 +28,6 @@ class CheckstyleOrderLifecycleTest {
     }
 
     @Test
-    void checkstyleOrderStopsBeforeQodanaStarts() {
-        assertFalse(Run.EXTENDED.matches("airness:[^ ]+:qodana [(]airness-qodana[)]"), Run.EXTENDED::toString);
-    }
-
-    @Test
     void aCheckstyleFindingStopsTheBuildBeforeTheTestsRun() {
         assertFalse(Run.EXTENDED.matches("surefire:[^ ]+:test "), Run.EXTENDED::toString);
     }

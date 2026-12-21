@@ -168,7 +168,6 @@ public final class ManagedVersions {
      */
     private static final List<String> IMAGE_PROPERTIES = List.of(
         "gitleaks.image",
-        "qodana.image",
         "shellcheck.image",
         "checkov.image",
         "hadolint.image",

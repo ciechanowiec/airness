@@ -36,11 +36,6 @@ class EarlyPmdCounterpartTest {
     }
 
     @Test
-    void earlyPmdStopsBeforeQodanaStarts() {
-        assertFalse(Run.EXTENDED.matches("airness:[^ ]+:qodana [(]airness-qodana[)]"), Run.EXTENDED::toString);
-    }
-
-    @Test
     void aPmdCounterpartFailsBeforeTheTestsRun() {
         assertFalse(Run.EXTENDED.matches("surefire:[^ ]+:test "), Run.EXTENDED::toString);
     }

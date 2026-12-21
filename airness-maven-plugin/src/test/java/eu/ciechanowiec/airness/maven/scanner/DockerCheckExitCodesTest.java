@@ -25,7 +25,7 @@ class DockerCheckExitCodesTest {
         List<AbstractDockerCheckMojo> checks = dockerChecks();
 
         assertEquals(
-            List.of("QodanaMojo", "ScanSecretsMojo"),
+            List.of("ScanSecretsMojo"),
             checks.stream().map(check -> check.getClass().getSimpleName()).sorted().toList(),
             "every Docker check is held to the rule"
         );

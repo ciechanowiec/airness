@@ -182,7 +182,6 @@
             <scope>compile</scope>
         </dependency>
         <dependency>
-            <!-- The Qodana check reads the SARIF report the container writes, so its failure names findings. -->
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <scope>compile</scope>

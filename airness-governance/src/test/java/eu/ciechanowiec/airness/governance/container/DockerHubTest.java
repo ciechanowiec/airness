@@ -26,7 +26,7 @@ class DockerHubTest {
     private static final int HTTP_OK = 200;
     private static final int PAGE_SIZE = 100;
     private static final DockerReference IMAGE = DockerReference.from(
-        new DeclaredContainerImage("scanner.image", "jetbrains/qodana-jvm-community:2026.1@sha256:" + "1".repeat(64))
+        new DeclaredContainerImage("scanner.image", "example/scanner:2026.1@sha256:" + "1".repeat(64))
     );
 
     private final List<HttpServer> started;

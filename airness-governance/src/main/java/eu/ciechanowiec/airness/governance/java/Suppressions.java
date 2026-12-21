@@ -14,7 +14,7 @@ import lombok.experimental.UtilityClass;
  * bundle them, which is the opposite of what a ceiling is for.
  *
  * <p>Both suppression annotations a project can reach are read. {@link SuppressWarnings} carries the
- * findings of the compiler, of the static analyzers and of the inspection engine, while SpotBugs has an
+ * findings of the compiler and of the static analyzers, while SpotBugs has an
  * annotation of its own and would otherwise be the one analyzer whose findings could be set aside for
  * free. The reason written beside a SpotBugs suppression is removed before the rules are counted,
  * because a justification is prose about the suppression rather than a second rule.

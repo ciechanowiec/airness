@@ -313,8 +313,8 @@
                         It runs before package for the reason the model goal runs before it. These four
                         read the sources and the settings and nothing else, and they answer in about a
                         second, while package carries the analyzers, and under the extended profile the
-                        vulnerability database and the inspection engine as well. Those are minutes of
-                        Docker and network. Ordering them first meant a misspelled property key was
+                        vulnerability database as well. Those are minutes of Docker and network.
+                        Ordering them first meant a misspelled property key was
                         reported only once all of it had already run, and a child execution merges after
                         the inherited ones, so the phase is the only place that order can be settled.
                     -->
