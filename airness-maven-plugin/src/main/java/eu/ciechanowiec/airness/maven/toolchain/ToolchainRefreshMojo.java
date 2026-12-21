@@ -1,6 +1,5 @@
 package eu.ciechanowiec.airness.maven.toolchain;
 
-import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import java.io.IOException;
@@ -45,11 +44,6 @@ import org.jspecify.annotations.Nullable;
  * release a tool moves to.
  */
 @Mojo(name = "toolchain-refresh", aggregator = true, threadSafe = true)
-@Justification(
-    "A maintenance goal whose only tie outside its package is the repository facts it asks whether it runs in"
-        + " Airness. It stays with the toolchain it rewrites."
-)
-@SuppressWarnings("ClassOnlyUsedInOnePackage")
 public final class ToolchainRefreshMojo extends AbstractMojo {
 
     private static final String ASSET

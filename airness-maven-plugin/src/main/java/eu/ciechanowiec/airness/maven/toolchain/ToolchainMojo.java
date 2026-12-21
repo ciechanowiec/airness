@@ -1,6 +1,5 @@
 package eu.ciechanowiec.airness.maven.toolchain;
 
-import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.maven.AbstractPreflightMojo;
 import eu.ciechanowiec.airness.maven.OncePerSession;
 import eu.ciechanowiec.airness.maven.report.ReportProjects;
@@ -23,12 +22,6 @@ import org.apache.maven.plugins.annotations.Mojo;
  * what is held to the manifest.
  */
 @Mojo(name = "toolchain", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
-@Justification(
-    "A preflight goal whose only tie outside its package is the preflight base, which the lifecycle, report and"
-        + " repository goals extend as well. The base stays in the root package and this goal stays with the"
-        + " toolchain it checks."
-)
-@SuppressWarnings("ClassOnlyUsedInOnePackage")
 public final class ToolchainMojo extends AbstractPreflightMojo {
 
     private static final Duration ANSWER = Duration.ofSeconds(30);

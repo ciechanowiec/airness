@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -35,11 +34,6 @@ import org.junit.jupiter.api.io.TempDir;
  * of the file stays. SIGKILL ends it with no chance to clean up, so the line a killed registry leaves goes when the
  * next registry starts.
  */
-@Justification(
-    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
-        + " It sits with the other self tests, so its only tie is that package."
-)
-@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class SelfNpmRegistryRouteTest {
 
     private static final String HELPER

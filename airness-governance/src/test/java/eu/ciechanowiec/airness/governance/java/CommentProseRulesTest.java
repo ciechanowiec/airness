@@ -163,7 +163,7 @@ class CommentProseRulesTest {
                     @Justification(
                         "a value class; cannot be a record"
                     )
-                    @SuppressWarnings("ClassCanBeRecord")
+                    @SuppressWarnings("unchecked")
                     void m() {}
                 }
                 """

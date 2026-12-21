@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.charset.StandardCharsets;
@@ -29,11 +28,6 @@ import org.w3c.dom.NodeList;
  * the toolchain stops at the refresh with the toolchain named. This runs the refresh a starter declares, with its
  * properties filled in, against a stand-in pnpm and a stand-in registry helper that records its arguments.
  */
-@Justification(
-    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
-        + " It sits with the other self tests, so its only tie is that package."
-)
-@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class SelfStarterLockRefreshTest {
 
     private static final String POM = "pom.xml.fixture";

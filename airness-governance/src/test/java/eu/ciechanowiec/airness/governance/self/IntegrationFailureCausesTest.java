@@ -3,7 +3,6 @@ package eu.ciechanowiec.airness.governance.self;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.SelfModules;
 import java.nio.file.Path;
@@ -24,11 +23,6 @@ import org.junit.jupiter.api.Test;
  * is the unit because the suite writes one fixture block as one class, and a cause asserted in another class may
  * describe another execution of the same name.
  */
-@Justification(
-    "A test of this repository itself, which reads it through the fixtures the root package shares with every area."
-        + " It sits with the other self tests, so its only tie is that package."
-)
-@SuppressWarnings("ClassOnlyUsedInOnePackage")
 class IntegrationFailureCausesTest {
 
     private static final String SUITE = "airness-it/src/test/java/";
