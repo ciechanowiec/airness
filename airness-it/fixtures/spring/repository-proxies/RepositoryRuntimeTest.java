@@ -45,6 +45,7 @@ class RepositoryRuntimeTest {
             ClosedCatalogue catalogue = context.getBean(ClosedCatalogue.class);
             assertFalse(AopUtils.isAopProxy(catalogue));
             assertEquals("unproxied", catalogue.lookup(" unproxied "));
+            assertEquals("plain", catalogue.lookup("plain"));
         }
     }
 
