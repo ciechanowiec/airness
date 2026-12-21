@@ -95,7 +95,8 @@ final class CvssV3 {
 
     // The base equations: the attack vector, complexity, privileges and interaction, then the three impacts.
     private static double computed(boolean changed, double... weights) {
-        double severity = 1 - (1 - weights[CONFIDENTIALITY]) * (1 - weights[INTEGRITY]) * (1 - weights[AVAILABILITY]);
+        double unaffected = (1 - weights[CONFIDENTIALITY]) * (1 - weights[INTEGRITY]) * (1 - weights[AVAILABILITY]);
+        double severity = 1 - unaffected;
         double impact = changed
             ? CHANGED * (severity - CHANGED_OFFSET) - CHANGED_TAIL * Math.pow(
                 severity - CHANGED_TAIL_OFFSET, CHANGED_TAIL_POWER
