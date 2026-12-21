@@ -27,7 +27,7 @@ class SelfAssertionsTest {
     @Test
     void reachesAnAssertionInEveryTestItShipsThisRuleWith() {
         Path repository = SelfModules.repository();
-        List<Path> roots = SelfModules.withProductionJava().stream()
+        List<Path> roots = SelfModules.withJava().stream()
             .flatMap(module -> SelfModules.testRoots(module).stream())
             .toList();
         AssertionCheck check = new AssertionCheck(repository, roots);

@@ -29,6 +29,8 @@
         <airness.package.root>eu.ciechanowiec.airness.it</airness.package.root>
         <!-- One consumer build takes up to a few minutes, and a test class runs several of them in its setup. -->
         <airness.test.timeout>30 m</airness.test.timeout>
+        <!-- Default verification compiles and checks the suite, and only Extended verification runs it. -->
+        <skipTests>true</skipTests>
     </properties>
 
     <dependencies>
@@ -180,4 +182,13 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>extended</id>
+            <properties>
+                <skipTests>false</skipTests>
+            </properties>
+        </profile>
+    </profiles>
 </project>

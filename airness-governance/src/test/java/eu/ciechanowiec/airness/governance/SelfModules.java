@@ -15,7 +15,9 @@ import org.w3c.dom.Element;
  * <p>A list written out is a list that goes stale silently. A module added to the reactor without its
  * name being added here as well would escape every self-test that reads this, and escape it by passing:
  * the tests would go on reporting a clean verdict over the modules they still knew about. Reading the
- * modules from the same place Maven reads them means a new module is scanned the moment it exists.
+ * modules from the same place Maven reads them means a new module is scanned the moment it exists. The
+ * modules a profile declares count as well, since such a module is still this repository's code, and a
+ * self-test that read the top-level list alone passed over it the same way.
  */
 @UtilityClass
 public final class SelfModules {
@@ -48,6 +50,19 @@ public final class SelfModules {
         return declared().stream()
             .map(root::resolve)
             .filter(module -> Files.isDirectory(module.resolve(MAIN)))
+            .toList();
+    }
+
+    /**
+     * Every declared module directory that holds Java, production or test, for the rules that read both.
+     *
+     * @return the module directories, in the order the root project file declares them
+     */
+    public static List<Path> withJava() {
+        Path root = repository();
+        return declared().stream()
+            .map(root::resolve)
+            .filter(module -> !sourceRoots(module).isEmpty())
             .toList();
     }
 
@@ -91,9 +106,18 @@ public final class SelfModules {
     @SneakyThrows
     private static List<String> declared() {
         Element project = Xml.parse(Files.readString(repository().resolve("pom.xml"))).getDocumentElement();
-        List<Element> modules = Xml.firstChild(project, "modules")
-            .map(declaration -> Xml.children(declaration, "module"))
-            .orElseThrow(() -> new IllegalStateException("the root project file declares no modules"));
-        return modules.stream().map(Element::getTextContent).map(String::strip).toList();
+        Stream<Element> profiles = Xml.firstChild(project, "profiles").stream()
+            .flatMap(declaration -> Xml.children(declaration, "profile").stream());
+        List<String> modules = Stream.concat(Stream.of(project), profiles)
+            .flatMap(owner -> Xml.firstChild(owner, "modules").stream())
+            .flatMap(declaration -> Xml.children(declaration, "module").stream())
+            .map(Element::getTextContent)
+            .map(String::strip)
+            .distinct()
+            .toList();
+        if (modules.isEmpty()) {
+            throw new IllegalStateException("the root project file declares no modules");
+        }
+        return modules;
     }
 }

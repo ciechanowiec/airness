@@ -24,7 +24,10 @@ const commandIds = (): readonly string[] => {
 // Each gate of the conforming application has one test of its own in the consumer suite, which asserts its pass.
 const assertedIds = (): readonly string[] => {
   const suite: string = path.join(repository, 'airness-it', 'src', 'test', 'java')
-  const tests: string = readFileSync(path.join(suite, 'eu/ciechanowiec/airness/it/PayloadSiteTest.java'), 'utf8')
+  const tests: string = readFileSync(
+    path.join(suite, 'eu/ciechanowiec/airness/it/payload/PayloadSiteTest.java'),
+    'utf8',
+  )
   return [...tests.matchAll(/RunsThroughNodeGateAndPasses\(\) \{[^}]*?Node gate ([a-z-]+) in /gu)].map(
     (match: RegExpExecArray): string => String(match[1]),
   )

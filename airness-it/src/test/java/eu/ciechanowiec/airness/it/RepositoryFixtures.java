@@ -22,7 +22,7 @@ import lombok.experimental.UtilityClass;
  * an archive, and the line and byte comparisons of the files a case reads.
  */
 @UtilityClass
-final class RepositoryFixtures {
+public final class RepositoryFixtures {
 
     private static final String PROJECT_END = "</project>";
 
@@ -33,7 +33,7 @@ final class RepositoryFixtures {
      * @return its text
      */
     @SneakyThrows
-    static String fixture(String name) {
+    public static String fixture(String name) {
         return Files.readString(Harness.fixture("repository").resolve(name));
     }
 
@@ -45,7 +45,7 @@ final class RepositoryFixtures {
      * @param block the block
      * @return the edited text
      */
-    static String beforeEnd(String pom, String block) {
+    public static String beforeEnd(String pom, String block) {
         return pom.replaceFirst(
             Pattern.quote(PROJECT_END), Matcher.quoteReplacement("\n" + block.stripTrailing() + "\n" + PROJECT_END)
         );
@@ -58,7 +58,7 @@ final class RepositoryFixtures {
      * @param name the fixture's file name under {@code airness-it/fixtures/repository}
      * @return the edit
      */
-    static UnaryOperator<String> appended(String name) {
+    public static UnaryOperator<String> appended(String name) {
         String block = fixture(name);
         return pom -> beforeEnd(pom, block);
     }
@@ -71,7 +71,7 @@ final class RepositoryFixtures {
      * @param build    the build section
      * @return the project
      */
-    static Consumer withInputBuild(Consumer consumer, String build) {
+    public static Consumer withInputBuild(Consumer consumer, String build) {
         return consumer.write("input-build.xml", build).edit("pom.xml", pom -> beforeEnd(pom, build));
     }
 
@@ -85,7 +85,7 @@ final class RepositoryFixtures {
      * @return the project
      */
     @SneakyThrows
-    static Consumer required(Consumer consumer, String id, String... command) {
+    public static Consumer required(Consumer consumer, String id, String... command) {
         Execution.require(id, consumer.directory(), List.of(command));
         return consumer;
     }
@@ -98,7 +98,7 @@ final class RepositoryFixtures {
      * @param archive  the archive, relative to the project root
      * @return the finished listing, one entry a line
      */
-    static Execution listing(Consumer consumer, String id, String archive) {
+    public static Execution listing(Consumer consumer, String id, String archive) {
         return consumer.run(id, List.of("jar", "--list", "--file", archive));
     }
 
@@ -111,7 +111,7 @@ final class RepositoryFixtures {
      * @param artifactId the library's artifact id
      * @throws IOException when the installation fails
      */
-    static void install(String id, Path jar, String artifactId) throws IOException {
+    public static void install(String id, Path jar, String artifactId) throws IOException {
         Execution installed = Execution.run(
             id, Harness.repository(), Map.of("MAVEN_ARGS", Harness.mavenArguments()), List.of(
                 "mvn", "--batch-mode", "--no-transfer-progress", "--non-recursive", "install:install-file",
@@ -137,7 +137,7 @@ final class RepositoryFixtures {
      * @return the project
      */
     @SneakyThrows
-    static Consumer extracted(Consumer consumer, String archive, String entry, String relative) {
+    public static Consumer extracted(Consumer consumer, String archive, String entry, String relative) {
         try (ZipFile zip = new ZipFile(consumer.directory().resolve(archive).toFile())) {
             Optional<ZipEntry> found = Optional.ofNullable(zip.getEntry(entry));
             String text = found.isPresent() ? read(zip, found.get()) : "";

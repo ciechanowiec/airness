@@ -21,7 +21,7 @@ class SelfPackageSizeTest {
     @Test
     void keepsEachOfItsPackagesToOneArea() {
         Path repository = SelfModules.repository();
-        List<Path> modules = SelfModules.withProductionJava();
+        List<Path> modules = SelfModules.withJava();
         assertTrue(modules.size() > 1, "reading one module would not be reading this repository");
         List<PackageSizeCheck> checks = modules.stream()
             .map(module -> new PackageSizeCheck(repository, SelfModules.sourceRoots(module)))

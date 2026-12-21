@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Test;
  * to the goals alone, a rule this project publishes would be one it had never once run over itself, which is the
  * reading of a clean report that nobody can tell from a clean tree.
  *
- * <p>The consumer fixtures are deliberately outside the scan. They live in {@code airness-it}, which is
- * outside the reactor, and every one of them breaks a rule on purpose.
+ * <p>The consumer fixtures are deliberately outside the scan. They live under {@code airness-it/fixtures},
+ * outside every source root, and many of them break a rule on purpose. The suite that copies them is read.
  */
 class SelfProseTest {
 
@@ -49,7 +49,7 @@ class SelfProseTest {
     }
 
     private static List<Path> roots() {
-        return SelfModules.withProductionJava().stream()
+        return SelfModules.withJava().stream()
             .flatMap(module -> SelfModules.sourceRoots(module).stream())
             .toList();
     }

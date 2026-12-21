@@ -8,7 +8,7 @@ import lombok.experimental.UtilityClass;
  * Edits of a fixture's project file, each placing what it adds where the pom element order requires it.
  */
 @UtilityClass
-final class PomEdits {
+public final class PomEdits {
 
     private static final Pattern PROJECT_VERSION = Pattern.compile(
         "(\\n {4}<version>[^<\\n]*</version>\\n(?: {4}<packaging>[^<\\n]*</packaging>\\n)?)"
@@ -25,8 +25,10 @@ final class PomEdits {
      * @param pom  the project file's text
      * @param name the project's name, which also names its address
      * @return the edited text
+     * @throws IllegalArgumentException when the project has no version to place the metadata after, or no place for
+     *                                  the source control
      */
-    static String ownMetadata(String pom, String name) {
+    public static String ownMetadata(String pom, String name) {
         String address = "https://git.example.invalid/" + name;
         String block = "\n    <name>" + name + "</name>\n"
             + "    <description>The " + name + " fixture of the Airness integration suite.</description>\n"
@@ -64,8 +66,9 @@ final class PomEdits {
      * @param name  the property's name
      * @param value its value
      * @return the edited text
+     * @throws IllegalArgumentException when the project has no properties block
      */
-    static String declareProperty(String pom, String name, String value) {
+    public static String declareProperty(String pom, String name, String value) {
         if (!pom.contains(PROPERTIES_END)) {
             throw new IllegalArgumentException("no project properties block");
         }

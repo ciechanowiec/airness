@@ -1,6 +1,5 @@
 package eu.ciechanowiec.airness.it;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -20,7 +19,7 @@ import lombok.SneakyThrows;
  * <p>Every text it writes has each {@code @AIRNESS_VERSION@} replaced by the version of the harness under test, so a
  * fixture names the parent it inherits without spelling a version.
  */
-final class Consumer {
+public final class Consumer {
 
     private static final String VERSION = "@AIRNESS_VERSION@";
     private static final List<String> MAVEN = List.of("mvn", "--batch-mode", "--no-transfer-progress");
@@ -37,7 +36,7 @@ final class Consumer {
      * @param name the name of its directory, unique within the run
      * @return the copy
      */
-    static Consumer copy(String name) {
+    public static Consumer copy(String name) {
         return empty(name).copyFrom(ConsumerTemplate.directory(), ".");
     }
 
@@ -48,7 +47,7 @@ final class Consumer {
      * @return the project
      */
     @SneakyThrows
-    static Consumer empty(String name) {
+    public static Consumer empty(String name) {
         return new Consumer(Files.createDirectories(Harness.scratch().resolve(name)));
     }
 
@@ -57,7 +56,7 @@ final class Consumer {
      *
      * @return the directory
      */
-    Path directory() {
+    public Path directory() {
         return this.directory;
     }
 
@@ -69,7 +68,7 @@ final class Consumer {
      * @return this project
      */
     @SneakyThrows
-    Consumer write(String relative, String content) {
+    public Consumer write(String relative, String content) {
         Path file = this.directory.resolve(relative);
         Files.createDirectories(file.getParent());
         Files.writeString(file, content.replace(VERSION, Harness.version()));
@@ -81,11 +80,11 @@ final class Consumer {
      * keeping the files as they are.
      *
      * @param source   the file or directory
-     * @param relative where it goes, relative to the project root; a directory's content goes into it
+     * @param relative where it goes, relative to the project root, which takes a directory's content
      * @return this project
      */
     @SneakyThrows
-    Consumer copyFrom(Path source, String relative) {
+    public Consumer copyFrom(Path source, String relative) {
         Path target = this.directory.resolve(relative).normalize();
         try (Stream<Path> paths = Files.walk(source)) {
             for (Path each : paths.toList()) {
@@ -107,7 +106,7 @@ final class Consumer {
      * @param relative the file, relative to the project root
      * @return this project
      */
-    Consumer version(String relative) {
+    public Consumer version(String relative) {
         return this.edit(relative, UnaryOperator.identity());
     }
 
@@ -118,7 +117,7 @@ final class Consumer {
      * @param change   what becomes of its text
      * @return this project
      */
-    Consumer edit(String relative, UnaryOperator<String> change) {
+    public Consumer edit(String relative, UnaryOperator<String> change) {
         String text = this.read(relative)
             .orElseThrow(() -> new IllegalStateException(relative + " does not exist in " + this.directory));
         return this.write(relative, change.apply(text));
@@ -131,7 +130,7 @@ final class Consumer {
      * @return its text, or nothing when it does not exist
      */
     @SneakyThrows
-    Optional<String> read(String relative) {
+    public Optional<String> read(String relative) {
         Path file = this.directory.resolve(relative);
         return Files.isRegularFile(file) ? Optional.of(Files.readString(file)) : Optional.empty();
     }
@@ -143,7 +142,7 @@ final class Consumer {
      * @param pattern  a regular expression found within one line
      * @return whether a line matches; false when the file does not exist
      */
-    boolean fileMatches(String relative, String pattern) {
+    public boolean fileMatches(String relative, String pattern) {
         Pattern compiled = Pattern.compile(pattern);
         return this.read(relative).stream().flatMap(String::lines).anyMatch(line -> compiled.matcher(line).find());
     }
@@ -153,7 +152,7 @@ final class Consumer {
      *
      * @return this project
      */
-    Consumer initialize() {
+    public Consumer initialize() {
         return this.git("init", "--quiet").git("config", "user.name", "Fixture")
             .git("config", "user.email", "fixture@example.invalid");
     }
@@ -164,7 +163,7 @@ final class Consumer {
      * @param messages the subject, then each paragraph of the body
      * @return this project
      */
-    Consumer commit(String... messages) {
+    public Consumer commit(String... messages) {
         this.git("add", "--all");
         List<String> arguments = Stream.concat(
             Stream.of("commit", "--quiet"), Stream.of(messages).flatMap(message -> Stream.of("--message", message))
@@ -179,7 +178,7 @@ final class Consumer {
      * @return this project
      */
     @SneakyThrows
-    Consumer git(String... arguments) {
+    public Consumer git(String... arguments) {
         List<String> command = Stream.concat(Stream.of("git"), Stream.of(arguments)).toList();
         Execution.require(
             this.directory.getFileName() + "_git_" + Integer.toHexString(command.hashCode()), this.directory, command
@@ -195,7 +194,7 @@ final class Consumer {
      * @param arguments the goals, phases and options of the build
      * @return the finished build
      */
-    Execution maven(String id, String... arguments) {
+    public Execution maven(String id, String... arguments) {
         return this.maven(id, Map.of(), arguments);
     }
 
@@ -209,7 +208,7 @@ final class Consumer {
      * @return the finished build
      */
     @SneakyThrows
-    Execution maven(String id, Map<String, String> environment, String... arguments) {
+    public Execution maven(String id, Map<String, String> environment, String... arguments) {
         Map<String, String> variables = Stream.concat(
             environment.entrySet().stream(), Stream.of(Map.entry("MAVEN_ARGS", Harness.mavenArguments()))
         ).collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -228,12 +227,14 @@ final class Consumer {
      * @param id        the name the execution's log is written under, unique within the run
      * @param arguments the goals, phases and options of the build
      * @return this project
+     * @throws IllegalStateException when the build fails
      */
-    @SneakyThrows
-    Consumer prepare(String id, String... arguments) {
+    public Consumer prepare(String id, String... arguments) {
         Execution built = this.maven(id, arguments);
         if (built.status() != 0) {
-            throw new IOException("setup " + id + " failed in " + this.directory + System.lineSeparator() + built);
+            throw new IllegalStateException(
+                "setup " + id + " failed in " + this.directory + System.lineSeparator() + built
+            );
         }
         return this;
     }
@@ -245,7 +246,7 @@ final class Consumer {
      * @param command the command and its arguments
      * @return the finished execution
      */
-    Execution run(String id, List<String> command) {
+    public Execution run(String id, List<String> command) {
         return Execution.run(id, this.directory, Map.of(), command);
     }
 
@@ -259,7 +260,7 @@ final class Consumer {
      * @param arguments its arguments
      * @return the finished execution
      */
-    Execution check(String id, String script, String... arguments) {
+    public Execution check(String id, String script, String... arguments) {
         List<String> command = Stream.concat(
             Stream.of("python3", Harness.repository().resolve("airness-it").resolve(script).toString()),
             Stream.of(arguments)
@@ -268,26 +269,17 @@ final class Consumer {
     }
 
     /**
-     * Whether a file or directory of the project exists.
-     *
-     * @param relative the path, relative to the project root
-     * @return whether it exists
-     */
-    boolean exists(String relative) {
-        return Files.exists(this.directory.resolve(relative));
-    }
-
-    /**
      * Removes a file or a directory of the project with everything under it, which must exist.
      *
      * @param relative the path, relative to the project root
      * @return this project
+     * @throws IllegalStateException when the path does not exist
      */
     @SneakyThrows
-    Consumer delete(String relative) {
+    public Consumer delete(String relative) {
         Path removed = this.directory.resolve(relative);
         if (!Files.exists(removed)) {
-            throw new IOException(relative + " does not exist in " + this.directory);
+            throw new IllegalStateException(relative + " does not exist in " + this.directory);
         }
         Harness.delete(removed);
         return this;
@@ -301,7 +293,7 @@ final class Consumer {
      * @return this project
      */
     @SneakyThrows
-    Consumer move(String source, String target) {
+    public Consumer move(String source, String target) {
         Path moved = this.directory.resolve(target);
         Files.createDirectories(moved.getParent());
         Files.move(this.directory.resolve(source), moved);

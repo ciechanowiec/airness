@@ -21,7 +21,7 @@ import lombok.SneakyThrows;
  * as old releases. A consumer's node project installs {@code @airness/node} from it and every other package from the
  * public registry.
  */
-final class NpmRegistry {
+public final class NpmRegistry {
 
     private static final Duration STARTUP = Duration.ofSeconds(30);
     private static final String SCRIPT
@@ -38,7 +38,7 @@ final class NpmRegistry {
      *
      * @return the registry
      */
-    static NpmRegistry shared() {
+    public static NpmRegistry shared() {
         return Shared.REGISTRY;
     }
 
@@ -49,7 +49,7 @@ final class NpmRegistry {
      * @return the started registry
      */
     @SneakyThrows
-    static NpmRegistry serving(List<Path> fresh) {
+    public static NpmRegistry serving(List<Path> fresh) {
         Path staging = Files.createTempDirectory(Harness.scratch(), ".npm-registry-");
         Path archive = staging.resolve("airness-node.tgz");
         Path packed = Harness.repository().resolve(
@@ -75,7 +75,7 @@ final class NpmRegistry {
      *
      * @return whether both hold a file
      */
-    static boolean cacheAndStoreOfTheRunHold() {
+    public static boolean cacheAndStoreOfTheRunHold() {
         return Stream.of(".pnpm-store", ".pnpm-cache").map(Harness.scratch()::resolve)
             .allMatch(NpmRegistry::holdsAFile);
     }
@@ -98,7 +98,7 @@ final class NpmRegistry {
      * @param project the node project
      * @throws IOException when the installation fails
      */
-    void install(Consumer project) throws IOException {
+    public void install(Consumer project) throws IOException {
         project.write(".npmrc", "@airness:registry=" + this.address + "\n");
         Execution installed = Execution.run(
             project.directory().getFileName() + "_pnpm_install", project.directory(), Map.of(
@@ -145,9 +145,9 @@ final class NpmRegistry {
         Instant deadline = Instant.now().plus(STARTUP);
         try (WatchService watch = port.getFileSystem().newWatchService()) {
             staging.register(watch, StandardWatchEventKinds.ENTRY_CREATE);
-            while (!written(port)) {
+            while (pending(port)) {
                 Optional<WatchKey> event = nextEvent(watch, deadline);
-                if (event.isEmpty() && !written(port)) {
+                if (event.isEmpty() && pending(port)) {
                     throw new IOException(
                         "the @airness/node registry did not start" + System.lineSeparator() + Files.readString(log)
                     );
@@ -164,8 +164,9 @@ final class NpmRegistry {
             : Optional.ofNullable(watch.poll(left.toMillis(), TimeUnit.MILLISECONDS));
     }
 
-    private static boolean written(Path port) throws IOException {
-        return Files.isRegularFile(port) && Files.size(port) > 0;
+    // Whether the registry has yet to write its port.
+    private static boolean pending(Path port) throws IOException {
+        return !Files.isRegularFile(port) || Files.size(port) == 0;
     }
 
     private static void rearm(WatchKey key) {

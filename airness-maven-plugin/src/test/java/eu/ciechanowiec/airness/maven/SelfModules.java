@@ -17,10 +17,10 @@ import org.w3c.dom.NodeList;
  * The modules of this repository that carry Java, read from the root project file rather than written
  * out.
  *
- * <p>The reactor is the right source and the filesystem is not. {@code airness-it} holds production
- * Java too, and every source in it breaks a rule on purpose, so a scan that walked directories would
- * report the fixtures as findings. The root project file names exactly the modules the harness is held
- * to, which is the same set Maven builds.
+ * <p>The reactor is the right source and the filesystem is not. {@code airness-it} keeps Java fixtures
+ * outside its source roots, and many of them break a rule on purpose, so a scan that walked directories
+ * would report them as findings. The root project file names exactly the modules the harness is held to,
+ * those its profiles declare included.
  *
  * <p>There is a class of this name in the test sources of {@code airness-governance} as well. Test
  * sources are not published, so sharing one would mean publishing a test artifact for two callers, and
@@ -46,15 +46,14 @@ public final class SelfModules {
     }
 
     /**
-     * The source roots of every declared module that holds production Java.
+     * The source roots of every declared module, production and test, so a module holding only tests is read.
      *
-     * @return the production and test source roots that exist under those modules
+     * @return the production and test source roots that exist under the modules
      */
     public static List<Path> sourceRoots() {
         Path root = repository();
         return declared().stream()
             .map(root::resolve)
-            .filter(module -> Files.isDirectory(module.resolve(MAIN)))
             .flatMap(module -> Stream.of(MAIN, TEST).map(module::resolve))
             .filter(Files::isDirectory)
             .toList();

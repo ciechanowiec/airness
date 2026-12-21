@@ -22,7 +22,7 @@ import lombok.SneakyThrows;
  * @param lines    the lines it printed, standard error merged into standard output
  * @param findings the findings the analyzers reported during a Maven build, unreadable for any other process
  */
-record Execution(String id, int status, List<String> lines, Findings findings) {
+public record Execution(String id, int status, List<String> lines, Findings findings) {
 
     // A log short enough is printed whole. A longer one is printed by its start, which names the command and what
     // was set up, and its end, where Maven names the goal that failed and why.
@@ -31,7 +31,7 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
     private static final int TAIL = 160;
     private static final ReentrantLock EXCLUSIVE = new ReentrantLock(true);
 
-    Execution {
+    public Execution {
         lines = List.copyOf(lines);
     }
 
@@ -46,7 +46,7 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
      * @return the finished execution
      */
     @SneakyThrows
-    static Execution run(String id, Path directory, Map<String, String> environment, List<String> command) {
+    public static Execution run(String id, Path directory, Map<String, String> environment, List<String> command) {
         if (!exclusive(command)) {
             return finished(id, directory, environment, command);
         }
@@ -98,7 +98,7 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
      * @param command   the command and its arguments
      * @throws IOException when the process fails
      */
-    static void require(String id, Path directory, List<String> command) throws IOException {
+    public static void require(String id, Path directory, List<String> command) throws IOException {
         Execution execution = run(id, directory, Map.of(), command);
         if (execution.status() != 0) {
             throw new IOException("setup " + id + " failed in " + directory + System.lineSeparator() + execution);
@@ -122,7 +122,7 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
      * @param later   a regular expression found within the later line
      * @return whether both match and the earlier comes first
      */
-    boolean before(String earlier, String later) {
+    public boolean before(String earlier, String later) {
         int first = this.firstLine(earlier);
         int second = this.firstLine(later);
         return first >= 0 && second >= 0 && first < second;
@@ -134,7 +134,7 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
      * @param pattern a regular expression found within one line
      * @return whether a line matches
      */
-    boolean matches(String pattern) {
+    public boolean matches(String pattern) {
         return count(pattern) > 0;
     }
 
@@ -144,7 +144,7 @@ record Execution(String id, int status, List<String> lines, Findings findings) {
      * @param pattern a regular expression found within one line
      * @return the number of matching lines
      */
-    long count(String pattern) {
+    public long count(String pattern) {
         Pattern compiled = Pattern.compile(pattern);
         return this.lines.stream().filter(line -> compiled.matcher(line).find()).count();
     }
