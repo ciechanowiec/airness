@@ -113,6 +113,44 @@ describe('a button level with the field beside it', () => {
     ])
   })
 
+  // A toolbar with a month select above a long table that scrolls in a box of its own: a row scrolled up past the
+  // top of the box keeps its add button at the line of the select, out of sight behind the toolbar.
+  const scrolledTable = (button: LayoutRect): LayoutSnapshot =>
+    snapshotOf([
+      BODY,
+      nodeOf({ index: 1, parent: 0, tag: 'form', rects: [rect(0, 0, 390, 60)] }),
+      nodeOf({
+        index: 2,
+        parent: 1,
+        tag: 'select',
+        label: 'select#month',
+        control: 'field',
+        rects: [rect(0, 20, 250, 60)],
+        ...FRAMED,
+      }),
+      nodeOf({ index: 3, parent: 0, tag: 'div', overflowX: 'auto', overflowY: 'auto', rects: [rect(0, 80, 390, 400)] }),
+      nodeOf({ index: 4, parent: 3, tag: 'table', rects: [rect(0, -300, 390, 600)] }),
+      nodeOf({
+        index: 5,
+        parent: 4,
+        tag: 'button',
+        label: 'button.add',
+        control: 'button',
+        rects: [button],
+        ...FILLED,
+      }),
+    ])
+
+  it('passes a button its scroll container holds out of sight beside a field outside it', () => {
+    expect(shown(scrolledTable(rect(266, 24, 290, 48)))).toEqual([])
+  })
+
+  it('reports a button of a scroll container that shows beside a field', () => {
+    expect(shown(scrolledTable(rect(266, 56, 290, 96)))).toEqual([
+      'button not level with the field beside it (top 36px lower, bottom 36px lower): button.add  <->  select#month',
+    ])
+  })
+
   it('judges the label that draws a field box around its input, not the input', () => {
     const snapshot: LayoutSnapshot = snapshotOf([
       BODY,
