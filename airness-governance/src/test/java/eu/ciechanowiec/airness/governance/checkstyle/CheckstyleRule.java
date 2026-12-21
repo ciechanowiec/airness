@@ -29,6 +29,40 @@ public final class CheckstyleRule {
     }
 
     public static int findings(Path directory, String source, String rule) {
+        return findings(directory, source, configured(rule));
+    }
+
+    @SneakyThrows
+    private static int findings(
+        Path directory, String source, DefaultConfiguration ruleConfiguration
+    ) {
+        DefaultConfiguration walkerConfiguration = new DefaultConfiguration("TreeWalker");
+        walkerConfiguration.addChild(ruleConfiguration);
+        walkerConfiguration.addChild(new DefaultConfiguration("SuppressWarningsHolder"));
+        DefaultConfiguration checkerConfiguration = new DefaultConfiguration("Checker");
+        checkerConfiguration.addChild(walkerConfiguration);
+        checkerConfiguration.addChild(new DefaultConfiguration("SuppressWarningsFilter"));
+        return processed(checkerConfiguration, Files.writeString(directory.resolve("Sample.java"), source));
+    }
+
+    /**
+     * Counts what a rule of the checker itself, one that reads a whole file rather than its syntax tree,
+     * reports in a file of the given name.
+     *
+     * @param directory where the file is written
+     * @param name      the name of the file, whose extension decides which rules read it
+     * @param content   what the file holds
+     * @param rule      the id of the rule
+     * @return the number of findings
+     */
+    @SneakyThrows
+    public static int fileFindings(Path directory, String name, String content, String rule) {
+        DefaultConfiguration checkerConfiguration = new DefaultConfiguration("Checker");
+        checkerConfiguration.addChild(configured(rule));
+        return processed(checkerConfiguration, Files.writeString(directory.resolve(name), content));
+    }
+
+    private static DefaultConfiguration configured(String rule) {
         Element module = ProjectFiles.descendants(configuration(), "module")
             .filter(candidate -> !candidate.getAttribute("name").startsWith("Suppression"))
             .filter(candidate -> rule.equals(property(candidate, "id")) || unnamedModule(candidate, rule))
@@ -43,24 +77,15 @@ public final class CheckstyleRule {
                 property.getAttribute("name"), property.getAttribute("value")
             )
         );
-        return findings(directory, source, ruleConfiguration);
+        return ruleConfiguration;
     }
 
     @SneakyThrows
-    private static int findings(
-        Path directory, String source, DefaultConfiguration ruleConfiguration
-    ) {
-        DefaultConfiguration walkerConfiguration = new DefaultConfiguration("TreeWalker");
-        walkerConfiguration.addChild(ruleConfiguration);
-        walkerConfiguration.addChild(new DefaultConfiguration("SuppressWarningsHolder"));
-        DefaultConfiguration checkerConfiguration = new DefaultConfiguration("Checker");
-        checkerConfiguration.addChild(walkerConfiguration);
-        checkerConfiguration.addChild(new DefaultConfiguration("SuppressWarningsFilter"));
+    private static int processed(DefaultConfiguration checkerConfiguration, Path file) {
         Checker checker = new Checker();
         checker.setModuleClassLoader(CheckstyleRule.class.getClassLoader());
         try {
             checker.configure(checkerConfiguration);
-            Path file = Files.writeString(directory.resolve("Sample.java"), source);
             return checker.process(List.of(file.toFile()));
         } finally {
             checker.destroy();

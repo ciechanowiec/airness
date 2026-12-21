@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.Justification;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,11 +43,6 @@ import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 @ResourceLock(Resources.SYSTEM_PROPERTIES)
-@Justification(
-    "Spring and the evidence reach these fixtures by reflection, so a private nested fixture leaves its methods"
-        + " unused to the compiler, and the package of the tests has no room for them as files of their own."
-)
-@SuppressWarnings("PackageVisibleInnerClass")
 class SpringContextEvidenceTest {
 
     private static final String DESTINATION = "airness.spring.context.evidence.file";

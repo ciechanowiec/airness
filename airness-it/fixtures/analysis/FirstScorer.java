@@ -18,11 +18,11 @@ final class FirstScorer {
             }
             String trimmed = entry.trim().toLowerCase(Locale.ROOT);
             if (trimmed.startsWith("a") || trimmed.startsWith("b")) {
-                total = total + trimmed.length() * 2;
+                total += trimmed.length() * 2;
             } else if (trimmed.endsWith("z")) {
-                total = total - trimmed.length();
+                total -= trimmed.length();
             } else {
-                total = total + 1;
+                total += 1;
             }
             if (total > 1000) {
                 total = 1000;

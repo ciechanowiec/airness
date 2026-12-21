@@ -30,6 +30,18 @@
     <module name="OrderedProperties">
         <property name="fileExtensions" value="properties"/>
     </module>
+    <module name="RegexpMultiline">
+        <!--
+            A properties file accepts =, : or whitespace between a key and its value, so one file can
+            spell the same thing three ways and a key with a space in it silently becomes a shorter key
+            with a value. Every delimiter is =, with spaces around it allowed. A line that continues the
+            value of the line before it is passed over.
+        -->
+        <property name="id" value="AirnessPropertyIsDelimitedByEquals"/>
+        <property name="fileExtensions" value="properties"/>
+        <property name="format" value="(?m)^(?&lt;!\\\n)[ \t\f]*(?![#!])(?:[^\\=:\s]|\\.)++[ \t\f]*(?::|[^=:\s])"/>
+        <property name="message" value="Separate the key from its value with =, not with : or whitespace."/>
+    </module>
     <module name="LineEnding">
         <property name="fileExtensions" value="java, properties, xml"/>
         <property name="lineEnding" value="lf"/>
@@ -168,23 +180,21 @@
         <module name="MatchXpath">
             <property name="id" value="QuestionableName"/>
             <property name="query" value="//*[self::VARIABLE_DEF or self::PARAMETER_DEF or self::PATTERN_VARIABLE_DEF or self::RECORD_COMPONENT_DEF or self::ENUM_CONSTANT_DEF or self::METHOD_DEF or self::CTOR_DEF or self::CLASS_DEF or self::INTERFACE_DEF or self::ENUM_DEF or self::RECORD_DEF or self::ANNOTATION_DEF or self::TYPE_PARAMETER]/IDENT[@text=('aa','abc','bad','baz','baz1','baz2','baz3','bb','blah','bogus','bool','cc','dd','defau1t','dummy','dummy2','ee','fa1se','ff','foo','foo1','foo2','foo3','foobar','fred','fred1','fred2','gg','hh','hello','hello1','hello2','hello3','ii','nu11','silly','silly2','string','whi1e','var')]"/>
-            <message key="matchxpath.match" value="This declaration uses a placeholder name from the Qodana profile. Name the concept it represents."/>
+            <message key="matchxpath.match" value="This declaration uses a placeholder name, such as foo or dummy. Name the concept it represents."/>
         </module>
         <module name="MatchXpath">
             <!--
-                The method name cap of the Qodana naming convention, 40 characters for an instance and a
-                static method alike, met here in Default verification rather than minutes into Extended.
-                The original passes over an executable test method, which a test naming convention of its
-                own judges, and over a method overriding another, whose name was chosen where it was
-                declared, so both are passed over here by the annotations that mark them. A repository
-                method is an ordinary method: a derived query long enough to reach the cap is the name the
-                cap exists to stop.
+                A method name is capped at 40 characters, for an instance and a static method alike. An
+                executable test method is passed over, since a test naming convention of its own judges it,
+                and so is a method overriding another, whose name was chosen where it was declared. Both are
+                recognised by the annotations that mark them. A repository method is an ordinary method: a
+                derived query long enough to reach the cap is the name the cap exists to stop.
             -->
             <property name="id" value="NewMethodNamingConvention"/>
             <property name="query"
                       value="//METHOD_DEF[not(./MODIFIERS/ANNOTATION/IDENT[@text=('Override','Test','ParameterizedTest','RepeatedTest','TestFactory','TestTemplate')] or ./MODIFIERS/ANNOTATION/DOT/IDENT[@text=('Override','Test','ParameterizedTest','RepeatedTest','TestFactory','TestTemplate')])]/IDENT[string-length(@text) &gt; 40]"/>
             <message key="matchxpath.match"
-                     value="This method name is longer than the 40 characters the Qodana naming convention allows. Name what the method does and leave the detail to its parameters."/>
+                     value="This method name is longer than 40 characters. Name what the method does and leave the detail to its parameters."/>
         </module>
         <module name="MatchXpath">
             <property name="id" value="PMD.SuppressionNeedsJustification"/>
@@ -412,8 +422,8 @@
         EmptyLinesCheck is intentionally NOT used either: it reads raw lines and so cannot tell a blank
         line between statements, which is what it means to forbid, from one inside a text block, which is
         content. A blank line is what terminates a Server-Sent Event, so any fixture holding one tripped
-        it, while the formatter insisted the fixture be a text block and Qodana insisted its newline be
-        real - three rules with no form that satisfied all of them. The check has no properties to narrow,
+        it, while the formatter insisted the fixture be a text block and the rule against an escaped
+        newline insisted its newline be real - three rules with no form that satisfied all of them. The check has no properties to narrow,
         so it is dropped rather than worked around.
         ConstructorsOrderCheck is intentionally NOT used either: it reads a constructor as primary when the
         constructor does not delegate with this(...), and reports every constructor declared after the first
@@ -729,7 +739,15 @@
         </module>
         <module name="IllegalCatch"/>
         <module name="IllegalSymbol"/>
-        <module name="IllegalToken"/>
+        <module name="IllegalToken">
+            <!--
+                A label is refused, as Checkstyle refuses it by default, because a labelled jump leaves
+                the structure a reader follows. The assert statement is refused beside it: it runs only
+                when the JVM starts with -ea, so a check written as one is a check production never makes.
+                A condition worth checking throws, and a test asserts through its assertion library.
+            -->
+            <property name="tokens" value="LABELED_STAT, LITERAL_ASSERT"/>
+        </module>
         <module name="IllegalThrows"/>
         <module name="IllegalType"/>
         <module name="InnerAssignment"/>
@@ -819,7 +837,7 @@
         </module>
         <!--
             MissingNullCaseInSwitch is not used: it asks every pattern switch for a case null, while
-            every production package is @NullMarked, where Qodana DataFlowIssue reports that case as
+            every production package is @NullMarked, where data-flow analysis reports that case as
             unreachable. Checkstyle reads one file and cannot see the package-info that marks it, so the
             rule cannot be scoped to unmarked code. NullAway already refuses a switch over a value that
             may be null, which is the defect the missing case would have hidden.
@@ -1033,6 +1051,369 @@
                       value="//INTERFACE_DEF[not(MODIFIERS/LITERAL_PUBLIC)][MODIFIERS/ANNOTATION[IDENT[@text = 'MXBean']][not(.//LITERAL_FALSE)] or IDENT[ends-with(@text, 'MXBean')] and not(MODIFIERS/ANNOTATION[IDENT[@text = 'MXBean']])]"/>
             <message key="matchxpath.match"
                      value="An MXBean interface is read by the MBean server, which reaches only a public one; declare it public."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A condition of more than three terms asks a reader to hold every one of them and the way
+                they bind. Negations count through to what they negate and parentheses group without
+                counting. A chain of one operator over plain names, calls and literals reads left to right
+                whatever its length, so it is passed over, and so is a condition that is the whole body of
+                a method, whose name already says what it decides. Any other mix, of && with ||, or
+                of either with a negation or a comparison among the terms, is counted.
+            -->
+            <property name="id" value="AirnessConditionStaysShort"/>
+            <property name="query"
+                      value="for $root in //*[self::LAND or self::LOR or self::BAND or self::BOR or self::BXOR or self::LNOT][not(parent::LAND or parent::LOR or parent::BAND or parent::BOR or parent::BXOR or parent::LNOT)] return $root[count($root/descendant-or-self::*[self::LAND or self::LOR or self::BAND or self::BOR or self::BXOR or self::LNOT][not(ancestor::*[. &gt;&gt; $root][not(self::LAND or self::LOR or self::BAND or self::BOR or self::BXOR or self::LNOT)])]/*[not(self::LAND or self::LOR or self::BAND or self::BOR or self::BXOR or self::LNOT or self::LPAREN or self::RPAREN)]) &gt; 3][$root/descendant-or-self::*[self::LAND or self::LOR or self::BAND or self::BOR or self::BXOR or self::LNOT][not(ancestor::*[. &gt;&gt; $root][not(self::LAND or self::LOR or self::BAND or self::BOR or self::BXOR or self::LNOT)])][not(self::LAND and $root/self::LAND or self::LOR and $root/self::LOR or self::BAND and $root/self::BAND or self::BOR and $root/self::BOR or self::BXOR and $root/self::BXOR) or LPAREN or *[not(self::IDENT or self::DOT or self::METHOD_CALL or self::LITERAL_TRUE or self::LITERAL_FALSE or self::LITERAL_NULL or self::LAND or self::LOR or self::BAND or self::BOR or self::BXOR)]]][not($root/parent::EXPR/parent::LITERAL_RETURN/parent::SLIST[parent::METHOD_DEF][count(*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)]) = 1])]"/>
+            <message key="matchxpath.match"
+                     value="This condition combines more than three terms. Name its parts in locals, then combine the locals."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A nested type written without an access modifier in a public or protected type is open to
+                the whole package, which is a reach nobody chose. A holder that is neither bounds what it
+                holds to the package already, and so does an anonymous class, so only the members of a
+                public or protected type are read. An enum is passed over, since its constants are a closed
+                set whatever reaches it, and a member of an interface or an annotation is public already.
+            -->
+            <property name="id" value="AirnessNestedTypeStatesItsAccess"/>
+            <property name="query"
+                      value="//OBJBLOCK[parent::*[MODIFIERS/LITERAL_PUBLIC or MODIFIERS/LITERAL_PROTECTED]][not(parent::INTERFACE_DEF or parent::ANNOTATION_DEF)]/*[self::CLASS_DEF or self::INTERFACE_DEF or self::RECORD_DEF or self::ANNOTATION_DEF][not(MODIFIERS/LITERAL_PUBLIC or MODIFIERS/LITERAL_PROTECTED or MODIFIERS/LITERAL_PRIVATE)]"/>
+            <message key="matchxpath.match"
+                     value="This nested type has no access modifier, so the whole package reaches it. Declare it private, or public when other code needs it."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A protected nested type is reachable from the whole package and from every subclass
+                anywhere, which is wider than package-private and narrower than public without being
+                what either of them means. Classes here are final unless designed for extension, so the
+                subclass the modifier serves rarely exists. An enum is passed over, as above.
+            -->
+            <property name="id" value="AirnessNestedTypeIsNotProtected"/>
+            <property name="query"
+                      value="//OBJBLOCK/*[self::CLASS_DEF or self::INTERFACE_DEF or self::RECORD_DEF or self::ANNOTATION_DEF][MODIFIERS/LITERAL_PROTECTED]"/>
+            <message key="matchxpath.match"
+                     value="A protected nested type reaches the package and every subclass. Declare it private, or public when other code needs it."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A chain of if statements that each test the type of a value is a dispatch on that type,
+                written so that the compiler checks neither that the cases are complete nor that a later
+                case is reachable. A switch over patterns says the same and gets both checks, and moving
+                the behavior onto the types removes the dispatch altogether. The chain is read in both
+                forms, as else-if branches and as consecutive statements, and reported once at its head.
+            -->
+            <property name="id" value="AirnessTypeDispatchIsASwitch"/>
+            <property name="query"
+                      value="//LITERAL_IF[not(parent::LITERAL_ELSE)][EXPR//LITERAL_INSTANCEOF[ancestor::*[not(self::LAND or self::LOR or self::LNOT)][1][self::EXPR][parent::LITERAL_IF]]][LITERAL_ELSE/LITERAL_IF[EXPR//LITERAL_INSTANCEOF[ancestor::*[not(self::LAND or self::LOR or self::LNOT)][1][self::EXPR][parent::LITERAL_IF]]] or not(LITERAL_ELSE) and following-sibling::*[not(self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)][1][self::LITERAL_IF][EXPR//LITERAL_INSTANCEOF[ancestor::*[not(self::LAND or self::LOR or self::LNOT)][1][self::EXPR][parent::LITERAL_IF]]]][not(preceding-sibling::*[not(self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)][1][self::LITERAL_IF][EXPR//LITERAL_INSTANCEOF[ancestor::*[not(self::LAND or self::LOR or self::LNOT)][1][self::EXPR][parent::LITERAL_IF]]])]"/>
+            <message key="matchxpath.match"
+                     value="These if statements dispatch on the type of a value. Write the dispatch as a switch over patterns, or move the behavior onto the types."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                When the branch above an else always leaves, by a return, a throw, a break, a continue or
+                a yield, the else only indents what would follow anyway, and a reader has to check both
+                branches to learn that. An else-if chain is read as one statement, so an else is reported
+                only when every branch before it leaves.
+            -->
+            <property name="id" value="AirnessNoElseAfterAnExit"/>
+            <property name="query"
+                      value="for $if in //LITERAL_IF[LITERAL_ELSE][SLIST/*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)][last()][self::LITERAL_RETURN or self::LITERAL_THROW or self::LITERAL_BREAK or self::LITERAL_CONTINUE or self::LITERAL_YIELD]] return $if[ancestor::*[not(self::LITERAL_IF or self::LITERAL_ELSE)][1][self::SLIST]][not(ancestor::LITERAL_IF[. &gt;&gt; $if/ancestor::*[not(self::LITERAL_IF or self::LITERAL_ELSE)][1]][not(SLIST/*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)][last()][self::LITERAL_RETURN or self::LITERAL_THROW or self::LITERAL_BREAK or self::LITERAL_CONTINUE or self::LITERAL_YIELD])])]/LITERAL_ELSE"/>
+            <message key="matchxpath.match"
+                     value="The branch before this else always leaves, so the else only indents what follows. Remove the else and write its statements after the if."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A continue that is the last thing a loop body does goes where the loop was going anyway.
+                It is read through the if and else branches that end the body, since a continue closing
+                the last branch of the body is just as idle.
+            -->
+            <property name="id" value="AirnessLoopEndsWithoutContinue"/>
+            <property name="query"
+                      value="for $continue in //LITERAL_CONTINUE[not(IDENT)] return for $loop in $continue/ancestor::*[self::LITERAL_FOR or self::LITERAL_WHILE or self::LITERAL_DO or self::LITERAL_SWITCH or self::LAMBDA or self::OBJBLOCK][1][self::LITERAL_FOR or self::LITERAL_WHILE or self::LITERAL_DO] return $continue[every $step in $continue/ancestor-or-self::*[. &gt;&gt; $loop] satisfies ($step[self::SLIST or self::LITERAL_IF or self::LITERAL_ELSE or self::LITERAL_CONTINUE] and ($step/parent::*[self::LITERAL_IF or self::LITERAL_ELSE] or $step/parent::* is $loop or $step/parent::SLIST and not($step/following-sibling::*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)])))]"/>
+            <message key="matchxpath.match"
+                     value="This continue is the last thing the loop body does, so the loop continues without it. Remove it."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                An arrow case of a switch statement never falls through, so a break that ends its block
+                leaves a switch that was about to end anyway.
+            -->
+            <property name="id" value="AirnessSwitchRuleEndsWithoutBreak"/>
+            <property name="query"
+                      value="for $break in //LITERAL_BREAK[not(IDENT)] return for $rule in $break/ancestor::*[self::SWITCH_RULE or self::CASE_GROUP or self::LITERAL_FOR or self::LITERAL_WHILE or self::LITERAL_DO or self::LAMBDA or self::OBJBLOCK][1][self::SWITCH_RULE] return $break[every $step in $break/ancestor-or-self::*[. &gt;&gt; $rule] satisfies ($step[self::SLIST or self::LITERAL_IF or self::LITERAL_ELSE or self::LITERAL_BREAK] and ($step/parent::*[self::LITERAL_IF or self::LITERAL_ELSE] or $step/parent::* is $rule or $step/parent::SLIST and not($step/following-sibling::*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)])))]"/>
+            <message key="matchxpath.match"
+                     value="An arrow case never falls through, so this break ends a switch that was ending anyway. Remove it."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A record assigns its components itself. A canonical constructor whose last statements
+                assign every component from the parameter of the same name restates that, and pins
+                the parameter list to the components besides: whatever it checks first belongs in a
+                compact constructor, and with nothing to check it belongs nowhere. An empty compact
+                constructor is the same restatement in the shorter form.
+            -->
+            <property name="id" value="AirnessRecordConstructorIsCompact"/>
+            <property name="query"
+                      value="//RECORD_DEF/OBJBLOCK/CTOR_DEF[not(LITERAL_THROWS or SLIST/CTOR_CALL or SLIST//LITERAL_RETURN)][count(SLIST/EXPR[ASSIGN[DOT/LITERAL_THIS][some $field in DOT/IDENT, $value in IDENT satisfies $field/@text eq $value/@text]]) = count(../../RECORD_COMPONENTS/RECORD_COMPONENT_DEF)][not(SLIST/EXPR[ASSIGN[DOT/LITERAL_THIS][some $field in DOT/IDENT, $value in IDENT satisfies $field/@text eq $value/@text]]/following-sibling::*[not(self::SEMI or self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN or self::EXPR[ASSIGN[DOT/LITERAL_THIS][some $field in DOT/IDENT, $value in IDENT satisfies $field/@text eq $value/@text]])])] | //COMPACT_CTOR_DEF[not(MODIFIERS/ANNOTATION)][SLIST[not(*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)])]]"/>
+            <message key="matchxpath.match"
+                     value="This constructor only restates the assignments the record makes itself. Remove it, or keep what it checks in a compact constructor."/>
+        </module>
+        <module name="MatchXpath">
+            <!-- Every type is an Object already, so the bound adds a word and narrows nothing. -->
+            <property name="id" value="AirnessTypeBoundIsNotObject"/>
+            <property name="query"
+                      value="//TYPE_UPPER_BOUNDS[count(*) = 1][IDENT[@text = 'Object'] or DOT/IDENT[@text = 'Object']]"/>
+            <message key="matchxpath.match"
+                     value="Every type extends Object, so this bound narrows nothing. Remove it."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A class with nothing in its body has no state, no behavior and no contract to fulfil, so
+                it names something that does not exist yet. A class that extends or implements a type is
+                passed over, since the type it implements may be the whole point, and so is a class that
+                carries a comment, in its body or as its Javadoc, which says why it is empty. An abstract class implementing an interface
+                is still reported: it adds nothing to the interface it implements.
+            -->
+            <property name="id" value="AirnessClassBodyIsNotEmpty"/>
+            <property name="query"
+                      value="//CLASS_DEF[not(EXTENDS_CLAUSE)][not(IMPLEMENTS_CLAUSE) or MODIFIERS/ABSTRACT][OBJBLOCK[count(*) = 2]][not(.//BLOCK_COMMENT_BEGIN or .//SINGLE_LINE_COMMENT)] | //ENUM_DEF[not(OBJBLOCK/*[not(self::LCURLY or self::RCURLY or self::SEMI)])][not(.//BLOCK_COMMENT_BEGIN or .//SINGLE_LINE_COMMENT)]"/>
+            <message key="matchxpath.match"
+                     value="This type declares nothing. Give it the members it stands for, or remove it."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                The functional interface a lambda is assigned to fixes the types of its parameters, so
+                writing them repeats the interface at every use. An annotated parameter keeps its type,
+                because an annotation needs a declared type to attach to, and so does a lambda passed to a
+                call whose result is called again, as in Comparator.comparing(...).thenComparing(...),
+                because inference does not reach back through the chain to type it.
+            -->
+            <property name="id" value="AirnessLambdaParameterTypeIsInferred"/>
+            <property name="query"
+                      value="//LAMBDA[PARAMETERS/PARAMETER_DEF[TYPE/*]][not(PARAMETERS/PARAMETER_DEF/MODIFIERS/*)][not((parent::ELIST | parent::EXPR/parent::ELIST)/parent::METHOD_CALL[not(preceding-sibling::*)][parent::DOT/parent::METHOD_CALL])]"/>
+            <message key="matchxpath.match"
+                     value="The lambda restates the parameter types its functional interface fixes. Leave them out."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                x = x + y names the variable twice, and a reader has to compare the two to learn that
+                they are one. The compound form names it once. The field form through this is read as
+                well as the plain local.
+            -->
+            <property name="id" value="AirnessAssignmentIsCompound"/>
+            <property name="query"
+                      value="//ASSIGN[some $target in *[1][self::IDENT], $operand in *[not(self::LPAREN or self::RPAREN)][2][self::PLUS or self::MINUS or self::STAR or self::DIV or self::MOD or self::SL or self::SR or self::BSR or self::BAND or self::BOR or self::BXOR]/*[1][self::IDENT] satisfies $target/@text eq $operand/@text] | //ASSIGN[some $target in *[1][self::DOT[LITERAL_THIS]]/IDENT, $operand in *[not(self::LPAREN or self::RPAREN)][2][self::PLUS or self::MINUS or self::STAR or self::DIV or self::MOD or self::SL or self::SR or self::BSR or self::BAND or self::BOR or self::BXOR]/*[1][self::DOT[LITERAL_THIS]]/IDENT satisfies $target/@text eq $operand/@text]"/>
+            <message key="matchxpath.match"
+                     value="This assignment names its target twice. Use the compound operator, as in x += y."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                Adding a negated operand is subtracting it, and subtracting one is adding it. The unary
+                minus makes a reader resolve two signs where the operator could carry one. A sum that
+                holds a string is a concatenation and is passed over.
+            -->
+            <property name="id" value="AirnessUnaryMinusIsNotAnOperand"/>
+            <property name="query"
+                      value="//*[self::PLUS or self::MINUS][*[not(self::LPAREN or self::RPAREN)][2][self::UNARY_MINUS]][not(.//STRING_LITERAL or .//TEXT_BLOCK_LITERAL_BEGIN)] | //*[self::PLUS_ASSIGN or self::MINUS_ASSIGN][*[not(self::LPAREN or self::RPAREN)][2][self::UNARY_MINUS]]"/>
+            <message key="matchxpath.match"
+                     value="A negated operand of + or - turns one operation into two signs. Use the opposite operator instead."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                The cases of a colon switch share one scope, so a local declared under one case is in
+                scope in the cases after it while being assigned only where it was declared. A use in a
+                later case reads a variable that case never set up.
+            -->
+            <property name="id" value="AirnessSwitchLocalStaysInItsCase"/>
+            <property name="query"
+                      value="//CASE_GROUP/SLIST/VARIABLE_DEF[some $name in IDENT, $use in ../../following-sibling::CASE_GROUP//IDENT[not(parent::DOT and preceding-sibling::*)][not(parent::METHOD_CALL or parent::TYPE or parent::VARIABLE_DEF)] satisfies $name/@text eq $use/@text]"/>
+            <message key="matchxpath.match"
+                     value="A later case uses this local, which only this case declares and assigns. Declare it before the switch, or in each case that needs it."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A loop written to run forever whose first act is to leave on a condition has a loop
+                condition, written in the body instead of the header. Only a loop that leaves through
+                that one break is read, since a second exit is not a condition the header could carry,
+                and a body holding nothing but the test is left alone.
+            -->
+            <property name="id" value="AirnessLoopConditionIsInItsHeader"/>
+            <property name="query"
+                      value="for $loop in //*[self::LITERAL_WHILE[EXPR/LITERAL_TRUE] or self::LITERAL_DO[EXPR/LITERAL_TRUE] or self::LITERAL_FOR[FOR_INIT[not(*)]][FOR_CONDITION[not(*)]][FOR_ITERATOR[not(*)]]] return $loop[SLIST[count(*[not(self::RCURLY or self::SEMI or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)]) &gt; 1]/*[not(self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)][1][self::LITERAL_IF[not(LITERAL_ELSE)][SLIST[count(*[not(self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)]) = 2]/LITERAL_BREAK[not(IDENT)]]]][count($loop//LITERAL_BREAK[not(IDENT)][ancestor::*[self::LITERAL_FOR or self::LITERAL_WHILE or self::LITERAL_DO or self::LITERAL_SWITCH or self::LAMBDA or self::OBJBLOCK][1] is $loop]) = 1]"/>
+            <message key="matchxpath.match"
+                     value="This loop runs forever and then leaves on the condition it tests first. Write that condition, negated, as the loop condition."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A checked exception makes every caller up the stack either handle it or declare it,
+                which spreads the type through signatures that have no answer to it. Code here throws
+                unchecked exceptions, and a checked one a library throws is wrapped or rethrown where it
+                arrives. The base is read by name: only Exception and Throwable are reachable, because
+                the inheritance rule above admits no other checked base.
+            -->
+            <property name="id" value="AirnessExceptionIsUnchecked"/>
+            <property name="query"
+                      value="//CLASS_DEF[EXTENDS_CLAUSE/(IDENT | DOT/IDENT)[@text = ('Exception', 'Throwable')]]"/>
+            <message key="matchxpath.match"
+                     value="This declares a checked exception, which every caller must handle or declare. Extend RuntimeException instead."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                The method the launcher looks for is a non-private void main taking nothing or a String
+                array. A method named main of any other shape is not that method, while every reader
+                takes it for one, and so is a main inside a local or anonymous class, which nothing can
+                launch. An override and a method without a body are passed over.
+            -->
+            <property name="id" value="AirnessMainIsAnEntryPoint"/>
+            <property name="query"
+                      value="//METHOD_DEF[IDENT[@text = 'main']][SLIST][not(MODIFIERS/ANNOTATION[(IDENT | DOT/IDENT)[last()][@text = 'Override']])][not(TYPE/LITERAL_VOID) or MODIFIERS/LITERAL_PRIVATE or count(PARAMETERS/PARAMETER_DEF) &gt; 1 or PARAMETERS/PARAMETER_DEF[not(TYPE[IDENT[@text = 'String']][ARRAY_DECLARATOR] or TYPE/IDENT[@text = 'String'] and ELLIPSIS)] or ancestor::OBJBLOCK[1]/parent::*[self::LITERAL_NEW or parent::SLIST]]"/>
+            <message key="matchxpath.match"
+                     value="This method is named main but the launcher cannot start it. Rename it, or give it the shape void main() or void main(String[] args)."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                The branches of an anonymous class add up across its methods, and none of them is named
+                or tested on its own. Past ten decision points it is a class that deserves a name. The
+                count follows the method rule: one per method and initializer, one per if, loop, case,
+                catch, conditional and short-circuit operator, and nothing from a nested class.
+            -->
+            <property name="id" value="AirnessAnonymousClassStaysSimple"/>
+            <property name="query"
+                      value="for $body in //LITERAL_NEW/OBJBLOCK return $body[count($body/(METHOD_DEF | INSTANCE_INIT | STATIC_INIT)) + count($body//*[self::LITERAL_IF or self::LITERAL_FOR or self::LITERAL_WHILE or self::LITERAL_DO or self::LITERAL_CASE or self::LITERAL_CATCH or self::QUESTION or self::LAND or self::LOR][ancestor::OBJBLOCK[1] is $body]) &gt; 10]"/>
+            <message key="matchxpath.match"
+                     value="This anonymous class holds more than ten decision points. Give it a name and a file of its own."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A variable of an anonymous class named like a parameter of the enclosing method or a local
+                declared before the class hides it, so the body reads one value where the name suggests
+                the other.
+            -->
+            <property name="id" value="AirnessAnonymousVariableHidesNothing"/>
+            <property name="query"
+                      value="for $body in //LITERAL_NEW/OBJBLOCK return ($body//*[self::VARIABLE_DEF or self::PARAMETER_DEF or self::PATTERN_VARIABLE_DEF]/IDENT | $body//LAMBDA/IDENT)[ancestor::OBJBLOCK[1] is $body][some $name in ., $outer in ($body/../ancestor::*[parent::SLIST][1]/preceding-sibling::VARIABLE_DEF/IDENT | $body/../ancestor::*[self::METHOD_DEF or self::CTOR_DEF or self::LAMBDA][1]/(PARAMETERS/PARAMETER_DEF/IDENT | IDENT)) satisfies $name/@text eq $outer/@text]"/>
+            <message key="matchxpath.match"
+                     value="This variable hides a parameter or local of the enclosing method with the same name. Rename one of them."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                An arithmetic expression of more than six terms asks a reader to hold every intermediate
+                value at once. Named locals for its parts say what each one is. A sum holding a string is
+                a concatenation and is passed over, and so is the expression that is a method's whole
+                body, whose name already says what it computes.
+            -->
+            <property name="id" value="AirnessArithmeticStaysShort"/>
+            <property name="query"
+                      value="for $root in //*[self::PLUS or self::MINUS or self::STAR or self::DIV or self::MOD or self::UNARY_MINUS or self::UNARY_PLUS][not(parent::PLUS or parent::MINUS or parent::STAR or parent::DIV or parent::MOD or parent::UNARY_MINUS or parent::UNARY_PLUS)] return $root[$root/descendant-or-self::*[self::MINUS or self::STAR or self::DIV or self::MOD or self::UNARY_MINUS or self::UNARY_PLUS][not(ancestor::*[. &gt;&gt; $root][not(self::PLUS or self::MINUS or self::STAR or self::DIV or self::MOD or self::UNARY_MINUS or self::UNARY_PLUS)])]][not($root/descendant::*[self::STRING_LITERAL or self::TEXT_BLOCK_LITERAL_BEGIN][not(ancestor::*[. &gt;&gt; $root][not(self::PLUS)])])][not($root/parent::EXPR/parent::LITERAL_RETURN/parent::SLIST[parent::METHOD_DEF][count(*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)]) = 1])][count($root/descendant-or-self::*[self::PLUS or self::MINUS or self::STAR or self::DIV or self::MOD or self::UNARY_MINUS or self::UNARY_PLUS][not(ancestor::*[. &gt;&gt; $root][not(self::PLUS or self::MINUS or self::STAR or self::DIV or self::MOD or self::UNARY_MINUS or self::UNARY_PLUS)])]/*[not(self::PLUS or self::MINUS or self::STAR or self::DIV or self::MOD or self::UNARY_MINUS or self::UNARY_PLUS or self::LPAREN or self::RPAREN)]) &gt; 6]"/>
+            <message key="matchxpath.match"
+                     value="This arithmetic expression has more than six terms. Name its parts in locals, then combine them."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                An arrow case holding one expression statement, one throw or one yield needs no block:
+                the arrow form takes the statement or the value as it is, and the braces only add lines.
+            -->
+            <property name="id" value="AirnessSwitchRuleIsNotABlock"/>
+            <property name="query"
+                      value="//SWITCH_RULE/SLIST[count(*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)]) = 2][EXPR and SEMI] | //SWITCH_RULE/SLIST[count(*[not(self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)]) = 1][LITERAL_THROW or LITERAL_YIELD]"/>
+            <message key="matchxpath.match"
+                     value="This arrow case holds a single statement in a block. Write the statement, the throw or the yielded value after the arrow without braces."/>
+        </module>
+        <module name="MatchXpath">
+            <!--
+                A comment that has nothing besides inheritDoc says what the absence of a comment already
+                does on an override. On a field, a type or a constructor there is nothing to inherit, so
+                the tag renders as nothing at all.
+            -->
+            <property name="id" value="AirnessInheritDocAddsSomething"/>
+            <property name="query"
+                      value="//BLOCK_COMMENT_BEGIN[COMMENT_CONTENT[starts-with(@text, '*')][contains(@text, '{@inheritDoc}')]][COMMENT_CONTENT[matches(@text, '^\*(\s|\\n)*(\*(\s|\\n)*)?\{@inheritDoc\}(\s|\\n)*(\*(\s|\\n)*)?$')] or ancestor::*[self::METHOD_DEF or self::CTOR_DEF or self::VARIABLE_DEF or self::CLASS_DEF or self::INTERFACE_DEF or self::ENUM_DEF or self::RECORD_DEF or self::ANNOTATION_DEF or self::ENUM_CONSTANT_DEF or self::COMPACT_CTOR_DEF or self::ANNOTATION_FIELD_DEF][1][not(self::METHOD_DEF)]]"/>
+            <message key="matchxpath.match"
+                     value="This inheritDoc adds nothing: alone on an override it says what no comment says, and elsewhere there is nothing to inherit. Remove it, or write the documentation."/>
+        </module>
+        <module name="MatchXpath">
+            <!-- A module declaration that names no directive states nothing a module-info file is for. -->
+            <property name="id" value="AirnessModuleDeclaresSomething"/>
+            <property name="query"
+                      value="//MODULE_DEF/DIRECTIVE_BLOCK[not(*[not(self::LCURLY or self::RCURLY or self::SINGLE_LINE_COMMENT or self::BLOCK_COMMENT_BEGIN)])]"/>
+            <message key="matchxpath.match"
+                     value="This module declaration names no directive. Declare what the module requires and exports, or remove the file."/>
+        </module>
+        <module name="IllegalTokenText">
+            <!--
+                A floating-point literal reads as one only with digits on both sides of its point:
+                1. reads as a sentence ending, .5 hides its zero, and 1e3 and 2F read as integers.
+            -->
+            <property name="id" value="AirnessFloatingLiteralIsWhole"/>
+            <property name="tokens" value="NUM_DOUBLE, NUM_FLOAT"/>
+            <property name="format"
+                      value="^(?![0-9][0-9_]*\.[0-9][0-9_]*(?:[eE][+-]?[0-9][0-9_]*)?[fFdD]?$|0[xX][0-9a-fA-F_]+\.[0-9a-fA-F_]+[pP][+-]?[0-9][0-9_]*[fFdD]?$)"/>
+            <property name="message"
+                      value="Write the floating-point literal with digits on both sides of its point, as in 1.0, 0.5 or 1.0e3."/>
+        </module>
+        <module name="IllegalTokenText">
+            <!--
+                Underscores in a decimal literal group thousands, so a group of any other size is read as
+                a typo. Groups after the point count from it, a fraction written without underscores is
+                fine, and a doubled underscore is a deliberate separator and is passed over.
+            -->
+            <property name="id" value="AirnessLiteralUnderscoresGroupThousands"/>
+            <property name="tokens" value="NUM_INT, NUM_LONG, NUM_DOUBLE, NUM_FLOAT"/>
+            <property name="format"
+                      value="^(?!0[xXbB])(?=[^_]*_)(?!.*__)(?![0-9]{1,3}(?:_[0-9]{3})*(?:\.(?:[0-9]*|(?:[0-9]{3}_)*[0-9]{1,3}))?(?:[eE][+-]?[0-9]+)?[lLfFdD]?$)"/>
+            <property name="message"
+                      value="The underscores in this literal do not group its digits in threes. Regroup them, so that each one marks a thousand."/>
+        </module>
+        <module name="IllegalTokenText">
+            <!--
+                An escape that the literal does not need makes a reader stop to work out what it guards:
+                a single quote in a string, and in a text block a single quote or a double quote that
+                does not stand next to another double quote.
+            -->
+            <property name="id" value="AirnessStringEscapeIsNeeded"/>
+            <property name="tokens" value="STRING_LITERAL, TEXT_BLOCK_CONTENT"/>
+            <property name="format"
+                      value="\A(?:&quot;(?:[^\\]|\\.)*?\\'|(?!&quot;)(?:[^\\]|\\.)*?(?:\\'|(?&lt;!&quot;)\\&quot;(?!&quot;|\\&quot;)))"/>
+            <property name="message"
+                      value="This escape is not needed here. Write the quote as it is."/>
+        </module>
+        <module name="IllegalTokenText">
+            <!--
+                The \s escape is a space, which a reader of a regular expression takes for any
+                whitespace. Outside a text block, and inside one away from the end of a line where it
+                keeps trailing space, the space itself says the same plainly. A run of them is passed
+                over, since it counts spaces a reader could not.
+            -->
+            <property name="id" value="AirnessSpaceIsWrittenAsASpace"/>
+            <property name="tokens" value="STRING_LITERAL, CHAR_LITERAL, TEXT_BLOCK_CONTENT"/>
+            <property name="format" value="(?&lt;!\\)(?:\\\\)*(?&lt;!\\s)\\s(?!\\s|\n|\z)"/>
+            <property name="message"
+                      value="The \s escape is a single space, which reads as a regular-expression class. Write the space itself."/>
+        </module>
+        <module name="IllegalTokenText">
+            <!--
+                A bare address in Javadoc renders as plain text, so the reader of the page copies it by
+                hand. An anchor makes it a link. An address in a see tag, in code, inside an anchor or
+                as an attribute value is passed over.
+            -->
+            <property name="id" value="AirnessJavadocAddressIsALink"/>
+            <property name="tokens" value="COMMENT_CONTENT"/>
+            <property name="format"
+                      value="\A\*(?:[^\n]*\n)*?(?![^\n]*@see)(?![^\n]*\{@code[^}\n]*https?://)[^\n]*?(?&lt;![=&quot;'&gt;/])https?://"/>
+            <property name="message"
+                      value="This address renders as plain text in the generated page. Mark it up as a link, as in &lt;a href=&quot;...&quot;&gt;...&lt;/a&gt;."/>
+        </module>
+        <module name="IllegalTokenText">
+            <!--
+                A comment whose line ends the way a statement or a block does is code taken out of the
+                build rather than deleted, which the history keeps already. Javadoc is passed over,
+                because a sample in it is documentation.
+            -->
+            <property name="id" value="AirnessCodeIsNotCommentedOut"/>
+            <property name="tokens" value="COMMENT_CONTENT"/>
+            <property name="format" value="(?m)\A(?!\*)[\s\S]*?(?:;|\{|^[\s*]*\}[\s;)]*)[ \t]*$"/>
+            <property name="message"
+                      value="This comment holds code taken out of the build. Delete it, since the history keeps it."/>
         </module>
 
         <!--

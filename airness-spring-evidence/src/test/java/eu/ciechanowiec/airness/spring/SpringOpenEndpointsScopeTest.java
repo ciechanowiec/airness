@@ -3,7 +3,6 @@ package eu.ciechanowiec.airness.spring;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.Justification;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Set;
@@ -30,11 +29,6 @@ import org.springframework.web.context.support.GenericWebApplicationContext;
  * off the chain, a handler the application did not declare belongs to the rules written about it, and a
  * context that is not active is not one that can be asked.
  */
-@Justification(
-    "Spring and the evidence reach these fixtures by reflection, so a private nested fixture leaves its methods"
-        + " unused to the compiler, and the package of the tests has no room for them as files of their own."
-)
-@SuppressWarnings("PackageVisibleInnerClass")
 class SpringOpenEndpointsScopeTest {
 
     private static GenericWebApplicationContext admitting(Class<?> endpoints) {

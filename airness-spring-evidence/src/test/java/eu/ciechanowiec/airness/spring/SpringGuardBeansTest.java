@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.Justification;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -21,11 +20,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
  * expression could be evaluated at all, which the bean factory alone settles, so each fixture is one
  * context holding the bean a guard delegates to and the type that guards.
  */
-@Justification(
-    "Spring and the evidence reach these fixtures by reflection, so a private nested fixture leaves its methods"
-        + " unused to the compiler, and the package of the tests has no room for them as files of their own."
-)
-@SuppressWarnings("PackageVisibleInnerClass")
 class SpringGuardBeansTest {
 
     private static final String CLEARANCE = "clearance";
