@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.governance.java;
+package eu.ciechanowiec.airness.governance.bytecode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;

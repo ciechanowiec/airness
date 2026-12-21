@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.governance.java;
+package eu.ciechanowiec.airness.governance.bytecode;
 
 import java.lang.classfile.Annotation;
 import java.lang.classfile.Attributes;

@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.governance.java;
+package eu.ciechanowiec.airness.governance.bytecode;
 
 import java.lang.reflect.AccessFlag;
 import java.util.HashSet;

@@ -1,6 +1,6 @@
 /**
- * Reading of Java sources and the rules that judge them: assertions, comments, Javadoc, suppressions, package cycles,
- * unused classes and accessibility audits.
+ * Reading of Java sources and the rules that judge them: assertions, comments, Javadoc, suppressions, package cycles
+ * and accessibility audits.
  */
 @NullMarked
 package eu.ciechanowiec.airness.governance.java;
