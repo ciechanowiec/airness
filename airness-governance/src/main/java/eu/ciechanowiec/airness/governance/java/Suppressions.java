@@ -24,7 +24,7 @@ import lombok.experimental.UtilityClass;
  * the suppressed rule is written as one.
  */
 @UtilityClass
-final class Suppressions {
+public final class Suppressions {
 
     /*
      * The argument list is matched as a run of string literals and non-parenthesis characters, so a
@@ -50,7 +50,7 @@ final class Suppressions {
      * @param source the decoded text of a Java source
      * @return one entry per suppressed rule, naming its line and the rule
      */
-    static List<String> in(CharSequence source) {
+    public static List<String> in(CharSequence source) {
         String readable = JavaCode.withoutComments(source);
         return DECLARATION.matcher(readable).results()
             .flatMap(declaration -> rulesOf(declaration, readable))

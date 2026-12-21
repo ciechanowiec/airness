@@ -64,6 +64,18 @@ class ReportAggregationTest {
     }
 
     @Test
+    void keepsTheRecordOfAStepThatWaitsForEveryModuleApartFromCompletion() {
+        SessionData data = new DefaultSessionData();
+        String step = "structure";
+        String last = "sample:last:jar:1";
+        List<String> awaited = List.of("sample:early:jar:1", last);
+        assertFalse(CompletionSession.complete(data, step, awaited.getFirst(), awaited));
+        assertFalse(CompletionSession.complete(data, last, awaited), "completion keeps its own record");
+        assertTrue(CompletionSession.complete(data, step, last, awaited));
+        assertFalse(CompletionSession.complete(data, step, last, awaited));
+    }
+
+    @Test
     void embedsAllResolvedVersionsAndSupplierLicenseNamesInTheAggregateSbom() {
         List<ReportModule> modules = List.of(module("first", "compile", "MIT License"));
         String sbom = ReportSbom.assemble(ReportAggregation.packages(modules), modules);

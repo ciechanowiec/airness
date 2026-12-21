@@ -1,7 +1,7 @@
 package eu.ciechanowiec.airness.maven.java;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.java.UnusedClassCheck;
+import eu.ciechanowiec.airness.governance.bytecode.UnusedClassCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import java.nio.file.Path;
 import java.util.List;

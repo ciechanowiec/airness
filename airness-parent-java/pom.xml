@@ -591,6 +591,18 @@
                         </goals>
                     </execution>
                     <!--
+                        Reads the production and test classes of every module of the build at once, so it waits
+                        for the test classes and runs in the module that reaches it last, where every other module
+                        has compiled its own.
+                    -->
+                    <execution>
+                        <id>airness-project-structure</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>project-structure</goal>
+                        </goals>
+                    </execution>
+                    <!--
                         The Java half of the source checks the generic parent binds at the same phase, for
                         the reason given there: each reads sources or resources and none reads a class file.
                     -->

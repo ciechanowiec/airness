@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.governance.java;
+package eu.ciechanowiec.airness.governance.bytecode;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.ModuleOutput;
@@ -104,7 +104,7 @@ public final class UnusedClassCheck {
                     Map.Entry::getKey, entry -> new ClassNest(entry.getKey(), entry.getValue())
                 )
             );
-        Set<String> roots = new EntryPoints(nests, hosts).of(this.named(), this.application, exported(models));
+        Set<String> roots = new EntryPoints(nests, hosts).of(named(this.classes), this.application, exported(models));
         Set<String> reached = reach(roots, nests, hosts);
         Set<String> written = this.writtenNames();
         return nests.values().stream()
@@ -125,9 +125,15 @@ public final class UnusedClassCheck {
         return reached;
     }
 
-    // The candidate class names every file beside the classes holds.
-    private Stream<String> named() {
-        return ModuleOutput.files(this.classes, "").stream()
+    /**
+     * The candidate class names every file beside a module's classes holds, such as a service registration or a
+     * plugin descriptor that names the class a framework starts.
+     *
+     * @param classes the compiled classes, with the files the build copied beside them
+     * @return the candidates
+     */
+    static Stream<String> named(Path classes) {
+        return ModuleOutput.files(classes, "").stream()
             .filter(file -> !file.toString().endsWith(ModuleOutput.CLASS_SUFFIX)).filter(UnusedClassCheck::text)
             .flatMap(file -> ClassNest.names(read(file)));
     }
