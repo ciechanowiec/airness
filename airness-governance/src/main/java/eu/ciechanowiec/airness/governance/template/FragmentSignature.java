@@ -161,10 +161,12 @@ final class FragmentSignature {
     // What is left once every literal and every group has been taken out is the list itself, so the
     // commas still standing are the ones that separate one argument from the next.
     private static int separators(String list) {
-        return (int) flattened(QUOTED.matcher(list).replaceAll(""))
-            .chars()
-            .filter(character -> character == SEPARATOR)
-            .count();
+        return Math.toIntExact(
+            flattened(QUOTED.matcher(list).replaceAll(""))
+                .chars()
+                .filter(character -> character == SEPARATOR)
+                .count()
+        );
     }
 
     private static String flattened(String list) {

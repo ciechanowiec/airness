@@ -154,6 +154,8 @@ public final class JavaCode {
      * @return the line number
      */
     public static int lineOf(CharSequence source, int offset) {
-        return (int) source.subSequence(0, offset).chars().filter(character -> character == NEWLINE).count() + 1;
+        return Math.toIntExact(
+            source.subSequence(0, offset).chars().filter(character -> character == NEWLINE).count()
+        ) + 1;
     }
 }

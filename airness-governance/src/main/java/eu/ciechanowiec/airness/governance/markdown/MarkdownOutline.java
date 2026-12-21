@@ -103,9 +103,11 @@ final class MarkdownOutline {
     }
 
     private static int subsections(List<Heading> headings, int index) {
-        return (int) IntStream.range(index + 1, headings.size())
-            .filter(later -> parent(headings, later) == index)
-            .count();
+        return Math.toIntExact(
+            IntStream.range(index + 1, headings.size())
+                .filter(later -> parent(headings, later) == index)
+                .count()
+        );
     }
 
     private static int parent(List<Heading> headings, int index) {

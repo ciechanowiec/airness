@@ -53,7 +53,7 @@ record PomTag(Kind kind, String name, int depth, int line, String gapBefore) {
      * @return the count
      */
     int newlinesBefore() {
-        return (int) this.gapBefore.chars().filter(character -> character == '\n').count();
+        return Math.toIntExact(this.gapBefore.chars().filter(character -> character == '\n').count());
     }
 
     /**
