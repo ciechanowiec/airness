@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.lifecycle;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.java.JavaSuppressionCeilingCheck;
+import eu.ciechanowiec.airness.governance.java.UnbuiltJavaCheck;
 import eu.ciechanowiec.airness.governance.node.NodeSuppressionCeilingCheck;
 import eu.ciechanowiec.airness.governance.report.ComplianceReport;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
@@ -102,8 +103,9 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
             this.getLog().info("Module complete; closing waits for the other modules of this build");
             return List.of();
         }
-        // Airness's own libraries inherit its aggregator, and its reactor builds them ahead of the parents.
-        boolean self = RepositoryProjects.selfRepository(this.session().getTopLevelProject());
+        // Airness's own libraries inherit its aggregator, and its reactor builds them ahead of the parents. A build of
+        // selected modules has one of them, rather than the aggregator, as its top-level project.
+        boolean self = RepositoryProjects.selfTree(this.project(), this.repositoryRoot());
         List<MavenProject> covered = self ? required
             : Closing.covered(
                 required, project -> this.session().getProjectDependencyGraph().getUpstreamProjects(project, true)
@@ -111,7 +113,13 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
         List<String> uncovered = Closing.uncovered(required, covered);
         uncovered.forEach(line -> this.getLog().warn(line));
         this.getLog().info("Every module of this build is complete; closing runs here");
-        Stream<Findings> ungoverned = self ? Stream.empty() : Stream.of(Closing.ungoverned(required));
+        // This repository's own modules are held to both rules by its self tests, which also know the sources it keeps
+        // as fixtures and starters, and the modules its Extended verification alone builds.
+        Stream<Findings> ungoverned = self ? Stream.empty()
+            : Stream.of(
+                Closing.ungoverned(required),
+                new UnbuiltJavaCheck(this.repositoryRoot(), Closing.claimed(this.session().getAllProjects())).findings()
+            );
         return Stream.of(
             Stream.of(this.tree()), ungoverned, this.suppressions().stream(), this.report(covered, uncovered).stream()
         ).flatMap(stream -> stream).toList();
