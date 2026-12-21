@@ -6,9 +6,11 @@ eu.ciechanowiec.airness.errorprone.AirnessBigDecimalFromValueOf
 eu.ciechanowiec.airness.errorprone.AirnessBuilderIsAString
 eu.ciechanowiec.airness.errorprone.correctness.AirnessCaseConversionCanMatch
 eu.ciechanowiec.airness.errorprone.AirnessClassLiteralIsInstanceof
+eu.ciechanowiec.airness.errorprone.process.AirnessCommandArgumentsAreSeparate
 eu.ciechanowiec.airness.errorprone.AirnessCommonsHasAJdkForm
 eu.ciechanowiec.airness.errorprone.correctness.AirnessComparatorReadsBothArguments
 eu.ciechanowiec.airness.errorprone.correctness.AirnessComparisonDoesNotSubtract
+eu.ciechanowiec.airness.errorprone.text.AirnessConcatenationKeepsWordsApart
 eu.ciechanowiec.airness.errorprone.AirnessContextIsAScopedValue
 eu.ciechanowiec.airness.errorprone.correctness.AirnessCopyConstructorCopiesEveryField
 eu.ciechanowiec.airness.errorprone.AirnessEmptyCollectionIsTyped
@@ -19,6 +21,7 @@ eu.ciechanowiec.airness.errorprone.AirnessFileStreamTakesThePath
 eu.ciechanowiec.airness.errorprone.AirnessFormatNewlineIsPortable
 eu.ciechanowiec.airness.errorprone.correctness.AirnessFormatStringIsNotConcatenated
 eu.ciechanowiec.airness.errorprone.AirnessIndexOfComparisonIsDirect
+eu.ciechanowiec.airness.errorprone.collection.AirnessIndexedLoopKeepsItsList
 eu.ciechanowiec.airness.errorprone.AirnessInstanceofBindsAPattern
 eu.ciechanowiec.airness.errorprone.AirnessJUnit4HasAJupiterForm
 eu.ciechanowiec.airness.errorprone.AirnessJdkApiHasAModernForm
@@ -41,7 +44,9 @@ eu.ciechanowiec.airness.errorprone.correctness.AirnessSignatureTypeIsVisible
 eu.ciechanowiec.airness.errorprone.spring.AirnessSpringDataQueryIsBounded
 eu.ciechanowiec.airness.errorprone.spring.AirnessSpringHasNoAsync
 eu.ciechanowiec.airness.errorprone.spring.AirnessSpringSignInIsDelegated
+eu.ciechanowiec.airness.errorprone.text.AirnessTextEmptinessUsesIsEmpty
 eu.ciechanowiec.airness.errorprone.AirnessThreadIsVirtual
+eu.ciechanowiec.airness.errorprone.thread.AirnessThreadLocalIsRemoved
 eu.ciechanowiec.airness.errorprone.AirnessToArrayIsTyped
 eu.ciechanowiec.airness.errorprone.AirnessTryResourceClosesItself
 eu.ciechanowiec.airness.errorprone.AirnessTypeArgumentsAreInferred
