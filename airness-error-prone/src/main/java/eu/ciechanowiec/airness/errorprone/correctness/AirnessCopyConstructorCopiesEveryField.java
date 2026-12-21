@@ -96,30 +96,6 @@ public final class AirnessCopyConstructorCopiesEveryField extends BugChecker imp
         return (flags & (Flags.STATIC | Flags.TRANSIENT)) == 0 && !initializedConstant;
     }
 
-    private static boolean delegates(MethodInvocationTree call) {
-        return call.getMethodSelect() instanceof IdentifierTree identifier
-            && identifier.getName().contentEquals("this");
-    }
-
-    private static boolean ownMethod(MethodInvocationTree call) {
-        Symbol.MethodSymbol method = ASTHelpers.getSymbol(call);
-        boolean instance = !method.isConstructor() && !ASTHelpers.isStatic(method);
-        return instance && onItself(call.getMethodSelect());
-    }
-
-    private static boolean onItself(ExpressionTree reference) {
-        return switch (ASTHelpers.stripParentheses(reference)) {
-            case IdentifierTree _ -> true;
-            case MemberSelectTree select -> itself(select.getExpression());
-            default -> false;
-        };
-    }
-
-    private static boolean itself(ExpressionTree qualifier) {
-        return ASTHelpers.stripParentheses(qualifier) instanceof IdentifierTree identifier
-            && SELVES.contains(identifier.getName().toString());
-    }
-
     private static final class Copied extends TreeScanner<@Nullable Void, @Nullable Void> {
 
         private final Symbol.ClassSymbol owner;
@@ -158,6 +134,30 @@ public final class AirnessCopyConstructorCopiesEveryField extends BugChecker imp
             }
             Optional.ofNullable(ASTHelpers.getReceiver(call)).ifPresent(this::assign);
             return super.visitMethodInvocation(call, null);
+        }
+
+        private static boolean delegates(MethodInvocationTree call) {
+            return call.getMethodSelect() instanceof IdentifierTree identifier
+                && identifier.getName().contentEquals("this");
+        }
+
+        private static boolean ownMethod(MethodInvocationTree call) {
+            Symbol.MethodSymbol method = ASTHelpers.getSymbol(call);
+            boolean instance = !method.isConstructor() && !ASTHelpers.isStatic(method);
+            return instance && onItself(call.getMethodSelect());
+        }
+
+        private static boolean onItself(ExpressionTree reference) {
+            return switch (ASTHelpers.stripParentheses(reference)) {
+                case IdentifierTree _ -> true;
+                case MemberSelectTree select -> itself(select.getExpression());
+                default -> false;
+            };
+        }
+
+        private static boolean itself(ExpressionTree qualifier) {
+            return ASTHelpers.stripParentheses(qualifier) instanceof IdentifierTree identifier
+                && SELVES.contains(identifier.getName().toString());
         }
 
         private void assign(ExpressionTree variable) {

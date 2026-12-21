@@ -86,9 +86,9 @@ public final class AirnessEqualityReadsFinalFields extends BugChecker implements
 
     private static boolean equality(Symbol.MethodSymbol method, VisitorState state) {
         String name = method.getSimpleName().toString();
-        boolean equals = "equals".equals(name) && method.getParameters().size() == 1
-            && ASTHelpers.isSameType(method.getParameters().getFirst().asType(), state.getSymtab().objectType, state)
-            && method.getReturnType().hasTag(TypeTag.BOOLEAN);
+        boolean takesAnObject = method.getParameters().size() == 1
+            && ASTHelpers.isSameType(method.getParameters().getFirst().asType(), state.getSymtab().objectType, state);
+        boolean equals = "equals".equals(name) && takesAnObject && method.getReturnType().hasTag(TypeTag.BOOLEAN);
         boolean hash = "hashCode".equals(name) && method.getParameters().isEmpty()
             && method.getReturnType().hasTag(TypeTag.INT);
         return equals || hash || Members.comparesToAnother(method, state);

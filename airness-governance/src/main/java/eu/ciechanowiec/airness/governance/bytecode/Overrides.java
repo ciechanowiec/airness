@@ -122,7 +122,7 @@ final class Overrides {
         try {
             Class<?> type = Class.forName(name.replace('/', '.'), false, ClassLoader.getPlatformClassLoader());
             return Optional.of(
-                Stream.iterate(List.<Class<?>>of(type), level -> !level.isEmpty(), Overrides::parents)
+                Stream.iterate(List.of(type), level -> !level.isEmpty(), Overrides::parents)
                     .flatMap(List::stream).flatMap(parent -> Stream.of(parent.getDeclaredMethods()))
                     .filter(method -> !Modifier.isPrivate(method.getModifiers()))
                     .filter(method -> !Modifier.isStatic(method.getModifiers()))
