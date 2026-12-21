@@ -15,9 +15,7 @@ class TraversalInheritanceCheckstyleTest {
 
     @Test
     void permitsTheJdkTraversalExtensionPoint(@TempDir Path directory) {
-        Fixture fixture = new Fixture(
-            "Sample.java", "final class Sample extends TreeScanner<Void, Void> {}", "Inheritance is allowed", 1
-        );
+        Fixture fixture = extending("TreeScanner<Void, Void>");
         assertTrue(
             CheckstyleConfigurationTest.inspect(directory, fixture, false).stream()
                 .noneMatch(finding -> finding.matches(fixture)),
