@@ -19,6 +19,7 @@ class LiteralCheckstyleTest {
     private static final String SPACE = "AirnessSpaceIsWrittenAsASpace";
     private static final String OPENING = "\"\"\"\n        ";
     private static final String CLOSING = "\n        \"\"\"";
+    private static final int LONG = 20_000;
 
     @Test
     void reportsAFloatingLiteralWithoutDigitsOnBothSidesOfItsPoint(@TempDir Path directory) {
@@ -72,6 +73,19 @@ class LiteralCheckstyleTest {
         );
         assertEquals(
             List.of(), FormCases.reported(directory, ESCAPE, sources(literals)), "no needed escape is reported"
+        );
+    }
+
+    @Test
+    void readsALiteralOfAnyLengthForItsEscapes(@TempDir Path directory) {
+        String text = "a\\t".repeat(LONG);
+        List<String> needed = List.of("\"" + text + "\"", OPENING + text + CLOSING);
+        List<String> needless = List.of("\"" + text + "\\'\"", OPENING + text + "\\'" + CLOSING);
+        assertEquals(
+            List.of(), FormCases.reported(directory, ESCAPE, sources(needed)), "no long literal ends the reading"
+        );
+        assertEquals(
+            List.of(), FormCases.unreported(directory, ESCAPE, sources(needless)), "an escape at its end is reported"
         );
     }
 
