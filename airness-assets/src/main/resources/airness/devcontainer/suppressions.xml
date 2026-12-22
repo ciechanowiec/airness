@@ -51,6 +51,18 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
+            Docker Buildx links the name generator of this module alone. The binary holds none of the functions that
+            read the insecure registries, which the advisory concerns and Docker Engine runs. Docker Engine of the
+            dev container is 29.10.2, and 29.8.2 fixed the advisory. Added 2026-12-22.
+
+            Mitigation: the affected code is not in the binary. The entry is removed once a Docker Buildx release
+            drops the module, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/docker/docker@v28.5.2%2Bincompatible</packageUrl>
+        <cve>CVE-2026-92543</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
             Docker Buildx lists this module among its dependencies but links none of its packages, so the extraction
             code the advisory concerns is not in the binary. Added 2026-12-13.
 
@@ -262,5 +274,17 @@
         <cve>CVE-2026-140235</cve>
         <cve>CVE-2026-140234</cve>
         <cve>CVE-2026-140230</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            npm, which Node bundles, loads this module only to ask the questions of npm init. No build, gate or
+            script of the dev container runs npm init, and the project installs its packages with pnpm. No release
+            of the module fixes the advisory. Added 2026-12-22.
+
+            Mitigation: no command of the build loads the module. The entry is removed once a Node release bundles
+            an npm without it or with a fixed one, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:npm/promzard@3.0.1</packageUrl>
+        <cve>CVE-2026-127109</cve>
     </suppress>
 </suppressions>
