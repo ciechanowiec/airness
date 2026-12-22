@@ -64,10 +64,12 @@ public final class AirnessConcatenationKeepsWordsApart extends BugChecker
 
     /**
      * A comment, a text block or a string literal, in the order a reader of the source meets them, so a quote
-     * inside a comment or a literal starts nothing.
+     * inside a comment or a literal starts nothing. The loops over the characters of a literal are possessive,
+     * because any other loop over alternatives takes a stack frame for each character, which a long literal
+     * exhausts.
      */
     private static final Pattern PIECE = Pattern.compile(
-        "//[^\\n]*|/\\*.*?\\*/|\"\"\"(?:[^\\\\]|\\\\.)*?\"\"\"|\"(?:[^\"\\\\\\n]|\\\\.)*\"", Pattern.DOTALL
+        "//[^\\n]*|/\\*.*?\\*/|\"\"\"(?:[^\"\\\\]|\\\\.|\"(?!\"\"))*+\"\"\"|\"(?:[^\"\\\\\\n]|\\\\.)*+\"", Pattern.DOTALL
     );
 
     @Override

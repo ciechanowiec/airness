@@ -14,6 +14,8 @@ class AirnessConcatenationKeepsWordsApartTest {
 
     private static final String CHECK = AirnessConcatenationKeepsWordsApart.class.getSimpleName();
 
+    private static final int LONG = 30_000;
+
     @ParameterizedTest
     @ValueSource(
         strings = {
@@ -92,5 +94,22 @@ class AirnessConcatenationKeepsWordsApartTest {
             }
             """.formatted(concatenation);
         assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
+    /**
+     * A constant holds up to 65535 bytes, and the reading of its source must not take a stack frame for each of
+     * its characters, or a long literal ends the compilation.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"%s\"", "\"\"\"\n%s\"\"\"", "\"\"\"\na \"\"%s\"\"\""})
+    void readsALiteralOfAnyLength(String literal, @TempDir Path directory) {
+        String source = """
+            package example;
+
+            class Messages {
+                static final String LONG = "Found" + %s;
+            }
+            """.formatted(literal.formatted("a\\t".repeat(LONG)));
+        assertEquals(List.of(4L), ErrorProneRule.findings(directory, CHECK, source));
     }
 }
