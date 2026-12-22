@@ -1368,12 +1368,13 @@
             <!--
                 An escape that the literal does not need makes a reader stop to work out what it guards:
                 a single quote in a string, and in a text block a single quote or a double quote that
-                does not stand next to another double quote.
+                does not stand next to another double quote. The loops are possessive, because any
+                other loop over alternatives takes a stack frame for each character of a long literal.
             -->
             <property name="id" value="AirnessStringEscapeIsNeeded"/>
             <property name="tokens" value="STRING_LITERAL, TEXT_BLOCK_CONTENT"/>
             <property name="format"
-                      value="\A(?:&quot;(?:[^\\]|\\.)*?\\'|(?!&quot;)(?:[^\\]|\\.)*?(?:\\'|(?&lt;!&quot;)\\&quot;(?!&quot;|\\&quot;)))"/>
+                      value="\A(?:&quot;(?:[^\\]++|(?!\\')\\.)*+\\'|(?!&quot;)(?:[^\\]++|(?!\\'|(?&lt;!&quot;)\\&quot;(?!&quot;|\\&quot;))\\.)*+(?:\\'|(?&lt;!&quot;)\\&quot;(?!&quot;|\\&quot;)))"/>
             <property name="message"
                       value="This escape is not needed here. Write the quote as it is."/>
         </module>
@@ -1394,12 +1395,13 @@
             <!--
                 A bare address in Javadoc renders as plain text, so the reader of the page copies it by
                 hand. An anchor makes it a link. An address in a see tag, in code, inside an anchor or
-                as an attribute value is passed over.
+                as an attribute value is passed over. The start of a line is found by looking behind,
+                because a loop over whole lines takes stack frames for each line of a long comment.
             -->
             <property name="id" value="AirnessJavadocAddressIsALink"/>
             <property name="tokens" value="COMMENT_CONTENT"/>
             <property name="format"
-                      value="\A\*(?:[^\n]*\n)*?(?![^\n]*@see)(?![^\n]*\{@code[^}\n]*https?://)[^\n]*?(?&lt;![=&quot;'&gt;/])https?://"/>
+                      value="\A\*[\s\S]*?(?&lt;=\A\*|\n)(?![^\n]*@see)(?![^\n]*\{@code[^}\n]*https?://)[^\n]*?(?&lt;![=&quot;'&gt;/])https?://"/>
             <property name="message"
                       value="This address renders as plain text in the generated page. Mark it up as a link, as in &lt;a href=&quot;...&quot;&gt;...&lt;/a&gt;."/>
         </module>

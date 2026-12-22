@@ -21,6 +21,7 @@ class CommentCheckstyleTest {
     private static final String JAVADOC = "/*" + "*\n";
     private static final String SITE = "https" + "://example.com";
     private static final String END = "\n */\n";
+    private static final int LONG = 20_000;
     private static final String SAMPLE = """
         class Sample {
             private int count;
@@ -50,6 +51,18 @@ class CommentCheckstyleTest {
             List.of(), sources.stream().filter(source -> CheckstyleRule.findings(directory, source, INHERIT) != 1)
                 .toList(),
             "each idle inheritDoc is reported"
+        );
+    }
+
+    @Test
+    void readsACommentOfAnyLengthForItsAddresses(@TempDir Path directory) {
+        String text = JAVADOC + " * It counts.\n".repeat(LONG);
+        assertEquals(
+            0, CheckstyleRule.findings(directory, text + END + SAMPLE, ADDRESS), "no long comment ends the reading"
+        );
+        assertEquals(
+            1, CheckstyleRule.findings(directory, text + " * See " + SITE + END + SAMPLE, ADDRESS),
+            "an address at its end is reported"
         );
     }
 
