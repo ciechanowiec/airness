@@ -69,7 +69,8 @@ public final class AirnessConcatenationKeepsWordsApart extends BugChecker
      * exhausts.
      */
     private static final Pattern PIECE = Pattern.compile(
-        "//[^\\n]*|/\\*.*?\\*/|\"\"\"(?:[^\"\\\\]|\\\\.|\"(?!\"\"))*+\"\"\"|\"(?:[^\"\\\\\\n]|\\\\.)*+\"", Pattern.DOTALL
+        "//[^\\n]*|/\\*.*?\\*/|\"\"\"(?:[^\"\\\\]|\\\\.|\"(?!\"\"))*+\"\"\"|\"(?:[^\"\\\\\\n]|\\\\.)*+\"",
+        Pattern.DOTALL
     );
 
     @Override
