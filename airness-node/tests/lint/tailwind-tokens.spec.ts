@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type ArbitraryValueViolation, findArbitraryValues } from '@/lint/tailwind-tokens.js'
+import { type ArbitraryValueViolation, findArbitraryValues, findWholeTransitions } from '@/lint/tailwind-tokens.js'
 
 const isReported = (line: string): boolean => findArbitraryValues(line).length > 0
 
@@ -165,5 +165,44 @@ describe('arbitrary properties', () => {
     'const picked = items[index]',
   ])('leaves alone what states no themeable value: %s', (line: string) => {
     expect(valuesIn(line)).toEqual([])
+  })
+})
+
+const transitionsIn = (markup: string): readonly string[] =>
+  findWholeTransitions(markup, false).map((violation: ArbitraryValueViolation): string => violation.value)
+
+describe('findWholeTransitions', () => {
+  it.each([
+    ['<div className="rounded transition-all" />', 'transition-all'],
+    ['<div class="transition-all duration-200">', 'transition-all'],
+    ["cva('hover:transition-all')", 'transition-all'],
+    ['<div className="!transition-all" />', 'transition-all'],
+    ['<div className="transition-all!" />', 'transition-all'],
+    ['<div className="transition-[all]" />', 'transition-[all]'],
+    ['<div className="[transition:all_200ms]" />', '[transition:all_200ms]'],
+    ['<div className="md:[transition-property:all]" />', '[transition-property:all]'],
+  ])('flags a class that animates every property in %s', (markup: string, value: string) => {
+    expect(transitionsIn(markup)).toEqual([value])
+  })
+
+  it('says where the class is', () => {
+    expect(findWholeTransitions('\n  className="p-4 transition-all"', false)).toEqual([
+      { line: 2, column: 18, value: 'transition-all' },
+    ])
+  })
+
+  it.each([
+    '<div className="transition-colors transition-[opacity,scale] transition" />',
+    '<div className="transition-none" />',
+    '<div className="my-transition-all-card" />',
+    '<div className="[transition-property:opacity]" />',
+  ])('leaves alone what names its properties, or is another class: %s', (markup: string) => {
+    expect(transitionsIn(markup)).toEqual([])
+  })
+
+  it('reads a stylesheet only where it applies utilities', () => {
+    const stylesheet: string =
+      '/* never transition-all */\n.card {\n  @apply rounded hover:transition-all;\n}\n.transition-all { top: 0; }\n'
+    expect(findWholeTransitions(stylesheet, true)).toEqual([{ line: 3, column: 24, value: 'transition-all' }])
   })
 })

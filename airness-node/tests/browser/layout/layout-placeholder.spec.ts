@@ -41,8 +41,20 @@ describe('placeholder text', () => {
     expect(shown(paragraph(texts))).toEqual([`text shows "${placeholder}", a value that never reached it: p.total`])
   })
 
+  it.each(['Lorem ipsum dolor sit amet', 'LOREM IPSUM', 'About us: lorem  ipsum dolor'])(
+    'reports the filler in "%s"',
+    (text: string) => {
+      const filler: string = /lorem\s+ipsum/iu.exec(text)?.[0] ?? ''
+      expect(shown(paragraph([text]))).toEqual([
+        `text shows "${filler}", filler nobody replaced with the page's own words: p.total`,
+      ])
+    },
+  )
+
   it.each([
     [['Total: 5 EUR']],
+    [['Lorem is a tree in the park']],
+    [['The word lorem and the word ipsum']],
     [['A null result means the search found nothing.']],
     [['The value is undefined until the form is sent.']],
     [['Nancy', 'Nantes']],

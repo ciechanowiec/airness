@@ -4,6 +4,8 @@
 // boundary as data - whole CSS pixels and computed style strings - so the rules run without a browser
 // and a spec can state a defect as the numbers that make it one.
 
+import type { DigitCell, FieldFacts } from './layout-facts.js'
+
 /** A box in document coordinates, rounded to whole CSS pixels. */
 export interface LayoutRect {
   readonly left: number
@@ -104,6 +106,8 @@ export interface LayoutNode {
   readonly corners: LayoutCorners
   /** What the element is as a form control, or undefined for an element that is none. */
   readonly control: LayoutControl | undefined
+  /** What the element says it collects, or undefined for an element that is no input a reader can fill. */
+  readonly field: FieldFacts | undefined
   /** Whether the element itself carries `aria-hidden="true"`. */
   readonly isAriaHidden: boolean
   /** An inert subtree is an inactive state, such as a carousel's other slides. */
@@ -134,6 +138,8 @@ export interface LayoutNode {
   readonly textAlign: string
   /** The computed `text-align-last`, which aligns the last line, or a block's only one. */
   readonly textAlignLast: string
+  /** The computed `text-transform`: `none`, `uppercase` and the rest. */
+  readonly textTransform: string
   /** The computed `white-space`, which says whether the author's own spaces and line breaks are kept. */
   readonly whiteSpace: string
   /**
@@ -229,7 +235,11 @@ export interface LayoutSnapshot {
   readonly scrollY: number
   /** The computed background of `<html>`, which is what `<body>` sits on. */
   readonly rootBackground: string
+  /** The computed `overflow-x` of `<html>`, whose `<body>` is the first node. */
+  readonly rootOverflowX: string
   readonly nodes: readonly LayoutNode[]
+  /** The table cells that hold digits. */
+  readonly digitCells: readonly DigitCell[]
   /** Every `@font-face` the document declares. */
   readonly fontFaces: readonly FontFaceFacts[]
 }

@@ -169,6 +169,7 @@ const RENDERS_NOTHING: Omit<LayoutNode, 'exemption' | 'exemptionReason' | 'index
   borders: { top: NO_BORDER, right: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER },
   corners: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
   control: undefined,
+  field: undefined,
   isAriaHidden: false,
   isInert: false,
   isInOpenedDialog: false,
@@ -187,6 +188,7 @@ const RENDERS_NOTHING: Omit<LayoutNode, 'exemption' | 'exemptionReason' | 'index
   fontFamily: '',
   textAlign: 'start',
   textAlignLast: 'auto',
+  textTransform: 'none',
   whiteSpace: 'normal',
   textWrapStyle: '',
   media: undefined,
@@ -236,8 +238,8 @@ const MEASURED_NUMBERS: readonly string[] = [
 
 // Each element is read as the page code that wrote it describes it.
 /**
- * Whether the page answered with a measurement: its numbers, its root background and the lists of its elements and
- * fonts.
+ * Whether the page answered with a measurement: its numbers, the style of its root and the lists of its elements,
+ * fonts and cells of digits.
  * @param value what the page answered.
  * @returns true for a measurement.
  */
@@ -245,8 +247,10 @@ export const isMeasuredPage = (value: unknown): value is MeasuredPage =>
   isRecord(value) &&
   MEASURED_NUMBERS.every((key: string): boolean => typeof value[key] === 'number') &&
   typeof value['rootBackground'] === 'string' &&
+  typeof value['rootOverflowX'] === 'string' &&
   isArray(value['nodes']) &&
-  isArray(value['fontFaces'])
+  isArray(value['fontFaces']) &&
+  isArray(value['digitCells'])
 
 /**
  * The snapshot the rules read of what the page answered: each element as the page described it, or, outside the

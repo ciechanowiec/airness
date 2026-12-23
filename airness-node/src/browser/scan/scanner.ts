@@ -30,11 +30,11 @@ import {
   type Viewport,
 } from './browser-findings.js'
 import {
-  FONT_LOAD_RULE,
-  findUnloadedFonts,
   instability,
+  type PageFinding,
   RESTING_ELEMENT_RULES,
   restingCandidates,
+  restingPageFindings,
 } from './browser-rules.js'
 import { hasMarkedLayerView, unmarkLayerView, VIEW_ROOT_SELECTOR } from './browser-scope.js'
 import { STRESS_VIEWPORTS } from './browser-viewports.js'
@@ -144,7 +144,9 @@ export const judgeRestingPlace = async (page: Page, place: FindingPlace): Promis
     ...judged,
     findings: [
       ...judged.findings,
-      ...findUnloadedFonts(second).map((message: string): BrowserFinding => findingAt(place, FONT_LOAD_RULE, message)),
+      ...restingPageFindings(second).map(
+        ({ rule, message }: PageFinding): BrowserFinding => findingAt(place, rule, message),
+      ),
     ],
     snapshot: second,
   }

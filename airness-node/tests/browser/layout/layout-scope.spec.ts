@@ -256,12 +256,14 @@ const ANSWER: Readonly<Record<string, unknown>> = {
   scrollX: 0,
   scrollY: -0,
   rootBackground: 'rgb(255, 255, 255)',
+  rootOverflowX: 'visible',
+  digitCells: [],
   nodes: [],
   fontFaces: [],
 }
 
 describe('an answer the page gives a measurement', () => {
-  it('is a measurement when it holds its numbers, its root background and its lists', () => {
+  it('is a measurement when it holds its numbers, the style of its root and its lists', () => {
     expect(isMeasuredPage(ANSWER)).toBe(true)
   })
 
@@ -274,9 +276,11 @@ describe('an answer the page gives a measurement', () => {
         { ...ANSWER, scrollY: undefined },
         { ...ANSWER, viewportWidth: '1280' },
         { ...ANSWER, rootBackground: undefined },
+        { ...ANSWER, rootOverflowX: undefined },
+        { ...ANSWER, digitCells: undefined },
         { ...ANSWER, nodes: {} },
         { ...ANSWER, fontFaces: undefined },
       ].map((answer: unknown): boolean => isMeasuredPage(answer)),
-    ).toEqual([false, false, false, false, false, false, false, false])
+    ).toEqual(Array.from({ length: 10 }, () => false))
   })
 })

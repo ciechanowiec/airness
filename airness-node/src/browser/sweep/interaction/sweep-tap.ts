@@ -1,4 +1,5 @@
-// The sweep's touch pass (rule `tap-ignored`): on a touch phone, every element that presents as something to
+// The sweep's touch pass (rules `tap-ignored` and `field-zoom`): on a touch phone, the size of the text in every
+// field is read, and every element that presents as something to
 // operate is tapped, and the page is watched for any answer. One route per template and one story per
 // component are visited, still, at the phone's viewport, in a context that emulates touch, so a page that
 // asks whether the device can hover or which pointer pressed is answered as a phone answers. An element the
@@ -36,6 +37,7 @@ import {
   type Visit,
   visitAll,
 } from '#src/browser/sweep/sweep-shared'
+import { type FieldReading, readFieldZoom } from './sweep-field-zoom.js'
 import { hitTargetInPage } from './sweep-hit-target.js'
 import { carried } from './sweep-interaction.js'
 import { revealInWindowInPage } from './sweep-pointer-only.js'
@@ -289,6 +291,7 @@ const touchVisit = async (pages: TouchPages, location: SweepLocation): Promise<V
   const loaded: readonly BrowserFinding[] = await loadLocation(pages.touch, location, PHONE, place)
   const unsettled: readonly BrowserFinding[] = await settleFindings(pages.touch, place)
   await scriptsRun(pages.touch)
+  const fields: FieldReading = await readFieldZoom(pages.touch, place)
   const targets: readonly TapTarget[] = await targetsIn(pages.touch)
   const taps: Taps = await targets.reduce(
     async (earlier: Promise<Taps>, target: TapTarget): Promise<Taps> => {
@@ -303,10 +306,11 @@ const touchVisit = async (pages: TouchPages, location: SweepLocation): Promise<V
         isDirty: tapped.isAnswered,
       }
     },
-    Promise.resolve<Taps>({ visits: [], isDirty: false }),
+    Promise.resolve<Taps>({ visits: [], isDirty: fields.hasFields }),
   )
   return merged([
     { ...EMPTY_VISIT, findings: [...loaded, ...unsettled] },
+    fields.visit,
     ...taps.visits,
     await healthOf(pages.touch, place),
   ])

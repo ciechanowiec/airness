@@ -1,6 +1,8 @@
 // The browser surface the layout scan's page code touches, and the steps it hands itself as `tools`, declared
 // rather than taken from lib.dom for the reason `settle.ts` records. layout.ts holds the steps themselves and joins
 // their source into the page function; these are only the shapes they agree on.
+import type { DigitCell } from './layout-facts.js'
+import type { fieldOf } from './layout-fields.js'
 import type { overrideStyle, PageInlineStyle } from './layout-override.js'
 import type { ElementPlace, UnmeasuredElement } from './layout-scope.js'
 import type {
@@ -81,7 +83,7 @@ export interface NodeContext {
 /** An element's own text, and how the block it is set in lays out its lines. */
 export type OwnText = Pick<
   LayoutNode,
-  'ownTexts' | 'textAlign' | 'textAlignLast' | 'textRects' | 'textWrapStyle' | 'whiteSpace' | 'words'
+  'ownTexts' | 'textAlign' | 'textAlignLast' | 'textRects' | 'textTransform' | 'textWrapStyle' | 'whiteSpace' | 'words'
 >
 
 /** The steps that list the measured elements of a page and name where one sits among them. */
@@ -101,6 +103,9 @@ export interface LayoutTools extends SizesTools, ElementTools {
   readonly bordersOf: (style: PageStyle) => LayoutBorders
   readonly cornersOf: (style: PageStyle, width: number) => LayoutCorners
   readonly controlOf: (element: PageElement) => LayoutControl | undefined
+  readonly fieldOf: typeof fieldOf
+  readonly formFactsOf: (element: PageElement, tools: LayoutTools) => Pick<LayoutNode, 'control' | 'field'>
+  readonly digitCellsOf: (elements: readonly PageElement[]) => readonly DigitCell[]
   readonly lineHeightOf: (style: PageStyle) => number
   readonly labelOf: (element: PageElement, tools: LayoutTools) => string
   readonly paintOrderOf: (style: PageStyle) => Pick<LayoutNode, 'rotate' | 'transform' | 'zIndex'>

@@ -21,7 +21,7 @@ import {
   findingAt,
   type Viewport,
 } from '#src/browser/scan/browser-findings'
-import { FONT_LOAD_RULE, RESTING_ELEMENT_RULES } from '#src/browser/scan/browser-rules'
+import { RESTING_ELEMENT_RULES, RESTING_PAGE_RULES } from '#src/browser/scan/browser-rules'
 import { engineOf, type HealthReading, healthFindings, type PlaceScan } from '#src/browser/scan/scanner'
 import { sweepScreenshot } from '#src/browser/scan/sweep-screenshot'
 import { projectSettings } from '#src/project-settings'
@@ -275,7 +275,7 @@ export const shardLocations = <Item>(
 export const locationOfItem = (item: PlaceItem): SweepLocation => item.location
 
 /** The rules a resting scan judges. */
-export const RESTING_JUDGED: readonly string[] = [...LAYOUT_RULES, ...RESTING_ELEMENT_RULES, FONT_LOAD_RULE]
+export const RESTING_JUDGED: readonly string[] = [...LAYOUT_RULES, ...RESTING_ELEMENT_RULES, ...RESTING_PAGE_RULES]
 
 /**
  * One route per template and every story, for the passes that sample instead of covering all.

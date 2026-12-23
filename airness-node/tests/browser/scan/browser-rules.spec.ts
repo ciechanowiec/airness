@@ -7,15 +7,16 @@ import {
   type FocusArea,
   type FocusPosition,
   type FocusSample,
-  findUnloadedFonts,
   focusSampleShares,
   hasContrastingFocus,
   hasVisibleFocus,
   instability,
   isFocusBackwards,
   obscuringContent,
+  type PageFinding,
   requiredFocusArea,
   restingCandidates,
+  restingPageFindings,
 } from '@/browser/scan/browser-rules'
 import { BODY, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
 
@@ -248,10 +249,15 @@ const fontFace = (family: string, status: string): FontFaceFacts => ({
   style: 'normal',
 })
 
+const unloadedFonts = (snapshot: LayoutSnapshot): readonly string[] =>
+  restingPageFindings(snapshot)
+    .filter((finding: PageFinding): boolean => finding.rule === 'font-load')
+    .map((finding: PageFinding): string => finding.message)
+
 describe('font loading', () => {
   it('passes a used family with a loaded face, and a fallback face the browser never needed', () => {
     expect(
-      findUnloadedFonts(
+      unloadedFonts(
         fontPage([fontFace('Inter', 'loaded'), fontFace('Inter', 'unloaded'), fontFace('Inter Fallback', 'unloaded')]),
       ),
     ).toEqual([])
@@ -259,9 +265,9 @@ describe('font loading', () => {
 
   it('fails a used face that errored or is still loading, and a used family with no face loaded', () => {
     expect([
-      findUnloadedFonts(fontPage([fontFace('Inter', 'loaded'), fontFace('Inter', 'error')])),
-      findUnloadedFonts(fontPage([fontFace('Inter', 'unloaded')])),
-      findUnloadedFonts(fontPage([fontFace('Inter', 'loading')], 'Georgia, Inter')),
+      unloadedFonts(fontPage([fontFace('Inter', 'loaded'), fontFace('Inter', 'error')])),
+      unloadedFonts(fontPage([fontFace('Inter', 'unloaded')])),
+      unloadedFonts(fontPage([fontFace('Inter', 'loading')], 'Georgia, Inter')),
     ]).toEqual([
       ['@font-face "Inter" 400 normal is error after the page settled'],
       ['@font-face "inter" is used by the page\'s text and none of its faces loaded'],
@@ -270,7 +276,7 @@ describe('font loading', () => {
   })
 
   it('ignores a family no text uses', () => {
-    expect(findUnloadedFonts(fontPage([fontFace('Display', 'error')], 'system-ui'))).toEqual([])
+    expect(unloadedFonts(fontPage([fontFace('Display', 'error')], 'system-ui'))).toEqual([])
   })
 })
 

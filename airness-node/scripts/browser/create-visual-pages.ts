@@ -13,10 +13,12 @@ import { ARIA_COMPONENTS, ARIA_PAGES, ARIA_STYLES } from '#browser/aria-componen
 import { AXE_PAGES, AXE_STYLES, ORIENTATION_PAGE, ORIENTATION_ROUTE, ORIENTATION_STYLES } from '#browser/axe-pages'
 import { GROW, SETTLE } from '#browser/busy-components'
 import { AXE_ECHO, COMPLAINT, GLIDE, GUARD, MENU } from '#browser/client-components'
+import { DESIGN_PAGES, DESIGN_STYLES } from '#browser/design-pages'
 import { FOCUS_ROUTES, focusModules, PINNED_STYLES } from '#browser/focus-pages'
 import { INTERACTION_COMPONENTS, INTERACTION_PAGES, INTERACTION_STYLES } from '#browser/interaction-components'
 import { RENDER_COMPONENTS, RENDER_PAGES, RENDER_STYLES } from '#browser/render-components'
 import { SCROLL_COMPONENTS, SCROLL_PAGES, SCROLL_STYLES } from '#browser/scroll-components'
+import { STOCK_NOTE, stockLedger } from '#browser/stock-ledger'
 import { IMAGE_PAGES, visualImages } from '#browser/visual-images'
 import { asRecord } from '#harness/json-shapes'
 
@@ -63,37 +65,6 @@ const PROSE: string =
   'the travelling fixtures begin, and tickets for those opening matches go on sale a fortnight before.'
 
 // Each page's body in both modes. The valid body is the same markup repaired, never a different page.
-// The months a stock ledger counts, each a column too wide for all of them to fit a phone.
-const STOCK_MONTHS: readonly string[] = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
-const STOCK_ITEMS: readonly string[] = ['Steel bolts', 'Copper wire', 'Pine boards']
-const STOCK_NOTE: string =
-  'Every shelf is counted on Monday morning, and a count that differs from the ledger by more than a tenth is ' +
-  'checked again by a second person before the order for the next week is placed.'
-
-// The counts of one item: a hundred times its row, plus its month.
-const STOCK_BASE: number = 100
-
-const monthHeader = (month: string): string => `<th scope="col">${month}</th>`
-
-const countCell = (count: number): string => `<td>${String(count)}</td>`
-
-const stockRow = (nameClass: string, item: string, row: number): string => {
-  const counts: string = STOCK_MONTHS.map((_month: string, column: number): string =>
-    countCell(STOCK_BASE * (row + 1) + column),
-  ).join('')
-  return `<tr><th scope="row" className="${nameClass}">${item}</th>${counts}</tr>`
-}
-
-const stockLedger = (nameClass: string): string => {
-  const months: string = STOCK_MONTHS.map((month: string): string => monthHeader(month)).join('')
-  const rows: string = STOCK_ITEMS.map((item: string, row: number): string => stockRow(nameClass, item, row)).join('')
-  return (
-    '<div className="ledger-scroll" tabIndex={0} role="region" aria-label="Stock by month"><table>' +
-    `<thead><tr><th scope="col" className="${nameClass}">Item</th>${months}</tr></thead>` +
-    `<tbody>${rows}</tbody></table></div>`
-  )
-}
-
 const PAGES: Readonly<Record<string, Variant>> = {
   'small-text': { defect: '<p className="tiny">Fine print</p>', valid: '<p className="legible">Fine print</p>' },
   ...IMAGE_PAGES,
@@ -238,6 +209,7 @@ const PAGES: Readonly<Record<string, Variant>> = {
   ...AXE_PAGES,
   ...ARIA_PAGES,
   ...ANSWER_PAGES,
+  ...DESIGN_PAGES,
 }
 
 // Pages nothing links to, reached only through the sitemap or an alternate.
@@ -470,7 +442,7 @@ writeModule(path.join(directory, 'src', 'menu.tsx'), MENU)
 writeModule(path.join(directory, 'src', 'axeecho.tsx'), AXE_ECHO)
 writeModule(
   path.join(appRoot, 'globals.css'),
-  `${readFileSync(path.join(appRoot, 'globals.css'), 'utf8')}${STYLES}${PINNED_STYLES}${SCROLL_STYLES}${AXE_STYLES}${INTERACTION_STYLES}${RENDER_STYLES}${ARIA_STYLES}`,
+  `${readFileSync(path.join(appRoot, 'globals.css'), 'utf8')}${STYLES}${PINNED_STYLES}${SCROLL_STYLES}${AXE_STYLES}${INTERACTION_STYLES}${RENDER_STYLES}${ARIA_STYLES}${DESIGN_STYLES}`,
 )
 for (const [name, bytes] of Object.entries(visualImages())) {
   writeModule(path.join(directory, 'public', name), bytes)
