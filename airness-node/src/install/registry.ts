@@ -4,6 +4,7 @@
 import { setGlobalProxyFromEnv } from 'node:http'
 import { asRecord, asText } from '#src/json-shapes'
 import { redactUrls } from './redaction.js'
+import { askInRounds, type Pause, type Persistence, persistenceOf } from './registry-rounds.js'
 
 /** A release to look up: its name, its version, and the registry it was resolved from. */
 export interface Release {
@@ -95,65 +96,78 @@ const fetchFollowing = async (
   return fetchFollowing(next.url.href, new URL(address).origin === next.url.origin ? token : undefined, hop + 1)
 }
 
+/** The `time` of every version a registry's document holds, or why it could not be read and how long that may last. */
+type Reading =
+  | { readonly times: Record<string, unknown>; readonly problem?: undefined }
+  | { readonly problem: string; readonly persistence: Persistence }
+
 // The registry's document for one package, holding the `time` of every version it published.
-const publicationTimes = async (release: Release): Promise<Record<string, unknown> | string> => {
+const publicationTimes = async (release: Release): Promise<Reading> => {
   try {
     const response: Response | string = await fetchFollowing(documentKey(release), release.token)
     if (typeof response === 'string') {
-      return response
+      return { problem: response, persistence: 'never' }
     }
     return response.ok
-      ? asRecord(asRecord(await response.json())['time'])
-      : redactUrls(`${release.registry} answered ${String(response.status)} ${response.statusText}`)
+      ? { times: asRecord(asRecord(await response.json())['time']) }
+      : {
+          problem: redactUrls(`${release.registry} answered ${String(response.status)} ${response.statusText}`),
+          persistence: persistenceOf(response.status),
+        }
   } catch (error: unknown) {
-    return redactUrls(describe(error) || String(error))
+    return { problem: redactUrls(describe(error) || String(error)), persistence: 'briefly' }
   }
 }
 
-const lookupIn = (times: Record<string, unknown> | string | undefined, release: Release): Lookup => {
-  if (typeof times === 'string') {
-    return { ...release, problem: times }
+const lookupIn = (reading: Reading | undefined, release: Release): Lookup => {
+  if (reading?.problem !== undefined) {
+    return { ...release, problem: reading.problem }
   }
-  const publishedAt: number = Date.parse(asText(asRecord(times)[release.version]))
+  const publishedAt: number = Date.parse(asText(asRecord(reading?.times)[release.version]))
   return Number.isNaN(publishedAt)
     ? { ...release, problem: redactUrls(`${release.registry} names no publication time for this version`) }
     : { ...release, publishedAt }
 }
 
+// Every document, a batch of requests at a time.
+const readings = async (releases: readonly Release[]): Promise<readonly Reading[]> => {
+  const batches: readonly (readonly Release[])[] = Array.from(
+    { length: Math.ceil(releases.length / CONCURRENCY) },
+    (_: unknown, index: number): readonly Release[] => releases.slice(index * CONCURRENCY, (index + 1) * CONCURRENCY),
+  )
+  return await batches.reduce(
+    async (previous: Promise<readonly Reading[]>, batch: readonly Release[]): Promise<readonly Reading[]> => [
+      ...(await previous),
+      ...(await Promise.all(batch.map(async (release: Release): Promise<Reading> => await publicationTimes(release)))),
+    ],
+    Promise.resolve([]),
+  )
+}
+
 /**
  * Look up when each release was published, each from its own registry, through the proxy that
- * `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` name.
+ * `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` name. A document the registry failed to give for a reason that passes is
+ * asked for again before its failure is returned.
  * @param releases the releases to look up.
+ * @param pause how a wait before asking again is spent, replaced only by tests.
  * @returns one lookup per release, in the order given.
  */
-export const publicationTimesOf = async (releases: readonly Release[]): Promise<readonly Lookup[]> => {
+export const publicationTimesOf = async (releases: readonly Release[], pause?: Pause): Promise<readonly Lookup[]> => {
   const restore: () => void = setGlobalProxyFromEnv()
   try {
     // One request per document, however many releases of the package the lockfile holds.
-    const unique: readonly Release[] = [
-      ...new Map(
-        releases.map((release: Release): readonly [string, Release] => [documentKey(release), release]),
-      ).values(),
-    ]
-    const batches: readonly (readonly Release[])[] = Array.from(
-      { length: Math.ceil(unique.length / CONCURRENCY) },
-      (_: unknown, index: number): readonly Release[] => unique.slice(index * CONCURRENCY, (index + 1) * CONCURRENCY),
+    const unique: ReadonlyMap<string, Release> = new Map(
+      releases.map((release: Release): readonly [string, Release] => [documentKey(release), release]),
     )
-    type Read = readonly [string, Record<string, unknown> | string]
-    const read: ReadonlyMap<string, Record<string, unknown> | string> = new Map(
-      await batches.reduce(
-        async (previous: Promise<readonly Read[]>, batch: readonly Release[]): Promise<readonly Read[]> => [
-          ...(await previous),
-          ...(await Promise.all(
-            batch.map(
-              async (release: Release): Promise<Read> => [documentKey(release), await publicationTimes(release)],
-            ),
-          )),
-        ],
-        Promise.resolve([]),
-      ),
-    )
-    return releases.map((release: Release): Lookup => lookupIn(read.get(documentKey(release)), release))
+    const read: ReadonlyMap<Release, Reading> = await askInRounds([...unique.values()], {
+      ask: readings,
+      persistence: (reading: Reading): Persistence => (reading.problem === undefined ? 'never' : reading.persistence),
+      pause,
+    })
+    return releases.map((release: Release): Lookup => {
+      const asked: Release | undefined = unique.get(documentKey(release))
+      return lookupIn(asked === undefined ? undefined : read.get(asked), release)
+    })
   } finally {
     restore()
   }

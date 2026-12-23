@@ -1,8 +1,10 @@
+/* eslint-disable functional/immutable-data -- the stand-in pause records how long it was asked to wait */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { createServer as createSecureServer } from 'node:https'
 import type { AddressInfo, Server as NetServer } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type Lookup, publicationTimesOf } from '@/install/registry.js'
+import type { Pause } from '@/install/registry-rounds.js'
 import { type LocalCertificate, localCertificate, trusting } from '../helpers/local-certificate.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
 
@@ -15,6 +17,7 @@ const DOCUMENTS: Readonly<Record<string, unknown>> = {
 const PRIVATE: string = '/@corp%2fui'
 const TOKEN: string = 'corp-token'
 const NOT_FOUND: number = 404
+const BAD_GATEWAY: number = 502
 const UNAUTHORIZED: number = 401
 
 const answer = (response: ServerResponse, status: number, document: unknown): void => {
@@ -59,6 +62,15 @@ const registryServer: Server = createServer((incoming: IncomingMessage, response
   answer(response, document === undefined ? NOT_FOUND : 200, document ?? { error: 'not found' })
 })
 
+// A registry that answers its first request with a server error and every later one with the document.
+const flakyServer: Server = createServer()
+flakyServer.once('request', (_: IncomingMessage, failed: ServerResponse): void => {
+  flakyServer.on('request', (__: IncomingMessage, response: ServerResponse): void => {
+    answer(response, 200, DOCUMENTS['/left-pad'])
+  })
+  answer(failed, BAD_GATEWAY, { error: 'bad gateway' })
+})
+
 // A proxy on a local port that answers every request itself, with a time the registry never gives, so only
 // a lookup that went through it reads that time.
 const PROXY_TIME: string = '2019-01-01T00:00:00.000Z'
@@ -91,7 +103,7 @@ const portOf = (server: NetServer): string => String((server.address() as Addres
 const registry = (): string => `http://127.0.0.1:${portOf(registryServer)}/`
 
 beforeAll(async (): Promise<void> => {
-  for (const server of [registryServer, proxyServer, elsewhereServer, secureServer]) {
+  for (const server of [registryServer, proxyServer, elsewhereServer, secureServer, flakyServer]) {
     await new Promise<void>((resolve: () => void): void => {
       server.listen(0, '127.0.0.1', resolve)
     })
@@ -99,7 +111,7 @@ beforeAll(async (): Promise<void> => {
 })
 
 afterAll(async (): Promise<void> => {
-  for (const server of [registryServer, proxyServer, elsewhereServer, secureServer]) {
+  for (const server of [registryServer, proxyServer, elsewhereServer, secureServer, flakyServer]) {
     await new Promise<void>((resolve: () => void): void => {
       server.close((): void => {
         resolve()
@@ -107,6 +119,14 @@ afterAll(async (): Promise<void> => {
     })
   }
 })
+
+// A pause that takes no time and records how long it was asked to wait.
+const recordedIn =
+  (waits: Map<number, number>): Pause =>
+  async (milliseconds: number): Promise<void> => {
+    waits.set(waits.size, milliseconds)
+    await Promise.resolve()
+  }
 
 describe('publication times', PROCESS_TIME, () => {
   it('reads when each release was published from its own registry, a scoped name included', async () => {
@@ -182,8 +202,24 @@ describe('publication times', PROCESS_TIME, () => {
   })
 
   it('says why an unreachable registry could not be read', async () => {
-    const [lookup] = await publicationTimesOf([{ name: 'left-pad', version: '1.0.0', registry: 'http://127.0.0.1:9/' }])
+    const waits: Map<number, number> = new Map<number, number>()
+    const [lookup] = await publicationTimesOf(
+      [{ name: 'left-pad', version: '1.0.0', registry: 'http://127.0.0.1:9/' }],
+      recordedIn(waits),
+    )
     expect(lookup?.problem).toContain('fetch failed')
+    expect([...waits.values()], 'a failed connection is tried three times').toEqual([2000, 6000])
+  })
+
+  it('reads a document the registry first answered with a server error', async () => {
+    const waits: Map<number, number> = new Map<number, number>()
+    const [lookup] = await publicationTimesOf(
+      [{ name: 'left-pad', version: '1.0.0', registry: `http://127.0.0.1:${portOf(flakyServer)}/` }],
+      recordedIn(waits),
+    )
+    expect(lookup?.problem).toBeUndefined()
+    expect(lookup?.publishedAt).toBe(Date.parse('2020-01-01T00:00:00.000Z'))
+    expect([...waits.values()], 'one wait before the second request').toEqual([2000])
   })
 
   it('reaches the registry through the proxy the environment names', async () => {
@@ -198,3 +234,4 @@ describe('publication times', PROCESS_TIME, () => {
     }
   })
 })
+/* eslint-enable functional/immutable-data -- nothing after the stand-ins records anything */
