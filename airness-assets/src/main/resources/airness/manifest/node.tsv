@@ -1,10 +1,14 @@
 # Files a repository carries when any of its modules declares a node project, at the repository root
 # and in every declared node project directory, and the Next.js facet's files in every declared node
 # project that declares next. The columns and policies are the ones generic.tsv describes.
+# The design skill is a node file because a node project is where a repository keeps its interface. It stands at
+# the root, where agents look for skills, and assets-sync links it for Claude Code as it links every skill.
 
 AGENTS.md	SECTION
 .gitignore	SECTION
 .dockerignore	SECTION
+.agents/skills/frontend-design/SKILL.md	PINNED
+.agents/skills/frontend-design/LICENSE.txt	PINNED
 AGENTS.md	SECTION	NODE_PROJECT
 eslint.config.mjs	PINNED	NODE_PROJECT
 vitest.config.mts	PINNED	NODE_PROJECT
