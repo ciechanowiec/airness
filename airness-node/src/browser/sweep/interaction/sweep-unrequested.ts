@@ -1,7 +1,7 @@
 // The sweep's check that a page does not change context on its own while it loads (rule `unrequested-change`).
 // A watch is started as the page is loaded and stopped once it has been settled, and judged, with no input at
 // all; every top-level navigation and every window the page opened in between is handed to
-// `unrequested-change`, which decides. Discovery runs it on every crawled route while it settles, where a page
+// `unrequested-change`, which decides. Discovery runs it on every crawled route while it settles and is read, where a page
 // that moves is still named by the address it was linked by, since discovery records a page by where it
 // settles; the resting pass runs it on every location at every viewport, which holds a page still for long
 // enough to see a move a router makes late.
@@ -76,28 +76,51 @@ export const unrequestedChangeFindings = (changes: PageChanges, place: FindingPl
     (message: string): BrowserFinding => findingAt({ ...place, viewport: undefined }, UNREQUESTED_CHANGE_RULE, message),
   )
 
+/** One page the crawl has just loaded. */
+export interface CrawledLoad {
+  /** The route the crawl followed, which names the page in a finding. */
+  readonly route: string
+  /** The address the page was loaded at, after any HTTP redirect. */
+  readonly loaded: string
+}
+
+/** A crawled page once it has settled and been read. */
+export interface WatchedRead<State, Facts> {
+  /** The crawl, with what the page changed on its own among its findings. */
+  readonly state: State
+  /** What was read from the page. */
+  readonly facts: Facts
+  /** Where the page stood as the watch stopped, which is the address to record it by. */
+  readonly url: string
+}
+
 /**
- * Settle a page discovery has just loaded, watching it while it settles, and add what it changed on its own to
- * the crawl's findings. The page is named by the route the crawl followed to it.
+ * Settle a page discovery has just loaded and read it, watching it all the while, and add what it changed on its
+ * own to the crawl's findings. The address is taken as the watch stops, with nothing awaited in between: a page
+ * that moved earlier is reported, and one that moves later is recorded where it was loaded, so the resting pass
+ * visits it and sees the move. An address taken after the watch would let a page move between the two, unreported
+ * and recorded as the page it moved to.
  * @param page the page, loaded at the route.
  * @param state the crawl so far.
- * @param route the route the crawl followed.
- * @param loaded the address the page was loaded at, after any HTTP redirect.
- * @returns the crawl, with the findings.
+ * @param load the route the crawl followed and the address it led to.
+ * @param read reads the settled page.
+ * @returns the crawl with the findings, what was read, and where the page stood.
  */
-export const settledUnrequested = async <State extends { readonly findings: readonly BrowserFinding[] }>(
+export const settledUnrequested = async <State extends { readonly findings: readonly BrowserFinding[] }, Facts>(
   page: Page,
   state: State,
-  route: string,
-  loaded: string,
-): Promise<State> => {
-  const watch: ChangeWatch = watchUnrequestedChange(page, [loaded, page.url()])
+  load: CrawledLoad,
+  read: () => Promise<Facts>,
+): Promise<WatchedRead<State, Facts>> => {
+  const watch: ChangeWatch = watchUnrequestedChange(page, [load.loaded, page.url()])
   await settleForScan(page)
-  const changed: readonly BrowserFinding[] = unrequestedChangeFindings(await watch.stop(loaded), {
-    location: route,
+  const facts: Facts = await read()
+  const url: string = page.url()
+  const changed: readonly BrowserFinding[] = unrequestedChangeFindings(await watch.stop(load.loaded), {
+    location: load.route,
     state: 'discovery',
     engine: engineOf(page),
     viewport: undefined,
   })
-  return { ...state, findings: [...state.findings, ...changed] }
+  return { state: { ...state, findings: [...state.findings, ...changed] }, facts, url }
 }
