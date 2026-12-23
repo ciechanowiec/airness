@@ -610,7 +610,9 @@ jobs:
             maven-metadata-${{ runner.os }}-${{ steps.keys.outputs.today }}-
 
       - name: 'Install Airness artifacts'
-        run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress install -DskipTests
+        run: |
+          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress install -DskipTests \
+            -Dmaven.test.skip=true -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -pl '!airness-it'
 
       - name: 'Ask Maven Central once for the release'
         uses: ./.github/actions/ask-central-once
@@ -756,8 +758,13 @@ jobs:
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers
 
+      # The release job judged this commit in full, so this install compiles no test and runs none of
+      # the analysis whose verdict -DskipTests skips anyway, and it installs the same bytes. No consumer reads the
+      # suite module, so it is left out.
       - name: 'Install Airness artifacts for the consumers'
-        run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress install -DskipTests
+        run: |
+          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress install -DskipTests \
+            -Dmaven.test.skip=true -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -pl '!airness-it'
 
       - name: 'Verify isolated consumers'
         env:

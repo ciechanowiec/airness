@@ -118,6 +118,13 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
             /opt/hostedtoolcache/CodeQL /usr/share/swift
           df -h /
+          # The least space the job leaves free, sampled while it runs because the suite removes its consumers before
+          # the job ends. It says whether the removal above, which takes up to three minutes, is still needed.
+          (
+            while df --output=avail --block-size=1M / | tail -n 1; do
+              sleep 10
+            done
+          ) > "${RUNNER_TEMP}/disk-free" 2> /dev/null &
 
       - name: 'Checkout complete history'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -154,15 +161,23 @@ jobs:
       - name: 'Name today''s caches'
         id: today
         shell: bash
-        run: echo "value=$(date --utc +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -eu
+          version="$(sed -n 's|^ *<dependency-check-maven.version>\(.*\)</dependency-check-maven.version> *$|\1|p' pom.xml)"
+          test -n "${version}"
+          echo "value=$(date --utc +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "dependency-check=${version}" >> "$GITHUB_OUTPUT"
 
+      # The data directory is named after the version of Dependency-Check, which alone decides whether the data of an
+      # earlier run can be read, so any other change of the pom keeps it. Dependency-Check itself updates data older
+      # than a day.
       - name: 'Restore Dependency-Check data'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/airness/dependency-check
-          key: dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-${{ steps.today.outputs.value }}
+          key: dependency-check-${{ runner.os }}-${{ steps.today.outputs.dependency-check }}-${{ steps.today.outputs.value }}
           restore-keys: |
-            dependency-check-${{ runner.os }}-${{ hashFiles('pom.xml') }}-
+            dependency-check-${{ runner.os }}-${{ steps.today.outputs.dependency-check }}-
 
       # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
       # given on, and every build of this job reads it there rather than asking Central again, which answers the
@@ -194,9 +209,14 @@ jobs:
         if: ${{ matrix.group }}
         uses: ./.github/actions/harness-published
 
+      # The build entry of the verify job judges this commit in full, so this install compiles no test and runs none of
+      # the analysis whose verdict -DskipTests skips anyway, and it installs the same bytes. No consumer reads the
+      # suite module, so it is left out.
       - name: 'Install Airness artifacts for the consumers'
         if: ${{ matrix.group && steps.harness.outputs.ready == 'true' }}
-        run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
+        run: |
+          devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests \
+            -Dmaven.test.skip=true -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -pl '!airness-it'
 
       - name: 'Verify isolated consumers'
         if: ${{ matrix.group && steps.harness.outputs.ready == 'true' }}
@@ -207,6 +227,12 @@ jobs:
           devcontainer exec --workspace-folder . mvn --batch-mode -Pextended -pl airness-it verify "-Dgroups=$DOMAINS" \
             -Djunit.jupiter.execution.parallel.config.fixed.parallelism=2 \
             -Djunit.jupiter.execution.parallel.config.fixed.max-pool-size=2
+
+      - name: 'Report the least disk space the job left free'
+        if: ${{ always() }}
+        run: |
+          set -eu
+          echo "Least free space: $(sort -n "${RUNNER_TEMP}/disk-free" | head -n 1) MiB"
 
       # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
       # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
@@ -288,9 +314,14 @@ jobs:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         uses: ./.github/actions/start-devcontainer
 
+      # The build entry of the verify job judges this commit in full, so this install compiles no test and runs none of
+      # the analysis whose verdict -DskipTests skips anyway, and it installs the same bytes. No consumer reads the
+      # suite module, so it is left out.
       - name: 'Install Airness artifacts for the consumer'
         if: ${{ steps.harness.outputs.ready == 'true' }}
-        run: devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests
+        run: |
+          devcontainer exec --workspace-folder . mvn --batch-mode install -DskipTests \
+            -Dmaven.test.skip=true -Dspotbugs.skip -Dpmd.skip -Dcpd.skip -pl '!airness-it'
 
       # The goal commits the application it makes, and a runner configures no Git identity.
       - name: 'Make an application from the spring-boot starter'
