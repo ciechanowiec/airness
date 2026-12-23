@@ -15,7 +15,11 @@ import { breakpointEdges } from '#src/browser/scan/browser-viewports'
 import { isFragmentDocument } from '#src/browser/scan/htmx-fragments'
 import { clearCompletedScans } from '#src/browser/scan/scan-evidence'
 import { engineOf } from '#src/browser/scan/scanner'
-import { settledUnrequested } from '#src/browser/sweep/interaction/sweep-unrequested'
+import {
+  type CrawledLoad,
+  settledUnrequested,
+  type WatchedRead,
+} from '#src/browser/sweep/interaction/sweep-unrequested'
 import { routeReason, storyReason } from '#src/change/change-scope-policy'
 import { writeJson } from '#src/project'
 import { projectDirectory, projectSettings } from '#src/project-settings'
@@ -137,7 +141,12 @@ const visited = async (page: Page, url: string): Promise<Response | null> => {
   }
 }
 
-const routeLocation = (url: string, facts: PageFacts, structure: string): SweepLocation => {
+/** What discovery reads from a settled page, with the structure of its elements. */
+interface StructuredFacts extends PageFacts {
+  readonly structure: string
+}
+
+const routeLocation = (url: string, facts: StructuredFacts): SweepLocation => {
   return {
     location: new URL(url).pathname,
     url,
@@ -145,7 +154,7 @@ const routeLocation = (url: string, facts: PageFacts, structure: string): SweepL
     edges: breakpointEdges(facts.mediaTexts),
     hasDarkMedia: facts.hasDarkMedia,
     controls: facts.controls,
-    structure: structureOf(structure),
+    structure: structureOf(facts.structure),
   }
 }
 
@@ -177,6 +186,18 @@ const crawledFragment = (state: CrawlState, route: string): CrawlState =>
     undefined,
   )
 
+const settledRead = async (
+  page: Page,
+  state: CrawlState,
+  load: CrawledLoad,
+): Promise<WatchedRead<CrawlState, StructuredFacts>> =>
+  await settledUnrequested(
+    page,
+    state,
+    load,
+    async (): Promise<StructuredFacts> => ({ ...(await readPageFacts(page)), structure: await pageStructure(page) }),
+  )
+
 // One route of the crawl: visited, judged, and its links queued.
 const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise<CrawlState> => {
   const response: Response | null = await visited(page, `${origin}${queued.route}`)
@@ -200,9 +221,15 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
   if (!isSweptLanding(page.url(), queued.from === INVENTORY_SOURCE)) {
     return answered
   }
-  const settled: CrawlState = await settledUnrequested(page, answered, queued.route, response.url())
-  const facts: PageFacts = await readPageFacts(page)
-  const location: SweepLocation = routeLocation(page.url(), facts, await pageStructure(page))
+  const {
+    state: settled,
+    facts,
+    url,
+  }: WatchedRead<CrawlState, StructuredFacts> = await settledRead(page, answered, {
+    route: queued.route,
+    loaded: response.url(),
+  })
+  const location: SweepLocation = routeLocation(url, facts)
   const answers: PageAnswers = await pageAnswers(page, settled, {
     response,
     route: queued.route,
@@ -216,7 +243,7 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
       findings: [...settled.findings, ...answers.findings],
     },
     [...facts.hrefs, ...alternateHrefs(facts.alternates)].flatMap((href: string): readonly string[] => {
-      const address: string | undefined = localAddress(href, page.url(), facts.canonical, origin)
+      const address: string | undefined = localAddress(href, url, facts.canonical, origin)
       return address === undefined ? [] : [address]
     }),
     queued.route,
