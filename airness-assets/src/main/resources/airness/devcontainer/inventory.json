@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:24023d1674bec2bc",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:fdbeeae91cdc00f2",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -1044,14 +1044,14 @@
     } ]
   }, {
     "name" : "liberror-perl",
-    "version" : "0.17030-1",
-    "purl" : "pkg:deb/ubuntu/liberror-perl@0.17030-1?distro=ubuntu-26.04",
+    "version" : "0.17030-1ubuntu0.26.04.1",
+    "purl" : "pkg:deb/ubuntu/liberror-perl@0.17030-1ubuntu0.26.04.1?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "liberror-perl"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "1"
+      "value" : "1ubuntu0.26.04.1"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "0.17030"
