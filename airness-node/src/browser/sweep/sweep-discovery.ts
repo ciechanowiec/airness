@@ -10,9 +10,10 @@ import {
   localAddress,
   templateSamples,
 } from '#src/browser/scan/browser-discovery'
-import { type BrowserFinding, findingAt } from '#src/browser/scan/browser-findings'
+import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/scan/browser-findings'
 import { breakpointEdges } from '#src/browser/scan/browser-viewports'
 import { isFragmentDocument } from '#src/browser/scan/htmx-fragments'
+import { repeatedTitles, type TitledPage } from '#src/browser/scan/page-titles'
 import { clearCompletedScans } from '#src/browser/scan/scan-evidence'
 import { engineOf } from '#src/browser/scan/scanner'
 import {
@@ -108,6 +109,8 @@ interface CrawlState extends QueuedCrawl, AnswersSoFar {
   /** The answered addresses that cover themselves, rather than only the page a temporary redirect showed. */
   readonly credited: ReadonlySet<string>
   readonly reachable: readonly SweepLocation[]
+  /** The title of each page the crawl settled on, with what tells the page from another. */
+  readonly titled: readonly TitledPage[]
   readonly findings: readonly BrowserFinding[]
   /** The route that proves the signed-in session, once the signed-in crawl found one. */
   readonly probe: string | undefined
@@ -186,6 +189,19 @@ const crawledFragment = (state: CrawlState, route: string): CrawlState =>
     undefined,
   )
 
+const titledPage = (route: string, { title, language, text }: StructuredFacts): TitledPage => ({
+  route,
+  title,
+  language,
+  text: structureOf(text),
+})
+
+const linkedAddresses = (url: string, facts: PageFacts): readonly string[] =>
+  [...facts.hrefs, ...alternateHrefs(facts.alternates)].flatMap((href: string): readonly string[] => {
+    const address: string | undefined = localAddress(href, url, facts.canonical, origin)
+    return address === undefined ? [] : [address]
+  })
+
 const settledRead = async (
   page: Page,
   state: CrawlState,
@@ -240,12 +256,10 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
       ...settled,
       ...answers,
       reachable: [...settled.reachable, location],
+      titled: [...settled.titled, titledPage(location.location, facts)],
       findings: [...settled.findings, ...answers.findings],
     },
-    [...facts.hrefs, ...alternateHrefs(facts.alternates)].flatMap((href: string): readonly string[] => {
-      const address: string | undefined = localAddress(href, url, facts.canonical, origin)
-      return address === undefined ? [] : [address]
-    }),
+    linkedAddresses(url, facts),
     queued.route,
   )
 }
@@ -301,6 +315,7 @@ const crawlStart = (fromSitemap: readonly string[], earlier: readonly string[]):
       credited: new Set<string>(),
       ...NO_ANSWERS,
       reachable: [],
+      titled: [],
       findings: [],
       earlier,
       seeded: new Map<string, string | undefined>(),
@@ -319,6 +334,14 @@ const wasRecorded = (file: string, value: unknown): boolean => {
     return false
   }
 }
+
+// Pages compared once: a signed-in crawl passes over two pages the anonymous one already compared.
+const titleFindings = (page: Page, crawled: CrawlState): readonly BrowserFinding[] =>
+  repeatedTitles(
+    crawled.titled,
+    new Set<string>(crawled.earlier),
+    (location: string): FindingPlace => ({ location, state: 'discovery', engine: engineOf(page), viewport: undefined }),
+  )
 
 const problemsOf = (crawled: CrawlState): readonly string[] => [
   ...(crawled.answered.has(SEED_ROUTE) ? [] : [`the crawl could not start: ${SEED_ROUTE} did not answer`]),
@@ -448,7 +471,7 @@ export const expectDiscoveredSite = async (page: Page): Promise<void> => {
     answeredRoutes: [...crawled.credited],
     fragmentRoutes: [...crawled.fragments],
     seededRoutes: seededRoutesOf(crawled.seeded),
-    findings: visitedAs([...crawled.findings, ...missing.findings], visitor),
+    findings: visitedAs([...crawled.findings, ...titleFindings(page, crawled), ...missing.findings], visitor),
     problems: [
       ...missing.problems,
       ...problemsOf(crawled),

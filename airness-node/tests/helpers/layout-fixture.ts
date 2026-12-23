@@ -115,6 +115,7 @@ export const snapshotOf = (nodes: readonly LayoutNode[], viewport: Viewport = PH
   nodes,
   fontFaces: [],
   digitCells: [],
+  design: { entries: [], links: [], ground: undefined, colorScheme: 'normal', lazyLargest: -1 },
 })
 
 // The engine and state every layout spec measures a page in.
@@ -151,6 +152,13 @@ export const EXEMPTIBLE_RULES: readonly string[] = [
   'uppercase-text',
   'autofill-missing',
   'digits-misaligned',
+  'field-label',
+  'placeholder-contrast',
+  'dead-link',
+  'image-lazy',
+  'focus-forced-colors',
+  'section-obscured',
+  'dialog-scroll-through',
   'class-silenced',
   'unrevealed-content',
   'focus-visible',

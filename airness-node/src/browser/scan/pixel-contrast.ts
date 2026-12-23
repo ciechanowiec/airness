@@ -7,6 +7,9 @@
 export const RGBA_BYTES: number = 4
 
 const CHANNEL_MAX: number = 255
+// How far one byte of a pixel may move between two shots of the same thing. A browser that draws a page again, as it does
+// once emulated colours end, may round a blended pixel, such as one on a curved edge, one step up or down.
+const REDRAW_STEP: number = 1
 const LINEAR_KNEE: number = 0.04045
 const LINEAR_SLOPE: number = 12.92
 const GAMMA_OFFSET: number = 0.055
@@ -17,6 +20,15 @@ const GREEN_WEIGHT: number = 0.7152
 const BLUE_WEIGHT: number = 0.0722
 const FLARE: number = 0.05
 const BLUE_OFFSET: number = 2
+
+/**
+ * Whether one byte of a pixel differs between two shots by more than drawing the same thing twice can make it.
+ * @param first the byte in one shot.
+ * @param second the same byte in the other, or nothing where that shot is smaller.
+ * @returns whether something else was drawn.
+ */
+export const isByteChanged = (first: number | undefined, second: number | undefined): boolean =>
+  first === undefined || second === undefined ? first !== second : Math.abs(first - second) > REDRAW_STEP
 
 const linearChannel = (value: number): number => {
   const fraction: number = value / CHANNEL_MAX

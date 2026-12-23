@@ -1,6 +1,7 @@
 // Browser regressions for motion, ancestor clipping, error layouts and actually executed scans.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { writeTitle } from '#browser/page-title'
 
 const ARGUMENT_OFFSET: number = 2
 const [directory, mode]: readonly (string | undefined)[] = process.argv.slice(ARGUMENT_OFFSET)
@@ -12,6 +13,9 @@ const writePage = (route: string, source: string): void => {
   const folder: string = path.join(app, route)
   mkdirSync(folder, { recursive: true })
   writeFileSync(path.join(folder, 'page.tsx'), `${source}\n`)
+  if (route !== '') {
+    writeTitle(app, route)
+  }
 }
 const layout: string = path.join(app, 'layout.tsx')
 writeFileSync(

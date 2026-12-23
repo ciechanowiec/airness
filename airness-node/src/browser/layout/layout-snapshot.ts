@@ -4,7 +4,7 @@
 // boundary as data - whole CSS pixels and computed style strings - so the rules run without a browser
 // and a spec can state a defect as the numbers that make it one.
 
-import type { DigitCell, FieldFacts } from './layout-facts.js'
+import type { DesignFacts, DigitCell, FieldFacts } from './layout-facts.js'
 
 /** A box in document coordinates, rounded to whole CSS pixels. */
 export interface LayoutRect {
@@ -240,6 +240,8 @@ export interface LayoutSnapshot {
   readonly nodes: readonly LayoutNode[]
   /** The table cells that hold digits. */
   readonly digitCells: readonly DigitCell[]
+  /** What the rules on labels, placeholders, links and the colour scheme read. */
+  readonly design: DesignFacts
   /** Every `@font-face` the document declares. */
   readonly fontFaces: readonly FontFaceFacts[]
 }

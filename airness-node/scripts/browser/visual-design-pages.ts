@@ -1,7 +1,9 @@
 // The pages of the visual contract that the rules on how a page sets text, numbers and fields judge: running text in
 // capitals beside a short label in them, filler nobody replaced, fields that do not say what they collect, a column
 // whose digits differ in width, a page whose html and body both clip what runs past its side, and fields whose text
-// makes Safari on iOS zoom the page.
+// makes Safari on iOS zoom the page, a field only its placeholder names, a placeholder too faint to read, a link to a
+// section that is not there, a dark page that does not say it is dark, a section that opens under a pinned bar, two
+// pages of one title, a main picture loaded lazily, and a focus ring a contrast theme removes.
 
 /** One page's body in both modes, whose defect lies in how it sets text, numbers or fields. */
 interface DesignVariant {
@@ -29,6 +31,12 @@ const prices = (one: string): string =>
   priceRow('Boards', ['5', one, '0'].join('')) +
   '</tbody></table>'
 
+const sections = (modifier: string): string =>
+  `<div className="section-page${modifier}"><div className="section-bar">Club news</div>` +
+  '<p><a href="#results">Results of the season</a></p><div className="section-room" />' +
+  '<section id="results"><h2>Results</h2><p>The last round ended on Sunday.</p></section>' +
+  '<div className="section-room" /></div>'
+
 /** The pages, by their routes. */
 export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
   'uppercase-text': {
@@ -49,6 +57,38 @@ export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
       labelled('Phone of the club', 'home-phone', 'name="homePhone" autoComplete="off"') +
       labelled('Password', 'secret', 'type="password" name="secret" autoComplete="new-password"') +
       '</form>',
+  },
+  'field-label': {
+    defect:
+      '<form className="sign-in" aria-label="Club"><input id="club-name" aria-label="Club" placeholder="Club" /></form>',
+    valid: `<form className="sign-in" aria-label="Club">${labelled('Club', 'club-name', 'placeholder="Rovers"')}</form>`,
+  },
+  'placeholder-contrast': {
+    defect: `<form className="sign-in" aria-label="Town">${labelled('Town', 'town', 'className="faint" placeholder="Leeds"')}</form>`,
+    valid: `<form className="sign-in" aria-label="Town">${labelled('Town', 'town', 'placeholder="Leeds"')}</form>`,
+  },
+  'dead-link': {
+    defect: '<p><a href="#fixture-list">Fixtures of the season</a></p><h2 id="fixtures">Fixtures</h2>',
+    valid: '<p><a href="#fixtures">Fixtures of the season</a></p><h2 id="fixtures">Fixtures</h2>',
+  },
+  'scheme-undeclared': {
+    defect: '<p className="midnight">Kick-off is at eight in the evening.</p>',
+    valid: '<p className="midnight declared">Kick-off is at eight in the evening.</p>',
+  },
+  // Both pages pin a bar; repaired, the page leaves room for it above the section a link leads to.
+  'section-obscured': {
+    defect: sections(''),
+    valid: sections(' roomy'),
+  },
+  'title-repeated': { defect: '<p>Tickets go on sale in May.</p>', valid: '<p>Tickets go on sale in May.</p>' },
+  'image-lazy': {
+    defect: '<img src="/photo.png" alt="Stadium" loading="lazy" width={160} height={120} />',
+    valid: '<img src="/photo.png" alt="Stadium" width={160} height={120} />',
+  },
+  // A ring of shadow alone; repaired, an outline nobody sees until a contrast theme paints it.
+  'focus-forced-colors': {
+    defect: '<p><a href="/" className="shadow-ring">Fixtures</a></p>',
+    valid: '<p><a href="/" className="shadow-ring outlined-ring">Fixtures</a></p>',
   },
   'digits-misaligned': { defect: prices(NARROW_ONE), valid: prices('1') },
   'overflow-concealed': {
@@ -73,6 +113,17 @@ input { font-size: 1rem; }
 .prices th, .prices td { padding: 8px; text-align: start; }
 .narrow-one { letter-spacing: -2px; }
 html:has(.conceals), body:has(.conceals), body:has(.conceals-once) { overflow-x: clip; }
+input::placeholder { color: #4b5563; opacity: 1; }
+.faint::placeholder { color: #c0c4cc; }
+html:has(.midnight), body:has(.midnight) { background: #10131a; color: #f4f5f7; }
+html:has(.midnight.declared) { color-scheme: dark; }
+.section-bar { position: sticky; top: 0; z-index: 1; height: 72px; background: #ffffff; }
+.section-room { height: 1200px; }
+html:has(.section-page.roomy) { scroll-padding-top: 88px; }
+.shadow-ring:focus-visible { outline: none; box-shadow: 0 0 0 3px #1d4ed8; }
+.outlined-ring:focus-visible { outline: 2px solid transparent; }
+html:has(dialog:modal), html:has([aria-modal="true"]) { overflow: hidden; }
+html:has(.tour.scrolls-behind) { overflow: visible; }
 .small-field { font-size: 0.875rem; }
 @media (pointer: coarse) { @supports (-webkit-touch-callout: none) { .raised-field:focus { font-size: 1rem; } } }
 `

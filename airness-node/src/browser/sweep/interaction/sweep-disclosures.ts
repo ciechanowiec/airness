@@ -35,11 +35,13 @@ import {
 } from '#src/browser/sweep/sweep-shared'
 import { ARIA_RESTING_RULES, ariaVisit } from './sweep-aria.js'
 import { markPresentComposites, restingCompositeVisit, revealedCompositeVisit } from './sweep-composites.js'
+import { DIALOG_SCROLL_RULE, dialogScrollVisit } from './sweep-dialog-scroll.js'
 import {
   type JudgedDialog,
   judgeDialog,
   markPresentDialogs,
   NEW_DIALOG_SELECTOR,
+  OPENED_SELECTOR,
   type OpenedDialog,
   openedDialog,
 } from './sweep-dialogs.js'
@@ -198,6 +200,16 @@ const closeRemaining = async (
 // A dialog the disclosure opened is judged by the dialog pattern, which closes it on Escape; anything
 // still open is closed with the pass's input method, so the next disclosure starts from a closed page.
 const dismissDialog = async (disclosure: OpenedDisclosure, dialog: OpenedDialog): Promise<readonly Visit[]> => {
+  // Turned before the keyboard closes the dialog, and once: what holds the page still does not depend on motion.
+  const scrolled: Visit =
+    dialog.isModal && disclosure.motion === 'reduce'
+      ? await dialogScrollVisit(
+          disclosure.page,
+          disclosure.place,
+          { selector: OPENED_SELECTOR, opener: disclosure.facts },
+          carried,
+        )
+      : EMPTY_VISIT
   const judged: JudgedDialog = await judgeDialog(
     {
       page: disclosure.page,
@@ -210,7 +222,7 @@ const dismissDialog = async (disclosure: OpenedDisclosure, dialog: OpenedDialog)
   )
   await closeRemaining(disclosure.control, judged.isOpen, disclosure.motion)
   await settleForScan(disclosure.page, disclosure.motion === 'reduce')
-  return judged.visits
+  return [scrolled, ...judged.visits]
 }
 
 // The arrow keys of a widget it revealed, then Escape for a popup, then the keyboard judgement, then close
@@ -435,6 +447,7 @@ const DISCLOSURE_RULES: readonly string[] = [
   ...ARIA_RESTING_RULES,
   'disclosure-keyboard',
   'dialog-keyboard',
+  DIALOG_SCROLL_RULE,
   'composite-keyboard',
 ]
 

@@ -130,11 +130,32 @@ export const findArbitraryValues = (content: string): readonly ArbitraryValueVio
   )
 }
 
-// Every spelling of a Tailwind utility that animates every property: the class itself, an arbitrary value naming
-// `all`, and an arbitrary property doing so. It starts where a class does and ends where one does, so a name that
-// merely contains it, such as `no-transition-all-rule`, is not one.
-const WHOLE_TRANSITION: RegExp =
-  /(?<=^|[\s"'`:!])(?:transition-all|transition-\[all\]|\[transition(?:-property)?:all(?:_[^\]\s]*)?\])(?=$|[\s"'`!;])/g
+/** One class no project may write, and what to write instead. */
+export interface RefusedClass extends ArbitraryValueViolation {
+  readonly advice: string
+}
+
+// Every class refused for what it does rather than for a value it states. Each starts where a class does and ends
+// where one does, so a name that merely contains one, such as `no-transition-all-rule` or `min-h-screen`, is not one.
+const REFUSED_CLASSES: readonly { readonly pattern: string; readonly advice: string }[] = [
+  {
+    // The class itself, an arbitrary value naming `all`, and an arbitrary property doing so.
+    pattern: String.raw`transition-all|transition-\[all\]|\[transition(?:-property)?:all(?:_[^\]\s]*)?\]`,
+    advice:
+      'animates every property; name the ones that change, as `transition-colors` or `transition-[opacity,scale]` does',
+  },
+  {
+    pattern: 'h-screen',
+    advice: "is as tall as a phone's window without its address bar, which hides its foot; write `h-dvh` or `h-svh`",
+  },
+  {
+    pattern: '(?:min-)?w-(?:screen|[dls]vw)',
+    advice: 'counts the room a scrollbar takes, so the page scrolls sideways; write `w-full`',
+  },
+]
+
+const classPattern = (pattern: string): RegExp =>
+  new RegExp(String.raw`(?<=^|[\s"'\x60:!])(?:${pattern})(?=$|[\s"'\x60!;])`, 'gu')
 
 // The rule that applies utilities in a stylesheet, up to the end of its list.
 const APPLIED_UTILITIES: RegExp = /@apply\s[^;}]*/g
@@ -143,25 +164,29 @@ const lineOf = (content: string, index: number): number => content.slice(0, inde
 
 const columnOf = (content: string, index: number): number => index - content.lastIndexOf('\n', index - 1)
 
-const wholeTransitionsIn = (content: string, text: string, offset: number): readonly ArbitraryValueViolation[] =>
-  [...text.matchAll(WHOLE_TRANSITION)].map(
-    (match: RegExpExecArray): ArbitraryValueViolation => ({
-      line: lineOf(content, offset + match.index),
-      column: columnOf(content, offset + match.index),
-      value: match[0],
-    }),
+const refusedIn = (content: string, text: string, offset: number): readonly RefusedClass[] =>
+  REFUSED_CLASSES.flatMap(({ pattern, advice }: (typeof REFUSED_CLASSES)[number]): readonly RefusedClass[] =>
+    [...text.matchAll(classPattern(pattern))].map(
+      (match: RegExpExecArray): RefusedClass => ({
+        line: lineOf(content, offset + match.index),
+        column: columnOf(content, offset + match.index),
+        value: match[0],
+        advice,
+      }),
+    ),
   )
 
 /**
- * Find every Tailwind class that animates every property (`transition-all`), in markup or in the `@apply` rules of a
- * stylesheet. Such a transition also animates what nobody chose, such as every colour when the theme changes.
+ * Find every Tailwind class no project may write, in markup or in the `@apply` rules of a stylesheet: one that
+ * animates every property, which also animates what nobody chose, such as every colour when the theme changes, and
+ * one that sizes to a window the reader does not see, as `h-screen` and `w-screen` do.
  * @param content the file's text.
  * @param isStylesheet whether the text is a stylesheet, where only `@apply` names a class.
- * @returns the violations, each with a 1-based line and column and the offending class.
+ * @returns the violations, each with a 1-based line and column, the offending class and what to write instead.
  */
-export const findWholeTransitions = (content: string, isStylesheet: boolean): readonly ArbitraryValueViolation[] =>
+export const findRefusedClasses = (content: string, isStylesheet: boolean): readonly RefusedClass[] =>
   isStylesheet
-    ? [...content.matchAll(APPLIED_UTILITIES)].flatMap((match: RegExpExecArray): readonly ArbitraryValueViolation[] =>
-        wholeTransitionsIn(content, match[0], match.index),
+    ? [...content.matchAll(APPLIED_UTILITIES)].flatMap((match: RegExpExecArray): readonly RefusedClass[] =>
+        refusedIn(content, match[0], match.index),
       )
-    : wholeTransitionsIn(content, content, 0)
+    : refusedIn(content, content, 0)

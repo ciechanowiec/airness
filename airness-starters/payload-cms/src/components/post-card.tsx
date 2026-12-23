@@ -10,6 +10,8 @@ export interface PostCardProperties {
   readonly post: PostSummary
   /** A featured card spans the width of the page, its image beside its text from a laptop up. */
   readonly featured?: boolean
+  /** Whether the card stands on the first screen, so its image is loaded at once. A featured card always does. */
+  readonly leading?: boolean
   /** The heading level that fits the card under the page's own headings. */
   readonly headingLevel?: 'h2' | 'h3'
 }
@@ -40,8 +42,8 @@ const FEATURED: CardLayout = {
   sizes: '(min-width: 1024px) 40rem, 100vw',
 }
 
-function Cover(properties: Readonly<{ cover: CoverImage | undefined; layout: CardLayout }>) {
-  const { cover, layout } = properties
+function Cover(properties: Readonly<{ cover: CoverImage | undefined; layout: CardLayout; leading: boolean }>) {
+  const { cover, layout, leading } = properties
 
   return (
     <div className={`aspect-video overflow-hidden bg-base-200 ${layout.cover}`}>
@@ -49,7 +51,9 @@ function Cover(properties: Readonly<{ cover: CoverImage | undefined; layout: Car
         <Image
           alt={cover.alt}
           className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+          fetchPriority={leading ? 'high' : 'auto'}
           height={cover.height}
+          loading={leading ? 'eager' : 'lazy'}
           sizes={layout.sizes}
           src={cover.url}
           width={cover.width}
@@ -66,7 +70,7 @@ function Cover(properties: Readonly<{ cover: CoverImage | undefined; layout: Car
  * @returns the card.
  */
 export function PostCard(properties: Readonly<PostCardProperties>) {
-  const { post, featured = false, headingLevel: Heading = 'h3' } = properties
+  const { post, featured = false, leading = featured, headingLevel: Heading = 'h3' } = properties
   const layout: CardLayout = featured ? FEATURED : STANDARD
 
   return (
@@ -75,7 +79,7 @@ export function PostCard(properties: Readonly<PostCardProperties>) {
         className={`group flex w-full flex-col rounded-box border border-base-300 bg-base-100 transition-shadow hover:shadow-lg ${layout.card}`}
         href={post.href}
       >
-        <Cover cover={post.cover} layout={layout} />
+        <Cover cover={post.cover} layout={layout} leading={leading} />
         <div className={`flex flex-1 flex-col gap-3 p-5 ${layout.body}`}>
           {post.category === undefined ? null : (
             <div>

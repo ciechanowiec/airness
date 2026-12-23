@@ -23,6 +23,10 @@ interface LinkFacts {
   readonly alternates: readonly AlternateLink[]
   /** The `hx-get` values of the page, the fragments htmx would request from it. */
   readonly fragments: readonly string[]
+  /** The page's title, the language it is written in and the text it shows, which tell it from another page. */
+  readonly title: string
+  readonly language: string
+  readonly text: string
 }
 
 /** What discovery reads from a settled page. */
@@ -69,7 +73,17 @@ const mediaFactsInPage = (): MediaFacts => {
 
 // What the page links to and how many controls it has, read in a page function of its own beside the media.
 const linkFactsInPage = (controls: string): LinkFacts => {
+  // What a script or a style holds is no text of the page, and may differ between two answers of one page.
+  const shownText: string = Array.from(document.body.querySelectorAll('*:not(script, style, template, noscript)'))
+    .flatMap((element: Element): readonly ChildNode[] => Array.from(element.childNodes))
+    .filter((child: ChildNode): boolean => child.nodeType === Node.TEXT_NODE)
+    .map((child: ChildNode): string => (child.textContent ?? '').trim())
+    .filter((text: string): boolean => text !== '')
+    .join(' ')
   return {
+    title: document.title.replaceAll(/\s+/gu, ' ').trim(),
+    language: document.documentElement.lang.toLowerCase(),
+    text: shownText,
     canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '',
     controls: document.querySelectorAll(controls).length,
     hrefs: Array.from(

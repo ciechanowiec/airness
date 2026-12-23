@@ -349,6 +349,14 @@ describe('focus and disclosures', () => {
     ]).toEqual([false, true, true])
   })
 
+  it('takes a byte one step off for the same thing drawn again, and two steps for a change', () => {
+    expect([
+      hasVisibleFocus(Uint8Array.of(208, 208, 211), Uint8Array.of(208, 208, 210)),
+      hasVisibleFocus(Uint8Array.of(208, 208, 210), Uint8Array.of(208, 208, 211)),
+      hasVisibleFocus(Uint8Array.of(208, 208, 210), Uint8Array.of(208, 208, 212)),
+    ]).toEqual([false, false, true])
+  })
+
   it('measures the WCAG contrast ratio from either side, and needs at least 3:1', () => {
     const white: readonly number[] = [255, 255, 255, 255]
     const black: readonly number[] = [0, 0, 0, 255]

@@ -106,6 +106,10 @@ describe('css', PROCESS_TIME, () => {
         ':root { --font-size-hero: min(46vw, 58svh); }',
         '@font-face { font-family: Late; src: url("late.woff2"); }',
         '@font-face { font-family: Late; src: url("late.woff2"); font-display: block; }',
+        '.i { height: 100vh; }',
+        '.j { block-size: calc(100vh - 4rem); }',
+        '.k { width: 100vw; }',
+        '.l { min-inline-size: 100dvw; }',
       ]
       expect(await judgedLines(defects, 'src/site.css')).toEqual(
         defects.map((_line: string, index: number): number => index + 1),
@@ -131,6 +135,8 @@ describe('css', PROCESS_TIME, () => {
         ':root { --text-lg--line-height: 24px; }',
         '@font-face { font-family: Late; src: url("late.woff2"); font-display: swap; }',
         '@media print { .j { font-size: 11pt; } }',
+        '.k { height: 100dvh; min-height: 100vh; }',
+        '.l { width: min(100vw - 2rem, 40rem); max-width: 100vw; }',
       ]
       expect(await judgedLines(sound, 'src/site.css')).toEqual([])
       expect(
@@ -139,6 +145,22 @@ describe('css', PROCESS_TIME, () => {
           'src/site.scss',
         ),
       ).toEqual([])
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
+  it(
+    'reports movement on hover that a touch screen would leave behind',
+    async () => {
+      const result: GateResult = await withMember(
+        { 'src/site.css': '.card:hover {\n  translate: 0 -4px;\n}\n' },
+        {},
+        css,
+      )
+      expect(result.findings).toEqual([
+        'src/site.css:2 `translate: 0 -4px` moves on hover, and a touch screen leaves it moved after a tap; ' +
+          'put it inside @media (hover: hover)',
+      ])
     },
     TOOL_TIMEOUT_MS,
   )
@@ -199,7 +221,7 @@ describe('tailwind-tokens', PROCESS_TIME, () => {
       '`transition-all` animates every property; name the ones that change, as `transition-colors` or ' +
       '`transition-[opacity,scale]` does'
     expect(result).toMatchObject({
-      summary: '0 arbitrary Tailwind value(s), 2 transition(s) of every property',
+      summary: '0 arbitrary Tailwind value(s), 2 refused class(es)',
       findings: [`src/page.html:1:11 ${advice}`, `src/site.css:2:10 ${advice}`],
     })
   })

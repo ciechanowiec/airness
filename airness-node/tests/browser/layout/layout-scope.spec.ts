@@ -258,6 +258,7 @@ const ANSWER: Readonly<Record<string, unknown>> = {
   rootBackground: 'rgb(255, 255, 255)',
   rootOverflowX: 'visible',
   digitCells: [],
+  design: { entries: [], links: [], ground: undefined, colorScheme: 'normal', lazyLargest: -1 },
   nodes: [],
   fontFaces: [],
 }

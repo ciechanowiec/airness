@@ -63,6 +63,10 @@ const ringed =
 const filled: Painter = (column: number, row: number): Colour =>
   row >= 11 && row < 13 && column >= 8 && column < 16 ? INK : PALE_GREY
 
+// One pixel of the ground, rounded one step down in blue.
+const redrawnCorner: Painter = (column: number, row: number): Colour | undefined =>
+  column === 6 && row === 5 ? [243, 244, 245] : undefined
+
 const measured = (renderings: GraphicRenderings): GraphicMeasure => {
   const measure: GraphicMeasure | undefined = measureGraphic(renderings)
   if (measure === undefined) {
@@ -145,6 +149,10 @@ describe('measuring what a control draws', () => {
 
   it('measures nothing for a control that paints nothing, such as a stretched link', () => {
     expect(measureGraphic(renderingsOf(WHITE, (): undefined => undefined))).toBeUndefined()
+  })
+
+  it('measures nothing where the page behind an unpainted control is only drawn again, a byte one step off', () => {
+    expect(measureGraphic(renderingsOf(PALE_GREY, redrawnCorner))).toBeUndefined()
   })
 })
 

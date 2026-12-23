@@ -15,6 +15,7 @@ import type { Viewport } from '#src/browser/scan/browser-findings'
 import { projectSettings } from '#src/project-settings'
 import { controlOf } from './layout-controls.js'
 import { layoutViewportsWith } from './layout-defects.js'
+import { DESIGN_STEPS, NO_DESIGN_STEPS } from './layout-design.js'
 import { digitCellsOf } from './layout-digits.js'
 import {
   isClosedDetails,
@@ -320,7 +321,7 @@ const fontFacesOf = (): readonly FontFaceFacts[] =>
 
 const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
   // Decoded first, so the measurement below runs in one task with nothing awaited inside it.
-  const sources: SourceSizes = await tools.sourceSizesOf()
+  const [sources, largest] = await Promise.all([tools.sourceSizesOf(), tools.largestPaintOf()])
   const elements: readonly PageElement[] = tools.measuredElements(tools)
   const positions: ReadonlyMap<PageElement, number> = new Map(
     elements.map((element: PageElement, index: number): readonly [PageElement, number] => [element, index]),
@@ -346,6 +347,7 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
     }),
     fontFaces: tools.fontFacesOf(),
     digitCells: tools.digitCellsOf(elements),
+    design: tools.designOf(elements, largest, tools),
   }
 }
 
@@ -417,6 +419,7 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   reservedBoxOf,
   contentSizeOf,
   ...SIZES_STEPS,
+  ...DESIGN_STEPS,
   weightOf,
   loadedSourceOf,
   mediaOf,
@@ -442,6 +445,7 @@ const GEOMETRY_STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   sourceSizesOf: noSourceSizes,
   fontFacesOf: none,
   digitCellsOf: none,
+  ...NO_DESIGN_STEPS,
 }
 
 const MINIMAL_SOURCE: string = `(${String(measureDocument)})(${toolsSource(GEOMETRY_STEPS)})`

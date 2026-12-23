@@ -10,6 +10,7 @@
 // helper. `unmeasured` holds a dynamic route scanned with axe alone.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { writeTitle } from '#browser/page-title'
 
 const ARGUMENT_OFFSET: number = 2
 
@@ -207,6 +208,7 @@ const writePages = (directory: string, pages: Readonly<Record<string, string>>, 
   writeModule(path.join(appRoot, 'page.tsx'), homeModule(Object.keys(pages)))
   for (const [route, body] of Object.entries(pages)) {
     writeModule(path.join(appRoot, route, 'page.tsx'), routeModule(route, body))
+    writeTitle(appRoot, route)
   }
   writeModule(path.join(appRoot, 'globals.css'), styles)
 }
