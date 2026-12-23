@@ -259,8 +259,8 @@
         "reason": "the shipped sweep executes inside Playwright workers against real pages; its verdict policies, queue and deadlines are measured separately"
       },
       {
-        "pattern": "src/browser/sweep/{interaction/sweep-hit-target,interaction/sweep-pointer-only,interaction/sweep-paste,interaction/sweep-unrequested,interaction/sweep-reduced-motion,interaction/sweep-graphic-contrast,interaction/sweep-tap,interaction/sweep-tap-answer,sweep-rendering,sweep-rendering-protocol,sweep-text-resampling,interaction/sweep-class-silenced,interaction/sweep-inner-scroll,interaction/sweep-short-viewport}.ts",
-        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, touch, rendering, transformed-text, stylesheet-order, inner-scroller and short-viewport probes run inside Playwright workers against real pages; their verdicts and plans are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, tap-policy.ts, render-cost-policy.ts, text-resampling-policy.ts, class-silenced-policy.ts, inner-scroll-policy.ts and short-viewport-plan.ts"
+        "pattern": "src/browser/sweep/{interaction/sweep-hit-target,interaction/sweep-pointer-only,interaction/sweep-paste,interaction/sweep-unrequested,interaction/sweep-reduced-motion,interaction/sweep-graphic-contrast,interaction/sweep-field-zoom,interaction/sweep-tap,interaction/sweep-tap-answer,sweep-rendering,sweep-rendering-protocol,sweep-text-resampling,interaction/sweep-class-silenced,interaction/sweep-inner-scroll,interaction/sweep-short-viewport}.ts",
+        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, field-size, touch, rendering, transformed-text, stylesheet-order, inner-scroller and short-viewport probes run inside Playwright workers against real pages; their verdicts and plans are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, field-zoom-policy.ts, tap-policy.ts, render-cost-policy.ts, text-resampling-policy.ts, class-silenced-policy.ts, inner-scroll-policy.ts and short-viewport-plan.ts"
       },
       {
         "pattern": "src/browser/pinned-browsers.ts",
@@ -315,6 +315,8 @@
     "#browser/answer-pages": "./scripts/browser/visual-answer-pages.ts",
     "#browser/axe-pages": "./scripts/browser/visual-axe-pages.ts",
     "#browser/client-components": "./scripts/browser/visual-client-components.ts",
+    "#browser/design-pages": "./scripts/browser/visual-design-pages.ts",
+    "#browser/stock-ledger": "./scripts/browser/visual-stock-ledger.ts",
     "#browser/focus-pages": "./scripts/browser/visual-focus-pages.ts",
     "#browser/interaction-components": "./scripts/browser/visual-interaction-components.ts",
     "#browser/aria-components": "./scripts/browser/visual-aria-components.ts",

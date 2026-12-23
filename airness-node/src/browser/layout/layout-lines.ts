@@ -19,7 +19,7 @@ import {
 } from './layout-snapshot.js'
 
 /** The longest line WCAG 1.4.8 allows, in characters. */
-const MAXIMUM_LINE_CHARACTERS: number = 80
+export const MAXIMUM_LINE_CHARACTERS: number = 80
 
 /** The longest line WCAG 1.4.8 allows in Chinese, Japanese or Korean, whose characters are each a word. */
 const MAXIMUM_CJK_LINE_CHARACTERS: number = 40
@@ -93,6 +93,15 @@ export interface PlacedWord {
   readonly characters: number
   readonly cjkCharacters: number
   readonly fontSize: number
+  /** Whether it is shown in capitals, set by `text-transform` or typed so. */
+  readonly isCapital: boolean
+}
+
+// Whether an element shows its own text in capitals. Text of a script without case is in none.
+const isInCapitals = (node: LayoutNode): boolean => {
+  const text: string = node.ownTexts.join(' ')
+  const capitals: string = text.toUpperCase()
+  return capitals !== text.toLowerCase() && (node.textTransform === 'uppercase' || text === capitals)
 }
 
 // What of a word a reader can see: an ellipsis or a clipping ancestor hides the rest of a line, which is then
@@ -102,6 +111,7 @@ const visibleWordsOf = (snapshot: LayoutSnapshot, node: LayoutNode): readonly Pl
     return []
   }
   const own: LayoutRect | undefined = clipOf(node)
+  const isCapital: boolean = isInCapitals(node)
   return node.words.flatMap((word: LayoutWord): readonly PlacedWord[] => {
     const shown: LayoutRect = own === undefined ? word.rect : intersectionOf(word.rect, own)
     return word.characters > 0 && hasArea(shown) && visibleRectsOf(snapshot, node, [shown]).length > 0
@@ -111,6 +121,7 @@ const visibleWordsOf = (snapshot: LayoutSnapshot, node: LayoutNode): readonly Pl
             characters: word.characters,
             cjkCharacters: word.cjkCharacters,
             fontSize: node.fontSize,
+            isCapital,
           },
         ]
       : []
@@ -216,7 +227,13 @@ const measured = (run: readonly PlacedWord[]): MeasuredLine => {
 
 const limitOf = (line: MeasuredLine): number => (line.isCjk ? MAXIMUM_CJK_LINE_CHARACTERS : MAXIMUM_LINE_CHARACTERS)
 
-const isPreformatted = (snapshot: LayoutSnapshot, block: LayoutNode): boolean =>
+/**
+ * Whether a block shows preformatted text, code or the text of a form control, which the page does not lay out.
+ * @param snapshot the measured page.
+ * @param block the block.
+ * @returns true for such a block.
+ */
+export const isPreformatted = (snapshot: LayoutSnapshot, block: LayoutNode): boolean =>
   [block, ...ancestorsOf(snapshot, block)].some(
     (node: LayoutNode): boolean =>
       PREFORMATTED_TAGS.has(node.tag) || CONTROL_TAGS.has(node.tag) || PRESERVED_WHITE_SPACE.has(node.whiteSpace),

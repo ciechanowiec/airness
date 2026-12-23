@@ -47,6 +47,9 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'sticky-see-through',
   'control-level',
   'rounded-edge',
+  'uppercase-text',
+  'autofill-missing',
+  'digits-misaligned',
   'class-silenced',
   'unrevealed-content',
   'focus-visible',
@@ -62,6 +65,7 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'aria-current',
   'graphic-contrast',
   'tap-ignored',
+  'field-zoom',
   'filter-in-motion',
   'text-resampled',
 ]

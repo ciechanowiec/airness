@@ -20,7 +20,7 @@
 //     a theme holds; `[mask-type:luminance]` names a keyword no token could. A TypeScript index
 //     signature, `[key: string]`, carries whitespace after its colon, which a class cannot.
 
-/** One arbitrary-Tailwind-value occurrence: where it is, and the token that caused it. */
+/** One occurrence of a Tailwind class a project may not write: where it is, and the token that caused it. */
 export interface ArbitraryValueViolation {
   /** 1-based line. */
   readonly line: number
@@ -129,3 +129,39 @@ export const findArbitraryValues = (content: string): readonly ArbitraryValueVio
       ),
   )
 }
+
+// Every spelling of a Tailwind utility that animates every property: the class itself, an arbitrary value naming
+// `all`, and an arbitrary property doing so. It starts where a class does and ends where one does, so a name that
+// merely contains it, such as `no-transition-all-rule`, is not one.
+const WHOLE_TRANSITION: RegExp =
+  /(?<=^|[\s"'`:!])(?:transition-all|transition-\[all\]|\[transition(?:-property)?:all(?:_[^\]\s]*)?\])(?=$|[\s"'`!;])/g
+
+// The rule that applies utilities in a stylesheet, up to the end of its list.
+const APPLIED_UTILITIES: RegExp = /@apply\s[^;}]*/g
+
+const lineOf = (content: string, index: number): number => content.slice(0, index).split('\n').length
+
+const columnOf = (content: string, index: number): number => index - content.lastIndexOf('\n', index - 1)
+
+const wholeTransitionsIn = (content: string, text: string, offset: number): readonly ArbitraryValueViolation[] =>
+  [...text.matchAll(WHOLE_TRANSITION)].map(
+    (match: RegExpExecArray): ArbitraryValueViolation => ({
+      line: lineOf(content, offset + match.index),
+      column: columnOf(content, offset + match.index),
+      value: match[0],
+    }),
+  )
+
+/**
+ * Find every Tailwind class that animates every property (`transition-all`), in markup or in the `@apply` rules of a
+ * stylesheet. Such a transition also animates what nobody chose, such as every colour when the theme changes.
+ * @param content the file's text.
+ * @param isStylesheet whether the text is a stylesheet, where only `@apply` names a class.
+ * @returns the violations, each with a 1-based line and column and the offending class.
+ */
+export const findWholeTransitions = (content: string, isStylesheet: boolean): readonly ArbitraryValueViolation[] =>
+  isStylesheet
+    ? [...content.matchAll(APPLIED_UTILITIES)].flatMap((match: RegExpExecArray): readonly ArbitraryValueViolation[] =>
+        wholeTransitionsIn(content, match[0], match.index),
+      )
+    : wholeTransitionsIn(content, content, 0)

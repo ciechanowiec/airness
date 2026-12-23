@@ -18,10 +18,11 @@
 // a popover, dialog or popup opens, a form control changes its value, the window scrolls, or the page asks
 // the network for something. Focus moving to the element is not one: the browser does that for a tap on
 // any focusable element, whether or not anything listens.
+import { FIELD_ZOOM_RULE } from './field-zoom-policy.js'
 import { operableSignal } from './pointer-only-policy.js'
 
 /** The rules the touch pass judges, on one route per template rather than on every route. */
-export const TOUCH_RULES: readonly string[] = ['tap-ignored']
+export const TOUCH_RULES: readonly string[] = ['tap-ignored', FIELD_ZOOM_RULE]
 
 // The input types that are buttons, which do nothing until a script answers them.
 const BUTTON_INPUT_TYPES: ReadonlySet<string> = new Set<string>(['button'])

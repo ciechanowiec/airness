@@ -3,8 +3,12 @@
 // constant: a false positive is a defect of the rule and is repaired here, never by a project setting.
 
 import type { AccessibilityLevel } from '#src/accessibility-levels'
+import { findUppercaseText, UPPERCASE_TEXT_RULE } from '#src/browser/layout/layout-capitals'
+import { CONCEALED_OVERFLOW_RULE, findConcealedOverflow } from '#src/browser/layout/layout-concealed'
 import { CONTROL_LEVEL_RULE, findUnlevelControls } from '#src/browser/layout/layout-controls'
+import { DIGITS_RULE, findMisalignedDigits } from '#src/browser/layout/layout-digits'
 import { findRoundedEdges, ROUNDED_EDGE_RULE } from '#src/browser/layout/layout-edges'
+import { AUTOFILL_RULE, findUndeclaredFields } from '#src/browser/layout/layout-fields'
 import { findJustifiedText, findLongLines, findUnevenWrap } from '#src/browser/layout/layout-lines'
 import { findReorderedText } from '#src/browser/layout/layout-order'
 import { findSeeThroughPins, STICKY_SEE_THROUGH_RULE } from '#src/browser/layout/layout-pinned'
@@ -32,7 +36,8 @@ export const FOCUS_RING_WIDTH: number = 4
 /**
  * The element rules of the resting scan beyond geometry: T4, text a missing value leaked into, M1 to M5,
  * `image-heavy`, WCAG 1.4.8's text presentation, the wrapping of a block's last lines, WCAG 1.3.2's reading order,
- * the ground of a pinned box, a button level with the field beside it, and the edge of a rounded box.
+ * the ground of a pinned box, a button level with the field beside it, the edge of a rounded box, running text in
+ * capitals, what a field says it collects, and the digits of a column of numbers.
  */
 export const RESTING_ELEMENT_RULES: readonly string[] = [
   'small-text',
@@ -51,10 +56,16 @@ export const RESTING_ELEMENT_RULES: readonly string[] = [
   STICKY_SEE_THROUGH_RULE,
   CONTROL_LEVEL_RULE,
   ROUNDED_EDGE_RULE,
+  UPPERCASE_TEXT_RULE,
+  AUTOFILL_RULE,
+  DIGITS_RULE,
 ]
 
 /** The page rule of the resting scan: T6. */
-export const FONT_LOAD_RULE: string = 'font-load'
+const FONT_LOAD_RULE: string = 'font-load'
+
+/** Every page rule of the resting scan: a font that did not load, and a page that conceals its overflow. */
+export const RESTING_PAGE_RULES: readonly string[] = [FONT_LOAD_RULE, CONCEALED_OVERFLOW_RULE]
 
 /**
  * Text rendered smaller than 12 CSS pixels (rule `small-text`).
@@ -138,7 +149,7 @@ const usedFontFamilies = (snapshot: LayoutSnapshot): readonly string[] => {
  * @param snapshot the measured page.
  * @returns one message per family.
  */
-export const findUnloadedFonts = (snapshot: LayoutSnapshot): readonly string[] =>
+const findUnloadedFonts = (snapshot: LayoutSnapshot): readonly string[] =>
   usedFontFamilies(snapshot).flatMap((family: string): readonly string[] => {
     const faces: readonly FontFaceFacts[] = snapshot.fontFaces.filter(
       (face: FontFaceFacts): boolean => familyName(face.family) === family,
@@ -431,7 +442,8 @@ export const instability = (first: GeometrySnapshot, second: GeometrySnapshot): 
  * Every element candidate the resting scan's text and media rules find on one page.
  * @param snapshot the measured page.
  * @returns the candidates of T4, `placeholder-text`, M1 to M5, `image-heavy`, `text-justified`, `line-length`, `text-wrap`,
- *   `reading-order`, `sticky-see-through`, `control-level` and `rounded-edge`.
+ *   `reading-order`, `sticky-see-through`, `control-level`, `rounded-edge`, `uppercase-text`, `autofill-missing` and
+ *   `digits-misaligned`.
  */
 export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateFinding[] => [
   ...findSmallText(snapshot),
@@ -444,4 +456,25 @@ export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateF
   ...findSeeThroughPins(snapshot),
   ...findUnlevelControls(snapshot),
   ...findRoundedEdges(snapshot),
+  ...findUppercaseText(snapshot),
+  ...findUndeclaredFields(snapshot),
+  ...findMisalignedDigits(snapshot),
+]
+
+/** A finding about the whole page, which has no element to carry an exemption. */
+export interface PageFinding {
+  readonly rule: string
+  readonly message: string
+}
+
+/**
+ * Everything the page rules of the resting scan find on one page.
+ * @param snapshot the measured page.
+ * @returns one entry per font that did not load, and one for a page that conceals its overflow.
+ */
+export const restingPageFindings = (snapshot: LayoutSnapshot): readonly PageFinding[] => [
+  ...findUnloadedFonts(snapshot).map((message: string): PageFinding => ({ rule: FONT_LOAD_RULE, message })),
+  ...findConcealedOverflow(snapshot).map(
+    (message: string): PageFinding => ({ rule: CONCEALED_OVERFLOW_RULE, message }),
+  ),
 ]

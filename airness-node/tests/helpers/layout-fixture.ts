@@ -43,6 +43,13 @@ export const FLOW: FlowStyle = {
 
 const NO_BORDERS: LayoutNode['borders'] = { top: NO_BORDER, right: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER }
 
+const UNSCROLLED: Pick<LayoutNode, 'clientHeight' | 'clientWidth' | 'scrollHeight' | 'scrollWidth'> = {
+  scrollWidth: 0,
+  clientWidth: 0,
+  scrollHeight: 0,
+  clientHeight: 0,
+}
+
 export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 'parent'>): LayoutNode => ({
   label: `div#n${String(fields.index)}`,
   tag: 'div',
@@ -68,16 +75,14 @@ export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 
   borders: NO_BORDERS,
   corners: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
   control: undefined,
+  field: undefined,
   isAriaHidden: false,
   isClipped: false,
   overflowX: 'visible',
   overflowY: 'visible',
   textOverflow: 'clip',
   lineClamp: 'none',
-  scrollWidth: 0,
-  clientWidth: 0,
-  scrollHeight: 0,
-  clientHeight: 0,
+  ...UNSCROLLED,
   title: '',
   ariaLabel: '',
   exemption: undefined,
@@ -86,6 +91,7 @@ export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 
   fontFamily: 'sans-serif',
   textAlign: 'start',
   textAlignLast: 'auto',
+  textTransform: 'none',
   whiteSpace: 'normal',
   // The wrap a page that passes `text-wrap` sets, so a spec about another rule meets no finding of it.
   textWrapStyle: 'pretty',
@@ -105,8 +111,10 @@ export const snapshotOf = (nodes: readonly LayoutNode[], viewport: Viewport = PH
   scrollX: 0,
   scrollY: 0,
   rootBackground: WHITE,
+  rootOverflowX: 'visible',
   nodes,
   fontFaces: [],
+  digitCells: [],
 })
 
 // The engine and state every layout spec measures a page in.
@@ -140,6 +148,9 @@ export const EXEMPTIBLE_RULES: readonly string[] = [
   'sticky-see-through',
   'control-level',
   'rounded-edge',
+  'uppercase-text',
+  'autofill-missing',
+  'digits-misaligned',
   'class-silenced',
   'unrevealed-content',
   'focus-visible',
@@ -155,6 +166,7 @@ export const EXEMPTIBLE_RULES: readonly string[] = [
   'aria-current',
   'graphic-contrast',
   'tap-ignored',
+  'field-zoom',
   'filter-in-motion',
   'text-resampled',
 ]

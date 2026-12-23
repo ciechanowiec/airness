@@ -12,6 +12,8 @@ const clipped = (parent: Partial<LayoutNode> = {}, child: Partial<LayoutNode> = 
   scrollX: 0,
   scrollY: 0,
   rootBackground: 'white',
+  rootOverflowX: 'visible',
+  digitCells: [],
   fontFaces: [],
   nodes: [
     nodeOf({

@@ -15,6 +15,7 @@ import type { Viewport } from '#src/browser/scan/browser-findings'
 import { projectSettings } from '#src/project-settings'
 import { controlOf } from './layout-controls.js'
 import { layoutViewportsWith } from './layout-defects.js'
+import { digitCellsOf } from './layout-digits.js'
 import {
   isClosedDetails,
   isHiddenByDisclosure,
@@ -24,6 +25,7 @@ import {
   openedDialogOf,
   textRectsOf,
 } from './layout-elements.js'
+import { fieldOf } from './layout-fields.js'
 import { overrideStyle } from './layout-override.js'
 import type {
   LayoutTools,
@@ -57,6 +59,7 @@ import { SIZES_STEPS, type SourceSizes } from './layout-sources.js'
 import { stuckOffsetOf } from './layout-stuck.js'
 import {
   bordersOf,
+  contentSizeOf,
   cornersOf,
   flowOf,
   isClippedToTextOf,
@@ -159,6 +162,7 @@ const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): Own
     ownTexts: texts.map((text: PageText): string => (text.textContent ?? '').trim()),
     textAlign: style.getPropertyValue('text-align'),
     textAlignLast: style.getPropertyValue('text-align-last'),
+    textTransform: style.getPropertyValue('text-transform'),
     whiteSpace: style.getPropertyValue('white-space'),
     textWrapStyle: CSS.supports('text-wrap-style: pretty') ? style.getPropertyValue('text-wrap-style') : '',
   }
@@ -184,6 +188,12 @@ const labelOf = (element: PageElement, tools: LayoutTools): string => {
     .trim()
   return text.length === 0 ? `${tag}${name}` : `${tag}${name} "${text.slice(0, maxText)}"`
 }
+
+// What an element is as a form control, and what it says it collects.
+const formFactsOf = (element: PageElement, tools: LayoutTools): Pick<LayoutNode, 'control' | 'field'> => ({
+  control: tools.controlOf(element),
+  field: tools.fieldOf(element),
+})
 
 const describe = (element: PageElement, context: NodeContext, tools: LayoutTools): LayoutNode => {
   const style: PageStyle = getComputedStyle(element)
@@ -212,7 +222,7 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
     boxShadow: read('box-shadow'),
     borders: tools.bordersOf(style),
     corners: tools.cornersOf(style, element.getBoundingClientRect().width),
-    control: tools.controlOf(element),
+    ...tools.formFactsOf(element, tools),
     isAriaHidden: element.getAttribute('aria-hidden') === 'true',
     isInert: element.getAttribute('inert') !== null,
     isInOpenedDialog: element.closest('[data-airness-dialog]') !== null,
@@ -233,19 +243,6 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
     fontFamily: read('font-family'),
     media: tools.mediaOf(element, style, context.sources, tools),
     flow: tools.flowOf(style),
-  }
-}
-
-const contentSizeOf = (box: PageBox, style: PageStyle): Pick<MediaFacts, 'contentHeight' | 'contentWidth'> => {
-  const pixels = (property: string): number => Number(style.getPropertyValue(property).replace('px', '')) || 0
-  const inset = (first: string, second: string): number =>
-    pixels(`padding-${first}`) +
-    pixels(`padding-${second}`) +
-    pixels(`border-${first}-width`) +
-    pixels(`border-${second}-width`)
-  return {
-    contentWidth: Math.round(box.width - inset('left', 'right')),
-    contentHeight: Math.round(box.height - inset('top', 'bottom')),
   }
 }
 
@@ -302,12 +299,13 @@ const mediaOf = (
   }
 }
 
-// The width sweep measures only geometry, so it skips the media placeholders and the font set.
+// The width sweep measures only geometry, so it skips the media placeholders, the font set and the
+// widths of digits.
 const noMedia = (): undefined => undefined
 
 const noSourceSizes = (): Promise<SourceSizes> => Promise.resolve(new Map())
 
-const noFontFaces = (): readonly FontFaceFacts[] => []
+const none = (): readonly never[] => []
 
 const fontFacesOf = (): readonly FontFaceFacts[] =>
   Array.from(
@@ -337,6 +335,7 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
     scrollX,
     scrollY,
     rootBackground: getComputedStyle(root).getPropertyValue('background-color'),
+    rootOverflowX: getComputedStyle(root).getPropertyValue('overflow-x'),
     nodes: elements.map((element: PageElement, index: number): LayoutNode | UnmeasuredElement => {
       const parent: PageElement | null = element.parentElement
       const parentIndex: number = parent === null ? -1 : (positions.get(parent) ?? -1)
@@ -346,6 +345,7 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
         : tools.unmeasuredOf(element, place)
     }),
     fontFaces: tools.fontFacesOf(),
+    digitCells: tools.digitCellsOf(elements),
   }
 }
 
@@ -402,6 +402,9 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   bordersOf,
   cornersOf,
   controlOf,
+  fieldOf,
+  formFactsOf,
+  digitCellsOf,
   lineHeightOf,
   labelOf,
   paintOrderOf,
@@ -437,7 +440,8 @@ const GEOMETRY_STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   ...STEPS,
   mediaOf: noMedia,
   sourceSizesOf: noSourceSizes,
-  fontFacesOf: noFontFaces,
+  fontFacesOf: none,
+  digitCellsOf: none,
 }
 
 const MINIMAL_SOURCE: string = `(${String(measureDocument)})(${toolsSource(GEOMETRY_STEPS)})`

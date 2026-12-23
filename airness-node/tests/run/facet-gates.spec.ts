@@ -37,6 +37,18 @@ const withMember = async (
   }
 }
 
+// The lines the design rules of the shipped configuration report, each case being a declaration on its own line.
+const DESIGN_RULES: readonly string[] = ['at-rule-property-required-list', 'declaration-property-value-disallowed-list']
+
+const judgedLines = async (lines: readonly string[], file: string): Promise<readonly number[]> => {
+  const result: GateResult = await withMember({ [file]: `${lines.join('\n')}\n` }, {}, css)
+  return result.findings
+    .join('\n')
+    .split('\n')
+    .filter((line: string): boolean => DESIGN_RULES.some((rule: string): boolean => line.trimEnd().endsWith(rule)))
+    .map((line: string): number => Number(line.trim().split(':', 1)[0]))
+}
+
 describe('css', PROCESS_TIME, () => {
   it('is not applicable to a member without a stylesheet', async () => {
     const result: GateResult = await withMember({ 'src/total.ts': 'export const total = 1\n' }, {}, css)
@@ -74,6 +86,59 @@ describe('css', PROCESS_TIME, () => {
     async () => {
       const result: GateResult = await withMember({ 'src/site.scss': '.box{margin:4px}\n' }, {}, css)
       expect(result.findings).toEqual(['src/site.scss: SCSS formatting differs from the shipped Prettier options'])
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
+  it(
+    'reports a transition of every property, a font size no reader can change, and a font face that hides its text',
+    async () => {
+      const defects: readonly string[] = [
+        '.a { transition: all 200ms; }',
+        '.b { transition: 200ms ease; }',
+        '.c { transition: opacity 1s, 0.2s cubic-bezier(0.2, 0, 0, 1); }',
+        '.d { transition-property: opacity, all; }',
+        '.e { font-size: 14px; }',
+        '.f { font-size: 5vw; }',
+        '.g { font-size: clamp(16.5px, 2vw, 40px); }',
+        '.h { font: 14px/1.5 sans-serif; }',
+        ':root { --text-lg: 18px; }',
+        ':root { --font-size-hero: min(46vw, 58svh); }',
+        '@font-face { font-family: Late; src: url("late.woff2"); }',
+        '@font-face { font-family: Late; src: url("late.woff2"); font-display: block; }',
+      ]
+      expect(await judgedLines(defects, 'src/site.css')).toEqual(
+        defects.map((_line: string, index: number): number => index + 1),
+      )
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
+  it(
+    'passes a named transition, a font size a reader can change, and values it cannot compute',
+    async () => {
+      const sound: readonly string[] = [
+        '.a { transition: opacity 200ms ease, transform 1s cubic-bezier(0.2, 0, 0, 1); }',
+        '.b { transition: none; }',
+        '.c { transition: var(--transition); }',
+        '.d { transition: 0s; }',
+        '.e { font-size: max(16px, 1rem); }',
+        '.f { font-size: clamp(1rem, 0.9rem + 0.5vw, 1.25rem); }',
+        '.g { font-size: 85%; }',
+        '.h { font: 700 1rem/20px serif; }',
+        '.i { font-size: calc(var(--size) * 1px); }',
+        ':root { --text-shadow-soft: 0 1px 2px black; }',
+        ':root { --text-lg--line-height: 24px; }',
+        '@font-face { font-family: Late; src: url("late.woff2"); font-display: swap; }',
+        '@media print { .j { font-size: 11pt; } }',
+      ]
+      expect(await judgedLines(sound, 'src/site.css')).toEqual([])
+      expect(
+        await judgedLines(
+          ['$size: 14px;', '.a { font-size: $size; }', '.b { font-size: rem(14px); }'],
+          'src/site.scss',
+        ),
+      ).toEqual([])
     },
     TOOL_TIMEOUT_MS,
   )
@@ -119,6 +184,24 @@ describe('tailwind-tokens', PROCESS_TIME, () => {
     expect(result.findings).toEqual([
       'src/page.tsx:1:43 arbitrary Tailwind value `-[#0a7]`; apply a theme token through a utility class',
     ])
+  })
+
+  it('reports a class that animates every property, in markup and where a stylesheet applies it', async () => {
+    const result: GateResult = await withMember(
+      {
+        'src/page.html': '<a class="transition-all">Home</a>\n',
+        'src/site.css': '.card {\n  @apply transition-all;\n}\n',
+      },
+      { devDependencies: { tailwindcss: '4.0.0' } },
+      tailwindTokens,
+    )
+    const advice: string =
+      '`transition-all` animates every property; name the ones that change, as `transition-colors` or ' +
+      '`transition-[opacity,scale]` does'
+    expect(result).toMatchObject({
+      summary: '0 arbitrary Tailwind value(s), 2 transition(s) of every property',
+      findings: [`src/page.html:1:11 ${advice}`, `src/site.css:2:10 ${advice}`],
+    })
   })
 
   it('reads markup under a declared root spelled with a trailing slash', async () => {

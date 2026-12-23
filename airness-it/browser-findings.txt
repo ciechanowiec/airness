@@ -104,3 +104,11 @@ size-large has no effect: size-small on the same element sets font-size under th
 [text-contrast] /text-contrast-gradient @390x844 (chromium, resting): p.gradient-lead
 [text-contrast] /text-contrast-gradient @390x844 (chromium, resting): h2.gradient-split
 [text-contrast] /text-contrast-hover @1280x800 (chromium, hover): span
+[uppercase-text] /uppercase-text @390x844 (chromium, resting): running text of
+[placeholder-text] /filler-text @390x844 (chromium, resting): text shows "Lorem ipsum", filler nobody replaced
+[autofill-missing] /autofill-missing @390x844 (chromium, resting): a field no browser can fill collects an email address
+[autofill-missing] /autofill-missing @390x844 (chromium, resting): a field no browser can fill collects a phone number
+[autofill-missing] /autofill-missing @390x844 (chromium, resting): a field no browser can fill collects a password
+[digits-misaligned] /digits-misaligned @390x844 (chromium, resting): the digits of column 2 differ in width
+[overflow-concealed] /overflow-concealed @390x844 (chromium, resting): html sets overflow-x: clip and body overflow-x: clip
+[field-zoom] /field-zoom @390x844 (chromium, touch): input#club

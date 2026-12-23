@@ -10,6 +10,7 @@ import type {
   LayoutCorners,
   LayoutInsets,
   LayoutNode,
+  MediaFacts,
 } from './layout-snapshot.js'
 
 /** An element's computed style, as the page reports it. */
@@ -136,3 +137,27 @@ export const flowOf = (style: PageStyle): FlowStyle => ({
   direction: style.getPropertyValue('direction'),
   writingMode: style.getPropertyValue('writing-mode'),
 })
+
+/**
+ * The size of an element's content box.
+ * @param box the size of its border box.
+ * @param box.width its width.
+ * @param box.height its height.
+ * @param style its computed style.
+ * @returns the width and height inside its borders and padding, in whole CSS pixels.
+ */
+export const contentSizeOf = (
+  box: { readonly width: number; readonly height: number },
+  style: PageStyle,
+): Pick<MediaFacts, 'contentHeight' | 'contentWidth'> => {
+  const pixels = (property: string): number => Number(style.getPropertyValue(property).replace('px', '')) || 0
+  const inset = (first: string, second: string): number =>
+    pixels(`padding-${first}`) +
+    pixels(`padding-${second}`) +
+    pixels(`border-${first}-width`) +
+    pixels(`border-${second}-width`)
+  return {
+    contentWidth: Math.round(box.width - inset('left', 'right')),
+    contentHeight: Math.round(box.height - inset('top', 'bottom')),
+  }
+}
