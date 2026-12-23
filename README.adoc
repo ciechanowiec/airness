@@ -254,6 +254,8 @@ image::.adocent/resources/visuals/instruction-chain.drawio.png["AGENTS.md names 
 +
 A later step may strengthen an earlier one but never weaken it.
 . The software project guideline, the Airness agent guide, and the stack layer guides are pinned xref:#managed-file[managed files], so Airness, not the xref:#governed-repository[governed repository], decides their content.
+. An [[agent-skill]]_agent skill_ is a file of instructions for one kind of task, which an AI agent reads only when the task calls for it. Each xref:#governed-repository[governed repository] with a xref:#node-project[node project] receives one agent skill for the design of user interfaces, `frontend-design`. https://www.anthropic.com[Anthropic^] wrote it, and Airness changed only what contradicted a xref:#check[check]. A repository can add agent skills of its own.
+. An xref:#agent-skill[agent skill] is stored once, in `.agents/skills/`, where most AI agents look for it. https://claude.com/product/claude-code[Claude Code^] looks in `.claude/skills/` instead, so that directory holds a symbolic link to each skill and nothing else. A xref:#check[check] fails when a link is missing or leads elsewhere, and the `assets-sync` goal repairs the links.
 
 [[build-commands]]
 == Levels of Verification
@@ -362,7 +364,7 @@ npx @devcontainers/cli@0.92.0 exec --workspace-folder . mvn clean verify
 .. `payload-cms`, a content site built with https://payloadcms.com[Payload CMS^], https://nextjs.org[Next.js^], https://www.postgresql.org[PostgreSQL^], and https://aws.amazon.com/s3/[S3^]-compatible storage.
 . Each starter application also holds, under `infra/`, the https://opentofu.org[OpenTofu^] configuration that runs the application in https://aws.amazon.com[Amazon Web Services^] as a stage and a production environment. Its release workflow of https://github.com/features/actions[GitHub Actions^] deploys each version tag to stage and, after a reviewer approves, to production.
 . The `new` goal makes an application from a xref:#starter-application[starter application] in a new directory and commits it as the first commit of a new https://git-scm.com[Git^] repository. The application's license is `LicenseRef-Proprietary` unless `-Dairness.license` names an identifier from the https://spdx.org/licenses/[Software Package Data Exchange (SPDX) License List^].
-. Besides the files of its starter application, every new application receives the files that all starter applications share, such as the `guideline-review` agent skill, which reviews a document against the writing guideline.
+. Besides the files of its starter application, every new application receives the files that all starter applications share, such as the `guideline-review` xref:#agent-skill[agent skill], which reviews a document against the writing guideline.
 . For example, this command makes a https://spring.io/projects/spring-boot[Spring Boot^] application in the directory `task-tracker`:
 +
 [source,bash,subs="attributes+"]

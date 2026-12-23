@@ -258,7 +258,10 @@ class StarterCopyTest {
         }
 
         assertTrue(Files.isRegularFile(this.directory.resolve(".agents/skills/guideline-review/SKILL.md")));
-        assertTrue(Files.isRegularFile(this.directory.resolve(".claude/skills/guideline-review/SKILL.md")));
+        assertTrue(
+            Files.notExists(this.directory.resolve(".claude/skills")),
+            "the links to the skills are written by the asset synchronization that follows the copy"
+        );
     }
 
     @Test

@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Every agent skill manifest under {@code .claude/skills} carries the frontmatter an agent needs to
- * discover and invoke the skill.
+ * Every agent skill under {@code .agents/skills} holds a manifest with the frontmatter an agent needs to
+ * discover and invoke it.
  *
  * <p>The manifests are found in the committable tree, so a new skill is checked before it is committed. A
  * repository with no skill passes over an empty set.
@@ -19,11 +19,16 @@ public final class SkillManifestCheck {
      * The file name of a skill manifest.
      */
     static final String MANIFEST = "SKILL.md";
-    private static final Path SKILLS = Path.of(".claude", "skills");
+    private static final Path SKILLS = Path.of(".agents", "skills");
     private static final String BROKEN
         = "Agent skill manifests whose frontmatter an agent cannot use (repair the frontmatter)";
 
+    private static final String ABSENT
+        = "Directories of .agents/skills that hold no SKILL.md, so no agent finds a skill there"
+            + " (add the manifest, or move what they hold beside the skill that uses it)";
+
     private final Path root;
+    private final List<Path> files;
     private final List<Path> manifests;
 
     /**
@@ -33,10 +38,12 @@ public final class SkillManifestCheck {
      */
     public SkillManifestCheck(Path root) {
         this.root = root;
-        this.manifests = Repository.trackedFiles(root).stream()
+        this.files = Repository.trackedFiles(root).stream()
             .filter(file -> root.relativize(file).startsWith(SKILLS))
-            .filter(file -> MANIFEST.equals(String.valueOf(file.getFileName())))
             .sorted()
+            .toList();
+        this.manifests = this.files.stream()
+            .filter(file -> MANIFEST.equals(String.valueOf(file.getFileName())))
             .toList();
     }
 
@@ -50,9 +57,9 @@ public final class SkillManifestCheck {
     }
 
     /**
-     * The frontmatter defects of every manifest, each naming its file.
+     * The frontmatter defects of every manifest, each naming its file, and the directories that hold none.
      *
-     * @return one verdict
+     * @return one verdict per rule
      */
     public List<Findings> findings() {
         List<String> broken = this.manifests.stream()
@@ -61,7 +68,19 @@ public final class SkillManifestCheck {
                     .violations(directory(manifest)).stream()
                     .map(violation -> this.root.relativize(manifest) + " " + violation)
             ).toList();
-        return List.of(new Findings(BROKEN, broken));
+        return List.of(new Findings(BROKEN, broken), new Findings(ABSENT, this.withoutManifest()));
+    }
+
+    private List<String> withoutManifest() {
+        Path skills = this.root.resolve(SKILLS);
+        return this.files.stream()
+            .map(skills::relativize)
+            .filter(file -> file.getNameCount() > 1)
+            .map(file -> file.getName(0))
+            .distinct()
+            .filter(skill -> !this.manifests.contains(skills.resolve(skill).resolve(MANIFEST)))
+            .map(skill -> String.valueOf(SKILLS.resolve(skill)))
+            .toList();
     }
 
     private static String directory(Path manifest) {

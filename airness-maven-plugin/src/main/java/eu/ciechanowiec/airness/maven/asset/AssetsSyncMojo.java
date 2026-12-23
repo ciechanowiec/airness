@@ -3,11 +3,13 @@ package eu.ciechanowiec.airness.maven.asset;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.asset.AssetSync;
+import eu.ciechanowiec.airness.governance.markdown.SkillLinks;
 import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 import org.apache.maven.execution.MavenSession;
@@ -105,9 +107,11 @@ public final class AssetsSyncMojo extends AbstractMojo {
             root, sites, CommaList.entries(this.generated), CommaList.entries(this.unmanaged)
         ).stream().map(path -> "Edit(" + path + ')').toList();
         boolean settings = ClaudeSettings.add(root.resolve(ClaudeSettings.SHARED), "deny", denied);
-        List<String> written = Stream.concat(
-            files.stream(), settings ? Stream.of(ClaudeSettings.SHARED) : Stream.empty()
-        ).toList();
+        // After the managed files, so a skill just written gets its link in the same run.
+        List<String> links = new SkillLinks(root).repair();
+        List<String> written = Stream.of(
+            files.stream(), settings ? Stream.of(ClaudeSettings.SHARED) : Stream.<String>empty(), links.stream()
+        ).flatMap(Function.identity()).toList();
         written.forEach(path -> this.getLog().info("Wrote " + path));
         if (written.isEmpty()) {
             this.getLog().info("Every file the harness owns was already in place");

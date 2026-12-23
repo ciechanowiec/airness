@@ -7,7 +7,7 @@ Starter is a small film journal: editors write posts, categories and the site se
 <!-- @SNAPSHOT_ONLY_BEGIN@ -->
 - Every build starts the local npm registry with `python3`, which serves `@airness/node` and `@airness/payload` from the Airness artifacts installed in the local Maven repository, so `python3` must be on the path and the Airness version the parent names must be installed there. When the build refreshes `pnpm-lock.yaml` against those artifacts and stops, build again and commit the lockfile.
 <!-- @SNAPSHOT_ONLY_END@ -->
-- The Payload layer guide is `.airness/agent-guide-payload.md`. Payload reference documentation is indexed by `.claude/skills/payload/SKILL.md` and stored under `.claude/skills/payload/reference/`; read the relevant reference when changing Payload behavior.
+- The Payload layer guide is `.airness/agent-guide-payload.md`. Payload reference documentation is indexed by `.agents/skills/payload/SKILL.md` and stored under `.agents/skills/payload/reference/`; read the relevant reference when changing Payload behavior.
 
 ## Making a New Site from This Template
 

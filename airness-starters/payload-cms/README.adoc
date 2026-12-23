@@ -416,7 +416,7 @@ starter/
 ├── .github/workflows/                     <22>
 ├── .airness/                              <23>
 ├── AGENTS.md                              <24>
-├── .claude/skills/payload/                <24>
+├── .agents/skills/payload/                <24>
 ├── README.adoc                            <25>
 ├── README-guideline-software-project.adoc <25>
 ├── README-guideline-writing.adoc          <25>

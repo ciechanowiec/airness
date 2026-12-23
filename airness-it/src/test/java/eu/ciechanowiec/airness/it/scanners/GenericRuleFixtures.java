@@ -99,7 +99,7 @@ final class GenericRuleFixtures {
             .write("broken/compose.yaml", BROKEN_COMPOSE)
             .write("compose.yaml", COMPOSE)
             .edit("AGENTS.md", instructions -> instructions + MISSING_GUIDE)
-            .write(".claude/skills/Release_Notes/SKILL.md", SKILL)
+            .write(".agents/skills/Release_Notes/SKILL.md", SKILL)
             .write("docs/guide.md", GUIDE)
             .write("Dockerfile", DOCKERFILE)
             .write(".github/workflows/ci.yml", WORKFLOW);

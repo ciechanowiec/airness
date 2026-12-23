@@ -3,7 +3,7 @@ import type { Access, CollectionConfig, FieldAccess } from 'payload'
 import { isSystemRequest } from '@/access/system'
 import type { User } from '@/payload-types'
 
-// Reusable access control helpers (conventions: .claude/skills/payload/reference/ACCESS-CONTROL.md).
+// Reusable access control helpers (conventions: .agents/skills/payload/reference/ACCESS-CONTROL.md).
 
 /** Public - anyone, authenticated or not. Use sparingly (e.g. Media.read). */
 export const anyone: Access = () => true
