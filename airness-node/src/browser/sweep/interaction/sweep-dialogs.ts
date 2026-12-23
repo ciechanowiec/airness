@@ -20,7 +20,8 @@ declare const document: DomDocument
 const DIALOGS: string = 'dialog[open], [role="dialog"], [role="alertdialog"]'
 const PRESENT_ATTRIBUTE: string = 'data-airness-dialog-present'
 const OPENED_ATTRIBUTE: string = 'data-airness-dialog'
-const OPENED_SELECTOR: string = `[${OPENED_ATTRIBUTE}]`
+/** The dialog the control in hand opened, once `openedDialog` marked it. */
+export const OPENED_SELECTOR: string = `[${OPENED_ATTRIBUTE}]`
 
 /** A rendered dialog that was not rendered before the control in hand was activated. */
 export const NEW_DIALOG_SELECTOR: string = `:is(${DIALOGS}):not([${PRESENT_ATTRIBUTE}])`

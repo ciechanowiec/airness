@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PostCard } from '@/components/post-card'
 import { PostGrid } from '@/components/post-grid'
+import type { PostSummary } from '@/lib/views'
 import { BARE_POST, POST } from './fixtures'
 
 describe('PostCard', () => {
@@ -43,6 +44,12 @@ describe('PostCard', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(POST.title)
   })
 
+  it('loads the cover of a featured card at once and any other late', () => {
+    render(<PostCard featured={true} post={POST} />)
+    render(<PostCard post={POST} />)
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('loading'))).toEqual(['eager', 'lazy'])
+  })
+
   it('lays a featured card out side by side from a laptop up', () => {
     render(<PostCard featured={true} post={POST} />)
     expect(screen.getByRole('link').className).toContain('lg:flex-row')
@@ -54,6 +61,12 @@ describe('PostGrid', () => {
     render(<PostGrid emptyMessage="None" posts={[POST, BARE_POST]} />)
     const items: readonly HTMLElement[] = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(items.map((item) => within(item).getByRole('heading').textContent)).toEqual([POST.title, BARE_POST.title])
+  })
+
+  it('loads the first cover at once where it opens its page', () => {
+    const posts: readonly PostSummary[] = [BARE_POST, POST, { ...POST, slug: 'another' }]
+    render(<PostGrid emptyMessage="None" leading={true} posts={posts} />)
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('loading'))).toEqual(['eager', 'lazy'])
   })
 
   it('says why it is empty when it holds no post', () => {

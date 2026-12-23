@@ -1,6 +1,7 @@
 // The browser surface the layout scan's page code touches, and the steps it hands itself as `tools`, declared
 // rather than taken from lib.dom for the reason `settle.ts` records. layout.ts holds the steps themselves and joins
 // their source into the page function; these are only the shapes they agree on.
+import type { DesignTools } from './layout-design.js'
 import type { DigitCell } from './layout-facts.js'
 import type { fieldOf } from './layout-fields.js'
 import type { overrideStyle, PageInlineStyle } from './layout-override.js'
@@ -56,12 +57,17 @@ export interface PageElement {
   readonly clientHeight: number
   readonly getAttribute: (name: string) => string | null
   readonly contains: (other: PageElement) => boolean
+  readonly matches: (selectors: string) => boolean
+  readonly checkVisibility: (options: {
+    readonly opacityProperty: boolean
+    readonly visibilityProperty: boolean
+  }) => boolean
   readonly closest: (selectors: string) => PageElement | null
   readonly getClientRects: () => ArrayLike<PageRect>
   readonly querySelector: (selectors: string) => PageElement | null
   readonly querySelectorAll: (selectors: string) => ArrayLike<PageElement>
   readonly children: ArrayLike<PageElement>
-  readonly getBoundingClientRect: () => PageBox
+  readonly getBoundingClientRect: () => PageBox & { readonly top: number }
   readonly cloneNode: (isDeep: boolean) => PageElement
   readonly removeAttribute: (name: string) => void
   readonly setAttribute: (name: string, value: string) => void
@@ -96,7 +102,7 @@ export interface ElementTools {
 }
 
 /** The steps of the page code, each handed the others. */
-export interface LayoutTools extends SizesTools, ElementTools {
+export interface LayoutTools extends SizesTools, ElementTools, DesignTools {
   readonly roundRects: (rects: ArrayLike<PageRect>) => readonly LayoutRect[]
   readonly ownText: (element: PageElement, tools: LayoutTools) => readonly PageText[]
   readonly textOf: (element: PageElement, style: PageStyle, tools: LayoutTools) => OwnText

@@ -3,6 +3,7 @@
 // constant: a false positive is a defect of the rule and is repaired here, never by a project setting.
 
 import type { AccessibilityLevel } from '#src/accessibility-levels'
+import { DESIGN_RULES, designCandidates } from '#src/browser/layout/design-rules'
 import { findUppercaseText, UPPERCASE_TEXT_RULE } from '#src/browser/layout/layout-capitals'
 import { CONCEALED_OVERFLOW_RULE, findConcealedOverflow } from '#src/browser/layout/layout-concealed'
 import { CONTROL_LEVEL_RULE, findUnlevelControls } from '#src/browser/layout/layout-controls'
@@ -13,6 +14,7 @@ import { findJustifiedText, findLongLines, findUnevenWrap } from '#src/browser/l
 import { findReorderedText } from '#src/browser/layout/layout-order'
 import { findSeeThroughPins, STICKY_SEE_THROUGH_RULE } from '#src/browser/layout/layout-pinned'
 import { findPlaceholderText, PLACEHOLDER_RULE } from '#src/browser/layout/layout-placeholder'
+import { findUndeclaredScheme, SCHEME_RULE } from '#src/browser/layout/layout-scheme'
 import {
   type FontFaceFacts,
   hasArea,
@@ -22,7 +24,7 @@ import {
 } from '#src/browser/layout/layout-snapshot'
 import { isRendered, mediaCandidates } from '#src/browser/layout/media-rules'
 import type { CandidateFinding } from './browser-exemptions.js'
-import { contrastRatio, luminanceAt, RGBA_BYTES } from './pixel-contrast.js'
+import { contrastRatio, isByteChanged, luminanceAt, RGBA_BYTES } from './pixel-contrast.js'
 
 /** The tolerance every geometric comparison allows, in CSS pixels. */
 const GEOMETRY_TOLERANCE: number = 1
@@ -37,7 +39,8 @@ export const FOCUS_RING_WIDTH: number = 4
  * The element rules of the resting scan beyond geometry: T4, text a missing value leaked into, M1 to M5,
  * `image-heavy`, WCAG 1.4.8's text presentation, the wrapping of a block's last lines, WCAG 1.3.2's reading order,
  * the ground of a pinned box, a button level with the field beside it, the edge of a rounded box, running text in
- * capitals, what a field says it collects, and the digits of a column of numbers.
+ * capitals, what a field says it collects, the digits of a column of numbers, a field's visible label and its placeholder, and
+ * where a link leads.
  */
 export const RESTING_ELEMENT_RULES: readonly string[] = [
   'small-text',
@@ -59,13 +62,17 @@ export const RESTING_ELEMENT_RULES: readonly string[] = [
   UPPERCASE_TEXT_RULE,
   AUTOFILL_RULE,
   DIGITS_RULE,
+  ...DESIGN_RULES,
 ]
 
 /** The page rule of the resting scan: T6. */
 const FONT_LOAD_RULE: string = 'font-load'
 
-/** Every page rule of the resting scan: a font that did not load, and a page that conceals its overflow. */
-export const RESTING_PAGE_RULES: readonly string[] = [FONT_LOAD_RULE, CONCEALED_OVERFLOW_RULE]
+/**
+ * Every page rule of the resting scan: a font that did not load, a page that conceals its overflow, and a
+ * dark page that does not say so.
+ */
+export const RESTING_PAGE_RULES: readonly string[] = [FONT_LOAD_RULE, CONCEALED_OVERFLOW_RULE, SCHEME_RULE]
 
 /**
  * Text rendered smaller than 12 CSS pixels (rule `small-text`).
@@ -269,11 +276,11 @@ export const obscuringContent = (
  * Whether two renderings of the same region differ, which is what a visible focus indicator does.
  * @param unfocused the region's pixels with the element blurred.
  * @param focused the same region with the element focused by keyboard.
- * @returns true when at least one byte differs.
+ * @returns true when at least one byte differs by more than drawing the same thing twice explains.
  */
 export const hasVisibleFocus = (unfocused: ArrayLike<number>, focused: ArrayLike<number>): boolean =>
   unfocused.length !== focused.length ||
-  Array.from(unfocused).some((value: number, index: number): boolean => value !== focused[index])
+  Array.from(unfocused).some((value: number, index: number): boolean => isByteChanged(value, focused[index]))
 
 /** The contrast a focus indicator's changed pixels need against what they replaced (WCAG 2.4.13). */
 export const FOCUS_CONTRAST_RATIO: number = 3
@@ -459,6 +466,7 @@ export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateF
   ...findUppercaseText(snapshot),
   ...findUndeclaredFields(snapshot),
   ...findMisalignedDigits(snapshot),
+  ...designCandidates(snapshot),
 ]
 
 /** A finding about the whole page, which has no element to carry an exemption. */
@@ -470,11 +478,13 @@ export interface PageFinding {
 /**
  * Everything the page rules of the resting scan find on one page.
  * @param snapshot the measured page.
- * @returns one entry per font that did not load, and one for a page that conceals its overflow.
+ * @returns one entry per font that did not load, one for a page that conceals its overflow, and one for a dark page that
+ *   does not say so.
  */
 export const restingPageFindings = (snapshot: LayoutSnapshot): readonly PageFinding[] => [
   ...findUnloadedFonts(snapshot).map((message: string): PageFinding => ({ rule: FONT_LOAD_RULE, message })),
   ...findConcealedOverflow(snapshot).map(
     (message: string): PageFinding => ({ rule: CONCEALED_OVERFLOW_RULE, message }),
   ),
+  ...findUndeclaredScheme(snapshot).map((message: string): PageFinding => ({ rule: SCHEME_RULE, message })),
 ]

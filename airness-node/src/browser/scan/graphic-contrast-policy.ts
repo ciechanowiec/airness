@@ -20,7 +20,7 @@
 // its place in a form identify; nor a control the user agent draws, nor an inactive one, which WCAG 1.4.11
 // exempts.
 import type { ElementBox, FocusRegion } from './focus-reach.js'
-import { contrastRatio, luminanceAt, RGBA_BYTES } from './pixel-contrast.js'
+import { contrastRatio, isByteChanged, luminanceAt, RGBA_BYTES } from './pixel-contrast.js'
 
 /** The contrast the pixels identifying a control need against what they cover (WCAG 1.4.11). */
 const GRAPHIC_CONTRAST_RATIO: number = 3
@@ -94,9 +94,9 @@ const BLUE_OFFSET: number = 2
 const HALF: number = 0.5
 
 const isChanged = (renderings: GraphicRenderings, offset: number): boolean =>
-  renderings.shown[offset] !== renderings.hidden[offset] ||
-  renderings.shown[offset + 1] !== renderings.hidden[offset + 1] ||
-  renderings.shown[offset + BLUE_OFFSET] !== renderings.hidden[offset + BLUE_OFFSET]
+  isByteChanged(renderings.shown[offset], renderings.hidden[offset]) ||
+  isByteChanged(renderings.shown[offset + 1], renderings.hidden[offset + 1]) ||
+  isByteChanged(renderings.shown[offset + BLUE_OFFSET], renderings.hidden[offset + BLUE_OFFSET])
 
 const paintedOf = (renderings: GraphicRenderings): Painted => {
   const pixels: number = Math.floor(Math.min(renderings.shown.length, renderings.hidden.length) / RGBA_BYTES)

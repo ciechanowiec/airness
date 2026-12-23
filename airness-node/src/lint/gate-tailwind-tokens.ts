@@ -8,7 +8,12 @@ import { failed, type GateResult, notApplicable, passed } from '#src/gate-result
 import type { Member } from '#src/project'
 import { matchesAnyGlob, memberFiles } from '#src/source-selection'
 import { presentWorkingTreeFiles } from '#src/working-tree'
-import { type ArbitraryValueViolation, findArbitraryValues, findWholeTransitions } from './tailwind-tokens.js'
+import {
+  type ArbitraryValueViolation,
+  findArbitraryValues,
+  findRefusedClasses,
+  type RefusedClass,
+} from './tailwind-tokens.js'
 
 // Scoped by role rather than by a list of folders. A Tailwind class is written in markup: JSX in a client-rendered
 // project, and an HTML template, such as a Thymeleaf page, in a server-rendered one whose Tailwind build reads
@@ -21,29 +26,35 @@ const isScanned = (member: Member, file: string, extensions: readonly string[]):
   isWithinSourceRoots(file, member.settings.sourceRoots) &&
   !matchesAnyGlob(file, member.settings.generatedArtefacts)
 
-const findingsIn = (
+const findingsIn = <Found extends ArbitraryValueViolation>(
   member: Member,
   files: readonly string[],
-  find: (content: string) => readonly ArbitraryValueViolation[],
-  messageOf: (value: string) => string,
+  find: (content: string) => readonly Found[],
+  messageOf: (found: Found) => string,
 ): readonly string[] =>
   files.flatMap((file: string): readonly string[] =>
     find(readFileSync(path.join(member.root, file), 'utf8')).map(
-      (violation: ArbitraryValueViolation): string =>
-        `${file}:${String(violation.line)}:${String(violation.column)} ${messageOf(violation.value)}`,
+      (violation: Found): string =>
+        `${file}:${String(violation.line)}:${String(violation.column)} ${messageOf(violation)}`,
     ),
   )
 
-const arbitraryMessage = (value: string): string =>
+const arbitraryMessage = ({ value }: ArbitraryValueViolation): string =>
   `arbitrary Tailwind value \`${value}\`; apply a theme token through a utility class`
 
-const transitionMessage = (value: string): string =>
-  `\`${value}\` animates every property; name the ones that change, as \`transition-colors\` or ` +
-  '`transition-[opacity,scale]` does'
+const refusedMessage = ({ value, advice }: RefusedClass): string => `\`${value}\` ${advice}`
+
+const refusedFindings = (member: Member, files: readonly string[], isStylesheet: boolean): readonly string[] =>
+  findingsIn(
+    member,
+    files,
+    (content: string): readonly RefusedClass[] => findRefusedClasses(content, isStylesheet),
+    refusedMessage,
+  )
 
 /**
  * Every visual value in a Tailwind project's markup comes from the theme rather than an arbitrary literal, and no
- * class, in markup or applied in a stylesheet, animates every property.
+ * class, in markup or applied in a stylesheet, animates every property or sizes to a window the reader does not see.
  */
 export const tailwindTokens = (member: Member): GateResult => {
   if (!isTailwindProject(member)) {
@@ -55,24 +66,14 @@ export const tailwindTokens = (member: Member): GateResult => {
     isScanned(member, file, STYLESHEET_EXTENSIONS),
   )
   const arbitrary: readonly string[] = findingsIn(member, markup, findArbitraryValues, arbitraryMessage)
-  const transitions: readonly string[] = [
-    ...findingsIn(
-      member,
-      markup,
-      (content: string): readonly ArbitraryValueViolation[] => findWholeTransitions(content, false),
-      transitionMessage,
-    ),
-    ...findingsIn(
-      member,
-      stylesheets,
-      (content: string): readonly ArbitraryValueViolation[] => findWholeTransitions(content, true),
-      transitionMessage,
-    ),
+  const refused: readonly string[] = [
+    ...refusedFindings(member, markup, false),
+    ...refusedFindings(member, stylesheets, true),
   ]
-  return arbitrary.length + transitions.length > 0
-    ? failed(
-        `${String(arbitrary.length)} arbitrary Tailwind value(s), ${String(transitions.length)} transition(s) of every property`,
-        [...arbitrary, ...transitions],
-      )
+  return arbitrary.length + refused.length > 0
+    ? failed(`${String(arbitrary.length)} arbitrary Tailwind value(s), ${String(refused.length)} refused class(es)`, [
+        ...arbitrary,
+        ...refused,
+      ])
     : passed(`${String(markup.length)} markup file(s) use only token-bound Tailwind utilities`)
 }

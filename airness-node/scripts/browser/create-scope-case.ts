@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import path from 'node:path'
+import { writeTitle } from '#browser/page-title'
 import { asRecord } from '#harness/json-shapes'
 
 const ARGUMENT_OFFSET: number = 2
@@ -100,6 +101,9 @@ writeModule(
 writeModule(path.join(appRoot, 'alpha', 'page.tsx'), page('Alpha', '<Badge />', ["import { Badge } from '@/badge'"]))
 writeModule(path.join(appRoot, 'beta', 'page.tsx'), page('Beta', '<p>No badge here</p>'))
 writeModule(path.join(appRoot, 'gamma', 'page.tsx'), page('Gamma', '<p>Linked from no page</p>'))
+for (const route of ['alpha', 'beta', 'gamma']) {
+  writeTitle(appRoot, route)
+}
 writeModule(path.join(directory, 'src', 'badge.tsx'), component('Badge', 'Badge'))
 writeModule(path.join(directory, 'src', 'other.tsx'), component('Other', 'Other'))
 writeModule(path.join(directory, 'src', 'badge.stories.tsx'), story('Badge', 'badge'))

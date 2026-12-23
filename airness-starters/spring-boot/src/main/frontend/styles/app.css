@@ -147,12 +147,15 @@ html {
     box-shadow: inset 0 1px 1px rgb(23 23 26 / 3%);
 }
 
-/* The focus ring is solid, so the field it surrounds changes by more than 3:1 around its whole edge. */
+/*
+ * The focus ring is solid, so the field it surrounds changes by more than 3:1 around its whole edge. A contrast theme
+ * of the operating system removes every shadow and paints the outline instead, which is transparent until then.
+ */
 .ink-border:focus,
 .ink-border:focus-within {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 2px var(--color-primary);
-    outline: none;
+    outline: 2px solid transparent;
 }
 
 /* A field that wraps its input already shows the focus around itself, so the input inside draws no second ring. */
@@ -326,7 +329,7 @@ html {
     .shell:has(#shell-menu:checked) .shell-side {
         position: sticky;
         top: 0;
-        height: 100vh;
+        height: 100dvh;
         visibility: visible;
         translate: none;
     }
@@ -334,6 +337,13 @@ html {
     .shell:has(#shell-menu:checked) .shell-overlay {
         display: none;
     }
+}
+
+/* daisyUI draws a placeholder at half the strength of the text, too faint to read on the ground of a field. */
+input::placeholder,
+textarea::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
 }
 
 /*

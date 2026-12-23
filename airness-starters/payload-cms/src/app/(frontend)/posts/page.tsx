@@ -33,6 +33,7 @@ export default async function PostsPage(properties: Readonly<PostsPageProperties
       <PostGrid
         emptyMessage="Nothing has been published yet. Published posts appear here, newest first."
         headingLevel="h2"
+        leading={true}
         posts={result.posts}
       />
       <Pagination basePath={BASE_PATH} current={page} total={result.totalPages} />

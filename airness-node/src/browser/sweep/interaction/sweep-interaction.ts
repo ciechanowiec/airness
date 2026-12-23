@@ -17,7 +17,7 @@ import {
 } from '#src/browser/scan/browser-rules'
 import { PERIMETER_THICKNESS, perimeterArea } from '#src/browser/scan/focus-perimeter'
 import { type FocusGeometry, focusGeometry } from '#src/browser/scan/focus-reach'
-import { type FocusVerdict, judgeFocusIndicator } from '#src/browser/scan/focus-region'
+import type { FocusVerdict } from '#src/browser/scan/focus-region'
 import { focusedHiddenReason } from '#src/browser/scan/perceivable'
 import { settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
@@ -63,11 +63,13 @@ import {
   type WalkStop,
   walkFocus,
 } from './sweep-focus-walk.js'
+import { FORCED_COLORS_RULE, type JudgedFocus, judgedFocus } from './sweep-forced-colors.js'
 import { graphicContrastVisit } from './sweep-graphic-contrast.js'
 import { hitTargetInPage } from './sweep-hit-target.js'
 import { type InteractionPlace, type InteractionPlan, interactionPlan, placeUnits } from './sweep-interaction-plan.js'
 import { pasteVisit } from './sweep-paste.js'
 import { pointerOnlyVisit, trackKeyboardReach } from './sweep-pointer-only.js'
+import { SECTION_RULE, sectionLinksVisit } from './sweep-sections.js'
 
 // The contrast rules a hovered or focused control is probed with, at the level the project holds text to.
 const CONTRAST_RULES: readonly string[] = contrastRules(projectSettings.accessibilityContrast)
@@ -303,9 +305,11 @@ const focusAppearance = async (
   await page.evaluate(markFocusedInPage, PROBE_ATTRIBUTE)
   const contrast: readonly BrowserFinding[] = await axeElementFindings(page, place, PROBE_SELECTOR, CONTRAST_RULES)
   await page.evaluate(unmarkInPage, [PROBE_SELECTOR, PROBE_ATTRIBUTE] as const)
-  const indicator: Visit =
-    state.clip === undefined ? EMPTY_VISIT : indicatorVisit(place, facts, await judgeFocusIndicator(page, state.area))
-  return merged([indicator, { ...EMPTY_VISIT, findings: contrast }])
+  if (state.clip === undefined) {
+    return { ...EMPTY_VISIT, findings: contrast }
+  }
+  const { verdict, forced }: JudgedFocus = await judgedFocus(page, place, { facts, area: state.area }, carried)
+  return merged([indicatorVisit(place, facts, verdict), forced, { ...EMPTY_VISIT, findings: contrast }])
 }
 
 // The focused element's covers, screenshot region and the area its indicator must reach; nothing when none
@@ -439,13 +443,17 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
   const afterWalk: readonly Visit[] = isStill ? await stillChecks(page, place, cap) : []
   // Walked back last, so what the still checks read of the walk forward is left as that walk left it.
   const walkedBack: Visit = await shiftTabThrough(page, place, { cap, isStill }, carried)
+  const health: Visit = await healthOf(page, place)
+  // Followed last of all: a link to a section scrolls the page, and one may lead away from it.
+  const sections: Visit = isStill ? await sectionLinksVisit(page, place, carried) : EMPTY_VISIT
   return merged([
     { ...EMPTY_VISIT, findings: [...loaded, ...unsettled, ...reloaded] },
     ...hovered,
     ...focused,
     ...afterWalk,
     walkedBack,
-    await healthOf(page, place),
+    health,
+    sections,
   ])
 }
 
@@ -454,7 +462,9 @@ const INTERACTION_RULES: readonly string[] = [
   'focus-obscured',
   'focus-visible',
   'focus-contrast',
+  FORCED_COLORS_RULE,
   'focus-order',
+  SECTION_RULE,
   'pointer-only',
   'paste-blocked',
   'graphic-contrast',

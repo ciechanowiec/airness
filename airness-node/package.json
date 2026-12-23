@@ -229,8 +229,8 @@
         "reason": "the accessibility scans and the route walk the shipped sweep and a project's own specs call, which run only inside a Playwright worker during the e2e gate; the rules they apply are measured in their own modules"
       },
       {
-        "pattern": "src/browser/layout/{layout,layout-elements,layout-sources,layout-transport}.ts",
-        "reason": "the layout measurement, whose page code runs in the browser Playwright drives during the e2e gate, with the steps that read the document for the elements it lists and the dialog it scopes to, and the call that carries its answer back as text; the rules that judge its snapshot, the scope it describes in full, the sizes grammar the page code applies, and the text the answer travels as and the check that it is a measurement, are measured in their own modules"
+        "pattern": "src/browser/layout/{layout,layout-design,layout-elements,layout-sources,layout-transport}.ts",
+        "reason": "the layout measurement, whose page code runs in the browser Playwright drives during the e2e gate, with the steps that read the document for the elements it lists, the dialog it scopes to and what labels, links and colours show, and the call that carries its answer back as text; the rules that judge its snapshot, the scope it describes in full, the sizes grammar the page code applies, and the text the answer travels as and the check that it is a measurement, are measured in their own modules"
       },
       {
         "pattern": "src/browser/settle.ts",
@@ -257,7 +257,7 @@
         "reason": "browser measurements, the sweep's own screenshots, the pixel measurement of text axe left undecided and trusted view scoping execute inside the real Playwright contracts; pure snapshot policies, text-contrast-policy.ts among them, have their own measured unit suites"
       },
       {
-        "pattern": "src/browser/sweep/{sweep,sweep-answers,interaction/sweep-aria,sweep-budget,interaction/sweep-composites,interaction/sweep-dialog-reflow,interaction/sweep-dialogs,interaction/sweep-disclosures,sweep-discovery,sweep-discovery-sources,interaction/sweep-focus-walk,interaction/sweep-interaction,interaction/sweep-interaction-plan,sweep-page-facts,sweep-poll,sweep-progress-log,sweep-records,interaction/sweep-reflow,interaction/sweep-resting,sweep-scope,interaction/sweep-scrolling,sweep-session,sweep-shared,sweep-workers}.ts",
+        "pattern": "src/browser/sweep/{sweep,sweep-answers,interaction/sweep-aria,sweep-budget,interaction/sweep-composites,interaction/sweep-dialog-reflow,interaction/sweep-dialogs,interaction/sweep-disclosures,interaction/sweep-dialog-scroll,interaction/sweep-forced-colors,interaction/sweep-sections,sweep-discovery,sweep-discovery-sources,interaction/sweep-focus-walk,interaction/sweep-interaction,interaction/sweep-interaction-plan,sweep-page-facts,sweep-poll,sweep-progress-log,sweep-records,interaction/sweep-reflow,interaction/sweep-resting,sweep-scope,interaction/sweep-scrolling,sweep-session,sweep-shared,sweep-workers}.ts",
         "reason": "the shipped sweep executes inside Playwright workers against real pages; its verdict policies, queue and deadlines are measured separately"
       },
       {
@@ -317,6 +317,7 @@
     "#browser/answer-pages": "./scripts/browser/visual-answer-pages.ts",
     "#browser/axe-pages": "./scripts/browser/visual-axe-pages.ts",
     "#browser/client-components": "./scripts/browser/visual-client-components.ts",
+    "#browser/page-title": "./scripts/browser/page-title.ts",
     "#browser/design-pages": "./scripts/browser/visual-design-pages.ts",
     "#browser/stock-ledger": "./scripts/browser/visual-stock-ledger.ts",
     "#browser/focus-pages": "./scripts/browser/visual-focus-pages.ts",

@@ -57,9 +57,9 @@ import { loadFontFacesInPage, usedFontFamiliesInPage } from './font-settle.js'
 // hot-reload socket open, so no page it ever visits goes idle.
 //
 // WHY IMAGES ARE PART OF IT. A rule that judges an image reads its natural size and whether it loaded,
-// and a lazy image below the fold has not started loading when the page settles. Every lazy image is
-// therefore asked to load now, and every image's decode is awaited. A decode that fails is swallowed
-// here: the image rule reports the broken image, with its element named.
+// and a lazy image below the fold has not started loading when the page settles. Every lazy image, marked so
+// that `image-lazy` can still tell it, is therefore asked to load now, and every image's decode is awaited. A
+// decode that fails is swallowed here: the image rule reports the broken image, with its element named.
 //
 // WHY THE CEILING IS A TIMER. `requestAnimationFrame` does not fire in a page the browser has
 // backgrounded, so a frame-counted ceiling is not a ceiling. A throttled background timer still fires.
@@ -168,6 +168,7 @@ const isSettledInPage = async ([budgetMs, shouldWaitForMotion, quietFrames]: Set
       Array.from(document.images, async (image: PageImage): Promise<void> => {
         if (image.loading === 'lazy') {
           image.setAttribute('loading', 'eager')
+          image.setAttribute('data-airness-lazy', '')
         }
         await image.decode()
       }),

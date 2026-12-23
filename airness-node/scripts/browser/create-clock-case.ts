@@ -8,6 +8,7 @@
 // configuration; this replaces its home page with one linking to every page here.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { writeTitle } from '#browser/page-title'
 import { asRecord } from '#harness/json-shapes'
 
 const ARGUMENT_OFFSET: number = 2
@@ -107,6 +108,9 @@ const appRoot: string = path.join(directory, 'src', 'app')
 writeModule(path.join(appRoot, 'page.tsx'), HOME_PAGE)
 writeModule(path.join(appRoot, 'clock', 'static', 'page.tsx'), YEAR_PAGE('force-static'))
 writeModule(path.join(appRoot, 'clock', 'dynamic', 'page.tsx'), YEAR_PAGE('force-dynamic'))
+for (const route of ['clock/static', 'clock/dynamic', 'session/account']) {
+  writeTitle(appRoot, route)
+}
 writeModule(path.join(appRoot, 'session', 'sign-in', 'route.ts'), SIGN_IN_ROUTE)
 writeModule(path.join(appRoot, 'session', 'account', 'page.tsx'), ACCOUNT_PAGE)
 writeModule(path.join(directory, 'src', 'session.ts'), SESSION_LIBRARY)

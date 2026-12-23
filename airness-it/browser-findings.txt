@@ -110,5 +110,14 @@ size-large has no effect: size-small on the same element sets font-size under th
 [autofill-missing] /autofill-missing @390x844 (chromium, resting): a field no browser can fill collects a phone number
 [autofill-missing] /autofill-missing @390x844 (chromium, resting): a field no browser can fill collects a password
 [digits-misaligned] /digits-misaligned @390x844 (chromium, resting): the digits of column 2 differ in width
+[field-label] /field-label @390x844 (chromium, resting): only the placeholder "Club" says what this field is for
+[placeholder-contrast] /placeholder-contrast @390x844 (chromium, resting): the placeholder "Leeds" contrasts 1.
+[dead-link] /dead-link @390x844 (chromium, resting): the link leads to #fixture-list, which names nothing on the page
+[image-lazy] /image-lazy @390x844 (chromium, resting): the largest thing on the first screen is a picture loaded lazily
+[section-obscured] /section-obscured @390x844 (chromium, section link): the link to #results lands with h2 "Results" under div
+[title-repeated] /title-repeated (chromium, discovery): shares the title
+[focus-forced-colors] /focus-forced-colors @390x844 (chromium, focus): a.shadow-ring "Fixtures" shows its focus only by a shadow
+[dialog-scroll-through] /dialog-scroll-through @390x844 (chromium, disclosure button "Plan a tour"): button "Plan a tour": the page scrolls behind
+[scheme-undeclared] /scheme-undeclared @390x844 (chromium, resting): the page is drawn on rgb(16, 19, 26)
 [overflow-concealed] /overflow-concealed @390x844 (chromium, resting): html sets overflow-x: clip and body overflow-x: clip
 [field-zoom] /field-zoom @390x844 (chromium, touch): input#club

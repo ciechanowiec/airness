@@ -16,6 +16,7 @@ import { AXE_ECHO, COMPLAINT, GLIDE, GUARD, MENU } from '#browser/client-compone
 import { DESIGN_PAGES, DESIGN_STYLES } from '#browser/design-pages'
 import { FOCUS_ROUTES, focusModules, PINNED_STYLES } from '#browser/focus-pages'
 import { INTERACTION_COMPONENTS, INTERACTION_PAGES, INTERACTION_STYLES } from '#browser/interaction-components'
+import { writeTitle } from '#browser/page-title'
 import { RENDER_COMPONENTS, RENDER_PAGES, RENDER_STYLES } from '#browser/render-components'
 import { SCROLL_COMPONENTS, SCROLL_PAGES, SCROLL_STYLES } from '#browser/scroll-components'
 import { STOCK_NOTE, stockLedger } from '#browser/stock-ledger'
@@ -268,7 +269,7 @@ h1, p { margin: 0; }
 .strong-ring:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 6px; }
 /* The card a stretched link covers draws the link's focus, as a news or product card does. */
 .stretched-card { position: relative; margin-top: 24px; padding: 16px; }
-.stretched-card:has(.stretched:focus-visible) { box-shadow: 0 0 0 3px #1d4ed8; }
+.stretched-card:has(.stretched:focus-visible) { outline: 2px solid transparent; box-shadow: 0 0 0 3px #1d4ed8; }
 .stretched { outline: none; }
 .stretched::after { content: ''; position: absolute; inset: 0; }
 .covered { position: relative; }
@@ -414,12 +415,16 @@ for (const [route, variant] of everyPage) {
     path.join(appRoot, route, 'page.tsx'),
     pageModule(route, mode === 'defects' ? variant.defect : variant.valid),
   )
+  // Broken, one page carries the title of another.
+  writeTitle(appRoot, route, mode === 'defects' && route === 'title-repeated' ? 'filler-text' : route)
 }
 const focusPages: readonly (readonly [string, string])[] = Object.entries(focusModules(mode))
 for (const [route, source] of focusPages) {
   writeModule(path.join(appRoot, route, 'page.tsx'), source)
+  writeTitle(appRoot, route)
 }
 writeModule(path.join(appRoot, ORIENTATION_ROUTE, 'page.tsx'), ORIENTATION_PAGE)
+writeTitle(appRoot, ORIENTATION_ROUTE)
 writeModule(path.join(appRoot, ORIENTATION_ROUTE, 'orientation.css'), ORIENTATION_STYLES[mode])
 writeModule(path.join(appRoot, 'sitemap.xml', 'route.ts'), SITEMAP_ROUTE)
 writeAnswerRoutes(mode, appRoot, writeModule)

@@ -84,6 +84,29 @@ const RELOCATE: string = [
   '',
 ].join('\n')
 
+/** A page longer than the window with a native modal dialog, behind which it scrolls unless it is held. */
+const TOUR: string = [
+  "'use client'",
+  "import { useRef } from 'react'",
+  '',
+  'export function Tour({ locks }: { locks: boolean }): React.JSX.Element {',
+  '  const dialog = useRef<HTMLDialogElement>(null)',
+  '  return (',
+  "    <div className={locks ? 'tour' : 'tour scrolls-behind'}>",
+  '      <button type="button" aria-haspopup="dialog" onClick={(): void => dialog.current?.showModal()}>',
+  '        Plan a tour',
+  '      </button>',
+  '      <dialog ref={dialog} aria-label="Tour">',
+  '        <p>Tours start at noon.</p>',
+  '        <button type="button" onClick={(): void => dialog.current?.close()}>Close the plan</button>',
+  '      </dialog>',
+  '      <div className="tour-room" />',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
 /** A page that opens a window of its own once it has mounted, as an interstitial or a newsletter offer does. */
 const INTERSTITIAL: string = [
   "'use client'",
@@ -216,6 +239,7 @@ export const INTERACTION_COMPONENTS: Readonly<Record<string, string>> = {
   Interstitial: INTERSTITIAL,
   Motion: MOTION,
   Relocate: RELOCATE,
+  Tour: TOUR,
   SignIn: SIGN_IN,
 }
 
@@ -224,12 +248,14 @@ export const INTERACTION_PAGES: Readonly<Record<string, InteractionVariant>> = {
   'pointer-only': { defect: '<Clickable keyboard={false} />', valid: '<Clickable keyboard={true} />' },
   'unrequested-navigation': { defect: '<Relocate moves={true} />', valid: '<Relocate moves={false} />' },
   'unrequested-popup': { defect: '<Interstitial opens={true} />', valid: '<Interstitial opens={false} />' },
+  'dialog-scroll-through': { defect: '<Tour locks={false} />', valid: '<Tour locks={true} />' },
   'paste-blocked': { defect: '<SignIn blocks={true} />', valid: '<SignIn blocks={false} />' },
   'reduced-motion': { defect: '<Motion respects={false} />', valid: '<Motion respects={true} />' },
 }
 
 /** The styles of these pages. */
 export const INTERACTION_STYLES: string = `
+.tour-room { height: 1600px; }
 .clickables { display: flex; flex-direction: column; gap: 16px; }
 .clickable-card, .role-action, .inline-action, .tucked-action { display: block; cursor: pointer; padding: 12px; border: 1px solid #1d4ed8; }
 html:has(.clickables-bar) { scroll-padding-top: 80px; }

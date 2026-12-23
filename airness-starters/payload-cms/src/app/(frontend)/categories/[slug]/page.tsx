@@ -41,6 +41,7 @@ export default async function CategoryPage(properties: Readonly<CategoryPageProp
       <PostGrid
         emptyMessage="No post in this category has been published yet."
         headingLevel="h2"
+        leading={true}
         posts={result.posts}
       />
       <Pagination basePath={category.href} current={page} total={result.totalPages} />

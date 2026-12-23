@@ -293,11 +293,19 @@ const scrollRestInPage = async ([quietMs, ceilingMs, pollMs]: readonly [number, 
   await watch(scrollY, startedAt)
 }
 
+/**
+ * Wait until the page has stopped scrolling, or for as long as a page may take to.
+ * @param page the page.
+ */
+export const scrollRest = async (page: Page): Promise<void> => {
+  await page.evaluate(scrollRestInPage, [SCROLL_QUIET_MS, SCROLL_CEILING_MS, SCROLL_POLL_MS] as const)
+}
+
 // One stop of the backward walk, judged only for what covers it. Whether focus shows, how it contrasts and the
 // order it moves in are judged on the walk forward; the order rule reads Tab order, which this walk reverses. An
 // element that is not perceivable is reported by the walk forward and not judged for what covers it.
 const backwardStop = async (page: Page, place: FindingPlace, carry: CarryFinding): Promise<WalkStop<never>> => {
-  await page.evaluate(scrollRestInPage, [SCROLL_QUIET_MS, SCROLL_CEILING_MS, SCROLL_POLL_MS] as const)
+  await scrollRest(page)
   const facts: TargetFacts | undefined = await targetFacts(page, null)
   if (facts === undefined) {
     return { visit: EMPTY_VISIT, order: EMPTY_VISIT, key: undefined, carry: undefined }

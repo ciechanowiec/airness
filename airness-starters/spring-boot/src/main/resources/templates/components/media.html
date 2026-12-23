@@ -3,7 +3,9 @@
     AVIF and in WebP together with how wide the picture is drawn, and takes the narrowest rendition that fills
     the box at the screen's density in the first encoding it reads; a browser that reads neither takes the
     WebP rendition nearest 640 pixels. The picture states its width and height, so the page keeps its box
-    before the rendition arrives, and it is fetched only once it comes near the screen.
+    before the rendition arrives. A sizes list that starts with auto, which the browser reads as the width it laid
+    the picture out at, has the picture fetched only once it comes near the screen. A picture on the first screen,
+    where a reader waits for it, is given a list without auto and is fetched at once.
 
     Every stored picture a page draws is drawn here and nowhere else, so no page can serve the whole file
     where a rendition belongs.
@@ -26,7 +28,7 @@
         th:width="${view.rendering().width()}"
         th:height="${view.rendering().height()}"
         th:class="${classes}"
-        loading="lazy"
+        th:loading="${#strings.startsWith(sizes, 'auto')} ? 'lazy' : 'eager'"
         decoding="async"
     />
 </picture>

@@ -37,14 +37,14 @@
                     </div>
                     <ul class="flex min-h-24 flex-col gap-2.5 px-3 pb-3">
                         <li
-                            th:each="task : ${column.tasks()}"
+                            th:each="task, place : ${column.tasks()}"
                             class="board-card press flex flex-col gap-2.5 rounded-field bg-base-100 p-3"
                             draggable="true"
                             th:attr="data-reference=${task.reference()}"
                         >
                             <th:block th:if="${task.cover().rendering().drawable()}">
                                 <picture
-                                    th:replace="~{components/media :: drawn(${task.cover()}, 'auto, (min-width: 64rem) 16rem, min(24rem, calc(100vw - 5rem))', '', 'pointer-events-none mx-auto aspect-video w-full max-w-sm rounded-field object-cover')}"
+                                    th:replace="~{components/media :: drawn(${task.cover()}, (${place.count le 4} ? '' : 'auto, ') + '(min-width: 64rem) 16rem, min(24rem, calc(100vw - 5rem))', '', 'pointer-events-none mx-auto aspect-video w-full max-w-sm rounded-field object-cover')}"
                                 ></picture>
                             </th:block>
                             <div class="flex items-start justify-between gap-2">

@@ -29,6 +29,7 @@ export const defectsOf = (nodes: readonly LayoutNode[], scrollWidth: number = 39
         rootBackground: 'rgb(255, 255, 255)',
         rootOverflowX: 'visible',
         digitCells: [],
+        design: { entries: [], links: [], ground: undefined, colorScheme: 'normal', lazyLargest: -1 },
         nodes,
         fontFaces: [],
       } satisfies LayoutSnapshot,

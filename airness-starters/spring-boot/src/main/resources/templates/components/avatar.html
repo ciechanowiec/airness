@@ -10,7 +10,7 @@
 <th:block th:fragment="avatar(name, portrait, size)" xmlns:th="http://www.thymeleaf.org">
     <th:block th:if="${portrait.rendering().drawable()}">
         <picture
-            th:replace="~{components/media :: drawn(${portrait}, (${#strings.startsWith(size, 'size-20')} ? '5rem' : '2.25rem'), '', |avatar-photo ${size}|)}"
+            th:replace="~{components/media :: drawn(${portrait}, (${#strings.startsWith(size, 'size-20')} ? 'auto, 5rem' : 'auto, 2.25rem'), '', |avatar-photo ${size}|)}"
         ></picture>
     </th:block>
     <span
