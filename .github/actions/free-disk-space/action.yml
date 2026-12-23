@@ -1,0 +1,19 @@
+name: 'Free disk space when the runner is short of it'
+description: >-
+  Removes the toolchains the runner image provides and no build uses, unless the runner has at least 60 GiB free.
+  The removal takes up to three minutes, and the largest job of the verification uses about 33 GiB.
+runs:
+  using: 'composite'
+  steps:
+    - name: 'Free disk space when the runner is short of it'
+      shell: bash
+      run: |
+        set -eu
+        needed=$((60 * 1024))
+        free="$(df --output=avail --block-size=1M / | tail -n 1)"
+        echo "Free: $((free)) MiB, needed: ${needed} MiB"
+        if [ "$((free))" -lt "${needed}" ]; then
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+        fi

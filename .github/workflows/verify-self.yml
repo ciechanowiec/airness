@@ -109,28 +109,25 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
-      # The check images, the consumer fixtures and their node packages outgrow what the runner image leaves
-      # free, so the toolchains this build never uses are removed first.
-      - name: 'Free disk space for the consumer suite'
-        run: |
-          set -eu
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/share/swift
-          df -h /
-          # The least space the job leaves free, sampled while it runs because the suite removes its consumers before
-          # the job ends. It says whether the removal above, which takes up to three minutes, is still needed.
-          (
-            while df --output=avail --block-size=1M / | tail -n 1; do
-              sleep 10
-            done
-          ) > "${RUNNER_TEMP}/disk-free" 2> /dev/null &
-
       - name: 'Checkout complete history'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+
+      # The check images, the consumer fixtures and their node packages need more than a runner short of space has.
+      - name: 'Free disk space when the runner is short of it'
+        uses: ./.github/actions/free-disk-space
+
+      # The least space the job leaves free, sampled while it runs because the suite removes its consumers before the
+      # job ends. The step above relies on the largest use the report at the end shows.
+      - name: 'Sample the free disk space while the job runs'
+        run: |
+          (
+            while df --output=avail --block-size=1M / | tail -n 1; do
+              sleep 10
+            done
+          ) > "${RUNNER_TEMP}/disk-free" 2> /dev/null &
 
       - name: 'Restore the Maven repository'
         id: maven-repository
