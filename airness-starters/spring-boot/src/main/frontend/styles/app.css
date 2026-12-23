@@ -336,6 +336,16 @@ html {
     }
 }
 
+/*
+ * Safari on iOS zooms the page in when a field whose text is below 16px takes focus. daisyUI raises the text of an
+ * input and of a text area for it, and leaves a select at its own size.
+ */
+@media (pointer: coarse) {
+    .select {
+        font-size: 1rem;
+    }
+}
+
 /* How a task stands, always in words beside its colour. In the components layer, so a utility can resize it. */
 @layer components {
     .chip {
