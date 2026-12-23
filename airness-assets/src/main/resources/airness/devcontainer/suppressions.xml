@@ -287,4 +287,17 @@
         <packageUrl>pkg:npm/promzard@3.0.1</packageUrl>
         <cve>CVE-2026-127109</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+            npm, which Node bundles, loads this module only to parse the selector npm query and npm sbom are given. No
+            build, gate or script of the dev container runs either command, and the project installs its packages with
+            pnpm. Release 7.1.8 fixes the advisory, and no release of the pinned Node line bundles it yet. Added
+            2026-12-23.
+
+            Mitigation: no command of the build parses a selector with the module. The entry is removed once a Node
+            release bundles an npm with a fixed one, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:npm/postcss-selector-parser@7.1.6</packageUrl>
+        <cve>CVE-2026-144684</cve>
+    </suppress>
 </suppressions>
