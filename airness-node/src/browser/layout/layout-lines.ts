@@ -179,9 +179,13 @@ const byTopThenLeft = (first: PlacedWord, second: PlacedWord): number =>
 
 const byLeft = (first: PlacedWord, second: PlacedWord): number => first.rect.left - second.rect.left
 
-// The words grouped into the lines they were set in, top to bottom. Taken from the top down, a word almost
-// always joins the line last started, so the search runs from there.
-const linesOf = (words: readonly PlacedWord[]): readonly (readonly PlacedWord[])[] =>
+/**
+ * The words of a block grouped into the lines they were set in. Taken from the top down, a word almost always joins the
+ * line last started, so the search runs from there.
+ * @param words the words of the block.
+ * @returns the lines, top to bottom.
+ */
+export const linesOf = (words: readonly PlacedWord[]): readonly (readonly PlacedWord[])[] =>
   words
     .toSorted(byTopThenLeft)
     .reduce((lines: readonly (readonly PlacedWord[])[], word: PlacedWord): readonly (readonly PlacedWord[])[] => {

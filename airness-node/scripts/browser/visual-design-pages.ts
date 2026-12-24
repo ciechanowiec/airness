@@ -3,7 +3,9 @@
 // whose digits differ in width, a page whose html and body both clip what runs past its side, and fields whose text
 // makes Safari on iOS zoom the page, a field only its placeholder names, a placeholder too faint to read, a link to a
 // section that is not there, a dark page that does not say it is dark, a section that opens under a pinned bar, two
-// pages of one title, a main picture loaded lazily, and a focus ring a contrast theme removes.
+// pages of one title, a main picture loaded lazily, a focus ring a contrast theme removes, an emoji used as an icon,
+// running text with its lines too close, a heading closer to the text above it than to its own, and a link that pushes
+// the one beside it away when it is pointed at.
 
 /** One page's body in both modes, whose defect lies in how it sets text, numbers or fields. */
 interface DesignVariant {
@@ -36,6 +38,12 @@ const sections = (modifier: string): string =>
   '<p><a href="#results">Results of the season</a></p><div className="section-room" />' +
   '<section id="results"><h2>Results</h2><p>The last round ended on Sunday.</p></section>' +
   '<div className="section-room" /></div>'
+
+const chapter = (style: string): string =>
+  `<div className="${style}"><p>${NOTICE}</p><h2>Fixtures</h2><p>${NOTICE}</p></div>`
+
+const teams = (style: string): string =>
+  `<p className="teams"><a href="/" className="${style}">Rovers</a><a href="/">United</a></p>`
 
 /** The pages, by their routes. */
 export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
@@ -90,6 +98,17 @@ export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
     defect: '<p><a href="/" className="shadow-ring">Fixtures</a></p>',
     valid: '<p><a href="/" className="shadow-ring outlined-ring">Fixtures</a></p>',
   },
+  'emoji-icon': {
+    defect: '<p><a href="/">\u{1F3C6} Fixtures</a></p>',
+    valid: '<p><a href="/">Fixtures</a> won the cup \u{1F3C6} last year.</p>',
+  },
+  'line-cramped': {
+    defect: `<p className="cramped">${NOTICE} ${NOTICE}</p>`,
+    valid: `<p>${NOTICE} ${NOTICE}</p>`,
+  },
+  'heading-detached': { defect: chapter('chapter adrift'), valid: chapter('chapter') },
+  // Repaired, the link grows by a transform, which moves nothing beside it.
+  'hover-shift': { defect: teams('widens'), valid: teams('swells') },
   'digits-misaligned': { defect: prices(NARROW_ONE), valid: prices('1') },
   'overflow-concealed': {
     defect: '<p className="conceals">What runs past the side is cut off.</p>',
@@ -109,6 +128,7 @@ export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
 /** The styles of the pages. */
 export const DESIGN_STYLES: string = `
 input { font-size: 1rem; }
+:where(p) { line-height: 1.5; }
 .shouted { text-transform: uppercase; }
 .prices th, .prices td { padding: 8px; text-align: start; }
 .narrow-one { letter-spacing: -2px; }
@@ -124,6 +144,12 @@ html:has(.section-page.roomy) { scroll-padding-top: 88px; }
 .outlined-ring:focus-visible { outline: 2px solid transparent; }
 html:has(dialog:modal), html:has([aria-modal="true"]) { overflow: hidden; }
 html:has(.tour.scrolls-behind) { overflow: visible; }
+.cramped { line-height: 1.1; }
+.chapter p { margin: 0; }
+.chapter h2 { margin: 40px 0 12px; }
+.chapter.adrift h2 { margin: 4px 0 40px; }
+.teams { display: flex; gap: 16px; }
+@media (hover: hover) { .widens:hover { padding-inline: 24px; } .swells:hover { transform: scale(1.05); } }
 .small-field { font-size: 0.875rem; }
 @media (pointer: coarse) { @supports (-webkit-touch-callout: none) { .raised-field:focus { font-size: 1rem; } } }
 `

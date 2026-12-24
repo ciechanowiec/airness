@@ -1,5 +1,6 @@
-// The stylesheet facet: every authored stylesheet passes Stylelint under the shipped configuration and moves nothing
-// on hover where a device may not hover (hover-motion.ts), and every SCSS file is formatted as the shipped Prettier options format it. A member without a stylesheet has no
+// The stylesheet facet: every authored stylesheet passes Stylelint under the shipped configuration moves nothing on
+// hover where a device may not hover (hover-motion.ts) and spells out no colour a token of the member holds
+// (colour-tokens.ts), and every SCSS file is formatted as the shipped Prettier options format it. A member without a stylesheet has no
 // facet to judge. The project cannot keep its own Stylelint configuration or ignore file, because either
 // would decide which rules or files the verdict reads.
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -10,6 +11,7 @@ import { failed, type GateResult, notApplicable, passed } from '#src/gate-result
 import { harnessDirectory, type Member, resolveTool } from '#src/project'
 import { matchesAnyGlob, memberFiles } from '#src/source-selection'
 import { presentWorkingTreeFiles } from '#src/working-tree'
+import { findSpeltColours, type SpeltColour, type Stylesheet } from './colour-tokens.js'
 import { findHoverMotion, type HoverMotion } from './hover-motion.js'
 
 // Every name Stylelint's own lookup reads a configuration or an ignore list from.
@@ -68,7 +70,15 @@ const hoverFindings = (member: Member, files: readonly string[]): readonly strin
     ),
   )
 
-/** Judge every authored stylesheet with Stylelint, what it moves on hover, and every SCSS file's formatting. */
+const colourFindings = (member: Member, files: readonly string[]): readonly string[] =>
+  findSpeltColours(
+    files.map((file: string): Stylesheet => ({ file, text: readFileSync(path.join(member.root, file), 'utf8') })),
+  ).map(
+    ({ file, line, colour, holder }: SpeltColour): string =>
+      `${file}:${String(line)} \`${colour}\` is spelt out although a token holds it; write ${holder}`,
+  )
+
+/** Judge every authored stylesheet with Stylelint, what it moves on hover, its colours, and SCSS formatting. */
 const cssRun = (member: Member, mode: 'check' | 'write'): GateResult => {
   const tracked: readonly string[] = presentWorkingTreeFiles(member.root)
   const owned: readonly string[] = memberFiles(tracked, member.siblingPaths).filter((file: string): boolean =>
@@ -101,6 +111,10 @@ const cssRun = (member: Member, mode: 'check' | 'write'): GateResult => {
   const moving: readonly string[] = hoverFindings(member, files)
   if (moving.length > 0) {
     return failed('a stylesheet moves an element on hover where a device may not hover', moving)
+  }
+  const spelt: readonly string[] = colourFindings(member, files)
+  if (spelt.length > 0) {
+    return failed('a stylesheet spells out a colour the project has a token for', spelt)
   }
   const findings: readonly string[] = scssFindings(member, files, mode)
   return findings.length === 0

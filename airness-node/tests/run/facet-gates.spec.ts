@@ -165,6 +165,24 @@ describe('css', PROCESS_TIME, () => {
     TOOL_TIMEOUT_MS,
   )
 
+  it(
+    'reports a colour one stylesheet spells out and another has a token for',
+    async () => {
+      const result: GateResult = await withMember(
+        {
+          'src/tokens.css': ':root {\n  --brand: #c2132b;\n}\n',
+          'src/site.css': '.card {\n  color: #c2132b;\n}\n',
+        },
+        {},
+        css,
+      )
+      expect(result.findings).toEqual([
+        'src/site.css:2 `#c2132b` is spelt out although a token holds it; write var(--brand)',
+      ])
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
   it('refuses a Stylelint configuration or ignore file of the project', async () => {
     const result: GateResult = await withMember(
       { 'src/site.css': 'a {\n  color: red;\n}\n', '.stylelintrc.json': '{}\n', '.stylelintignore': 'src\n' },
