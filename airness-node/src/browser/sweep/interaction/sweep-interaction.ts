@@ -1,7 +1,6 @@
-// The sweep's interaction pass: hover and keyboard focus on every control.
+// The sweep's interaction pass: hover (hover/sweep-hover.ts) and keyboard focus on every control.
 import { type Locator, type Page, test } from '@playwright/test'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
-import { classifyHitTarget, type HitTargetClassification, type HitTargetProbe } from '#src/browser/scan/a11y-hit-target'
 import { axeElementFindings } from '#src/browser/scan/axe-probe'
 import { contrastRules } from '#src/browser/scan/axe-rules'
 import { type CarriedJudgement, judgeCarried } from '#src/browser/scan/browser-exemptions'
@@ -21,7 +20,7 @@ import type { FocusVerdict } from '#src/browser/scan/focus-region'
 import { focusedHiddenReason } from '#src/browser/scan/perceivable'
 import { settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
-import { onFreshStack } from '#src/browser/sweep/fresh-stack'
+import { HOVER_RULES, hoverEach } from '#src/browser/sweep/hover/sweep-hover'
 import {
   armBudget,
   type Budget,
@@ -48,11 +47,13 @@ import {
   readDiscovery,
   type Shard,
   type ShardVisits,
+  type SweepLocation,
   shardLocations,
   type Visit,
   visitAll,
 } from '#src/browser/sweep/sweep-shared'
 import { projectSettings } from '#src/project-settings'
+import { CHANGE_RULE, changeVisit } from './sweep-change.js'
 import {
   type FocusMeasurement,
   focusSamplesInPage,
@@ -65,11 +66,11 @@ import {
 } from './sweep-focus-walk.js'
 import { FORCED_COLORS_RULE, type JudgedFocus, judgedFocus } from './sweep-forced-colors.js'
 import { graphicContrastVisit } from './sweep-graphic-contrast.js'
-import { hitTargetInPage } from './sweep-hit-target.js'
 import { type InteractionPlace, type InteractionPlan, interactionPlan, placeUnits } from './sweep-interaction-plan.js'
 import { pasteVisit } from './sweep-paste.js'
 import { pointerOnlyVisit, trackKeyboardReach } from './sweep-pointer-only.js'
 import { SECTION_RULE, sectionLinksVisit } from './sweep-sections.js'
+import { STALE_TITLE_RULE, viewTitleVisit } from './sweep-view-title.js'
 
 // The contrast rules a hovered or focused control is probed with, at the level the project holds text to.
 const CONTRAST_RULES: readonly string[] = contrastRules(projectSettings.accessibilityContrast)
@@ -79,22 +80,6 @@ declare const document: DomDocument
 declare const getComputedStyle: ComputedStyleOf
 
 const PROBE_SELECTOR: string = `[${PROBE_ATTRIBUTE}]`
-const POINTER_ACTION_TIMEOUT_MS: number = 5000
-
-const probeHitTarget = async (control: Locator): Promise<HitTargetProbe> => {
-  await control.scrollIntoViewIfNeeded({ timeout: POINTER_ACTION_TIMEOUT_MS })
-  return await control.evaluate(hitTargetInPage)
-}
-
-const markProbe = async (control: Locator, isMarked: boolean): Promise<void> => {
-  await control.evaluate(
-    (element: DomElement, [name, marked]: readonly [string, boolean]): void => {
-      element.toggleAttribute(name, marked)
-    },
-    [PROBE_ATTRIBUTE, isMarked] as const,
-  )
-}
-
 /**
  * A finding on a driven element, judged against the exemptions above it.
  * @param finding the finding.
@@ -110,44 +95,6 @@ export const carried = (finding: BrowserFinding, facts: TargetFacts | undefined)
     notes: [],
   }
 }
-
-const hoverControl = async (page: Page, control: Locator, place: FindingPlace): Promise<Visit> => {
-  const reach: HitTargetClassification = classifyHitTarget(await probeHitTarget(control))
-  await markProbe(control, true)
-  const facts: TargetFacts | undefined = await targetFacts(page, PROBE_SELECTOR)
-  if (reach.verdict === 'obscured') {
-    await markProbe(control, false)
-    return carried(
-      findingAt(place, 'obscured', `${facts?.label ?? 'a control'} cannot be reached by a pointer: ${reach.reason}`),
-      facts,
-    )
-  }
-  if (reach.verdict !== 'hoverable') {
-    await markProbe(control, false)
-    return EMPTY_VISIT
-  }
-  await control.hover({ timeout: POINTER_ACTION_TIMEOUT_MS })
-  await settleForScan(page)
-  const contrast: readonly BrowserFinding[] = await axeElementFindings(
-    page,
-    { ...place, state: 'hover' },
-    PROBE_SELECTOR,
-    CONTRAST_RULES,
-  )
-  await markProbe(control, false)
-  return { ...EMPTY_VISIT, findings: contrast }
-}
-
-// Hover each control in turn, each on a stack of its own: the step of every later control awaits the one before
-// it, and would add its frame to each call the control makes.
-const hoverEach = async (page: Page, controls: readonly Locator[], place: FindingPlace): Promise<readonly Visit[]> =>
-  await controls.reduce(
-    async (earlier: Promise<readonly Visit[]>, control: Locator): Promise<readonly Visit[]> => [
-      ...(await earlier),
-      await onFreshStack(async (): Promise<Visit> => await hoverControl(page, control, place)),
-    ],
-    Promise.resolve<readonly Visit[]>([]),
-  )
 
 // The page's own controls. Locators pierce shadow roots, which reach a framework's development overlay
 // as well as a component's internals; a control the document cannot name is one no finding could
@@ -410,6 +357,20 @@ const stillChecks = async (page: Page, place: FindingPlace, cap: number): Promis
   return [pointerOnly, pasted, graphics]
 }
 
+// What may lead away from the page, so it is asked last, and once, since neither depends on the width of the window: a
+// field that loads a page by itself, and a link that changes the view without loading one.
+const leavingChecks = async (page: Page, item: InteractionPlace, place: FindingPlace): Promise<readonly Visit[]> => {
+  if (item.motion !== 'reduce' || item.viewport.width !== DESKTOP.width) {
+    return []
+  }
+  const changed: Visit = await changeVisit(page, place, carried)
+  const known: readonly string[] = readDiscovery(test.info())
+    .locations.filter((location: SweepLocation): boolean => !location.isStory)
+    .map((location: SweepLocation): string => new URL(location.url).pathname)
+  const viewed: Visit = item.location.isStory ? EMPTY_VISIT : await viewTitleVisit(page, place, known, carried)
+  return [changed, viewed]
+}
+
 const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boolean): Promise<Visit> => {
   const place: FindingPlace = placeAt(
     page,
@@ -426,7 +387,9 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
   // Pointer geometry is judged still. A normal-motion scroll transition may intentionally cover an earlier panel;
   // the independent keyboard walk must reveal focused controls even through those transitions.
   const hovered: readonly Visit[] =
-    item.viewport.width === DESKTOP.width && item.motion === 'reduce' ? await hoverEach(page, controls, place) : []
+    item.viewport.width === DESKTOP.width && item.motion === 'reduce'
+      ? await hoverEach(page, controls, place, carried)
+      : []
   // Loaded afresh for the keyboard, as for the pointer: a story renders only after its preview has started,
   // and a walk that began before it would find nothing to focus and end at its first stop.
   const reloaded: readonly BrowserFinding[] = await loadLocation(page, item.location, item.viewport, {
@@ -446,6 +409,7 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
   const health: Visit = await healthOf(page, place)
   // Followed last of all: a link to a section scrolls the page, and one may lead away from it.
   const sections: Visit = isStill ? await sectionLinksVisit(page, place, carried) : EMPTY_VISIT
+  const answered: readonly Visit[] = await leavingChecks(page, item, place)
   return merged([
     { ...EMPTY_VISIT, findings: [...loaded, ...unsettled, ...reloaded] },
     ...hovered,
@@ -454,6 +418,7 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
     walkedBack,
     health,
     sections,
+    ...answered,
   ])
 }
 
@@ -468,6 +433,9 @@ const INTERACTION_RULES: readonly string[] = [
   'pointer-only',
   'paste-blocked',
   'graphic-contrast',
+  ...HOVER_RULES,
+  CHANGE_RULE,
+  STALE_TITLE_RULE,
 ]
 
 /**

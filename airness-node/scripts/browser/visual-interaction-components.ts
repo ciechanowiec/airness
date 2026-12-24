@@ -1,6 +1,7 @@
 // The visual fixture's pages that only driving the page shows to be wrong: an element only a pointer can
 // operate, a page that changes context while it loads, sign-in fields that refuse a paste, and content that
-// moves under reduced motion when the reader scrolls or opens something. Each page renders the same markup in
+// moves under reduced motion when the reader scrolls or opens something, a hint Escape does not close, a list that
+// loads a page as soon as it changes, and a view that opens in place under the title of the one before. Each page renders the same markup in
 // both modes; the defect is only in how it answers.
 
 /** A fixture page's body with its defect, and the same markup repaired. */
@@ -233,12 +234,89 @@ const MOTION: string = [
   '',
 ].join('\n')
 
+/** A link whose hint opens over the text below it, and closes on Escape where it is repaired. */
+const HINT: string = [
+  "'use client'",
+  "import { useEffect, useState } from 'react'",
+  '',
+  'export function Hint({ closes }: { closes: boolean }): React.JSX.Element {',
+  '  const [isOpen, setOpen] = useState(false)',
+  '  useEffect((): (() => void) => {',
+  '    const close = (event: KeyboardEvent): void => {',
+  "      if (closes && event.key === 'Escape') {",
+  '        setOpen(false)',
+  '      }',
+  '    }',
+  "    document.addEventListener('keydown', close)",
+  "    return (): void => document.removeEventListener('keydown', close)",
+  '  }, [closes])',
+  '  return (',
+  '    <div className="hinted">',
+  '      <a href="/" onMouseEnter={(): void => setOpen(true)} onMouseLeave={(): void => setOpen(false)}>Offside</a>',
+  '      {isOpen ? <span role="tooltip" className="hint">Nearer the goal than the ball</span> : null}',
+  '      <p>The rule is older than the league itself.</p>',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
+/** A list that loads a page as soon as another entry is chosen, or, repaired, answers in place. */
+const SEASONS: string = [
+  "'use client'",
+  "import { useState } from 'react'",
+  '',
+  'export function Seasons({ loads }: { loads: boolean }): React.JSX.Element {',
+  "  const [season, setSeason] = useState('2025')",
+  '  const choose = (event: React.ChangeEvent<HTMLSelectElement>): void => {',
+  '    setSeason(event.target.value)',
+  '    if (loads) {',
+  "      window.location.assign('?season=' + event.target.value)",
+  '    }',
+  '  }',
+  '  return (',
+  '    <div className="sign-in">',
+  '      <label htmlFor="season">Season</label>',
+  '      <select id="season" value={season} onChange={choose}>',
+  '        <option value="2025">2025</option>',
+  '        <option value="2024">2024</option>',
+  '      </select>',
+  '      <p>The table of {season}.</p>',
+  '    </div>',
+  '  )',
+  '}',
+  '',
+].join('\n')
+
+/** A link that changes the view in place, and names it in the title where it is repaired. */
+const CHAPTERS: string = [
+  "'use client'",
+  "import { useState } from 'react'",
+  '',
+  'export function Chapters({ names }: { names: boolean }): React.JSX.Element {',
+  "  const [view, setView] = useState('The first chapter.')",
+  '  const open = (event: React.MouseEvent<HTMLAnchorElement>): void => {',
+  '    event.preventDefault()',
+  "    window.history.pushState(null, '', event.currentTarget.href)",
+  "    setView('The second chapter.')",
+  '    if (names) {',
+  "      document.title = 'filler-text'",
+  '    }',
+  '  }',
+  '  return <p>{view} <a href="/filler-text" onClick={open}>Read on</a></p>',
+  '}',
+  '',
+].join('\n')
+
 /** The client components these pages render, by the name a page imports each under. */
 export const INTERACTION_COMPONENTS: Readonly<Record<string, string>> = {
+  Chapters: CHAPTERS,
   Clickable: CLICKABLE,
+  Hint: HINT,
   Interstitial: INTERSTITIAL,
   Motion: MOTION,
   Relocate: RELOCATE,
+  Seasons: SEASONS,
   Tour: TOUR,
   SignIn: SIGN_IN,
 }
@@ -249,6 +327,9 @@ export const INTERACTION_PAGES: Readonly<Record<string, InteractionVariant>> = {
   'unrequested-navigation': { defect: '<Relocate moves={true} />', valid: '<Relocate moves={false} />' },
   'unrequested-popup': { defect: '<Interstitial opens={true} />', valid: '<Interstitial opens={false} />' },
   'dialog-scroll-through': { defect: '<Tour locks={false} />', valid: '<Tour locks={true} />' },
+  'hover-dismissible': { defect: '<Hint closes={false} />', valid: '<Hint closes={true} />' },
+  'change-navigates': { defect: '<Seasons loads={true} />', valid: '<Seasons loads={false} />' },
+  'title-stale': { defect: '<Chapters names={false} />', valid: '<Chapters names={true} />' },
   'paste-blocked': { defect: '<SignIn blocks={true} />', valid: '<SignIn blocks={false} />' },
   'reduced-motion': { defect: '<Motion respects={false} />', valid: '<Motion respects={true} />' },
 }
@@ -256,6 +337,9 @@ export const INTERACTION_PAGES: Readonly<Record<string, InteractionVariant>> = {
 /** The styles of these pages. */
 export const INTERACTION_STYLES: string = `
 .tour-room { height: 1600px; }
+#season { min-height: 44px; font-size: 1rem; }
+.hinted { position: relative; }
+.hint { position: absolute; inset-inline-start: 0; top: 100%; transform: translateY(-1.5em); background: #111827; color: #ffffff; padding: 8px; }
 .clickables { display: flex; flex-direction: column; gap: 16px; }
 .clickable-card, .role-action, .inline-action, .tucked-action { display: block; cursor: pointer; padding: 12px; border: 1px solid #1d4ed8; }
 html:has(.clickables-bar) { scroll-padding-top: 80px; }

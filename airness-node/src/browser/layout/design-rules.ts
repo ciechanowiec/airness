@@ -1,6 +1,7 @@
-// The element rules on what a page tells a reader and a browser: labels, placeholders, where links lead, and the
-// picture the page is waited for.
+// The element rules on what a page tells a reader and a browser: labels, placeholders, where links lead, the picture
+// the page is waited for, emoji used as icons, and the space between lines and around headings.
 import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
+import { EMOJI_ICON_RULE, findEmojiIcons } from './layout-emoji.js'
 import {
   FIELD_LABEL_RULE,
   findFaintPlaceholders,
@@ -10,6 +11,7 @@ import {
 import { findLazyLargest, LAZY_IMAGE_RULE } from './layout-lazy.js'
 import { DEAD_LINK_RULE, findDeadLinks } from './layout-links.js'
 import type { LayoutSnapshot } from './layout-snapshot.js'
+import { findCrampedLines, findDetachedHeadings, HEADING_DETACHED_RULE, LINE_CRAMPED_RULE } from './layout-spacing.js'
 
 /** The rules, by their names. */
 export const DESIGN_RULES: readonly string[] = [
@@ -17,6 +19,9 @@ export const DESIGN_RULES: readonly string[] = [
   PLACEHOLDER_CONTRAST_RULE,
   DEAD_LINK_RULE,
   LAZY_IMAGE_RULE,
+  EMOJI_ICON_RULE,
+  LINE_CRAMPED_RULE,
+  HEADING_DETACHED_RULE,
 ]
 
 /**
@@ -29,4 +34,7 @@ export const designCandidates = (snapshot: LayoutSnapshot): readonly CandidateFi
   ...findFaintPlaceholders(snapshot),
   ...findDeadLinks(snapshot),
   ...findLazyLargest(snapshot),
+  ...findEmojiIcons(snapshot),
+  ...findCrampedLines(snapshot),
+  ...findDetachedHeadings(snapshot),
 ]

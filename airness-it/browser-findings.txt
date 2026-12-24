@@ -121,3 +121,10 @@ size-large has no effect: size-small on the same element sets font-size under th
 [scheme-undeclared] /scheme-undeclared @390x844 (chromium, resting): the page is drawn on rgb(16, 19, 26)
 [overflow-concealed] /overflow-concealed @390x844 (chromium, resting): html sets overflow-x: clip and body overflow-x: clip
 [field-zoom] /field-zoom @390x844 (chromium, touch): input#club
+[emoji-icon] /emoji-icon @390x844 (chromium, resting): "🏆 Fixtures" uses an emoji as an icon
+[line-cramped] /line-cramped @390x844 (chromium, resting): lines of running text stand 1.1
+[heading-detached] /heading-detached @390x844 (chromium, resting): a heading stands
+[hover-shift] /hover-shift @1280x800 (chromium, hover): a.widens "Rovers" pushes
+[hover-dismissible] /hover-dismissible @1280x800 (chromium, hover): a "Offside" opens "Nearer the goal than the ball" over other text
+[change-navigates] /change-navigates @1280x800 (chromium, field change): select#season
+[title-stale] /title-stale @1280x800 (chromium, view change): a "Read on" opens /filler-text in place under the title "title-stale"
