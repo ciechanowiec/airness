@@ -1,6 +1,7 @@
 ---
 name: guideline-review
 description: Reviews an AsciiDoc document against its writing guideline with a separate check for each rule and corrects the violations found. Use when asked to review a document, or its uncommitted changes, for compliance with README-guideline-writing.adoc or README-guideline-writing.pl.adoc.
+disable-model-invocation: true
 ---
 
 # Guideline Review

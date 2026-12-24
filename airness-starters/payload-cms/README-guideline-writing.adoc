@@ -3021,9 +3021,9 @@ The museum opens at 10:00.footnote:opening-hours[<<visitor-information>>, Openin
 ====
 
 [[link-text-carries-the-claim]]
-=== External Links on Concepts and Claims, Opened Separately
+=== External Links on Concepts and Claims
 
-. [[external-concept-links]]When a paragraph mentions a concept that has no xref:#topic-place[place] in the document but has an authoritative page on the web, the first mention of the concept in the paragraph carries a link to the page. The concept can be, for example, a protocol, a standard, a legal act, or a product feature. The page is the concept's specification or official documentation, or, when neither exists, an article in a reference work such as an encyclopedia.
+. [[external-concept-links]]When a paragraph mentions a concept that has no xref:#topic-place[place] in the document but has an authoritative page on the web, the first mention of the concept in the paragraph carries a link to the page. The concept can be, for example, a protocol, a standard, a legal act, a product name, or a product feature. The page is one published by the body that issues or maintains the concept, such as the specification of a protocol or standard, the official text of a legal act, or a product's official website or documentation. When that body publishes no such page, the link goes to an article in a reference work, such as an encyclopedia.
 +
 [.bad-example]
 .{bad-icon} Bad example
@@ -3046,7 +3046,52 @@ The company processes customer data under the https://eur-lex.europa.eu/eli/reg/
 
 (The first mention of the regulation links to its official text.)
 ====
+. [[external-link-anchor]]When the linked page gives the concept an anchor of its own, or describes the concept in a passage under an anchor, such as a section heading, the link's address ends with that anchor after `+#+`. Of several anchors above the passage, the link uses the nearest one. The link leads to the page alone only when the page has no such anchor, because a link to the page alone leaves the reader to search the whole page for the concept.
++
+[.bad-example]
+.{bad-icon} Bad example
+====
+[source,asciidoc]
+----
+The team member recreates the database with the https://opentofu.org/docs/cli/commands/plan/[`-replace` option of `tofu plan`^].
+----
+
+(The page describes many options, and the link leaves the reader to find `-replace` among them.)
+====
++
+[.good-example]
+.{good-icon} Good example
+====
+[source,asciidoc]
+----
+The team member recreates the database with the https://opentofu.org/docs/cli/commands/plan/#planning-options[`-replace` option of `tofu plan`^].
+----
+
+(The option has no anchor of its own, so the link leads to the heading _Planning Options_, under which the page describes it.)
+====
 . An external link wraps words that belong to the sentence: the name of the concept that the linked page describes, or the phrase that the linked xref:#source[source] supports. The sentence then keeps its meaning when the markup is stripped. Link text such as _here_ or _this page_ carries no information about the target, and a bare URL pasted mid-sentence shows only the target's address.
++
+[.bad-example]
+.{bad-icon} Bad example
+====
+[source,asciidoc]
+----
+The company runs its servers on Amazon Web Services, described on https://aws.amazon.com[this page^].
+----
+
+(The link text _this page_ says nothing about the target, and the product name that the page describes stays unlinked.)
+====
++
+[.good-example]
+.{good-icon} Good example
+====
+[source,asciidoc]
+----
+The company runs its servers on https://aws.amazon.com[Amazon Web Services^].
+----
+
+(The link wraps the product name, so the sentence reads the same without the link.)
+====
 +
 [.bad-example]
 .{bad-icon} Bad example
@@ -3067,10 +3112,8 @@ Residents sort household waste under the council's rules, which are listed here:
 Residents sort household waste under the council's https://council.example.com/waste/sorting[waste sorting rules^].
 ----
 
-(The link wraps the name of the rules, so the sentence reads the same without the link.)
+(The link wraps the phrase that the council's page supports, so the sentence reads the same without the link.)
 ====
-
-. To keep the document open while the reader follows a link away from it, the link ends with `^`. In HTML, this requests a separate browsing context. The browser decides whether to use a tab or a window.
 
 [[inline-formatting-semantics]]
 === Distinct Uses for Italics, Bold, and Monospaced Text
