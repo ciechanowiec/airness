@@ -12,7 +12,8 @@ import lombok.experimental.UtilityClass;
  * then validated over the writable copy of the input the scan staged, because initialization writes the module's
  * {@code .terraform} directory. Initialization is the one scanner step that reaches the network: it downloads the
  * providers and modules the committed lock file pins and refuses any other, into a provider cache kept between
- * runs. It carries no credentials and configures no backend. Validation then runs with no network. Both run as the
+ * runs. It carries no credentials and configures no backend. Validation and the tests then run with no network, so a
+ * test proves what the configuration decides and reaches no provider's service. All of them run as the
  * owner of the staged copy, so what they write can be deleted with it.
  */
 @UtilityClass
@@ -27,7 +28,21 @@ final class OpentofuCommands {
         return List.of("fmt", "-check", "-recursive", "-list=true", NO_COLOR);
     }
 
-    static List<String> init(ScannerProcess process, OpentofuWorkspace workspace, Path module) {
+    /**
+     * The command that runs one operation in a module.
+     *
+     * @param process   the pinned OpenTofu over the staged repository
+     * @param workspace what its commands mount beside the staged repository
+     * @param operation {@code init}, {@code validate} or {@code test}
+     * @param module    the module, relative to the repository root
+     * @return the command
+     */
+    static List<String> of(ScannerProcess process, OpentofuWorkspace workspace, String operation, Path module) {
+        return "init".equals(operation) ? init(process, workspace, module)
+            : offline(process, workspace, module, operation);
+    }
+
+    private static List<String> init(ScannerProcess process, OpentofuWorkspace workspace, Path module) {
         List<String> command = start(process, workspace, module);
         command.addAll(
             List.of(
@@ -40,13 +55,15 @@ final class OpentofuCommands {
         return List.copyOf(command);
     }
 
-    static List<String> validate(ScannerProcess process, OpentofuWorkspace workspace, Path module) {
+    private static List<String> offline(
+        ScannerProcess process, OpentofuWorkspace workspace, Path module, String operation
+    ) {
         List<String> command = start(process, workspace, module);
         command.addAll(
             List.of(
                 "--network", "none",
                 "--mount", "type=bind,source=" + workspace.providers() + ",target=" + PROVIDERS + ",readonly",
-                process.image(), "validate", "-json", NO_COLOR
+                process.image(), operation, "-json", NO_COLOR
             )
         );
         return List.copyOf(command);

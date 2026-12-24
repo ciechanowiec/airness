@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.asset.AssetLocation;
 import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.asset.Layer;
+import eu.ciechanowiec.airness.governance.scanner.OpentofuFiles;
 import eu.ciechanowiec.airness.maven.AirnessCoordinates;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -120,7 +122,8 @@ public final class RepositorySites {
      * itself, whose modules inherit its aggregator rather than the parent they publish. A module inheriting
      * the parent of a stack carries that stack's layer. Every directory holding a {@code package.json}
      * that a module lists in {@code airness.node.projects} is a node project, and carries as well each
-     * layer of the module that refines the node layer. A listed directory without a
+     * layer of the module that refines the node layer. A repository that holds an OpenTofu configuration carries
+     * that layer, whichever module the configuration lies in. A listed directory without a
      * {@code package.json} receives nothing, so a typo never has files written into it. The parents Airness
      * publishes are not consumers, so a default one of them declares for its children says nothing about the
      * parent's own directory.
@@ -140,11 +143,20 @@ public final class RepositorySites {
         List<AssetSite> nodes = projects.entrySet().stream()
             .flatMap(project -> sites(repository, project.getKey(), project.getValue()))
             .toList();
-        Set<Layer> present = Stream.concat(
+        Set<Layer> present = Stream.of(
             consumers.stream().flatMap(RepositorySites::layers),
-            nodes.stream().flatMap(site -> site.layers().stream())
-        ).collect(Collectors.toSet());
+            nodes.stream().flatMap(site -> site.layers().stream()),
+            infrastructure(repository)
+        ).flatMap(Function.identity()).collect(Collectors.toSet());
         return Stream.concat(Stream.of(AssetSite.root(present)), nodes.stream()).toList();
+    }
+
+    // Infrastructure belongs to the repository rather than to a module, so the files a commit would carry decide.
+    private static Stream<Layer> infrastructure(Path repository) {
+        return Repository.committableFiles(repository).orElse(List.of()).stream()
+            .filter(OpentofuFiles::configuration)
+            .limit(1)
+            .map(_ -> Layer.OPENTOFU);
     }
 
     // Every node project is a site for the node project's files. A Next.js application whose routes live under

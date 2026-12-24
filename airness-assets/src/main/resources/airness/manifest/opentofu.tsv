@@ -1,0 +1,5 @@
+# Files a repository carries when it holds an OpenTofu configuration. The columns and policies are the ones
+# generic.tsv describes. The version file is the one the OpenTofu version managers and the setup action read.
+
+.tool-versions	SECTION
+.opentofu-version	PINNED

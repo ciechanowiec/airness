@@ -775,6 +775,7 @@
                                     <goal>opentofu</goal>
                                     <goal>docker</goal>
                                     <goal>actions</goal>
+                                    <goal>azure-pipelines</goal>
                                 </goals>
                             </execution>
                             <!--

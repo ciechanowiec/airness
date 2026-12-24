@@ -28,6 +28,8 @@ class ManagedFilesTest {
     private static final String IGNORE = ".gitignore";
     private static final String INSTRUCTIONS = "AGENTS.md";
     private static final String FRONTEND_INSTRUCTIONS = "shop/src/main/frontend/AGENTS.md";
+    private static final String TOOLS = ".tool-versions";
+    private static final String NODE_VERSION = ".nvmrc";
     private static final String NODE_BLOCK = "^<!-- BEGIN AIRNESS MANAGED: node -->$";
 
     private static final String ROOT_POM = """
@@ -184,6 +186,46 @@ class ManagedFilesTest {
     }
 
     @Test
+    void theRootNamesTheToolsOfEveryStackInTheRepository() {
+        assertTrue(
+            Run.PLATFORM.fileMatches(TOOLS, "^maven [0-9.]+$") && Run.PLATFORM.fileMatches(TOOLS, "^nodejs [0-9.]+$")
+                && Run.PLATFORM.fileMatches(TOOLS, "^opentofu [0-9.]+$"),
+            ".tool-versions lacks a tool"
+        );
+    }
+
+    @Test
+    void theRootVersionFilesHoldAnExactRelease() {
+        String exact = "^[0-9]+[.][0-9]+[.][0-9]+$";
+        assertTrue(
+            Run.PLATFORM.fileMatches(".opentofu-version", exact) && Run.SYNCED_NODE.filter(
+                version -> version.strip().matches(exact)
+            ).isPresent(),
+            "a version file holds no exact release"
+        );
+    }
+
+    @Test
+    void aDriftedVersionFileIsReported() {
+        assertTrue(Run.MEMBER.matches("[.]nvmrc [(]run mvn airness:assets-sync to restore it"), Run.MEMBER::toString);
+    }
+
+    @Test
+    void aSecondVersionFileIsReported() {
+        assertTrue(
+            Run.MEMBER.matches("web/[.]node-version [(]fnm reads the [.]nvmrc Airness writes"), Run.MEMBER::toString
+        );
+    }
+
+    @Test
+    void aPinnedToolListedAgainIsReported() {
+        assertTrue(
+            Run.MEMBER.matches("[.]tool-versions:[0-9]+ nodejs [(]the Airness toolchain decides its version"),
+            Run.MEMBER::toString
+        );
+    }
+
+    @Test
     void aJavaModuleReliesOnTheRootJavaBlock() {
         assertFalse(Run.SHOP_INSTRUCTIONS_WRITTEN, "shop/AGENTS.md was written");
     }
@@ -220,12 +262,14 @@ class ManagedFilesTest {
             .edit("shop/pom.xml", pom -> PomEdits.ownMetadata(pom, "shop")).write("web/pom.xml", WEB_POM)
             .edit("web/pom.xml", pom -> PomEdits.ownMetadata(pom, "web"))
             .write("shop/src/main/frontend/package.json", PACKAGE).write("web/package.json", PACKAGE)
+            .write("infra/main.tf", "output \"ready\" {\n  value = true\n}\n")
             .write(INSTRUCTIONS, PLATFORM_INSTRUCTIONS).initialize().commit(
                 "test(it): create a monorepo fixture",
                 "The fixture proves that managed files follow the layers of every module."
             );
         private static final Execution ROOT = PLATFORM.maven("managed_root", "airness:assets-sync", "validate");
         private static final Optional<String> SYNCED_FRONTEND = PLATFORM.read(FRONTEND_INSTRUCTIONS);
+        private static final Optional<String> SYNCED_NODE = PLATFORM.read(NODE_VERSION);
         private static final boolean SHOP_INSTRUCTIONS_WRITTEN = Files.exists(
             PLATFORM.directory().resolve("shop/AGENTS.md")
         );
@@ -234,7 +278,8 @@ class ManagedFilesTest {
         // Inside one member the reactor holds neither the Java module nor the frontend. The planted drift in the
         // frontend must still be reported, and the root's Java block must not be called unexpected.
         private static Execution member() {
-            PLATFORM.write(FRONTEND_INSTRUCTIONS, DRIFTED_INSTRUCTIONS);
+            PLATFORM.write(FRONTEND_INSTRUCTIONS, DRIFTED_INSTRUCTIONS).write(NODE_VERSION, "26\n")
+                .write("web/.node-version", "26\n").edit(TOOLS, tools -> tools + "\nnodejs 24.0.0\n");
             return Consumer.empty("managed-platform/web")
                 .maven("managed_member", "validate", "-Dairness.enforce=false");
         }

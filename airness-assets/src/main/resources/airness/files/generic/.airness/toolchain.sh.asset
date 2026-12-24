@@ -118,7 +118,8 @@ download() {
 }
 
 # Unpacks a tool's archive, a gzipped tar or a zip, into the staging directory's unpacked directory. Without a
-# directory key, the archive's single top directory is the tool, and its name is dropped.
+# directory key, the archive's single top directory is the tool, and its name is dropped, unless the layout key says
+# the archive is flat, which makes the archive itself the tool.
 unpack() {
     mkdir "${staging}/unpacked"
     case "${archive}" in
@@ -130,7 +131,11 @@ unpack() {
             ;;
         *) tar -xzf "${staging}/archive" -C "${staging}/unpacked" ;;
     esac
-    if [ -z "${directory}" ]; then
+    layout="$(pin "${tool}" layout)"
+    if [ -n "${layout}" ] && [ "${layout}" != flat ]; then
+        fail "The toolchain manifest names ${layout} as ${tool}.layout, which is not flat"
+    fi
+    if [ -z "${directory}${layout}" ]; then
         top="$(ls -A "${staging}/unpacked")"
         count="$(printf '%s\n' "${top}" | wc -l)"
         if [ -z "${top}" ] || [ "${count}" -ne 1 ] || [ ! -d "${staging}/unpacked/${top}" ]; then

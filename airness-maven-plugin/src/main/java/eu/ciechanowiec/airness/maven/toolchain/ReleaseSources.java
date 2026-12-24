@@ -23,13 +23,13 @@ import java.util.stream.IntStream;
  *
  * <p>Temurin is listed by the Adoptium API, which names its long-term-support features and the newest build of
  * each, and only those are read, so a feature release that Adoptium supports for six months is never offered. Maven
- * is listed by its Maven Central metadata, Docker Engine by the directory of its static archives, Docker Compose
- * and Docker Buildx by the release feeds of their GitHub repositories, which no anonymous rate limit throttles, Node
- * by its release index, where only a long-term-support release is read, pnpm by the npm registry's listing of its
- * native executable, and Ubuntu Base by the directory of its releases, where only a long-term-support release, an
- * April release of an even year, is read. A browser is listed by the Playwright of the harness, which drives the
- * release of it that its driver names, so it moves when Playwright does. A listing that cannot be read fails rather
- * than passes, as the rest of version checking does.
+ * is listed by its Maven Central metadata, Docker Engine by the directory of its static archives, Docker Compose,
+ * Docker Buildx and OpenTofu by the release feeds of their GitHub repositories, which no anonymous rate limit
+ * throttles, Node by its release index, where only a long-term-support release is read, pnpm by the npm registry's
+ * listing of its native executable, and Ubuntu Base by the directory of its releases, where only a long-term-support
+ * release, an April release of an even year, is read. A browser is listed by the Playwright of the harness, which
+ * drives the release of it that its driver names, so it moves when Playwright does. A listing that cannot be read
+ * fails rather than passes, as the rest of version checking does.
  *
  * @param addresses the address of each publisher's listing, under the names {@code adoptium}, {@code central},
  *                  {@code docker}, {@code github}, {@code nodejs}, {@code npm} and {@code ubuntu}
@@ -86,6 +86,7 @@ public record ReleaseSources(Map<String, String> addresses) {
             case "maven" -> matches(MAVEN, this.read("central", "org/apache/maven/apache-maven/maven-metadata.xml"));
             case "docker" -> matches(DOCKER, this.read("docker", "linux/static/stable/x86_64/"));
             case "compose", "buildx" -> matches(TAG, this.read("github", "docker/" + tool + "/releases.atom"));
+            case "opentofu" -> matches(TAG, this.read("github", "opentofu/opentofu/releases.atom"));
             case "node" -> json(this.read("nodejs", "index.json")).valueStream()
                 .filter(release -> release.path("lts").isTextual())
                 .map(release -> release.path("version").asText())

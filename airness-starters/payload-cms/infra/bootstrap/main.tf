@@ -1,8 +1,12 @@
 # What every environment shares, applied once by an administrator with local state: the bucket the environments
 # keep their state in, the image repository, and the role the release workflow assumes from GitHub Actions.
-terraform {
-  required_version = ">= 1.10.0"
+language {
+  compatible_with {
+    opentofu = ">= 1.12.0"
+  }
+}
 
+terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"

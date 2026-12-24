@@ -1,12 +1,15 @@
 package eu.ciechanowiec.airness.maven.scanner;
 
+import eu.ciechanowiec.airness.governance.scanner.OpentofuFiles;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -17,7 +20,8 @@ import java.util.stream.Stream;
  *
  * <p>A root module is a directory of {@code .tf} or {@code .tf.json} files that no other module calls by a local
  * {@code source}. A called module is validated through its caller, since on its own it may lack the provider
- * configuration its caller passes in.
+ * configuration its caller passes in. A test file runs in the module whose directory it lies in, or whose
+ * {@code tests} directory does, and a module only a test calls is no root module either.
  *
  * @param root  the repository root
  * @param files the committed regular files, absolute
@@ -26,6 +30,9 @@ record OpentofuInputs(Path root, List<Path> files) {
 
     private static final String LOCK = ".terraform.lock.hcl";
     private static final String TERRAFORM_REGISTRY = "registry.terraform.io";
+    private static final String TESTS = "tests";
+    private static final Pattern TEST = Pattern.compile(".+\\.(?:tftest|tofutest)\\.(?:hcl|json)");
+    private static final Pattern IGNORED_VERSION = Pattern.compile("(?m)^\\s*\"?required_version\"?\\s*[=:]");
     private static final Pattern HCL_SOURCE = Pattern.compile("(?m)^\\s*source\\s*=\\s*\"(\\.{1,2}/[^\"]*)\"");
     private static final Pattern JSON_SOURCE = Pattern.compile("\"source\"\\s*:\\s*\"(\\.{1,2}/[^\"]*)\"");
 
@@ -39,7 +46,7 @@ record OpentofuInputs(Path root, List<Path> files) {
      * @return whether the OpenTofu checks have anything to read
      */
     boolean present() {
-        return this.files.stream().anyMatch(file -> configuration(file) || tofu(file));
+        return this.files.stream().anyMatch(file -> OpentofuFiles.configuration(file) || tofu(file));
     }
 
     /**
@@ -53,14 +60,21 @@ record OpentofuInputs(Path root, List<Path> files) {
                 + " write the configuration as .tf"
         );
         Stream<String> registry = this.files.stream()
-            .filter(file -> configuration(file) || LOCK.equals(name(file)))
+            .filter(file -> OpentofuFiles.configuration(file) || LOCK.equals(name(file)))
             .filter(file -> text(file).contains(TERRAFORM_REGISTRY))
             .map(
                 file -> this.relative(file) + ": names " + TERRAFORM_REGISTRY + ", the registry of Terraform, which"
                     + " HashiCorp relicensed to the Business Source License; name providers without a host so"
                     + " OpenTofu resolves them from registry.opentofu.org"
             );
-        return Stream.concat(tofu, registry).sorted().toList();
+        Stream<String> versions = this.files.stream().filter(OpentofuFiles::configuration)
+            .filter(file -> IGNORED_VERSION.matcher(text(file)).find())
+            .map(
+                file -> this.relative(file) + ": OpenTofu ignores required_version in a .tf file, so it states a range"
+                    + " nothing checks; write language { compatible_with { opentofu = \"<range>\" } }, which OpenTofu"
+                    + " enforces"
+            );
+        return Stream.of(tofu, registry, versions).flatMap(Function.identity()).sorted().toList();
     }
 
     /**
@@ -69,23 +83,51 @@ record OpentofuInputs(Path root, List<Path> files) {
      * @return the root modules in path order
      */
     List<Path> modules() {
-        Set<Path> modules = this.files.stream().filter(OpentofuInputs::configuration).map(Path::getParent)
-            .collect(Collectors.toUnmodifiableSet());
-        Set<Path> called = this.files.stream().filter(OpentofuInputs::configuration)
-            .flatMap(OpentofuInputs::calls).collect(Collectors.toUnmodifiableSet());
+        Set<Path> modules = this.configured();
+        Set<Path> called = Stream.concat(
+            this.files.stream().filter(OpentofuFiles::configuration).flatMap(file -> calls(file, directory(file))),
+            this.files.stream().filter(OpentofuInputs::test).flatMap(file -> calls(file, this.tested(file)))
+        ).collect(Collectors.toUnmodifiableSet());
         return modules.stream().filter(module -> !called.contains(module)).map(this.root::relativize).sorted()
             .toList();
     }
 
-    private static Stream<Path> calls(Path file) {
-        Pattern source = name(file).endsWith(".json") ? JSON_SOURCE : HCL_SOURCE;
-        return source.matcher(text(file)).results()
-            .map(match -> file.resolveSibling(match.group(1)).normalize());
+    /**
+     * The modules that hold tests, as paths relative to the repository root.
+     *
+     * @return the modules in path order
+     */
+    List<Path> tested() {
+        return this.files.stream().filter(OpentofuInputs::test).map(this::tested).distinct().map(this.root::relativize)
+            .sorted().toList();
     }
 
-    private static boolean configuration(Path file) {
-        String name = name(file);
-        return name.endsWith(".tf") || name.endsWith(".tf.json");
+    // The module a test file runs in: the one around a tests directory, unless that directory is a module itself.
+    private Path tested(Path test) {
+        Path directory = directory(test);
+        boolean collected = TESTS.equals(name(directory)) && !this.configured().contains(directory);
+        return collected ? directory.resolveSibling("") : directory;
+    }
+
+    private Set<Path> configured() {
+        return this.files.stream().filter(OpentofuFiles::configuration).map(OpentofuInputs::directory)
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
+    // OpenTofu reads the source a test names from the module the test runs in, wherever the test file lies.
+    private static Stream<Path> calls(Path file, Path module) {
+        Pattern source = name(file).endsWith(".json") ? JSON_SOURCE : HCL_SOURCE;
+        return source.matcher(text(file)).results()
+            .map(match -> module.resolve(match.group(1)).normalize());
+    }
+
+    // The files are absolute, so each lies in a directory.
+    private static Path directory(Path file) {
+        return Objects.requireNonNull(file.getParent(), "An absolute file lies in a directory");
+    }
+
+    private static boolean test(Path file) {
+        return TEST.matcher(name(file)).matches();
     }
 
     private static boolean tofu(Path file) {

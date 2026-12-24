@@ -15,6 +15,7 @@ import { harnessDirectory, type Member, readJson, readText } from '#src/project'
 import { accessibilityLevelFindings } from '#src/settings-findings'
 import { coverageCandidates } from '#src/vitest/coverage-policy'
 import { presentWorkingTreeFiles } from '#src/working-tree'
+import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { shippedResolutions } from './harness-resolutions.js'
 import {
   type InstallConfigInputs,
@@ -24,6 +25,7 @@ import {
 } from './install-config.js'
 import { installConfigOf } from './install-config-files.js'
 import { LOCKFILE, type Lockfile, lockfileDefect, type ResolvedPackage, readLockfile } from './lockfile.js'
+import { manifestFindings } from './manifest-policy.js'
 import { isFromItsRegistry, type NpmConfig, npmConfigOf } from './npmrc.js'
 import { securityOverrideCatalog } from './security-override-catalog.js'
 import { type SecurityOverride, securityOverrideLockFindings } from './security-overrides.js'
@@ -42,7 +44,18 @@ const harnessPins = (): Readonly<Record<string, string>> => {
 const platformFindings = (member: Member, installation: InstallConfigInputs): readonly string[] =>
   isNextApp(member) ? supportedArchitectureFindings(installation) : []
 
-/** The member resolves the harness at its parents' versions, and the libraries the harness decides at its own. */
+// What the member's manifest states beside the harness: its Node range and what its workspace states alike.
+const statedFindings = (member: Member): readonly string[] =>
+  manifestFindings({
+    manifest: member.packageJson,
+    root: member.path === ROOT_MEMBER_PATH ? undefined : readJson(path.join(member.projectRoot, 'package.json')),
+    node: process.versions.node,
+  })
+
+/**
+ * The member resolves the harness at its parents' versions and the libraries the harness decides at its own, and its
+ * manifest states what the toolchain and its workspace decide.
+ */
 export const wiring = (member: Member): GateResult => {
   const text: string | undefined = readText(path.join(member.projectRoot, LOCKFILE))
   const lockfile: Lockfile | undefined = text === undefined ? undefined : readLockfile(text)
@@ -51,7 +64,7 @@ export const wiring = (member: Member): GateResult => {
   const approved: readonly SecurityOverride[] = securityOverrideCatalog(
     layerPackagesFor(member.root, member.packageJson, readJson),
   )
-  const findings: readonly string[] = wiringFindings({
+  const installed: readonly string[] = wiringFindings({
     memberPath: member.path,
     manifest: member.packageJson,
     lockfile,
@@ -84,6 +97,7 @@ export const wiring = (member: Member): GateResult => {
         member.hasOwnRuntime,
       ).length > 0,
   })
+  const findings: readonly string[] = [...statedFindings(member), ...installed]
   return findings.length > 0
     ? failed(`${String(findings.length)} wiring defect(s)`, findings)
     : passed('the harness is installed at the versions the module and the harness decide')

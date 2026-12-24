@@ -1,0 +1,3029 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Microsoft/azure-pipelines-vscode/blob/main/service-schema.json",
+  "$comment": "v1.261.1 of service-schema.json at commit 9e40e814abd20917f273dd587497086f0476a563 of github.com/microsoft/azure-pipelines-vscode, under the MIT license beside this file. Left out: the descriptions, the definitions no pipeline or template reaches, and the catalogue of tasks, which belongs to each Azure DevOps organization, so the task definition reads the keys every task shares and any input.",
+  "definitions": {
+    "string": {
+      "type": "string"
+    },
+    "mapping": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "any": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/any"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true
+        }
+      ]
+    },
+    "pipeline": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "stages": {
+              "$ref": "#/definitions/stages"
+            },
+            "pool": {
+              "$ref": "#/definitions/pool"
+            },
+            "name": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "appendCommitMessageToRunName": {
+              "$ref": "#/definitions/boolean"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "parameters": {
+              "$ref": "#/definitions/pipelineTemplateParameters"
+            },
+            "pr": {
+              "$ref": "#/definitions/pr"
+            },
+            "schedules": {
+              "$ref": "#/definitions/schedules"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "stages"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extends": {
+              "$ref": "#/definitions/extends"
+            },
+            "pool": {
+              "$ref": "#/definitions/pool"
+            },
+            "name": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "appendCommitMessageToRunName": {
+              "$ref": "#/definitions/boolean"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "parameters": {
+              "$ref": "#/definitions/pipelineTemplateParameters"
+            },
+            "pr": {
+              "$ref": "#/definitions/pr"
+            },
+            "schedules": {
+              "$ref": "#/definitions/schedules"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "extends"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jobs": {
+              "$ref": "#/definitions/jobs"
+            },
+            "pool": {
+              "$ref": "#/definitions/pool"
+            },
+            "name": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "appendCommitMessageToRunName": {
+              "$ref": "#/definitions/boolean"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "parameters": {
+              "$ref": "#/definitions/pipelineTemplateParameters"
+            },
+            "pr": {
+              "$ref": "#/definitions/pr"
+            },
+            "schedules": {
+              "$ref": "#/definitions/schedules"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "jobs"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phases": {
+              "$ref": "#/definitions/phases"
+            },
+            "name": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "appendCommitMessageToRunName": {
+              "$ref": "#/definitions/boolean"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "parameters": {
+              "$ref": "#/definitions/pipelineTemplateParameters"
+            },
+            "pr": {
+              "$ref": "#/definitions/pr"
+            },
+            "schedules": {
+              "$ref": "#/definitions/schedules"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "phases"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "strategy": {
+              "$ref": "#/definitions/jobStrategy"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/jobContinueOnError"
+            },
+            "pool": {
+              "$ref": "#/definitions/pool"
+            },
+            "container": {
+              "$ref": "#/definitions/jobContainer"
+            },
+            "services": {
+              "$ref": "#/definitions/jobServices"
+            },
+            "workspace": {
+              "$ref": "#/definitions/jobWorkspace"
+            },
+            "steps": {
+              "$ref": "#/definitions/steps"
+            },
+            "name": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "appendCommitMessageToRunName": {
+              "$ref": "#/definitions/boolean"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "parameters": {
+              "$ref": "#/definitions/pipelineTemplateParameters"
+            },
+            "pr": {
+              "$ref": "#/definitions/pr"
+            },
+            "schedules": {
+              "$ref": "#/definitions/schedules"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "steps"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "continueOnError": {
+              "$ref": "#/definitions/jobContinueOnError"
+            },
+            "queue": {
+              "$ref": "#/definitions/phaseQueueTarget"
+            },
+            "steps": {
+              "$ref": "#/definitions/steps"
+            },
+            "name": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "appendCommitMessageToRunName": {
+              "$ref": "#/definitions/boolean"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "parameters": {
+              "$ref": "#/definitions/pipelineTemplateParameters"
+            },
+            "pr": {
+              "$ref": "#/definitions/pr"
+            },
+            "schedules": {
+              "$ref": "#/definitions/schedules"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "steps"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "continueOnError": {
+              "$ref": "#/definitions/jobContinueOnError"
+            },
+            "server": {
+              "$ref": "#/definitions/phaseServerTarget"
+            },
+            "steps": {
+              "$ref": "#/definitions/steps"
+            },
+            "name": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "appendCommitMessageToRunName": {
+              "$ref": "#/definitions/boolean"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "parameters": {
+              "$ref": "#/definitions/pipelineTemplateParameters"
+            },
+            "pr": {
+              "$ref": "#/definitions/pr"
+            },
+            "schedules": {
+              "$ref": "#/definitions/schedules"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "steps"
+          ]
+        }
+      ]
+    },
+    "pr": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^none$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/branchFilter"
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "autoCancel": {
+              "$ref": "#/definitions/boolean"
+            },
+            "branches": {
+              "$ref": "#/definitions/includeExcludeFilters"
+            },
+            "paths": {
+              "$ref": "#/definitions/includeExcludeFilters"
+            },
+            "drafts": {
+              "$ref": "#/definitions/boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "trigger": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^none$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/branchFilter"
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "batch": {
+              "$ref": "#/definitions/boolean"
+            },
+            "branches": {
+              "$ref": "#/definitions/includeExcludeFilters"
+            },
+            "paths": {
+              "$ref": "#/definitions/includeExcludeFilters"
+            },
+            "tags": {
+              "$ref": "#/definitions/includeExcludeFilters"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "includeExcludeFilters": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "$ref": "#/definitions/branchFilterArray"
+        },
+        "exclude": {
+          "$ref": "#/definitions/branchFilterArray"
+        }
+      },
+      "additionalProperties": false
+    },
+    "includeExcludeStringFilters": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/nonEmptyString"
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "include": {
+              "$ref": "#/definitions/sequenceOfNonEmptyString"
+            },
+            "exclude": {
+              "$ref": "#/definitions/sequenceOfNonEmptyString"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "branchFilterArray": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/branchFilter"
+      }
+    },
+    "branchFilter": {
+      "type": "string",
+      "pattern": "^[^\\/~\\^\\: \\[\\]\\\\]+(\\/[^\\/~\\^\\: \\[\\]\\\\]+)*$"
+    },
+    "templateParameters": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/templateParameter"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true
+        }
+      ]
+    },
+    "templateParameter": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "displayName": {
+          "$ref": "#/definitions/string"
+        },
+        "type": {
+          "$ref": "#/definitions/templateParameterType"
+        },
+        "default": {
+          "$ref": "#/definitions/any"
+        },
+        "values": {
+          "$ref": "#/definitions/sequenceOfNonEmptyString"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "name"
+      ]
+    },
+    "templateParameterType": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^boolean$"
+        },
+        {
+          "type": "string",
+          "pattern": "^container$"
+        },
+        {
+          "type": "string",
+          "pattern": "^containerList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^deployment$"
+        },
+        {
+          "type": "string",
+          "pattern": "^deploymentList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^job$"
+        },
+        {
+          "type": "string",
+          "pattern": "^jobList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^legacyObject$"
+        },
+        {
+          "type": "string",
+          "pattern": "^number$"
+        },
+        {
+          "type": "string",
+          "pattern": "^object$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stage$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stageList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^step$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stepList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^string$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stringList$"
+        }
+      ]
+    },
+    "pipelineTemplateParameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/pipelineTemplateParameter"
+      }
+    },
+    "pipelineTemplateParameter": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "displayName": {
+          "$ref": "#/definitions/string"
+        },
+        "type": {
+          "$ref": "#/definitions/pipelineTemplateParameterType"
+        },
+        "default": {
+          "$ref": "#/definitions/any"
+        },
+        "values": {
+          "$ref": "#/definitions/sequenceOfNonEmptyString"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "name"
+      ]
+    },
+    "pipelineTemplateParameterType": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^boolean$"
+        },
+        {
+          "type": "string",
+          "pattern": "^container$"
+        },
+        {
+          "type": "string",
+          "pattern": "^containerList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^deployment$"
+        },
+        {
+          "type": "string",
+          "pattern": "^deploymentList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^environment$"
+        },
+        {
+          "type": "string",
+          "pattern": "^filePath$"
+        },
+        {
+          "type": "string",
+          "pattern": "^job$"
+        },
+        {
+          "type": "string",
+          "pattern": "^jobList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^number$"
+        },
+        {
+          "type": "string",
+          "pattern": "^object$"
+        },
+        {
+          "type": "string",
+          "pattern": "^pool$"
+        },
+        {
+          "type": "string",
+          "pattern": "^secureFile$"
+        },
+        {
+          "type": "string",
+          "pattern": "^serviceConnection$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stage$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stageList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^step$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stepList$"
+        },
+        {
+          "type": "string",
+          "pattern": "^string$"
+        },
+        {
+          "type": "string",
+          "pattern": "^stringList$"
+        }
+      ]
+    },
+    "schedules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/schedule"
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "properties": {
+        "cron": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "displayName": {
+          "$ref": "#/definitions/string"
+        },
+        "branches": {
+          "$ref": "#/definitions/includeExcludeFilters"
+        },
+        "batch": {
+          "$ref": "#/definitions/boolean"
+        },
+        "always": {
+          "$ref": "#/definitions/boolean"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "cron"
+      ]
+    },
+    "resources": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "builds": {
+              "$ref": "#/definitions/buildResources"
+            },
+            "containers": {
+              "$ref": "#/definitions/containerResources"
+            },
+            "pipelines": {
+              "$ref": "#/definitions/pipelineResources"
+            },
+            "repositories": {
+              "$ref": "#/definitions/repositoryResources"
+            },
+            "webhooks": {
+              "$ref": "#/definitions/webhookResources"
+            },
+            "packages": {
+              "$ref": "#/definitions/packageResources"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/legacyResource"
+          }
+        }
+      ]
+    },
+    "buildResources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/buildResource"
+      }
+    },
+    "buildResource": {
+      "type": "object",
+      "properties": {
+        "build": {
+          "$ref": "#/definitions/referenceName"
+        },
+        "type": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "connection": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "source": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "version": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "branch": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "trigger": {
+          "$ref": "#/definitions/buildResourceTrigger"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "build"
+      ],
+      "required": [
+        "build",
+        "type",
+        "connection",
+        "source"
+      ]
+    },
+    "buildResourceTrigger": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^none$"
+        },
+        {
+          "type": "string",
+          "pattern": "^true$"
+        }
+      ]
+    },
+    "packageResources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/packageResource"
+      }
+    },
+    "packageResource": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "$ref": "#/definitions/referenceName"
+        },
+        "type": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "connection": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "name": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "version": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "tag": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "trigger": {
+          "$ref": "#/definitions/packageResourceTrigger"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "package"
+      ],
+      "required": [
+        "package",
+        "type",
+        "connection",
+        "name"
+      ]
+    },
+    "packageResourceTrigger": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^none$"
+        },
+        {
+          "type": "string",
+          "pattern": "^true$"
+        }
+      ]
+    },
+    "containerResources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/containerResource"
+      }
+    },
+    "containerResource": {
+      "type": "object",
+      "properties": {
+        "container": {
+          "$ref": "#/definitions/referenceName"
+        },
+        "type": {
+          "$ref": "#/definitions/containerArtifactType"
+        },
+        "trigger": {
+          "$ref": "#/definitions/containerResourceTrigger"
+        },
+        "azureSubscription": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "resourceGroup": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "registry": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "repository": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "localImage": {
+          "$ref": "#/definitions/boolean"
+        },
+        "endpoint": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "env": {
+          "$ref": "#/definitions/mappingOfStringString"
+        },
+        "image": {
+          "$ref": "#/definitions/string"
+        },
+        "mapDockerSocket": {
+          "$ref": "#/definitions/boolean"
+        },
+        "options": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "ports": {
+          "$ref": "#/definitions/sequenceOfString_allowExpressions"
+        },
+        "volumes": {
+          "$ref": "#/definitions/sequenceOfString_allowExpressions"
+        },
+        "mountReadOnly": {
+          "$ref": "#/definitions/readOnlyMounts"
+        }
+      },
+      "additionalProperties": true,
+      "firstProperty": [
+        "container"
+      ],
+      "required": [
+        "container",
+        "image"
+      ]
+    },
+    "containerArtifactType": {
+      "anyOf": [
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^ACR$"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "containerResourceTrigger": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^none$"
+        },
+        {
+          "type": "string",
+          "pattern": "^true$"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "tags": {
+              "$ref": "#/definitions/includeExcludeStringFilters"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "pipelineResources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/pipelineResource"
+      }
+    },
+    "pipelineResource": {
+      "type": "object",
+      "properties": {
+        "pipeline": {
+          "$ref": "#/definitions/referenceName"
+        },
+        "project": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "source": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "version": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "branch": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "tags": {
+          "$ref": "#/definitions/sequenceOfNonEmptyString"
+        },
+        "trigger": {
+          "$ref": "#/definitions/pipelineResourceTrigger"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "pipeline"
+      ],
+      "required": [
+        "pipeline"
+      ]
+    },
+    "pipelineResourceTrigger": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^none$"
+        },
+        {
+          "type": "string",
+          "pattern": "^true$"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "branches": {
+              "$ref": "#/definitions/triggerBranchFilter"
+            },
+            "stages": {
+              "$ref": "#/definitions/sequenceOfNonEmptyString"
+            },
+            "tags": {
+              "$ref": "#/definitions/sequenceOfNonEmptyString"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "triggerBranchFilter": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "include": {
+              "$ref": "#/definitions/branchFilterArray"
+            },
+            "exclude": {
+              "$ref": "#/definitions/branchFilterArray"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/branchFilter"
+          }
+        }
+      ]
+    },
+    "repositoryResources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/repositoryResource"
+      }
+    },
+    "repositoryResource": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "$ref": "#/definitions/referenceName"
+        },
+        "endpoint": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "trigger": {
+          "$ref": "#/definitions/trigger"
+        },
+        "checkoutOptions": {
+          "$ref": "#/definitions/repositoryCheckoutOptions"
+        },
+        "name": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "ref": {
+          "$ref": "#/definitions/string_allowExpressions"
+        },
+        "type": {
+          "enum": [
+            "git",
+            "github",
+            "githubenterprise",
+            "bitbucket"
+          ],
+          "$ref": "#/definitions/string"
+        }
+      },
+      "additionalProperties": true,
+      "firstProperty": [
+        "repository"
+      ],
+      "required": [
+        "repository"
+      ]
+    },
+    "repositoryCheckoutOptions": {
+      "type": "object",
+      "properties": {
+        "clean": {
+          "enum": [
+            "true",
+            "false"
+          ],
+          "$ref": "#/definitions/string"
+        },
+        "fetchDepth": {
+          "$ref": "#/definitions/string"
+        },
+        "fetchTags": {
+          "$ref": "#/definitions/string"
+        },
+        "lfs": {
+          "$ref": "#/definitions/string"
+        },
+        "submodules": {
+          "$ref": "#/definitions/string"
+        },
+        "persistCredentials": {
+          "$ref": "#/definitions/string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "legacyResource": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "$ref": "#/definitions/legacyRepoResourceAlias"
+        },
+        "clean": {
+          "enum": [
+            "true",
+            "false"
+          ],
+          "$ref": "#/definitions/string"
+        },
+        "fetchDepth": {
+          "$ref": "#/definitions/string"
+        },
+        "lfs": {
+          "$ref": "#/definitions/string"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "repo"
+      ]
+    },
+    "legacyRepoResourceAlias": {
+      "type": "string",
+      "pattern": "^self$"
+    },
+    "webhookResources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/webhookResource"
+      }
+    },
+    "webhookResource": {
+      "type": "object",
+      "properties": {
+        "webhook": {
+          "$ref": "#/definitions/referenceName"
+        },
+        "connection": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "type": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "filters": {
+          "$ref": "#/definitions/webhookFilters"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "webhook"
+      ],
+      "required": [
+        "webhook",
+        "connection"
+      ]
+    },
+    "webhookFilters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/webhookFilter"
+      }
+    },
+    "webhookFilter": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "value": {
+          "$ref": "#/definitions/nonEmptyString"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "path"
+      ],
+      "required": [
+        "path",
+        "value"
+      ]
+    },
+    "variablesTemplate": {
+      "type": "object",
+      "properties": {
+        "parameters": {
+          "$ref": "#/definitions/templateParameters"
+        },
+        "variables": {
+          "$ref": "#/definitions/variables"
+        }
+      },
+      "additionalProperties": false
+    },
+    "variables": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": true
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/variable"
+          }
+        }
+      ]
+    },
+    "variable": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "value": {
+              "$ref": "#/definitions/string"
+            },
+            "readonly": {
+              "$ref": "#/definitions/boolean"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "name"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "group": {
+              "$ref": "#/definitions/nonEmptyString"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "group"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "parameters": {
+              "$ref": "#/definitions/mapping"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "template"
+          ]
+        }
+      ]
+    },
+    "stagesTemplate": {
+      "type": "object",
+      "properties": {
+        "parameters": {
+          "$ref": "#/definitions/templateParameters"
+        },
+        "stages": {
+          "$ref": "#/definitions/stages"
+        }
+      },
+      "additionalProperties": false
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/stage"
+      }
+    },
+    "stage": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "$ref": "#/definitions/string"
+            },
+            "group": {
+              "$ref": "#/definitions/string"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "pool": {
+              "$ref": "#/definitions/pool"
+            },
+            "dependsOn": {
+              "$ref": "#/definitions/jobDependsOn"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "jobs": {
+              "$ref": "#/definitions/jobs"
+            },
+            "lockBehavior": {
+              "$ref": "#/definitions/lockBehavior"
+            },
+            "trigger": {
+              "$ref": "#/definitions/stageTrigger"
+            },
+            "isSkippable": {
+              "$ref": "#/definitions/boolean"
+            },
+            "templateContext": {
+              "$ref": "#/definitions/templateContext"
+            },
+            "checks": {
+              "$ref": "#/definitions/checks"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "stage"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "parameters": {
+              "$ref": "#/definitions/mapping"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "template"
+          ]
+        }
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/check"
+      }
+    },
+    "check": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/checkType"
+        }
+      },
+      "additionalProperties": false
+    },
+    "checkType": {
+      "type": "string",
+      "pattern": "^productionReadinessPolicy$"
+    },
+    "lockBehavior": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^sequential$"
+        },
+        {
+          "type": "string",
+          "pattern": "^runLatest$"
+        }
+      ]
+    },
+    "stageTrigger": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^manual$"
+        },
+        {
+          "type": "string",
+          "pattern": "^automatic$"
+        }
+      ]
+    },
+    "extendsParameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/templateParameter"
+      }
+    },
+    "extendsTemplate": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "stages": {
+              "$ref": "#/definitions/stages"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "parameters": {
+              "$ref": "#/definitions/extendsParameters"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jobs": {
+              "$ref": "#/definitions/jobs"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "parameters": {
+              "$ref": "#/definitions/extendsParameters"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "steps": {
+              "$ref": "#/definitions/steps"
+            },
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "parameters": {
+              "$ref": "#/definitions/extendsParameters"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "trigger": {
+              "$ref": "#/definitions/trigger"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "parameters": {
+              "$ref": "#/definitions/extendsParameters"
+            },
+            "extends": {
+              "$ref": "#/definitions/extends"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "extends": {
+      "type": "object",
+      "properties": {
+        "template": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "parameters": {
+          "$ref": "#/definitions/mapping"
+        }
+      },
+      "additionalProperties": false
+    },
+    "jobsTemplate": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "parameters": {
+              "$ref": "#/definitions/templateParameters"
+            },
+            "jobs": {
+              "$ref": "#/definitions/jobs"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "parameters": {
+              "$ref": "#/definitions/templateParameters"
+            },
+            "phases": {
+              "$ref": "#/definitions/phases"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/job"
+      }
+    },
+    "job": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "job": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "dependsOn": {
+              "$ref": "#/definitions/jobDependsOn"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/jobContinueOnError"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "cancelTimeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "strategy": {
+              "$ref": "#/definitions/jobStrategy"
+            },
+            "pool": {
+              "$ref": "#/definitions/pool"
+            },
+            "container": {
+              "$ref": "#/definitions/jobContainer"
+            },
+            "services": {
+              "$ref": "#/definitions/jobServices"
+            },
+            "workspace": {
+              "$ref": "#/definitions/jobWorkspace"
+            },
+            "uses": {
+              "$ref": "#/definitions/explicitResources"
+            },
+            "steps": {
+              "$ref": "#/definitions/steps"
+            },
+            "templateContext": {
+              "$ref": "#/definitions/templateContext"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "job"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "deployment": {
+              "$ref": "#/definitions/string"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "dependsOn": {
+              "$ref": "#/definitions/jobDependsOn"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/jobContinueOnError"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "cancelTimeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "pool": {
+              "$ref": "#/definitions/pool"
+            },
+            "environment": {
+              "$ref": "#/definitions/deploymentEnvironment"
+            },
+            "strategy": {
+              "$ref": "#/definitions/deploymentStrategy"
+            },
+            "workspace": {
+              "$ref": "#/definitions/jobWorkspace"
+            },
+            "uses": {
+              "$ref": "#/definitions/explicitResources"
+            },
+            "container": {
+              "$ref": "#/definitions/jobContainer"
+            },
+            "services": {
+              "$ref": "#/definitions/jobServices"
+            },
+            "templateContext": {
+              "$ref": "#/definitions/templateContext"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "deployment"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "parameters": {
+              "$ref": "#/definitions/mapping"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "template"
+          ]
+        }
+      ]
+    },
+    "explicitResources": {
+      "type": "object",
+      "properties": {
+        "repositories": {
+          "$ref": "#/definitions/sequenceOfNonEmptyString"
+        },
+        "pools": {
+          "$ref": "#/definitions/sequenceOfNonEmptyString"
+        }
+      },
+      "additionalProperties": false
+    },
+    "pool": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "demands": {
+              "$ref": "#/definitions/poolDemands"
+            },
+            "vmImage": {
+              "$ref": "#/definitions/nonEmptyString"
+            }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "poolDemands": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/nonEmptyString"
+          }
+        }
+      ]
+    },
+    "jobContainer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "alias": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "endpoint": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "image": {
+              "$ref": "#/definitions/string"
+            },
+            "mapDockerSocket": {
+              "$ref": "#/definitions/boolean"
+            },
+            "options": {
+              "$ref": "#/definitions/string_allowExpressions"
+            },
+            "ports": {
+              "$ref": "#/definitions/sequenceOfString_allowExpressions"
+            },
+            "volumes": {
+              "$ref": "#/definitions/sequenceOfString_allowExpressions"
+            },
+            "mountReadOnly": {
+              "$ref": "#/definitions/readOnlyMounts"
+            }
+          },
+          "required": [
+            "image"
+          ]
+        }
+      ]
+    },
+    "readOnlyMounts": {
+      "type": "object",
+      "properties": {
+        "work": {
+          "$ref": "#/definitions/boolean"
+        },
+        "externals": {
+          "$ref": "#/definitions/boolean"
+        },
+        "tools": {
+          "$ref": "#/definitions/boolean"
+        },
+        "tasks": {
+          "$ref": "#/definitions/boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "jobServices": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "jobWorkspace": {
+      "type": "object",
+      "properties": {
+        "clean": {
+          "enum": [
+            "outputs",
+            "resources",
+            "all"
+          ],
+          "$ref": "#/definitions/string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "jobStrategy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "matrix": {
+              "$ref": "#/definitions/jobMatrix"
+            },
+            "maxParallel": {
+              "$ref": "#/definitions/nonEmptyString"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "parallel": {
+              "$ref": "#/definitions/nonEmptyString"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "jobMatrix": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "minProperties": 1,
+          "patternProperties": {
+            "^[A-Za-z0-9_]+$": {
+              "$ref": "#/definitions/matrixProperties"
+            }
+          }
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "matrixProperties": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "deploymentEnvironment": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "resourceName": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "resourceId": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "resourceType": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "tags": {
+              "$ref": "#/definitions/nonEmptyString"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "deploymentStrategy": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "runOnce": {
+              "$ref": "#/definitions/runOnceDeploymentStrategy"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rolling": {
+              "$ref": "#/definitions/rollingDeploymentStrategy"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "canary": {
+              "$ref": "#/definitions/canaryDeploymentStrategy"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "preDeployHook": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/definitions/steps"
+        },
+        "pool": {
+          "$ref": "#/definitions/pool"
+        }
+      },
+      "additionalProperties": false
+    },
+    "deployHook": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/definitions/steps"
+        },
+        "pool": {
+          "$ref": "#/definitions/pool"
+        }
+      },
+      "additionalProperties": false
+    },
+    "routeTrafficHook": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/definitions/steps"
+        },
+        "pool": {
+          "$ref": "#/definitions/pool"
+        }
+      },
+      "additionalProperties": false
+    },
+    "postRouteTrafficHook": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/definitions/steps"
+        },
+        "pool": {
+          "$ref": "#/definitions/pool"
+        }
+      },
+      "additionalProperties": false
+    },
+    "onSuccessOrFailureHook": {
+      "type": "object",
+      "properties": {
+        "failure": {
+          "$ref": "#/definitions/onFailureHook"
+        },
+        "success": {
+          "$ref": "#/definitions/onSuccessHook"
+        }
+      },
+      "additionalProperties": false
+    },
+    "onFailureHook": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/definitions/steps"
+        },
+        "pool": {
+          "$ref": "#/definitions/pool"
+        }
+      },
+      "additionalProperties": false
+    },
+    "onSuccessHook": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "$ref": "#/definitions/steps"
+        },
+        "pool": {
+          "$ref": "#/definitions/pool"
+        }
+      },
+      "additionalProperties": false
+    },
+    "runOnceDeploymentStrategy": {
+      "type": "object",
+      "properties": {
+        "preDeploy": {
+          "$ref": "#/definitions/preDeployHook"
+        },
+        "deploy": {
+          "$ref": "#/definitions/deployHook"
+        },
+        "routeTraffic": {
+          "$ref": "#/definitions/routeTrafficHook"
+        },
+        "postRouteTraffic": {
+          "$ref": "#/definitions/postRouteTrafficHook"
+        },
+        "on": {
+          "$ref": "#/definitions/onSuccessOrFailureHook"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rollingDeploymentStrategy": {
+      "type": "object",
+      "properties": {
+        "maxParallel": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "preDeploy": {
+          "$ref": "#/definitions/preDeployHook"
+        },
+        "deploy": {
+          "$ref": "#/definitions/deployHook"
+        },
+        "routeTraffic": {
+          "$ref": "#/definitions/routeTrafficHook"
+        },
+        "postRouteTraffic": {
+          "$ref": "#/definitions/postRouteTrafficHook"
+        },
+        "on": {
+          "$ref": "#/definitions/onSuccessOrFailureHook"
+        }
+      },
+      "additionalProperties": false
+    },
+    "canaryDeploymentStrategy": {
+      "type": "object",
+      "properties": {
+        "increments": {
+          "$ref": "#/definitions/canaryDeploymentIncrements"
+        },
+        "preDeploy": {
+          "$ref": "#/definitions/preDeployHook"
+        },
+        "deploy": {
+          "$ref": "#/definitions/deployHook"
+        },
+        "routeTraffic": {
+          "$ref": "#/definitions/routeTrafficHook"
+        },
+        "postRouteTraffic": {
+          "$ref": "#/definitions/postRouteTrafficHook"
+        },
+        "on": {
+          "$ref": "#/definitions/onSuccessOrFailureHook"
+        }
+      },
+      "additionalProperties": false
+    },
+    "canaryDeploymentIncrements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/nonEmptyString"
+      }
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/phase"
+      }
+    },
+    "phase": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "dependsOn": {
+              "$ref": "#/definitions/jobDependsOn"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/jobContinueOnError"
+            },
+            "queue": {
+              "$ref": "#/definitions/phaseQueueTarget"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "steps": {
+              "$ref": "#/definitions/steps"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "phase"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "dependsOn": {
+              "$ref": "#/definitions/jobDependsOn"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/jobContinueOnError"
+            },
+            "server": {
+              "$ref": "#/definitions/phaseServerTarget"
+            },
+            "variables": {
+              "$ref": "#/definitions/variables"
+            },
+            "steps": {
+              "$ref": "#/definitions/steps"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "phase"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "parameters": {
+              "$ref": "#/definitions/mapping"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "template"
+          ]
+        }
+      ]
+    },
+    "phaseQueueTarget": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "cancelTimeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "container": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "demands": {
+              "$ref": "#/definitions/phaseTargetDemands"
+            },
+            "matrix": {
+              "$ref": "#/definitions/phaseTargetMatrix"
+            },
+            "name": {
+              "$ref": "#/definitions/string"
+            },
+            "parallel": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "workspace": {
+              "$ref": "#/definitions/phaseTargetWorkspace"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "phaseServerTarget": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "cancelTimeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "matrix": {
+              "$ref": "#/definitions/phaseTargetMatrix"
+            },
+            "parallel": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "phaseTargetDemands": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/nonEmptyString"
+          }
+        }
+      ]
+    },
+    "phaseTargetWorkspace": {
+      "type": "object",
+      "properties": {
+        "clean": {
+          "enum": [
+            "outputs",
+            "resources",
+            "all"
+          ],
+          "$ref": "#/definitions/string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "phaseTargetMatrix": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": true
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "minProperties": 1,
+      "patternProperties": {
+        "^[A-Za-z0-9_]+$": {
+          "$ref": "#/definitions/matrixProperties"
+        }
+      }
+    },
+    "stepsTemplate": {
+      "type": "object",
+      "properties": {
+        "parameters": {
+          "$ref": "#/definitions/templateParameters"
+        },
+        "steps": {
+          "$ref": "#/definitions/steps"
+        }
+      },
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/step"
+      }
+    },
+    "step": {
+      "anyOf": [
+        {
+          "type": "object",
+          "$ref": "#/definitions/task"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "script": {
+              "$ref": "#/definitions/string"
+            },
+            "failOnStderr": {
+              "$ref": "#/definitions/string"
+            },
+            "workingDirectory": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "script"
+          ],
+          "required": [
+            "script"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "powershell": {
+              "$ref": "#/definitions/string"
+            },
+            "errorActionPreference": {
+              "$ref": "#/definitions/string"
+            },
+            "failOnStderr": {
+              "$ref": "#/definitions/string"
+            },
+            "ignoreLASTEXITCODE": {
+              "$ref": "#/definitions/string"
+            },
+            "workingDirectory": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "powershell"
+          ],
+          "required": [
+            "powershell"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "pwsh": {
+              "$ref": "#/definitions/string"
+            },
+            "errorActionPreference": {
+              "$ref": "#/definitions/string"
+            },
+            "failOnStderr": {
+              "$ref": "#/definitions/string"
+            },
+            "ignoreLASTEXITCODE": {
+              "$ref": "#/definitions/string"
+            },
+            "workingDirectory": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "pwsh"
+          ],
+          "required": [
+            "pwsh"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "bash": {
+              "$ref": "#/definitions/string"
+            },
+            "failOnStderr": {
+              "$ref": "#/definitions/string"
+            },
+            "workingDirectory": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "bash"
+          ],
+          "required": [
+            "bash"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "checkout": {
+              "$ref": "#/definitions/string"
+            },
+            "clean": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "$ref": "#/definitions/string"
+            },
+            "fetchDepth": {
+              "$ref": "#/definitions/string"
+            },
+            "fetchFilter": {
+              "$ref": "#/definitions/string"
+            },
+            "fetchTags": {
+              "$ref": "#/definitions/string"
+            },
+            "lfs": {
+              "$ref": "#/definitions/string"
+            },
+            "persistCredentials": {
+              "$ref": "#/definitions/string"
+            },
+            "submodules": {
+              "$ref": "#/definitions/string"
+            },
+            "path": {
+              "$ref": "#/definitions/string"
+            },
+            "sparseCheckoutDirectories": {
+              "$ref": "#/definitions/string"
+            },
+            "sparseCheckoutPatterns": {
+              "$ref": "#/definitions/string"
+            },
+            "workspaceRepo": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "checkout"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "download": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "artifact": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "patterns": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "download"
+          ],
+          "required": [
+            "download"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "downloadBuild": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "artifact": {
+              "$ref": "#/definitions/string"
+            },
+            "path": {
+              "$ref": "#/definitions/string"
+            },
+            "patterns": {
+              "$ref": "#/definitions/string"
+            },
+            "inputs": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "downloadBuild"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "getPackage": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "path": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "getPackage"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "upload": {
+              "$ref": "#/definitions/string"
+            },
+            "artifact": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "upload"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "publish": {
+              "$ref": "#/definitions/string"
+            },
+            "artifact": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "publish"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "template": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "parameters": {
+              "$ref": "#/definitions/mapping"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "template"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reviewApp": {
+              "$ref": "#/definitions/string"
+            },
+            "condition": {
+              "$ref": "#/definitions/string"
+            },
+            "continueOnError": {
+              "$ref": "#/definitions/boolean"
+            },
+            "displayName": {
+              "$ref": "#/definitions/string"
+            },
+            "target": {
+              "$ref": "#/definitions/stepTarget"
+            },
+            "enabled": {
+              "$ref": "#/definitions/boolean"
+            },
+            "env": {
+              "$ref": "#/definitions/mappingOfStringString"
+            },
+            "name": {
+              "$ref": "#/definitions/referenceName"
+            },
+            "timeoutInMinutes": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "retryCountOnTaskFailure": {
+              "$ref": "#/definitions/string"
+            }
+          },
+          "additionalProperties": false,
+          "firstProperty": [
+            "reviewApp"
+          ]
+        }
+      ]
+    },
+    "stepTarget": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "container": {
+              "$ref": "#/definitions/nonEmptyString"
+            },
+            "commands": {
+              "enum": [
+                "any",
+                "restricted"
+              ],
+              "$ref": "#/definitions/string"
+            },
+            "settableVariables": {
+              "$ref": "#/definitions/variableRestrictions"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "variableRestrictions": {
+      "anyOf": [
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^none$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/nonEmptyString"
+          }
+        }
+      ]
+    },
+    "jobContinueOnError": {
+      "type": "string"
+    },
+    "jobDependsOn": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/string"
+          }
+        }
+      ]
+    },
+    "referenceName": {
+      "type": "string",
+      "pattern": "^[-_A-Za-z0-9]*$"
+    },
+    "templateContext": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "boolean": {
+      "anyOf": [
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^true$"
+        },
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^y$"
+        },
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^yes$"
+        },
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^on$"
+        },
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^false$"
+        },
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^n$"
+        },
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^no$"
+        },
+        {
+          "type": "string",
+          "ignoreCase": "value",
+          "pattern": "^off$"
+        }
+      ]
+    },
+    "string_allowExpressions": {
+      "type": "string"
+    },
+    "nonEmptyString": {
+      "type": "string"
+    },
+    "sequenceOfNonEmptyString": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/nonEmptyString"
+      }
+    },
+    "sequenceOfString_allowExpressions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/string_allowExpressions"
+      }
+    },
+    "mappingOfStringString": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "task": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "$ref": "#/definitions/string"
+        },
+        "inputs": {
+          "$ref": "#/definitions/mapping"
+        },
+        "condition": {
+          "$ref": "#/definitions/string"
+        },
+        "continueOnError": {
+          "$ref": "#/definitions/boolean"
+        },
+        "displayName": {
+          "$ref": "#/definitions/string"
+        },
+        "target": {
+          "$ref": "#/definitions/stepTarget"
+        },
+        "enabled": {
+          "$ref": "#/definitions/boolean"
+        },
+        "env": {
+          "$ref": "#/definitions/mappingOfStringString"
+        },
+        "name": {
+          "$ref": "#/definitions/referenceName"
+        },
+        "timeoutInMinutes": {
+          "$ref": "#/definitions/nonEmptyString"
+        },
+        "retryCountOnTaskFailure": {
+          "$ref": "#/definitions/string"
+        }
+      },
+      "additionalProperties": false,
+      "firstProperty": [
+        "task"
+      ],
+      "required": [
+        "task"
+      ]
+    }
+  }
+}

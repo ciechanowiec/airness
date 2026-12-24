@@ -127,6 +127,34 @@ class ToolchainToolShapesTest {
     }
 
     @Test
+    void installsAFlatArchiveAsTheToolItself() {
+        byte[] archive = ArchiveServer.archive(
+            List.of(Entry.executable("spread", "#!/bin/sh\necho spread\n"), Entry.executable("README.md", "text\n"))
+        );
+        this.fixture.server().serve("/dist/spread.tgz", archive);
+        List<String> keys = List.of("spread.layout=flat", "spread.bin=.");
+        this.fixture.pin(this.fixture.archiveSha256(), this.tool("spread", "spread.tgz", archive, keys));
+        InstallerRun run = this.fixture.run("run", "spread");
+        assertAll(
+            () -> assertEquals(0, run.status(), run.error()),
+            () -> assertEquals("spread\n", run.output())
+        );
+    }
+
+    @Test
+    void refusesALayoutItDoesNotKnow() {
+        byte[] archive = ArchiveServer.archive(List.of(Entry.executable("spread", "#!/bin/sh\n")));
+        this.fixture.server().serve("/dist/spread.tgz", archive);
+        List<String> keys = List.of("spread.layout=nested");
+        this.fixture.pin(this.fixture.archiveSha256(), this.tool("spread", "spread.tgz", archive, keys));
+        InstallerRun run = this.fixture.run("install");
+        assertAll(
+            () -> assertEquals(FAILURE, run.status()),
+            () -> assertTrue(run.error().contains("names nested as spread.layout"), run.error())
+        );
+    }
+
+    @Test
     void installsAToolScopedToTheDevelopmentContainerThereAlone() {
         byte[] executable = "#!/bin/sh\necho inner\n".getBytes(UTF_8);
         this.fixture.server().serve("/dist/inner-linux", executable);

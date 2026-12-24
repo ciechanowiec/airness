@@ -23,6 +23,36 @@ class OpenTofuTest {
     }
 
     @Test
+    void theTestsOfARootModuleAndOfTheModuleItCallsPass() {
+        assertEquals(0, Run.TESTED.status(), Run.TESTED::toString);
+    }
+
+    @Test
+    void everyModuleWithTestsIsFound() {
+        assertTrue(Run.TESTED.matches("OpenTofu: 1 root module[(]s[)], 2 with tests"), Run.TESTED::toString);
+    }
+
+    @Test
+    void aFailedAssertionFails() {
+        assertEquals(1, Run.FAILED.status(), Run.FAILED::toString);
+    }
+
+    @Test
+    void theFailedAssertionNamesItsLine() {
+        assertTrue(
+            Run.FAILED.matches("infra/size/size.tftest.hcl:5: error: Test assertion failed: not doubled"),
+            Run.FAILED::toString
+        );
+    }
+
+    @Test
+    void theVersionRangeOpenTofuIgnoresIsRefused() {
+        assertTrue(
+            Run.FAILED.matches("infra/live/main.tf: OpenTofu ignores required_version"), Run.FAILED::toString
+        );
+    }
+
+    @Test
     void anUnformattedFileFails() {
         assertEquals(1, Run.FORMAT.status(), Run.FORMAT::toString);
     }
@@ -86,6 +116,8 @@ class OpenTofuTest {
     private static final class Run {
 
         private static final Execution CLEAN = ScannerFixtures.execution("opentofu_clean");
+        private static final Execution TESTED = ScannerFixtures.execution("opentofu_tested");
+        private static final Execution FAILED = ScannerFixtures.execution("opentofu_failed");
         private static final Execution FORMAT = ScannerFixtures.execution("opentofu_format");
         private static final Execution INVALID = ScannerFixtures.execution("opentofu_invalid");
         private static final Execution TOFU = ScannerFixtures.execution("opentofu_tofu");

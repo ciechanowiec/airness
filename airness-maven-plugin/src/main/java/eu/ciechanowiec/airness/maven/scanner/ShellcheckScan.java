@@ -19,6 +19,11 @@ final class ShellcheckScan {
         "quote-safe-variables", "require-double-brackets", "require-variable-braces", "useless-use-of-cat"
     );
 
+    // The rules actionlint leaves out for the script of a workflow step.
+    private static final List<String> SUPPLIED = List.of(
+        "SC1091", "SC2043", "SC2050", "SC2153", "SC2154", "SC2157", "SC2194"
+    );
+
     static List<String> options() {
         return List.of(
             "--norc", "--format=json1", "--severity=style", "--external-sources", "--check-sourced",
@@ -27,9 +32,29 @@ final class ShellcheckScan {
         );
     }
 
+    /**
+     * The options for the script of a pipeline step, which are the ones actionlint gives the script of a workflow
+     * step: every default check in Bash, without the optional ones, and without the rules that misread a script whose
+     * variables and constants the CI system supplies.
+     *
+     * @return the options, before the scripts
+     */
+    static List<String> inlineOptions() {
+        return List.of(
+            "--norc", "--format=json1", "--severity=style", "--shell=bash",
+            "--exclude=" + String.join(",", SUPPLIED), "--"
+        );
+    }
+
     static List<String> read(Path report) throws IOException {
+        return comments(report).stream().map(
+            comment -> "%s:%d SC%d: %s".formatted(comment.file(), comment.line(), comment.code(), comment.message())
+        ).distinct().toList();
+    }
+
+    static List<Comment> comments(Path report) throws IOException {
         JsonNode root = ScannerJson.read(report);
-        List<String> findings = new ArrayList<>();
+        List<Comment> comments = new ArrayList<>();
         for (JsonNode comment : ScannerJson.array(root, "comments")) {
             String file = ScannerJson.text(comment, "file");
             String message = ScannerJson.text(comment, "message");
@@ -38,8 +63,19 @@ final class ShellcheckScan {
             if (!code.isIntegralNumber() || !line.isIntegralNumber()) {
                 throw new IOException("ShellCheck finding has no rule or location: " + report);
             }
-            findings.add("%s:%d SC%d: %s".formatted(file, line.asInt(), code.asInt(), message));
+            comments.add(new Comment(file, line.asInt(), code.asInt(), message));
         }
-        return findings.stream().distinct().toList();
+        return List.copyOf(comments);
+    }
+
+    /**
+     * One finding of ShellCheck.
+     *
+     * @param file    the script as it was named to ShellCheck
+     * @param line    the line of the script
+     * @param code    the number of the rule
+     * @param message what is wrong
+     */
+    record Comment(String file, int line, int code, String message) {
     }
 }

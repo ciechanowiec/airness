@@ -1,6 +1,7 @@
 {
   "name": "fixture-member",
   "version": "1.0.0",
+  "description": "A member of the fixture workspace.",
   "private": true,
   "license": "LicenseRef-Proprietary",
   "type": "module",

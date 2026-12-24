@@ -44,7 +44,7 @@ importers:
 packages:
 
   '@airness/node@1.0.20-SNAPSHOT':
-    resolution: {integrity: sha512-M5NLPtfkKY5e785d4Ztr86IlMaxXkDkkkecfHfVhWb4BxxZKPViWcLXNAkKkUJZjBVhiW7/Tc4G2govifXmFDQ==}
+    resolution: {integrity: sha512-d+1R0b528RQugaDHOZKl6pqiVHjspFDMNL0laJwgFe4RN5seV/6pl91aXs39i4LFZyOK+fn866wQXuw/Q18Dsg==}
     engines: {node: '>=26'}
     hasBin: true
 
@@ -2759,6 +2759,7 @@ snapshots:
       oxlint: 1.95.0
       postcss-scss: 4.0.9(postcss@8.5.34)
       prettier: 3.10.1
+      semver: 7.8.6
       stylelint: 18.1.0
       stylelint-config-standard: 41.1.0(stylelint@18.1.0)
       stylelint-scss: 7.5.0(stylelint@18.1.0)

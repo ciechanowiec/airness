@@ -28,7 +28,8 @@ class ToolchainManifestTest {
     private static final List<String> LINUX_PLATFORMS = List.of("linux-x64", "linux-arm64");
     private static final List<String> LINUX_SCOPES = List.of("devcontainer", "image");
     private static final List<String> TOOLS = List.of(
-        "buildx", "chromium", "chromium-headless-shell", "compose", "docker", "jdk", "maven", "node", "pnpm", "ubuntu"
+        "buildx", "chromium", "chromium-headless-shell", "compose", "docker", "jdk", "maven", "node", "opentofu",
+        "pnpm", "ubuntu"
     );
 
     @Test

@@ -25,7 +25,7 @@ class OpentofuCommandsTest {
     @Test
     void initializesFromTheReadOnlyLockWithTheNetworkAndHostRoots(@TempDir Path directory) {
         OpentofuWorkspace workspace = workspace(directory, Optional.of("501:20"));
-        List<String> command = OpentofuCommands.init(process(directory), workspace, Path.of("infra/live"));
+        List<String> command = OpentofuCommands.of(process(directory), workspace, "init", Path.of("infra/live"));
 
         assertFalse(command.contains(NETWORK), "initialization downloads the providers the lock file pins");
         assertTrue(command.containsAll(List.of("init", "-backend=false", "-lockfile=readonly", "-input=false")));
@@ -41,7 +41,7 @@ class OpentofuCommandsTest {
     @Test
     void validatesWithoutTheNetworkOrHostRoots(@TempDir Path directory) {
         OpentofuWorkspace workspace = workspace(directory, Optional.empty());
-        List<String> command = OpentofuCommands.validate(process(directory), workspace, Path.of(""));
+        List<String> command = OpentofuCommands.of(process(directory), workspace, "validate", Path.of(""));
 
         assertEquals(NONE, command.get(command.indexOf(NETWORK) + 1));
         assertTrue(command.contains("type=bind,source=" + workspace.providers() + ",target=/providers,readonly"));
@@ -53,15 +53,28 @@ class OpentofuCommandsTest {
     }
 
     @Test
+    void testsWithoutTheNetworkOrHostRoots(@TempDir Path directory) {
+        OpentofuWorkspace workspace = workspace(directory, Optional.of("501:20"));
+        List<String> command = OpentofuCommands.of(process(directory), workspace, "test", Path.of("infra/live"));
+
+        assertEquals(NONE, command.get(command.indexOf(NETWORK) + 1));
+        assertFalse(command.stream().anyMatch(argument -> argument.contains("/opt/hostca")));
+        assertEquals("/input/infra/live", command.get(command.indexOf("--workdir") + 1));
+        assertEquals(List.of("test", "-json", "-no-color"), command.subList(command.size() - 3, command.size()));
+    }
+
+    @Test
     void refusesAnImageTheInstalledPolicyDoesNotOwn(@TempDir Path directory) {
         ScannerProcess foreign = new ScannerProcess(
             "ghcr.io/example/opentofu:1.0@sha256:" + "a".repeat(64), tree(directory)
         );
         OpentofuWorkspace workspace = workspace(directory, Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> OpentofuCommands.init(foreign, workspace, Path.of("")));
         assertThrows(
-            IllegalArgumentException.class, () -> OpentofuCommands.validate(foreign, workspace, Path.of(""))
+            IllegalArgumentException.class, () -> OpentofuCommands.of(foreign, workspace, "init", Path.of(""))
+        );
+        assertThrows(
+            IllegalArgumentException.class, () -> OpentofuCommands.of(foreign, workspace, "validate", Path.of(""))
         );
     }
 

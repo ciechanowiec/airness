@@ -29,7 +29,8 @@ class ManagedFilesDocumentationTest {
         String section = guide.substring(start, guide.indexOf(NEXT_SECTION, start + SECTION.length()));
         assertEquals(
             List.of(),
-            Stream.of("generic.tsv", "java.tsv", "node.tsv").flatMap(ManagedFilesDocumentationTest::paths)
+            Stream.of("generic.tsv", "java.tsv", "node.tsv", "opentofu.tsv")
+                .flatMap(ManagedFilesDocumentationTest::paths)
                 .filter(path -> !section.contains('`' + path + '`'))
                 .distinct()
                 .toList(),

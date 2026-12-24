@@ -1,8 +1,12 @@
 # The stage environment. Its state lives in the bucket the bootstrap root made, which init names:
 #   tofu init -backend-config=bucket=<state bucket> -backend-config=region=<region>
-terraform {
-  required_version = ">= 1.10.0"
+language {
+  compatible_with {
+    opentofu = ">= 1.12.0"
+  }
+}
 
+terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"

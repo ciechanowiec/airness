@@ -12,6 +12,10 @@
 # The test Git configuration is generic because the tests of a Java module and of a node project both read it.
 # The toolchain manifest and its installer are generic because every repository develops and builds with the
 # toolchain they pin.
+# The tool version file is generic because every repository builds with Maven. Every layer that brings a tool adds
+# its own block, and each version in it, as in every other version file a layer ships, is a placeholder the harness
+# fills from the toolchain manifest, so no version is written twice. Java is left out of it: the version managers
+# that read the file name one Temurin build differently, and .java-version already names the feature release.
 # The dev container files are generic because every repository carries the dev container its CI builds in,
 # which holds that toolchain and is the same image for every repository of one Airness release. The script that
 # starts it in CI is pinned with them, so every workflow starts it as the files of the same release require.
@@ -34,6 +38,7 @@ README-guideline-software-project.adoc	PINNED
 .devcontainer/start-docker.sh	PINNED
 .devcontainer/ci-start.sh	PINNED
 AGENTS.md	SECTION
+.tool-versions	SECTION
 .gitignore	SECTION
 .dockerignore	SECTION
 .gitleaks.toml	SEED

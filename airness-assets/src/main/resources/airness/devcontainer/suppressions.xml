@@ -195,13 +195,15 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-            Docker Compose and Docker Buildx are built with Go 1.27.4. They are clients of the local Docker Engine
-            and of the registries the repository names, and run no reverse proxy. Five of the advisories make
-            parsing cost memory or CPU on what a server sends. The sixth, CVE-2026-97053, concerns HTTP/2
-            connections through an HTTPS proxy, and the dev container configures no proxy. Added 2026-12-13.
+            Docker Compose, Docker Buildx and OpenTofu are built with Go 1.27.4. The first two are clients of the
+            local Docker Engine and of the registries the repository names, the build asks OpenTofu only for its
+            version, and none of them runs a reverse proxy. Five of the advisories make parsing cost memory or CPU on
+            what a server sends. The sixth, CVE-2026-97053, concerns HTTP/2 connections through an HTTPS proxy, and
+            the dev container configures no proxy. Added 2026-12-13.
 
             Mitigation: at worst a hostile registry slows or stops one build. The entry is removed once Docker
-            Compose and Docker Buildx releases are built with Go 1.27.5 or later, which toolchain-refresh installs.
+            Compose, Docker Buildx and OpenTofu releases are built with Go 1.27.5 or later, which toolchain-refresh
+            installs.
         ]]></notes>
         <packageUrl>pkg:golang/stdlib@v1.27.4</packageUrl>
         <cve>CVE-2026-97048</cve>
@@ -299,5 +301,138 @@
         ]]></notes>
         <packageUrl>pkg:npm/postcss-selector-parser@7.1.6</packageUrl>
         <cve>CVE-2026-144684</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            The build runs the tofu of the dev container only to ask for its version, and checks a configuration in
+            the pinned OpenTofu image instead. OpenTofu parses keys and tokens with this module when it signs in to
+            a cloud account, so only a person who applies infrastructure by hand reaches it, with the answers of the
+            identity provider that person chose. Added 2026-12-23.
+
+            Mitigation: at worst a hostile identity provider stops one sign-in. The entry is removed once an
+            OpenTofu release requires go-jose 4.1.6 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4</packageUrl>
+        <cve>CVE-2026-116585</cve>
+        <cve>CVE-2026-116586</cve>
+        <cve>CVE-2026-116587</cve>
+        <vulnerabilityName>GO-2026-6813</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            The build runs the tofu of the dev container only to ask for its version, and checks a configuration in
+            the pinned OpenTofu image instead. OpenTofu unpacks compressed answers with this module when it reads a
+            registry or a module source, so only a person who works with infrastructure by hand reaches it. Added
+            2026-12-23.
+
+            Mitigation: at worst a crafted archive stops one command. The entry is removed once an OpenTofu release
+            requires version 1.20.2 or later of the module, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/github.com/klauspost/compress@v1.19.2</packageUrl>
+        <cve>CVE-2026-116591</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu exports traces only when an OpenTelemetry endpoint is configured, which the dev container is
+            not, and the attribute limit and baggage parsing the advisories concern act only on that telemetry.
+            Added 2026-12-23.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release requires
+            OpenTelemetry Go 1.47.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/sdk@v1.45.0</packageUrl>
+        <cve>CVE-2026-128085</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu exports traces only when an OpenTelemetry endpoint is configured, which the dev container is
+            not, and the attribute limit and baggage parsing the advisories concern act only on that telemetry.
+            Added 2026-12-23.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release requires
+            OpenTelemetry Go 1.47.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/sdk/log@v0.21.0</packageUrl>
+        <cve>CVE-2026-128085</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu exports traces only when an OpenTelemetry endpoint is configured, which the dev container is
+            not, and the attribute limit and baggage parsing the advisories concern act only on that telemetry.
+            Added 2026-12-23.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release requires
+            OpenTelemetry Go 1.47.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/trace@v1.45.0</packageUrl>
+        <cve>CVE-2026-128085</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu exports traces only when an OpenTelemetry endpoint is configured, which the dev container is
+            not, and the attribute limit and baggage parsing the advisories concern act only on that telemetry.
+            Added 2026-12-23.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release requires
+            OpenTelemetry Go 1.47.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel@v1.45.0</packageUrl>
+        <cve>CVE-2026-128086</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            The advisory concerns the golang.org/x/crypto/openpgp package, which OpenTofu does not link. Added
+            2026-12-23.
+
+            Mitigation: no code of the package runs. The entry is removed once an OpenTofu release requires a fixed
+            golang.org/x/crypto, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/crypto@v0.56.0</packageUrl>
+        <vulnerabilityName>GO-2026-5932</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu links only the directory hashes of this module. The advisories concern the client of a checksum
+            database and its transparency log, which the binary does not hold. Added 2026-12-23.
+
+            Mitigation: no code the advisories concern runs. The entry is removed once an OpenTofu release requires
+            golang.org/x/mod 0.40.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/mod@v0.39.0</packageUrl>
+        <cve>CVE-2026-56864</cve>
+        <cve>CVE-2026-56865</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu links neither the html package of this module nor a reverse proxy, so CVE-2026-78661,
+            CVE-2026-97045 and CVE-2026-97047 cannot run. The build runs the tofu of the dev container only to ask
+            for its version, and checks a configuration in the pinned OpenTofu image instead. The others concern
+            HTTP/2 connections and host names, which only a person who works with infrastructure by hand opens, to
+            the registries and services that person chose. Added 2026-12-23.
+
+            Mitigation: at worst a hostile server slows or stops one command. The entry is removed once an OpenTofu
+            release requires golang.org/x/net 0.64.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/golang.org/x/net@v0.57.0</packageUrl>
+        <cve>CVE-2026-78659</cve>
+        <cve>CVE-2026-78660</cve>
+        <cve>CVE-2026-78669</cve>
+        <cve>CVE-2026-78663</cve>
+        <cve>CVE-2026-97032</cve>
+        <cve>CVE-2026-78661</cve>
+        <cve>CVE-2026-97045</cve>
+        <cve>CVE-2026-97044</cve>
+        <cve>CVE-2026-97047</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            The advisory concerns a gRPC server that takes its configuration from an xDS control plane. OpenTofu is
+            a gRPC client of its provider plugins on the same machine and starts no such server. Added 2026-12-23.
+
+            Mitigation: no request reaches the affected server. The entry is removed once an OpenTofu release
+            requires gRPC-Go 1.83.2 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/google.golang.org/grpc@v1.83.1</packageUrl>
+        <cve>CVE-2026-84445</cve>
     </suppress>
 </suppressions>

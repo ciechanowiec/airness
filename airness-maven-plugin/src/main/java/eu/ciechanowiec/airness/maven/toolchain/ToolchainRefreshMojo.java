@@ -97,7 +97,8 @@ public final class ToolchainRefreshMojo extends AbstractMojo {
             moves.forEach(move -> this.getLog().info("Moved " + move));
             this.getLog().info(
                 "Tag the dev container image in the devcontainer.json asset with the digest"
-                    + " SelfDevelopmentContainerImageTest names, install airness-assets, write the repository's"
+                    + " SelfDevelopmentContainerImageTest names, name an OpenTofu that moved in the opentofu.image"
+                    + " property of the root pom as well, install airness-assets, write the repository's"
                     + " copies with assets-sync, and list the image's packages with devcontainer-inventory"
             );
         }

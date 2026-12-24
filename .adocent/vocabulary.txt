@@ -11,3 +11,6 @@ EUR
 Payload CMS
 OpenTofu
 Temurin
+asdf
+nvm
+mise

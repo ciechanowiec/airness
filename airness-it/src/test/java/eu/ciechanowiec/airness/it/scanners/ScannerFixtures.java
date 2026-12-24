@@ -21,6 +21,7 @@ final class ScannerFixtures {
     private static final String SHELLCHECK = "airness:shellcheck";
     private static final String CHECKOV = "airness:checkov";
     private static final String OPENTOFU = "airness:opentofu";
+    private static final String AZURE = "airness:azure-pipelines";
     private static final String REPORT_ONLY = "-Dairness.enforce=false";
     private static final String SCRIPT = "run.sh";
     private static final String DOCKERFILE = "Dockerfile";
@@ -125,6 +126,92 @@ final class ScannerFixtures {
         resource "terraform_data" "value" {
           input = "ready"
         }
+        """;
+
+    private static final String SIZE = """
+        variable "size" {
+          type = number
+        }
+
+        output "double" {
+          value = var.size * 2
+        }
+        """;
+
+    private static final String CALLER = """
+        language {
+          compatible_with {
+            opentofu = ">= 1.12.0"
+          }
+        }
+
+        module "size" {
+          source = "../size"
+          size   = 2
+        }
+
+        output "double" {
+          value = module.size.double
+        }
+        """;
+
+    private static final String IGNORED_RANGE = """
+        terraform {
+          required_version = ">= 1.12.0"
+        }
+
+        """;
+
+    private static final String TEST = """
+        run "doubles" {
+          command = plan
+          variables { size = 2 }
+          assert {
+            condition     = output.double == 4
+            error_message = "not doubled"
+          }
+        }
+        """;
+
+    private static final String PIPELINE = """
+        trigger:
+          - main
+        pool:
+          vmImage: ubuntu-26.04
+        steps:
+          - checkout: self
+          - task: Vendor.Tool@3
+            inputs:
+              anything: goes
+          - ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+              - template: ci/steps.yml
+                parameters:
+                  target: verify
+          - bash: |
+              set -eu
+              cd "$(Build.SourcesDirectory)"
+              printf '%s\\n' "$(Build.Reason)"
+        """;
+
+    private static final String STEPS = """
+        parameters:
+          - name: target
+            type: string
+        steps:
+          - script: make ${{ parameters.target }}
+            env: ${{ parameters.env }}
+        """;
+
+    private static final String BROKEN_STEPS = """
+        parameters:
+          - name: target
+            type: string
+        steps:
+          - script: |
+              value="hello world"
+              echo $value
+            displayNam: Greet
+          - template: gone.yml
         """;
 
     private static final String UNFORMATTED = """
@@ -247,8 +334,16 @@ final class ScannerFixtures {
         );
         private static final Execution OPENTOFU_CLEAN = removed(INFRA).write(TOFU_MAIN, TERRAFORM_DATA)
             .maven("opentofu_clean", OPENTOFU);
+        private static final Execution OPENTOFU_TESTED = CONSUMER.write("infra/size/main.tf", SIZE)
+            .write("infra/size/size.tftest.hcl", TEST).write(TOFU_MAIN, CALLER)
+            .write("infra/live/tests/live.tftest.hcl", TEST.replace("  variables { size = 2 }\n", ""))
+            .maven("opentofu_tested", OPENTOFU);
+        private static final Execution OPENTOFU_FAILED = discarded(
+            CONSUMER.write("infra/size/size.tftest.hcl", TEST.replace("== 4", "== 5"))
+                .write(TOFU_MAIN, IGNORED_RANGE + CALLER).maven("opentofu_failed", OPENTOFU)
+        );
         private static final Execution OPENTOFU_FORMAT = discarded(
-            CONSUMER.write(TOFU_MAIN, UNFORMATTED).maven("opentofu_format", OPENTOFU)
+            removed(INFRA).write(TOFU_MAIN, UNFORMATTED).maven("opentofu_format", OPENTOFU)
         );
         private static final Execution OPENTOFU_INVALID = discarded(
             CONSUMER.write(TOFU_MAIN, UNDECLARED).maven("opentofu_invalid", OPENTOFU)
@@ -266,15 +361,22 @@ final class ScannerFixtures {
             CONSUMER.edit(TOFU_MAIN, text -> text.replaceFirst(TERRAFORM_SOURCE, REGISTRY_SOURCE))
                 .maven("opentofu_registry", OPENTOFU)
         );
+        private static final Execution AZURE_CLEAN = removed(INFRA).write("azure-pipelines-verify.yml", PIPELINE)
+            .write("ci/steps.yml", STEPS).maven("azure_clean", AZURE);
+        private static final Execution AZURE_BROKEN = discarded(
+            CONSUMER.write("ci/steps.yml", BROKEN_STEPS).maven("azure_broken", AZURE)
+        );
         private static final Execution CHECKOV_FAILURE = discarded(
-            removed(INFRA).write(DOCKERFILE, ROOT_CONTAINER).maven("checkov_failure", CHECKOV)
+            removed("ci").delete("azure-pipelines-verify.yml").write(DOCKERFILE, ROOT_CONTAINER)
+                .maven("checkov_failure", CHECKOV)
         );
         private static final Execution CHECKOV_OVERRIDE = CONSUMER.write(".checkov.yaml", SOFT_FAIL)
             .maven("checkov_override", CHECKOV, REPORT_ONLY);
         private static final Map<String, Execution> BY_ID = Stream.of(
             SHELL_CLEAN, SHELL_FAILURE, SHELL_HINT, CHECKOV_CLEAN, CHECKOV_FRAMEWORKS, CHECKOV_ZONES_OPEN,
-            CHECKOV_ZONES_PINNED, CHECKOV_TERRAFORM, CHECKOV_PARSE, OPENTOFU_CLEAN, OPENTOFU_FORMAT, OPENTOFU_INVALID,
-            OPENTOFU_TOFU, OPENTOFU_UNLOCKED, OPENTOFU_LOCKED, OPENTOFU_REGISTRY, CHECKOV_FAILURE, CHECKOV_OVERRIDE
+            CHECKOV_ZONES_PINNED, CHECKOV_TERRAFORM, CHECKOV_PARSE, OPENTOFU_CLEAN, OPENTOFU_TESTED, OPENTOFU_FAILED,
+            OPENTOFU_FORMAT, OPENTOFU_INVALID, OPENTOFU_TOFU, OPENTOFU_UNLOCKED, OPENTOFU_LOCKED, OPENTOFU_REGISTRY,
+            AZURE_CLEAN, AZURE_BROKEN, CHECKOV_FAILURE, CHECKOV_OVERRIDE
         ).collect(Collectors.toUnmodifiableMap(Execution::id, Function.identity()));
 
         @SneakyThrows

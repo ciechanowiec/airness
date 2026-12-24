@@ -123,6 +123,16 @@ class RepositorySitesTest {
     }
 
     @Test
+    void carriesTheOpenTofuLayerAtTheRootOfARepositoryThatHoldsAConfiguration() {
+        Path root = this.monorepo();
+        write(root.resolve("infra/live/main.tf"), "output \"a\" {\n  value = 1\n}\n");
+        assertEquals(
+            Set.of(Layer.GENERIC, Layer.OPENTOFU), RepositorySites.of(root, List.of()).getFirst().layers(),
+            "infrastructure lies in no module, so the files decide"
+        );
+    }
+
+    @Test
     void readsTheAirnessBuildAsJavaAndANodeModuleAsANodeProject() {
         Path root = this.directory.resolve("self");
         MavenProject self = project(root.resolve("airness-assets"), "airness-assets", project(root, "airness", null));

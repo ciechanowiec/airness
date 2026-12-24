@@ -28,6 +28,11 @@ public enum Layer {
     JAVA(Optional.empty()),
 
     /**
+     * Present where the repository holds an OpenTofu configuration, whichever module it lies in.
+     */
+    OPENTOFU(Optional.empty()),
+
+    /**
      * Present where a module declares a node project.
      */
     NODE(Optional.empty()),

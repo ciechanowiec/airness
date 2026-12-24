@@ -7,7 +7,6 @@ import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.YamlText;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -24,9 +23,8 @@ import java.util.stream.Stream;
  * repaired by naming the current release, which is the only thing a finding asks for.
  *
  * <p>The files are the GitHub Actions workflows and composite actions {@link BlocklistFiles} finds, and the Azure
- * Pipelines definitions: a file named {@code azure-pipelines.yml} or {@code azure-pipelines.yaml} anywhere, the
- * names the infrastructure scan routes to that framework, and every YAML file under a {@code .azure-pipelines}
- * directory, the conventional home of the templates a definition includes, where the pool is as often chosen.
+ * Pipelines definitions {@link AzureDefinitions} finds, the templates a pipeline includes among them, where the pool
+ * is as often chosen.
  *
  * <p>Every hosted Ubuntu label written in those files is judged wherever it stands, rather than only where a
  * {@code runs-on} key or a {@code vmImage} key holds it. A label reaches the runner from a scalar, a flow list, a
@@ -76,9 +74,6 @@ public final class RunnerImageCheck {
         "(?<![\\w./:@-])ubuntu-(?:latest|(?<release>\\d{2}\\.\\d{2})(?<rest>(?:-[a-z0-9]+)*))(?![\\w/@-]|[.:]\\w)",
         Pattern.CASE_INSENSITIVE
     );
-    private static final Pattern AZURE_DEFINITION = Pattern.compile("^azure-pipelines\\.ya?ml$");
-    private static final Pattern YAML = Pattern.compile("^.+\\.ya?ml$");
-    private static final Path AZURE_TEMPLATES = Path.of(".azure-pipelines");
     private static final char LINE_SEPARATOR = ':';
     private static final String ARM = "-arm";
 
@@ -91,10 +86,9 @@ public final class RunnerImageCheck {
      * @param root the working tree root
      */
     public RunnerImageCheck(Path root) {
-        List<Path> tracked = Repository.trackedFiles(root);
         List<Path> files = Stream.concat(
-            BlocklistFiles.workflows(root, tracked).stream(),
-            tracked.stream().filter(file -> azure(root.relativize(file)))
+            BlocklistFiles.workflows(root, Repository.trackedFiles(root)).stream(),
+            AzureDefinitions.read(root).files().stream()
         ).distinct().toList();
         this.scanned = files.size();
         this.offences = files.stream().flatMap(file -> offences(root, file)).toList();
@@ -127,14 +121,6 @@ public final class RunnerImageCheck {
      */
     public List<Findings> findings() {
         return List.of(new Findings(HEADLINE, this.offences));
-    }
-
-    private static boolean azure(Path relative) {
-        String name = String.valueOf(relative.getFileName());
-        boolean templated = YAML.matcher(name).matches()
-            && Stream.iterate(relative.getParent(), Objects::nonNull, Path::getParent)
-                .anyMatch(parent -> AZURE_TEMPLATES.equals(parent.getFileName()));
-        return AZURE_DEFINITION.matcher(name).matches() || templated;
     }
 
     private static Stream<String> offences(Path root, Path file) {

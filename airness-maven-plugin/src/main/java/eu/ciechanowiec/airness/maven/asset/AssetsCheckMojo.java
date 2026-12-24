@@ -1,7 +1,10 @@
 package eu.ciechanowiec.airness.maven.asset;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
 import eu.ciechanowiec.airness.governance.asset.AssetCheck;
+import eu.ciechanowiec.airness.governance.asset.AssetSite;
+import eu.ciechanowiec.airness.governance.asset.VersionFileCheck;
 import eu.ciechanowiec.airness.governance.metadata.RootLicenseCheck;
 import eu.ciechanowiec.airness.governance.scanner.SecretScanConfiguration;
 import eu.ciechanowiec.airness.governance.scanner.ToolConfigurationFiles;
@@ -63,15 +66,13 @@ public final class AssetsCheckMojo extends AbstractRepositoryMojo {
         List<String> exempt = CommaList.entries(this.unmanaged);
         exempt.forEach(path -> this.getLog().info("This project owns " + path + " rather than the harness"));
         Path root = this.repositoryRoot();
-        List<Findings> assets = new AssetCheck(
-            root,
-            TreeCatalogue.of(this.project(), root),
-            exempt,
-            RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root)
-        ).findings();
+        AssetCatalogue catalogue = TreeCatalogue.of(this.project(), root);
+        List<AssetSite> sites = RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root);
+        List<Findings> assets = new AssetCheck(root, catalogue, exempt, sites).findings();
+        List<Findings> versions = new VersionFileCheck(root, catalogue, exempt, sites).findings();
         List<Findings> licenses = new RootLicenseCheck(root).findings();
         List<Findings> tools = new ToolConfigurationFiles(root).findings();
-        return Stream.of(assets, licenses, secretScan(root), tools).flatMap(List::stream).toList();
+        return Stream.of(assets, versions, licenses, secretScan(root), tools).flatMap(List::stream).toList();
     }
 
     /**

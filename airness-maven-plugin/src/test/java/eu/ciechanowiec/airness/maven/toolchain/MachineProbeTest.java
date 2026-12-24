@@ -49,7 +49,8 @@ class MachineProbeTest {
             MachineProbe.command("compose"), "v5.8.1",
             MachineProbe.command("buildx"), "github.com/docker/buildx v0.39.1 8a2b3c4",
             MachineProbe.command("node"), "v26.13.1",
-            MachineProbe.command("pnpm"), "12.23.0"
+            MachineProbe.command("pnpm"), "12.23.0",
+            MachineProbe.command("opentofu"), "OpenTofu v1.13.11\non linux_arm64"
         );
         MachineProbe probe = new MachineProbe(command -> ToolAnswer.named(outputs.getOrDefault(command, "")), Map.of());
         assertAll(
@@ -57,7 +58,8 @@ class MachineProbeTest {
             () -> assertEquals(ToolAnswer.named("5.8.1"), probe.version("compose")),
             () -> assertEquals(ToolAnswer.named("0.39.1"), probe.version("buildx")),
             () -> assertEquals(ToolAnswer.named("26.13.1"), probe.version("node")),
-            () -> assertEquals(ToolAnswer.named("12.23.0"), probe.version("pnpm"))
+            () -> assertEquals(ToolAnswer.named("12.23.0"), probe.version("pnpm")),
+            () -> assertEquals(ToolAnswer.named("1.13.11"), probe.version("opentofu"))
         );
     }
 

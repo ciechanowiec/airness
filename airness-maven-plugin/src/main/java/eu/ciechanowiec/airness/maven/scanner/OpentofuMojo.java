@@ -16,8 +16,8 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Checks the repository's OpenTofu configuration: its format, and that every root module initializes from its
- * committed lock file and validates.
+ * Checks the repository's OpenTofu configuration: its format, that every root module initializes from its committed
+ * lock file and validates, and that the tests of every module that holds some pass.
  */
 @Mojo(name = "opentofu", defaultPhase = LifecyclePhase.PREPARE_PACKAGE, threadSafe = true)
 public final class OpentofuMojo extends AbstractRepositoryMojo {
@@ -46,13 +46,18 @@ public final class OpentofuMojo extends AbstractRepositoryMojo {
         ScannerProcess process = new ScannerProcess(Objects.requireNonNull(this.image), tree);
         process.validate(OpentofuCommands.EXECUTABLE);
         List<Path> modules = inputs.modules();
-        this.getLog().info("OpenTofu: " + modules.size() + " root module(s); " + process.image());
+        List<Path> tested = inputs.tested();
+        this.getLog().info(
+            "OpenTofu: " + modules.size() + " root module(s), " + tested.size() + " with tests; " + process.image()
+        );
         List<String> findings = new ArrayList<>(inputs.problems());
         findings.addAll(format(process));
         OpentofuWorkspace workspace = workspace(tree);
-        for (Path module : modules) {
-            findings.addAll(check(process, workspace, module));
-        }
+        OpentofuRun run = new OpentofuRun(
+            tree.directory(), (operation, module) -> OpentofuCommands.of(process, workspace, operation, module),
+            ScannerCommand::execute
+        );
+        findings.addAll(new OpentofuModules(run, modules, tested).findings());
         return List.of(new Findings(HEADLINE, findings));
     }
 
@@ -62,30 +67,6 @@ public final class OpentofuMojo extends AbstractRepositoryMojo {
         );
         Path report = process.tree().directory().resolve("report.json");
         return OpentofuReport.format(exit, Files.readString(report), Files.readString(log(report)));
-    }
-
-    private static List<String> check(
-        ScannerProcess process, OpentofuWorkspace workspace, Path module
-    ) throws IOException {
-        String name = module.toString().isEmpty() ? "root" : module.toString().replace('/', '-');
-        Path initialized = process.tree().directory().resolve(name + "-init.txt");
-        int exit = ScannerCommand.execute(OpentofuCommands.init(process, workspace, module), initialized);
-        if (exit != 0) {
-            return initErrors(module, initialized);
-        }
-        Path validated = process.tree().directory().resolve(name + "-validate.json");
-        int validation = ScannerCommand.execute(OpentofuCommands.validate(process, workspace, module), validated);
-        return OpentofuReport.diagnostics(module, validation, validated);
-    }
-
-    private static List<String> initErrors(Path module, Path initialized) throws IOException {
-        List<String> errors = OpentofuReport.errors(
-            module, Files.readString(initialized) + System.lineSeparator() + Files.readString(log(initialized))
-        );
-        if (errors.isEmpty()) {
-            throw new IOException("tofu init failed in " + module + " without naming an error; see " + initialized);
-        }
-        return errors;
     }
 
     private static OpentofuWorkspace workspace(ScannerTree tree) throws IOException {

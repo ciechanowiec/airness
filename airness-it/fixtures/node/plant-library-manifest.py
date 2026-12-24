@@ -7,6 +7,7 @@ with open(path, encoding='utf-8') as manifest:
 document['devDependencies']['typescript'] = '6.0.2'
 document['devDependencies']['tailwindcss'] = '4.3.3'
 document['main'] = 'src/refund.ts'
+document['engines'] = {'node': '<26.0.0'}
 document['scripts'] = {'migrate': 'node scripts/migrate.ts', 'start': 'pnpm run migrate && node src/refund.ts'}
 document['airness'] = {
     'generatedArtefacts': [

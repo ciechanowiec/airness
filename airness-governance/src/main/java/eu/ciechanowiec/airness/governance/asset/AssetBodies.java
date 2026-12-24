@@ -7,6 +7,8 @@ import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The bytes the assets artifact ships, read off a classloader.
@@ -20,6 +22,10 @@ import java.util.Optional;
  * canonical files from being tracked, and the copy of {@code .gitattributes} would take effect over them. A
  * file that changes the meaning of the directory it is stored in cannot be stored under its own name.
  *
+ * <p>A body that states the version of a tool names its key in the toolchain manifest instead, as
+ * {@code @toolchain:node.version@}, and is read with the version that manifest pins in its place. The manifest is
+ * therefore the only file of the harness that writes the version, and every version file follows it.
+ *
  * <p>The harness's own working tree is held to additions no governed project receives: a pinned root file
  * for which {@code airness/self-files/<layer>/} ships a body is followed there by that body, which is how
  * each clone of the harness names a local Maven repository of its own. {@link #selfTree()} gives that
@@ -32,6 +38,8 @@ final class AssetBodies {
     private static final String PROJECT_FILES = "airness/project-files/";
     private static final String SELF_FILES = "airness/self-files/";
     private static final String SUFFIX = ".asset";
+    private static final String TOOLCHAIN = FILES + "generic/.airness/toolchain.properties" + SUFFIX;
+    private static final Pattern PIN = Pattern.compile("@toolchain:([a-z0-9-]+\\.version)@");
 
     private final ClassLoader classes;
     private final boolean self;
@@ -68,7 +76,7 @@ final class AssetBodies {
      */
     Optional<byte[]> canonical(ManagedAsset asset) {
         Optional<byte[]> addition = this.self && addable(asset) ? this.read(selfResource(asset)) : Optional.empty();
-        return this.read(resource(asset))
+        return this.read(resource(asset)).map(this::pinned)
             .map(shipped -> addition.map(extra -> joined(shipped, extra)).orElse(shipped));
     }
 
@@ -109,6 +117,25 @@ final class AssetBodies {
      */
     static String selfResource(ManagedAsset asset) {
         return SELF_FILES + asset.owner().id() + '/' + asset.path() + SUFFIX;
+    }
+
+    // Latin-1 maps every byte to a character of its own and back, so a body that is no text passes unchanged.
+    private byte[] pinned(byte[] shipped) {
+        String body = new String(shipped, StandardCharsets.ISO_8859_1);
+        Matcher pin = PIN.matcher(body);
+        return pin.find()
+            ? pin.replaceAll(named -> Matcher.quoteReplacement(this.version(named.group(1))))
+                .getBytes(StandardCharsets.ISO_8859_1)
+            : shipped;
+    }
+
+    private String version(String key) {
+        String manifest = this.read(TOOLCHAIN).map(bytes -> new String(bytes, StandardCharsets.UTF_8)).orElse("");
+        return manifest.lines()
+            .filter(line -> line.startsWith(key + '='))
+            .map(line -> line.substring(key.length() + 1))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException("The toolchain manifest pins no " + key));
     }
 
     private static boolean addable(ManagedAsset asset) {

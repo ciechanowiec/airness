@@ -31,6 +31,7 @@ final class MachineProbe implements ToolProbe {
         "compose", List.of(DOCKER, "compose", VERSION, "--short"),
         "buildx", List.of(DOCKER, "buildx", VERSION),
         "node", List.of("node", "--" + VERSION),
+        "opentofu", List.of("tofu", VERSION),
         "pnpm", List.of("pnpm", "--" + VERSION)
     );
     private static final List<String> DAEMON = List.of(DOCKER, VERSION, "--format", "{{.Server.Version}}");

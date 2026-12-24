@@ -28,7 +28,9 @@
       "Edit(.devcontainer/start-docker.sh)",
       "Edit(.devcontainer/ci-start.sh)",
       "Edit(.agents/skills/frontend-design/SKILL.md)",
-      "Edit(.agents/skills/frontend-design/LICENSE.txt)"
+      "Edit(.agents/skills/frontend-design/LICENSE.txt)",
+      "Edit(.opentofu-version)",
+      "Edit(.nvmrc)"
     ]
   }
 }

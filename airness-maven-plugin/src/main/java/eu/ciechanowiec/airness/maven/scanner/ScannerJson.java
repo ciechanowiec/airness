@@ -19,6 +19,12 @@ final class ScannerJson {
             .orElseThrow(() -> new IOException("Missing structured scanner evidence: " + report));
     }
 
+    static JsonNode parse(String line, Path report) throws IOException {
+        return Optional.ofNullable(new ObjectMapper().readTree(line))
+            .filter(JsonNode::isObject)
+            .orElseThrow(() -> new IOException("Scanner evidence holds a line that is no object: " + report));
+    }
+
     static JsonNode array(JsonNode node, String field) throws IOException {
         JsonNode value = node.path(field);
         if (!value.isArray()) {

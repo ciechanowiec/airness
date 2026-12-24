@@ -92,7 +92,15 @@ final class OpentofuReport {
         return where.isEmpty() ? summary : where + ": " + summary;
     }
 
-    private static String diagnostic(Path module, JsonNode diagnostic) throws IOException {
+    /**
+     * One diagnostic of a command run with {@code -json}.
+     *
+     * @param module     the module the command ran in, relative to the repository root
+     * @param diagnostic the diagnostic
+     * @return its place, severity, summary and detail
+     * @throws IOException when it lacks a severity or a summary
+     */
+    static String diagnostic(Path module, JsonNode diagnostic) throws IOException {
         String detail = SPACE.matcher(diagnostic.path("detail").asText("")).replaceAll(" ").strip();
         JsonNode range = diagnostic.path("range");
         String where = range.path("filename").isTextual()

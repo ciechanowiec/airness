@@ -45,4 +45,12 @@ class ShellcheckScanTest {
         assertEquals("--", options.getLast());
         assertTrue(options.stream().anyMatch(option -> option.contains("check-set-e-suppressed")));
     }
+
+    @Test
+    void readsTheScriptOfAPipelineStepUnderTheRulesActionlintAppliesToAWorkflow() {
+        List<String> options = ShellcheckScan.inlineOptions();
+        assertTrue(options.containsAll(List.of("--norc", "--severity=style", "--shell=bash")));
+        assertTrue(options.contains("--exclude=SC1091,SC2043,SC2050,SC2153,SC2154,SC2157,SC2194"));
+        assertEquals("--", options.getLast());
+    }
 }

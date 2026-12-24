@@ -109,6 +109,60 @@ class OpentofuInputsTest {
         assertTrue(problems.getFirst().contains("registry.opentofu.org"));
     }
 
+    @Test
+    @SneakyThrows
+    void refusesTheVersionRangeOpenTofuIgnoresAndAdmitsTheOneItEnforces(@TempDir Path root) {
+        List<Path> files = List.of(
+            write(root, "hcl/main.tf", "terraform {\n  required_version = \">= 1.10\"\n}\n"),
+            write(root, "json/main.tf.json", "{\"terraform\": {\n  \"required_version\": \">= 1.10\"\n}}\n"),
+            write(root, "kept/main.tf", "language {\n  compatible_with {\n    opentofu = \">= 1.12\"\n  }\n}\n"),
+            write(root, "said/main.tf", "# required_version is ignored\n" + RESOURCE)
+        );
+
+        List<String> problems = inputs(root, files).problems();
+
+        assertEquals(
+            List.of("hcl/main.tf", "json/main.tf.json"),
+            problems.stream().map(problem -> problem.substring(0, problem.indexOf(':'))).toList()
+        );
+        assertTrue(problems.getFirst().contains("language { compatible_with { opentofu = \"<range>\" } }"));
+    }
+
+    @Test
+    @SneakyThrows
+    void findsTheModuleEveryTestFileRunsIn(@TempDir Path root) {
+        List<Path> files = List.of(
+            write(root, "live/main.tf", "module \"policy\" {\n  source = \"../policy\"\n}\n"),
+            write(root, "live/tests/live.tftest.hcl", "run \"a\" {\n  module {\n    source = \"./setup\"\n  }\n}\n"),
+            write(root, "live/setup/main.tf", RESOURCE),
+            write(root, "policy/main.tf", RESOURCE),
+            write(root, "policy/policy.tofutest.hcl", "run \"a\" {}\n"),
+            write(root, "json/main.tf", RESOURCE),
+            write(root, "json/some.tftest.json", "{}\n"),
+            write(root, "tests/main.tf", RESOURCE),
+            write(root, "tests/own.tftest.hcl", "run \"a\" {}\n")
+        );
+        OpentofuInputs inputs = inputs(root, files);
+
+        assertEquals(
+            List.of(Path.of("json"), Path.of("live"), Path.of("policy"), Path.of("tests")), inputs.tested()
+        );
+        assertEquals(
+            List.of(Path.of("json"), Path.of("live"), Path.of("tests")), inputs.modules(),
+            "a module a configuration or a test calls is no root module"
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void runsTheTestsOfTheRepositoryRootThere(@TempDir Path root) {
+        List<Path> files = List.of(
+            write(root, "main.tf", RESOURCE), write(root, "tests/root.tftest.hcl", "run \"a\" {}\n")
+        );
+
+        assertEquals(List.of(Path.of("")), inputs(root, files).tested());
+    }
+
     private static String requiring(String source) {
         return """
             terraform {

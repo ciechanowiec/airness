@@ -35,7 +35,8 @@ class ParentPlacementTest {
         Set<String> expected = new TreeSet<>(
             Stream.concat(
                 Stream.of(
-                    "action-runtimes", "actions", "assets-check", "blocklist", "build-inputs", "build-practices",
+                    "action-runtimes", "actions", "assets-check", "azure-pipelines", "blocklist", "build-inputs",
+                    "build-practices",
                     "checkov", "commit-history", "commit-typography", "completion-order", "compose-isolation",
                     "container-hardening", "data-files",
                     "dependency-freshness", "docker", "dockerfile-upgrades", "editorconfig", "encoding",
