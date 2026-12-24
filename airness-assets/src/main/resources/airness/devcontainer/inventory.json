@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:309781435e47eff3",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:0775700cf7e5ddff",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -764,42 +764,42 @@
     } ]
   }, {
     "name" : "libc-bin",
-    "version" : "2.43-2ubuntu2.8",
-    "purl" : "pkg:deb/ubuntu/libc-bin@2.43-2ubuntu2.8?distro=ubuntu-26.04",
+    "version" : "2.43-2ubuntu2.9",
+    "purl" : "pkg:deb/ubuntu/libc-bin@2.43-2ubuntu2.9?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "glibc"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "2ubuntu2.8"
+      "value" : "2ubuntu2.9"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "2.43"
     } ]
   }, {
     "name" : "libc-gconv-modules-extra",
-    "version" : "2.43-2ubuntu2.8",
-    "purl" : "pkg:deb/ubuntu/libc-gconv-modules-extra@2.43-2ubuntu2.8?distro=ubuntu-26.04",
+    "version" : "2.43-2ubuntu2.9",
+    "purl" : "pkg:deb/ubuntu/libc-gconv-modules-extra@2.43-2ubuntu2.9?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "glibc"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "2ubuntu2.8"
+      "value" : "2ubuntu2.9"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "2.43"
     } ]
   }, {
     "name" : "libc6",
-    "version" : "2.43-2ubuntu2.8",
-    "purl" : "pkg:deb/ubuntu/libc6@2.43-2ubuntu2.8?distro=ubuntu-26.04",
+    "version" : "2.43-2ubuntu2.9",
+    "purl" : "pkg:deb/ubuntu/libc6@2.43-2ubuntu2.9?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "glibc"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "2ubuntu2.8"
+      "value" : "2ubuntu2.9"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "2.43"
