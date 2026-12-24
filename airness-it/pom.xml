@@ -27,8 +27,12 @@
 
     <properties>
         <airness.package.root>eu.ciechanowiec.airness.it</airness.package.root>
-        <!-- One consumer build takes up to a few minutes, and a test class runs several of them in its setup. -->
-        <airness.test.timeout>30 m</airness.test.timeout>
+        <!--
+            One consumer build takes up to a few minutes, and a test class runs several of them in its setup. The sweep
+            of the visual pages is one build of up to 30 minutes on the four processors of a CI runner. The limit only
+            ends a case that hangs, so it leaves that sweep room to grow.
+        -->
+        <airness.test.timeout>45 m</airness.test.timeout>
         <!-- Default verification compiles and checks the suite, and only Extended verification runs it. -->
         <skipTests>true</skipTests>
     </properties>
