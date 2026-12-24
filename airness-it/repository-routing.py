@@ -13,7 +13,9 @@ import threading
 from typing import Any
 import zipfile
 
-MAVEN_TIMEOUT_SECONDS: int = 120
+# Continuous integration has Maven retry a download that Maven Central refuses for minutes, as
+# .devcontainer/ci-start.sh sets, so a build gets longer than all those retries take.
+MAVEN_TIMEOUT_SECONDS: int = 600
 THREAD_TIMEOUT_SECONDS: int = 5
 
 
