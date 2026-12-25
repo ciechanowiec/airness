@@ -65,6 +65,14 @@ class BrowserEvidenceTest {
         assertEquals(0, Valid.RUN.status(), Valid.RUN::toString);
     }
 
+    // Discovery names the route only the project's own scan reaches, long before the summary judges it.
+    @Test
+    void discoveryNoticesTheRouteOnlyAProjectScanReaches() {
+        assertTrue(
+            BrowserFixtures.reports(Valid.RUN, "[airness-sweep]   /private/[account]"), Valid.RUN::toString
+        );
+    }
+
     @Test
     void anUnexecutedProjectScanFails() {
         assertEquals(1, Unexecuted.RUN.status(), Unexecuted.RUN::toString);

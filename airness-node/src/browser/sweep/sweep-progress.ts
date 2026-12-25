@@ -73,6 +73,13 @@ export const workersLine = (reason: string): string => `${SWEEP_PROGRESS_MARKER}
  */
 export const capacityLine = (report: string): string => `${SWEEP_PROGRESS_MARKER} ${report}`
 
+/**
+ * A line the sweep tells the reader of the run log while there is still time to act on it.
+ * @param text what it says.
+ * @returns the line.
+ */
+export const noticeLine = (text: string): string => `${SWEEP_PROGRESS_MARKER} ${text}`
+
 const duration = (ms: number): string => {
   const seconds: number = Math.floor(ms / MS_PER_SECOND)
   const minutes: number = Math.floor(seconds / SECONDS_PER_MINUTE)
