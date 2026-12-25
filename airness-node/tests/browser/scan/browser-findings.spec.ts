@@ -45,6 +45,26 @@ describe('a browser finding', () => {
     expect(distinctFindings([finding, { ...finding, elements: [4] }])).toEqual([finding])
   })
 
+  it('names its elements after the message, which tells apart controls that share a label', () => {
+    const finding: BrowserFinding = findingAt(PHONE, 'focus-visible', 'a.btn shows no visible change')
+    const named: BrowserFinding = { ...finding, subjects: ['a.btn "Next month" at 294,290 32x32'] }
+    expect(findingLine(named)).toBe(
+      '[focus-visible] /teams @390x844 (chromium, resting): a.btn shows no visible change ' +
+        '[a.btn "Next month" at 294,290 32x32]',
+    )
+    expect(findingLine({ ...finding, subjects: ['a.first at 0,0 8x8', 'a.second at 8,0 8x8'] })).toContain(
+      ' [a.first at 0,0 8x8; a.second at 8,0 8x8]',
+    )
+  })
+
+  it('takes no name and no box for a difference between two findings', () => {
+    const finding: BrowserFinding = findingAt(PHONE, 'focus-visible', 'a.btn shows no visible change')
+    const first: BrowserFinding = { ...finding, subjects: ['a.btn "Next month" at 294,290 32x32'] }
+    expect(distinctFindings([first, { ...finding, subjects: ['a.btn "Later" at 10,20 32x32'] }, finding])).toEqual([
+      first,
+    ])
+  })
+
   it('groups the elements to outline by the place they were found at', () => {
     const desktop: FindingPlace = {
       ...PHONE,

@@ -5,6 +5,7 @@
 // excused nothing in any pass, viewport, engine or state is stale, because the design it was written
 // for is gone and it now only hides whatever defect appears there next.
 
+import { nodeSubject } from '#src/browser/layout/layout-names'
 import { keyOf, type LayoutNode, type LayoutSnapshot } from '#src/browser/layout/layout-snapshot'
 import { type BrowserFinding, type FindingPlace, findingAt } from './browser-findings.js'
 
@@ -171,13 +172,15 @@ export const applyExemptions = (
     findings: judged
       .filter((entry): boolean => entry.by.length === 0)
       .map(
-        (entry): BrowserFinding =>
-          findingAt(
+        (entry): BrowserFinding => ({
+          ...findingAt(
             place,
             entry.candidate.rule,
             entry.candidate.message,
             entry.candidate.subjects.map((subject: LayoutNode): number => subject.index),
           ),
+          subjects: entry.candidate.subjects.map((subject: LayoutNode): string => nodeSubject(snapshot, subject)),
+        }),
       ),
     used: judged.flatMap((entry): readonly UsedExemption[] =>
       entry.by.map(

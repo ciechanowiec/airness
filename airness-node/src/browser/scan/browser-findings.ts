@@ -28,6 +28,11 @@ export interface BrowserFinding {
   readonly elements: readonly number[]
   /** True when the sweep's signed-in visit made the finding, so it is reproduced signed in. */
   readonly isSignedIn?: boolean
+  /**
+   * Each element the message names, with its accessible name and its box, which tell apart controls that share a label.
+   * They are printed after the message and take no part in what makes two findings the same.
+   */
+  readonly subjects?: readonly string[]
 }
 
 /** Where a finding was measured, without its rule and message. */
@@ -36,15 +41,22 @@ export type FindingPlace = Pick<BrowserFinding, 'location' | 'state' | 'engine' 
 const viewportText = (viewport: Viewport | undefined): string =>
   viewport === undefined ? '' : ` @${String(viewport.width)}x${String(viewport.height)}`
 
+// What makes a finding the same as another: everything it says but the name and the box of its elements, which a
+// measurement may read differently each time.
+const identityOf = (finding: BrowserFinding): string =>
+  `[${finding.rule}] ${finding.location}${viewportText(finding.viewport)} ` +
+  `(${finding.engine}, ${finding.state}${finding.isSignedIn === true ? ', signed in' : ''}): ${finding.message}`
+
 /**
  * The text line a finding is reported as.
  * @param finding the finding.
  * @returns `[rule] location @WxH (engine, state): message`, with `, signed in` after the state for a finding
- * the signed-in visit made.
+ * the signed-in visit made, and the name and box of each element the message names in brackets at the end.
  */
-export const findingLine = (finding: BrowserFinding): string =>
-  `[${finding.rule}] ${finding.location}${viewportText(finding.viewport)} ` +
-  `(${finding.engine}, ${finding.state}${finding.isSignedIn === true ? ', signed in' : ''}): ${finding.message}`
+export const findingLine = (finding: BrowserFinding): string => {
+  const subjects: readonly string[] = finding.subjects ?? []
+  return subjects.length === 0 ? identityOf(finding) : `${identityOf(finding)} [${subjects.join('; ')}]`
+}
 
 /**
  * A finding at a place.
@@ -64,12 +76,12 @@ export const findingAt = (
 /**
  * The findings with their duplicate lines removed, in the order they were found.
  * @param findings every finding, possibly repeated across measurements.
- * @returns one finding per distinct line.
+ * @returns one finding per distinct line, whatever the name and the box of its elements.
  */
 export const distinctFindings = (findings: readonly BrowserFinding[]): readonly BrowserFinding[] => {
-  const lines: readonly string[] = findings.map((finding: BrowserFinding): string => findingLine(finding))
+  const lines: readonly string[] = findings.map((finding: BrowserFinding): string => identityOf(finding))
   return findings.filter(
-    (finding: BrowserFinding, index: number): boolean => lines.indexOf(findingLine(finding)) === index,
+    (finding: BrowserFinding, index: number): boolean => lines.indexOf(identityOf(finding)) === index,
   )
 }
 

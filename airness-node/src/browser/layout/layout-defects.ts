@@ -9,6 +9,7 @@ import {
 import { type BrowserFinding, type FindingPlace, findingAt, type Viewport } from '#src/browser/scan/browser-findings'
 import { BASELINE_VIEWPORTS } from '#src/browser/scan/browser-viewports'
 import { type BoxFinding, findTouchingBoxes } from './layout-boxes.js'
+import { nodeSubject } from './layout-names.js'
 import { ATTACHED_EXEMPTION, keyOf, type LayoutNode, type LayoutSnapshot } from './layout-snapshot.js'
 import {
   type ClipFinding,
@@ -153,8 +154,10 @@ export const judgeLayout = (
       ...boxes
         .filter((finding: BoxFinding): boolean => finding.exemptedBy.length === 0)
         .map(
-          (finding: BoxFinding): BrowserFinding =>
-            findingAt(place, ATTACHED_EXEMPTION, boxMessage(finding), [finding.first.index, finding.second.index]),
+          (finding: BoxFinding): BrowserFinding => ({
+            ...findingAt(place, ATTACHED_EXEMPTION, boxMessage(finding), [finding.first.index, finding.second.index]),
+            subjects: [nodeSubject(snapshot, finding.first), nodeSubject(snapshot, finding.second)],
+          }),
         ),
       ...judged.findings,
       ...malformedExemptions(snapshot, place),

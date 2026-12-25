@@ -16,6 +16,7 @@
 import type { Page } from '@playwright/test'
 import type { AccessibilityLevel } from '#src/accessibility-levels'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
+import { subjectText } from '#src/browser/layout/layout-names'
 import { adoptStyle } from '#src/browser/layout/page-style'
 import type { UndecidedContrast } from './a11y-incomplete.js'
 import { type BrowserFinding, type FindingPlace, findingAt } from './browser-findings.js'
@@ -322,7 +323,14 @@ const blockFinding = async (
     verdict.required,
     block.reason,
   )
-  return message === undefined ? [] : [findingAt(place, TEXT_CONTRAST_RULE, message)]
+  return message === undefined
+    ? []
+    : [
+        {
+          ...findingAt(place, TEXT_CONTRAST_RULE, message),
+          ...(facts !== undefined && { subjects: [subjectText(facts)] }),
+        },
+      ]
 }
 
 const measureBlocks = async (

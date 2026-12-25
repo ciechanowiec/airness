@@ -28,6 +28,7 @@ import {
 } from './layout-elements.js'
 import { fieldOf } from './layout-fields.js'
 import { loadedSourceOf, mediaOf, weightOf } from './layout-media.js'
+import { type NamedSubject, nameOf } from './layout-names.js'
 import { overrideStyle } from './layout-override.js'
 import type { LayoutTools, NodeContext, OwnText, PageElement, PageRange, PageRect, PageText } from './layout-page.js'
 import { reservedBoxOf } from './layout-reserved.js'
@@ -87,8 +88,7 @@ interface TargetExemption {
 }
 
 /** One element a finding names, as the page describes it. */
-export interface TargetFacts {
-  readonly label: string
+export interface TargetFacts extends NamedSubject {
   readonly key: string
   /** Every exemption on it or an ancestor, nearest first. */
   readonly exemptions: readonly TargetExemption[]
@@ -327,7 +327,7 @@ const measureDocument = async (tools: LayoutTools): Promise<MeasuredPage> => {
   }
 }
 
-// One element named for a finding: its label, its key, and every exemption on it or an ancestor,
+// One element named for a finding: its label, its name, its box, its key, and every exemption on it or an ancestor,
 // nearest first. The focused element when no selector is given.
 const describeTarget = (tools: LayoutTools, selector: string | null): TargetFacts | undefined => {
   const target: PageElement | null = selector === null ? document.activeElement : document.querySelector(selector)
@@ -354,6 +354,8 @@ const describeTarget = (tools: LayoutTools, selector: string | null): TargetFact
   }
   return {
     label: tools.labelOf(target, tools),
+    name: tools.nameOf(target),
+    box: tools.roundRects(target.getClientRects())[0],
     key: tools.keyOfElement(target, tools),
     exemptions: chain(target),
   }
@@ -390,6 +392,7 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   digitCellsOf,
   lineHeightOf,
   labelOf,
+  nameOf,
   paintOrderOf,
   isClippedToTextOf,
   pinningOf,
@@ -474,7 +477,7 @@ export const outlineElements = async (page: Page, indices: readonly number[]): P
  * Describe one element for a finding: the focused element, or the first matching a selector.
  * @param page the page.
  * @param selector the element to describe, or null for the focused element.
- * @returns its label, key and exemptions, or undefined when there is no such element.
+ * @returns its label, name, box, key and exemptions, or undefined when there is no such element.
  */
 export const targetFacts = async (page: Page, selector: string | null): Promise<TargetFacts | undefined> =>
   await page.evaluate<TargetFacts | undefined>(

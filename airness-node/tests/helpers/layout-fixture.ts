@@ -229,7 +229,8 @@ export const layoutDefectsOf = (snapshots: readonly LayoutSnapshot[], minimumGap
   return [
     ...new Set<string>(
       [...judged.flatMap((page: JudgedPage): readonly BrowserFinding[] => page.findings), ...stale].map(
-        (finding: BrowserFinding): string => findingLine(finding),
+        // Without the name and the box of each element, which say nothing of the rule a spec judges.
+        (finding: BrowserFinding): string => findingLine({ ...finding, subjects: [] }),
       ),
     ),
   ]

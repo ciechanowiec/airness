@@ -73,6 +73,7 @@ describe('applying exemptions', () => {
           ...PLACE,
           rule: 'image-upscaled',
           message: 'enlarged',
+          subjects: ['img.poster'],
           elements: [2],
         },
       ],
