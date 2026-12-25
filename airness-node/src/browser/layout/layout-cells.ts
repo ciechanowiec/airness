@@ -8,8 +8,8 @@
 //
 // Only paint counts. A cell's content that runs over the padding of the next cell meets nothing, and a control or a
 // link that draws no background and no border shows only its text. A box laid over the page on purpose, such as an open
-// menu, a dialog or a pinned column, is a layer of its own, and only what lies in one layer is compared. A neighbour
-// that paints an opaque ground over what runs into it hides it, and the two do not meet either.
+// menu, a dialog or a pinned column, is a layer of its own, and only what lies in one layer is compared. A neighbouring
+// cell that paints an opaque ground over what runs into it hides it, and the two do not meet either.
 import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
 import { intersectionOf, outerBoxOf, visibleRectsOf } from './layout-clip.js'
 import {
@@ -65,17 +65,25 @@ const isDrawn = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
 // A checkbox, a radio button and a slider are drawn by the browser, whatever their computed background and border.
 const isDrawnByBrowser = (node: LayoutNode): boolean => node.tag === 'input' && node.control === undefined
 
+// A link drawn as a box is a button to a reader, whatever it holds. One with a line on some sides alone is underlined.
+const isBoxedLink = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
+  node.tag === 'a' &&
+  (hasPaintedBackground(snapshot, node) || SIDES.every((side: LayoutSide): boolean => hasBorderOn(node, side)))
+
 const isRasterMedia = (node: LayoutNode): boolean => node.media !== undefined && !node.media.isVector
 
+const isControl = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
+  isDrawnByBrowser(node) ||
+  (!node.isTableCell && (isBoxedLink(snapshot, node) || (node.control !== undefined && isDrawn(snapshot, node))))
+
+const isShape = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
+  isRasterMedia(node) || (!node.isTableCell && node.textRects.length > 0 && isDrawn(snapshot, node))
+
 const paintOf = (snapshot: LayoutSnapshot, node: LayoutNode): Paint | undefined => {
-  if (isDrawnByBrowser(node)) {
+  if (isControl(snapshot, node)) {
     return 'control'
   }
-  const isShape: boolean = isDrawn(snapshot, node) && !node.isTableCell
-  if (isShape && node.control !== undefined) {
-    return 'control'
-  }
-  return isRasterMedia(node) || (isShape && node.textRects.length > 0) ? 'shape' : undefined
+  return isShape(snapshot, node) ? 'shape' : undefined
 }
 
 // What of an element a reader sees painted: its own text, and its box where it draws one.
@@ -140,6 +148,7 @@ const overlapWithin = (content: CellContent, beneath: CellContent, cell: LayoutR
         shared.right - shared.left > OVERLAP_TOLERANCE && shared.bottom - shared.top > OVERLAP_TOLERANCE,
     )
 
+// What the ground of the other cell covers is out of sight on purpose. What a control or a badge in it covers is cut off.
 const overflowOnto = (
   snapshot: LayoutSnapshot,
   content: CellContent,
@@ -152,14 +161,15 @@ const overflowOnto = (
     return []
   }
   const shared: LayoutRect | undefined = overlapWithin(content, beneath, cell)
-  return shared === undefined || isCoveredBy(snapshot, content.node, beneath.node, shared)
+  return shared === undefined || isCoveredBy(snapshot, content.node, over, shared)
     ? []
     : [{ from, over, content, beneath, width: shared.right - shared.left }]
 }
 
-// Text and controls are what a neighbour can be hidden of; text beneath text is another rule's.
+// Text and controls are what a neighbour can be hidden of, and a control that runs out is hidden itself by the badge or
+// the photograph it meets, since the page paints the later cell last. Text beneath text is another rule's.
 const isJudgedPair = (content: CellContent, beneath: CellContent): boolean =>
-  beneath.paint !== 'shape' && !(content.paint === 'text' && beneath.paint === 'text')
+  content.paint === 'control' || beneath.paint === 'control' || (content.paint === 'shape' && beneath.paint === 'text')
 
 const isTextOverlap = (snapshot: LayoutSnapshot, texts: readonly TextFinding[], overflow: CellOverflow): boolean => {
   const isIn = (cell: LayoutNode, node: LayoutNode): boolean => cell === node || isAncestorOf(snapshot, cell, node)
@@ -174,8 +184,9 @@ const isFirstOfItsCells = (overflow: CellOverflow, index: number, all: readonly 
   all.findIndex((each: CellOverflow): boolean => each.from === overflow.from && each.over === overflow.over) === index
 
 /**
- * Content of a table cell painted past the cell's edge over the text or a control of another cell (rule
- * `cell-overflow`). A pair of cells whose text overlaps is left to `text-overlap`, which names the two texts.
+ * Content of a table cell painted past the cell's edge over the text or a control of another cell, or a control that
+ * meets a badge or a photograph there (rule `cell-overflow`). A pair of cells whose text overlaps is left to
+ * `text-overlap`, which names the two texts.
  * @param snapshot the measured page.
  * @returns one candidate per pair of cells, naming what runs out and what it covers.
  */
