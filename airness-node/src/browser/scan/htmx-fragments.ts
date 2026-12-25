@@ -1,6 +1,8 @@
 // The fragments an htmx page requests in place of a whole page: rendered independently by the server, and so
 // routes of the application, but reached by no link a crawl follows. A page names each with an `hx-get`
-// attribute. Only a GET is ever requested, so asking for one changes nothing the application keeps.
+// attribute. Only a GET is ever requested, so asking for one changes nothing the application keeps. A part loaded on
+// `load` and swapped with `outerHTML` has removed the element that named it by the time the page is read, so what htmx
+// itself requested while the page loaded is read from the page's requests as well.
 
 /** The elements that name a fragment, in both the spellings htmx reads. */
 export const FRAGMENT_SELECTOR: string = '[hx-get], [data-hx-get]'
@@ -18,6 +20,19 @@ export interface FragmentVerdict {
   readonly credited: readonly string[]
   /** One sentence per fragment the server failed to render. */
   readonly problems: readonly string[]
+}
+
+/** One request a page made, as far as telling a fragment reads it. */
+export interface PageRequest {
+  readonly url: string
+  readonly method: string
+  /** The request's headers, their names in lower case. */
+  readonly headers: Readonly<Record<string, string>>
+  /** Whether another request was redirected to this one. */
+  readonly isRedirected: boolean
+  /** The status it was answered with, or undefined when it was not answered, as one the page left behind. */
+  readonly status: number | undefined
+  readonly contentType: string | undefined
 }
 
 const FIRST_SUCCESS: number = 200
@@ -47,6 +62,39 @@ export const fragmentUrls = (values: readonly string[], pageUrl: string, origin:
   ),
 ]
 
+const isSet = (request: PageRequest, header: string): boolean => request.headers[header]?.toLowerCase() === 'true'
+
+const isOnOrigin = (url: string, origin: string): boolean => URL.canParse(url) && new URL(url).origin === origin
+
+/**
+ * What the fragments htmx itself requested on a page answered: each GET on the page's origin that carries the
+ * `HX-Request` header htmx sets. A boosted link and a page restored from the history carry it too and ask for a whole
+ * page, which only a scan of that page covers. A request the page left unanswered, as one a navigation aborted, says
+ * nothing, and neither does one a redirect led to: the redirect is the answer of the fragment that was asked for.
+ * @param requests the requests the page made.
+ * @param origin the application's origin.
+ * @returns the answer of each distinct fragment address, the first the page received.
+ */
+export const observedFragments = (requests: readonly PageRequest[], origin: string): readonly FragmentAnswer[] => {
+  const answers: readonly FragmentAnswer[] = requests
+    .filter(
+      (request: PageRequest): boolean =>
+        request.method === 'GET' &&
+        isOnOrigin(request.url, origin) &&
+        isSet(request, 'hx-request') &&
+        !isSet(request, 'hx-boosted') &&
+        !isSet(request, 'hx-history-restore-request') &&
+        !request.isRedirected,
+    )
+    .flatMap(({ url, status, contentType }: PageRequest): readonly FragmentAnswer[] =>
+      status === undefined ? [] : [{ url, status, contentType }],
+    )
+  return answers.filter(
+    (answer: FragmentAnswer, index: number): boolean =>
+      answers.findIndex((earlier: FragmentAnswer): boolean => earlier.url === answer.url) === index,
+  )
+}
+
 const isRendered = (answer: FragmentAnswer): boolean =>
   answer.status >= FIRST_SUCCESS &&
   answer.status < FIRST_REDIRECT &&
@@ -74,7 +122,7 @@ export const judgeFragments = (answers: readonly FragmentAnswer[]): FragmentVerd
         .map((answer: FragmentAnswer): string => new URL(answer.url).pathname),
     ),
   ],
-  problems: answers.flatMap((answer: FragmentAnswer): readonly string[] => problemOf(answer)),
+  problems: [...new Set<string>(answers.flatMap((answer: FragmentAnswer): readonly string[] => problemOf(answer)))],
 })
 
 const DOCUMENT_ELEMENT: RegExp = /<html[\s>]/iu

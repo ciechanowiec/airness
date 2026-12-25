@@ -26,6 +26,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void fragmentRequestsPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("fragment-requests");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void tableTextPassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("table-text");
         assertEquals(0, run.status(), run::toString);

@@ -33,7 +33,7 @@ export { expectNoLayoutDefects, layoutDefectsOf } from './scanner.js'
 import { type Dirent, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
-import { type APIResponse, expect, type Page, type TestInfo, test } from '@playwright/test'
+import { type APIResponse, expect, type Page, type Request, type Response, type TestInfo, test } from '@playwright/test'
 import { accessibilityLevels } from '#src/accessibility-levels'
 import { type NotFoundBoundary, notFoundBoundaries } from '#src/browser/routes/not-found-routes'
 import { findUnsweptRoutes, type UnsweptRoute } from '#src/browser/routes/route-coverage'
@@ -52,9 +52,11 @@ import {
   type FragmentVerdict,
   fragmentUrls,
   judgeFragments,
+  observedFragments,
+  type PageRequest,
 } from './htmx-fragments.js'
 import { recordCompletedScan } from './scan-evidence.js'
-import { locationOf, scanPageInPlace } from './scanner.js'
+import { lastNavigationIndex, locationOf, scanPageInPlace } from './scanner.js'
 
 export const SKIPPED_ROUTE_PREFIXES: readonly string[] = projectSettings.accessibilitySkipRoutes
 
@@ -107,11 +109,16 @@ export const expectNoAxeDefects = (scan: AxeResults, label: string): void => {
  */
 export const expectSweptPage = async (page: Page): Promise<void> => {
   const url: string = page.url()
+  // Read before the scan too: the page keeps only its latest requests, and one that polls would push out the first.
+  const loaded: readonly FragmentAnswer[] = await loadedFragments(page)
   const scanned: readonly BrowserFinding[] = await scanPageInPlace(page, true)
   const findings: readonly string[] = scanned.map((finding: BrowserFinding): string => findingLine(finding))
   expect(findings, `defects on ${locationOf(page)}`).toEqual([])
   expect(page.url(), 'the page changed address during its scan').toBe(url)
-  const fragments: FragmentVerdict = await requestedFragments(page, await fragmentValues(page))
+  const fragments: FragmentVerdict = await requestedFragments(page, await fragmentValues(page), [
+    ...loaded,
+    ...(await loadedFragments(page)),
+  ])
   expect(fragments.problems, `htmx fragments of ${locationOf(page)}`).toEqual([])
   const info: TestInfo = test.info()
   recordCompletedScan(info.project.outputDir, info.testId, url)
@@ -173,19 +180,56 @@ const answerOf = async (page: Page, url: string): Promise<FragmentAnswer> => {
   }
 }
 
+const pageRequestOf = (request: Request): PageRequest => {
+  const response: Response | null = request.existingResponse()
+  return {
+    url: request.url(),
+    method: request.method(),
+    headers: request.headers(),
+    isRedirected: request.redirectedFrom() !== null,
+    status: response?.status(),
+    contentType: response?.headers()['content-type'],
+  }
+}
+
+/**
+ * What the fragments htmx requested since the page's last navigation answered, whether or not the element that named
+ * each still stands in the page.
+ * @param page the page.
+ * @returns the answer of each distinct fragment address on the page's origin.
+ */
+export const loadedFragments = async (page: Page): Promise<readonly FragmentAnswer[]> => {
+  const requests: readonly Request[] = await page.requests()
+  return observedFragments(
+    requests
+      .slice(lastNavigationIndex(page, requests) + 1)
+      .map((request: Request): PageRequest => pageRequestOf(request)),
+    new URL(page.url()).origin,
+  )
+}
+
 /**
  * Request the fragments a page names, as htmx would, in the page's own session: a fragment behind a sign-in is
  * reached with the specification's signed-in context, and a redirect is not followed, so a sign-in form never
- * stands in for the fragment.
+ * stands in for the fragment. One htmx has already requested on the page is judged by what it answered there.
  * @param page the page, whose origin and session the requests use.
  * @param values the `hx-get` values the page renders.
+ * @param loaded what the fragments htmx requested on the page answered, as `loadedFragments` reads them.
  * @returns the verdict over every distinct fragment on the page's origin.
  */
-export const requestedFragments = async (page: Page, values: readonly string[]): Promise<FragmentVerdict> => {
-  const urls: readonly string[] = fragmentUrls(values, page.url(), new URL(page.url()).origin)
-  return judgeFragments(
-    await Promise.all(urls.map(async (url: string): Promise<FragmentAnswer> => await answerOf(page, url))),
+export const requestedFragments = async (
+  page: Page,
+  values: readonly string[],
+  loaded: readonly FragmentAnswer[],
+): Promise<FragmentVerdict> => {
+  const answered: ReadonlySet<string> = new Set<string>(loaded.map((answer: FragmentAnswer): string => answer.url))
+  const urls: readonly string[] = fragmentUrls(values, page.url(), new URL(page.url()).origin).filter(
+    (url: string): boolean => !answered.has(url),
   )
+  return judgeFragments([
+    ...loaded,
+    ...(await Promise.all(urls.map(async (url: string): Promise<FragmentAnswer> => await answerOf(page, url)))),
+  ])
 }
 
 // What the sweep cannot work out from inside the browser: which pages this project declares.
