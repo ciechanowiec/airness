@@ -819,8 +819,8 @@
             <property name="ignoreAnnotation" value="true"/>
             <property name="ignoreFieldDeclaration" value="true"/>
             <!--
-                A short allowlist of structural values. 50, 100 and 1000 and their negatives are gone: they
-                are quantities rather than structure, and a quantity is what a named constant is for.
+                The small whole numbers the guideline excepts. 50, 100 and 1000 are not among them: each is
+                a quantity, and a quantity is what a named constant is for.
             -->
             <property name="ignoreNumbers"
                       value="-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"/>
@@ -1436,10 +1436,9 @@
                 substitutes costs least to hold. A package prefix covers everything beneath it, so
                 org.mockito reaches org.mockito.junit.jupiter without naming it.
 
-                Nothing here matches sling-mock, aem-mock or org.springframework.test. Those implement a
-                protocol in memory rather than answering whatever a test dictated, and the standard
-                counts an implementation of a protocol as a real component whatever its library is
-                called.
+                Nothing here matches sling-mock, aem-mock or org.springframework.test. Those do the actual
+                work of what they implement, in memory, rather than return answers a test prepared, and that
+                is what makes a component real under the standard, whatever its library is called.
             -->
             <property name="illegalPkgs"
                       value="sun, org.mockito, org.easymock, org.powermock, org.jmock, mockit"/>
@@ -2027,11 +2026,11 @@
         Substitutes
 
         A mock, a stub or a spy answers whatever the test told it to answer, so an assertion that reads
-        one proves that the test agrees with itself. These rules bind the substitute criterion of the
-        governing standard: a component is real when it implements the behaviour of the protocol it
-        stands for, and is a substitute when the test declares the answers it gives back.
+        one proves that the test agrees with itself. These rules bind the definitions of the
+        governing standard: a component is real when it does its actual work in the test, and is a
+        substitute when it returns the answers the test prepared for it.
 
-        What is banned is the criterion and not a name. IllegalImport above already refuses every import
+        What is banned is a substitute and not a name. IllegalImport above already refuses every import
         path into a mocking library, so the two rules here cover only what an import cannot show: a call
         written out in full, and an annotation that installs a substitute into a container.
         -->
@@ -2048,8 +2047,8 @@
             <!--
                 The container-injection forms: the Spring bean annotations and Mockito's own field
                 annotations. Each one replaces a collaborator with one the test dictates, which is the
-                case the criterion rules out most plainly, because what gets replaced is the project's
-                own code rather than a service that exists only outside the machine.
+                plainest case of a substitute, because what gets replaced is the project's own code
+                rather than a service that exists only outside the machine.
             -->
             <property name="id" value="AirnessNeverInjectsSubstitutes"/>
             <property name="format"

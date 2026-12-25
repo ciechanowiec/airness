@@ -30,7 +30,8 @@
       "Edit(.agents/skills/frontend-design/SKILL.md)",
       "Edit(.agents/skills/frontend-design/LICENSE.txt)",
       "Edit(.opentofu-version)",
-      "Edit(.nvmrc)"
+      "Edit(.nvmrc)",
+      "Edit(.agents/skills/scout/SKILL.md)"
     ]
   }
 }

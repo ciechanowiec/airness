@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
  * by a gradient is a contrast the rules cannot read and a person can, once, with a measuring tool.
  * This is how that measurement is written down where the next reader will find it.
  *
- * <p>An exemption that matches nothing is itself a finding. The guideline requires a check to fail on
- * a suppression that no longer suppresses anything, and the reason is the same here as everywhere
+ * <p>An exemption that matches nothing is itself a finding. The guideline requires every suppression
+ * to still suppress a finding, and the reason is the same here as everywhere
  * else: the thing being excused changes, the excuse does not, and an excuse nobody can see expiring
  * is an exception that has quietly become permanent.
  *

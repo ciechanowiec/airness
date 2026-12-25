@@ -31,8 +31,10 @@ import org.commonmark.node.Text;
  * repository root when it starts with a slash. It must name a committable file or a directory holding one,
  * spelled with the case that file has, because a link to a file nobody committed works on the machine that has
  * it and nowhere else. A fragment naming a Markdown document must be one of that document's
- * {@linkplain MarkdownAnchors anchors}. A destination with a scheme, or one starting with two slashes, leaves
- * the repository and is not followed, since whether a page elsewhere exists is not a fact about this tree.
+ * {@linkplain MarkdownAnchors anchors}, and one naming an AsciiDoc document must be an
+ * {@linkplain AsciidocAnchors anchor} that document declares. A destination with a scheme, or one starting with
+ * two slashes, leaves the repository and is not followed, since whether a page elsewhere exists is not a fact
+ * about this tree.
  *
  * <p>A reference link whose label has no definition is not parsed as a link at all, so it stays in the text as
  * brackets around words, which is what this reads for. A definition no link uses is dead text.
@@ -51,6 +53,7 @@ final class MarkdownLinks {
         Code.class, HtmlInline.class, Link.class, Image.class
     );
     private static final String MARKDOWN = ".md";
+    private static final String ASCIIDOC = ".adoc";
     private static final String PARENT = "..";
     private static final char FRAGMENT = '#';
     private static final char QUERY = '?';
@@ -67,7 +70,7 @@ final class MarkdownLinks {
      * Names what a destination may resolve to.
      *
      * @param files   every committable file, by its path below the root with forward slashes
-     * @param anchors the fragments of every Markdown document, by the same path
+     * @param anchors the fragments of every Markdown and AsciiDoc document, by the same path
      */
     MarkdownLinks(Set<String> files, Map<String, Set<String>> anchors) {
         this.files = Set.copyOf(files);
@@ -142,12 +145,19 @@ final class MarkdownLinks {
             return Optional.of("'" + destination + "' names no committed file");
         }
         return this.anchored(path, fragment) ? Optional.empty()
-            : Optional.of("'" + destination + "' names no heading of " + path);
+            : Optional.of("'" + destination + "' names no " + target(path) + " of " + path);
+    }
+
+    private static String target(String path) {
+        return path.endsWith(ASCIIDOC) ? "declared anchor" : "heading";
     }
 
     private boolean anchored(String path, String fragment) {
-        boolean read = !fragment.isEmpty() && path.endsWith(MARKDOWN) && this.files.contains(path);
-        return !read || this.anchors.getOrDefault(path, Set.of()).contains(fragment.toLowerCase(Locale.ROOT));
+        boolean declared = path.endsWith(ASCIIDOC);
+        boolean document = declared || path.endsWith(MARKDOWN);
+        boolean read = document && !fragment.isEmpty() && this.files.contains(path);
+        String named = declared ? fragment : fragment.toLowerCase(Locale.ROOT);
+        return !read || this.anchors.getOrDefault(path, Set.of()).contains(named);
     }
 
     private static Stream<String> unused(MarkdownDocument document) {

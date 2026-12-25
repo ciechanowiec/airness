@@ -3,26 +3,26 @@
 # verbatim. CapExceptionsTest fails on a setting missing here, on a row no setting answers, and on a clause the
 # guideline no longer holds, so no exception reaches the harness without the guideline allowing it.
 tool	rule	setting	clause
-checkstyle	FileLength	max=500	|File length |500 lines
+checkstyle	FileLength	max=500	|[[file-length-cap]]File length |500 lines
 checkstyle	LineLength	fileExtensions=java	|Line length |120 characters
 checkstyle	LineLength	max=120	|Line length |120 characters
-checkstyle	MagicNumber	ignoreAnnotation=true	a number appears only where a declaration names it
-checkstyle	MagicNumber	ignoreFieldDeclaration=true	a number appears only where a declaration names it
-checkstyle	MagicNumber	ignoreNumbers=-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	the structural values, such as 0 and 1, that the xref:#governed-repository[governed repository] declares in a short allowlist
-checkstyle	MagicNumber	suppressed where files=[/\\]src[/\\]test[/\\]	the inputs and expected values that a test states
+checkstyle	MagicNumber	ignoreAnnotation=true	a number in code has a name that says what the number means
+checkstyle	MagicNumber	ignoreFieldDeclaration=true	a number in code has a name that says what the number means
+checkstyle	MagicNumber	ignoreNumbers=-0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	small whole numbers, such as 0 and 1
+checkstyle	MagicNumber	suppressed where files=[/\\]src[/\\]test[/\\]	the inputs and expected values of tests
 checkstyle	NestedForDepth	max=0	may set caps stricter than the table
 checkstyle	NestedIfDepth	max=0	may set caps stricter than the table
 checkstyle	NestedTryDepth	max=0	may set caps stricter than the table
-checkstyle	CyclomaticComplexity	max=8	|Cyclomatic complexity per callable |8
-checkstyle	CyclomaticComplexity	suppressed where query=//METHOD_DEF[./SLIST/LITERAL_RETURN/EXPR/LITERAL_SWITCH/SWITCH_RULE and count(./SLIST/*[not(self::RCURLY)]) = 1]	a construct whose measured value doesn't reflect the logic that the cap limits
-checkstyle	MethodLength	max=50	|Callable length |50 lines
-checkstyle	RecordComponentNumber	max=7	a construct whose measured value doesn't reflect the logic that the cap limits
-checkstyle	ParameterNumber	max=4	|Parameters per callable |4
-checkstyle	ParameterNumber	ignoreOverriddenMethods=true	such as a xref:#callable[callable] that overrides another
+checkstyle	CyclomaticComplexity	max=8	|[[cyclomatic-complexity-cap]]Cyclomatic complexity per xref:#callable[callable] |8
+checkstyle	CyclomaticComplexity	suppressed where query=//METHOD_DEF[./SLIST/LITERAL_RETURN/EXPR/LITERAL_SWITCH/SWITCH_RULE and count(./SLIST/*[not(self::RCURLY)]) = 1]	doesn't apply to a xref:#callable[callable] that only maps each case to a value
+checkstyle	MethodLength	max=50	|[[callable-length-cap]]xref:#callable[Callable] length |50 lines
+checkstyle	RecordComponentNumber	max=7	doesn't apply to the constructor of a type that only holds values
+checkstyle	ParameterNumber	max=4	|[[parameter-cap]]Parameters per xref:#callable[callable] |4
+checkstyle	ParameterNumber	ignoreOverriddenMethods=true	doesn't apply to a xref:#callable[callable] that overrides another
 pmd	CyclomaticComplexity	classReportLevel=80	may set caps stricter than the table
-pmd	CyclomaticComplexity	methodReportLevel=8	|Cyclomatic complexity per callable |8
-pmd	CyclomaticComplexity	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[Block[count(*) = 1]/ReturnStatement/SwitchExpression[not(SwitchFallthroughBranch)]]	a construct whose measured value doesn't reflect the logic that the cap limits
-pmd	ExcessiveParameterList	minimum=5	|Parameters per callable |4
-pmd	ExcessiveParameterList	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[ModifierList/Annotation[@SimpleName='Override']]	such as a xref:#callable[callable] that overrides another
-pmd	AvoidLiteralsInIfCondition	ignoreMagicNumbers=-0,-1,-2,-3,-4,-5,-6,-7,-8,-9,-10,0,1,2,3,4,5,6,7,8,9,10	the structural values, such as 0 and 1, that the xref:#governed-repository[governed repository] declares in a short allowlist
-pmd	AvoidLiteralsInIfCondition	ignoreExpressions=false	a number appears only where a declaration names it
+pmd	CyclomaticComplexity	methodReportLevel=8	may set caps stricter than the table
+pmd	CyclomaticComplexity	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[Block[count(*) = 1]/ReturnStatement/SwitchExpression[not(SwitchFallthroughBranch)]]	doesn't apply to a xref:#callable[callable] that only maps each case to a value
+pmd	ExcessiveParameterList	minimum=5	|[[parameter-cap]]Parameters per xref:#callable[callable] |4
+pmd	ExcessiveParameterList	violationSuppressXPath=./ancestor-or-self::MethodDeclaration[ModifierList/Annotation[@SimpleName='Override']]	doesn't apply to a xref:#callable[callable] that overrides another
+pmd	AvoidLiteralsInIfCondition	ignoreMagicNumbers=-0,-1,-2,-3,-4,-5,-6,-7,-8,-9,-10,0,1,2,3,4,5,6,7,8,9,10	small whole numbers, such as 0 and 1
+pmd	AvoidLiteralsInIfCondition	ignoreExpressions=false	a number in code has a name that says what the number means

@@ -13,8 +13,8 @@ import { TIME_ZONE_RESTRICTIONS } from './eslint-time-zone.js'
 import type { RuleTable } from './eslint-types.js'
 
 // An assertion whose operands are literals alone cannot fail when the code under test changes, so it
-// reports as passing while judging nothing. This catches the exact form the standard names; the general
-// rule is not statically decidable and is stated in the agent guide instead.
+// reports as passing while judging nothing. This catches that form alone. Whether a test fails once the
+// behaviour it verifies is removed is not statically decidable, so that rule of the standard binds by inspection.
 //
 // Anchored on the FIRST argument, which is the operand. Written as a child combinator over the whole
 // call - `CallExpression[callee.name='expect'] > Literal` - it matched a literal in ANY argument
@@ -96,7 +96,7 @@ export const testIntegrityRules: RuleTable = {
  *
  * Only idiom is relaxed. Every rule that carries a rule of the governing standard - the explicitness
  * rules, the ban on a non-null assertion, the unsafe-any family, and every size cap but one - stays ON,
- * because the standard says test code passes the same static-analysis checks as production code. A
+ * because the standard applies its code rules to test code as it does to production code. A
  * relaxation that made a test easier to write by making it less checked would exempt the suite from the
  * contract it exists to enforce.
  *

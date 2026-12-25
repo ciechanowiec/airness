@@ -9,6 +9,8 @@
 # generic because every repository builds with Maven on exactly Java 25. The JVM options file is pinned with
 # them: a -D option there becomes a system property every Maven expression reads ahead of the project's own,
 # so a committed one could set skipTests or airness.enforce for every build of the repository.
+# The scout skill is generic because the guideline requires the scouts of every repository. It only links to the
+# sections of the guideline that describe them.
 # The test Git configuration is generic because the tests of a Java module and of a node project both read it.
 # The toolchain manifest and its installer are generic because every repository develops and builds with the
 # toolchain they pin.
@@ -28,6 +30,7 @@
 .mvn/settings.xml	PINNED
 .airness/agent-guide.md	PINNED
 README-guideline-software-project.adoc	PINNED
+.agents/skills/scout/SKILL.md	PINNED
 .airness/license-inventory.ftl	PINNED
 .airness/test.gitconfig	PINNED
 .airness/toolchain.properties	PINNED

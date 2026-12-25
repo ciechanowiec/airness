@@ -107,6 +107,44 @@ class MarkdownLinksTest {
     }
 
     @Test
+    void readsAFragmentAgainstTheAnchorsAnAsciidocTargetDeclares() {
+        Path root = new GitFixture("markdown-asciidoc")
+            .write(
+                "guide.adoc", """
+                    = Guide
+
+                    [[scouts]]
+                    == Scout Procedures
+
+                    . A [[scout]]_scout_ and a [[labelled,Label]]label.
+
+                    // [[commented]]
+                    [#block.role]
+                    == Block
+
+                    [quote,id="named"]
+                    Text with [#inline]#marks# and anchor:macro[].
+                    """
+            ).write(
+                DOC, """
+                    [a](guide.adoc#scouts), [b](guide.adoc#scout), [c](guide.adoc#labelled), [d](guide.adoc#block),
+                    [e](guide.adoc#named), [f](guide.adoc#inline), [g](guide.adoc#macro), [h](guide.adoc),
+                    [i](guide.adoc#Scouts), [j](guide.adoc#scout-procedures) and [k](guide.adoc#commented).
+                    """
+            ).root();
+        assertEquals(
+            List.of(
+                "doc.md:3: 'guide.adoc#Scouts' names no declared anchor of guide.adoc",
+                "doc.md:3: 'guide.adoc#scout-procedures' names no declared anchor of guide.adoc",
+                "doc.md:3: 'guide.adoc#commented' names no declared anchor of guide.adoc"
+            ),
+            MarkdownCheckTest.offences(root, LINKS),
+            "each spelling of a declared anchor resolves, and another case, a derived id and a comment"
+                + " declare none"
+        );
+    }
+
+    @Test
     void namesAReferenceWithoutADefinitionAndADefinitionNobodyUses() {
         Path root = new GitFixture("markdown-references")
             .write(GUIDE, GUIDE_TEXT)

@@ -14,8 +14,8 @@ const MAX_DEPTH: number = 3
 const MAX_LINES_PER_FILE: number = 500
 export const MAX_LINES_PER_FUNCTION: number = 50
 const MIN_NAME_LENGTH: number = 2
-// The governing standard's "short structural-value allowlist".
-export const STRUCTURAL_NUMBERS: readonly number[] = [-1, 0, 1]
+// The small whole numbers the governing standard excepts from its ban on bare numbers.
+export const SMALL_WHOLE_NUMBERS: readonly number[] = [-1, 0, 1]
 
 // The third-party mocking libraries, banned build-wide beside Vitest's own entry points.
 const MOCKING_PACKAGES: readonly string[] = [
@@ -33,7 +33,7 @@ const MOCKING_PACKAGES: readonly string[] = [
 // written against it proves the handler ran rather than that the endpoint works.
 //
 // What is NOT listed here matters as much as what is. The framework's OWN request pipeline - the code a
-// live request actually runs, reached in process - is a real component under the substitute criterion,
+// live request actually runs, reached in process - is a real component as the governing standard defines one,
 // and driving an endpoint through it is the intended way to assert on a real response. `supertest` is
 // absent for the same kind of reason: it binds a real ephemeral port, which is exactly what the rule
 // asks for. And like the mock ban above, this names the cases it knows; a hand-rolled imitation is
@@ -164,9 +164,9 @@ export const guidelineRules: RuleTable = {
   'max-lines': ['error', { max: MAX_LINES_PER_FILE, skipBlankLines: false, skipComments: false }],
   'max-lines-per-function': ['error', { max: MAX_LINES_PER_FUNCTION, skipBlankLines: false, skipComments: false }],
 
-  // Bare numbers. The governing standard bans a number outside the declaration of a named constant,
-  // and allows "a short structural-value allowlist, such as 0 and 1". -1 earns its place beside them
-  // as the indexOf/findIndex sentinel, which is a structural value rather than a magic one.
+  // Bare numbers. The governing standard bans a number without a name that says what it means,
+  // and excepts "small whole numbers, such as 0 and 1". -1 earns its place beside them as the
+  // indexOf/findIndex sentinel, which marks an absent position rather than a quantity.
   // The @typescript-eslint variant, not the base rule: only it understands enums, numeric literal
   // types, and type indexes, all of which a framework project has. Biome's noMagicNumbers is
   // deliberately NOT enabled alongside it - that rule has no allowlist option, so it cannot express
@@ -174,7 +174,7 @@ export const guidelineRules: RuleTable = {
   '@typescript-eslint/no-magic-numbers': [
     'error',
     {
-      ignore: STRUCTURAL_NUMBERS,
+      ignore: SMALL_WHOLE_NUMBERS,
       ignoreDefaultValues: true,
       ignoreClassFieldInitialValues: true,
       ignoreEnums: true,

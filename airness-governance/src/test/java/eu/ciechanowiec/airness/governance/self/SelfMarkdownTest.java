@@ -20,13 +20,14 @@ import org.junit.jupiter.api.Test;
  * Markdown here. A managed file and a starter's instruction file are stored under an added {@code .asset} or
  * {@code .fixture} suffix and become Markdown only in the repository they are written into, where a defect in one
  * would fail every consumer at once and none of them could repair it. So the second test writes each of them,
- * under its path with the suffix removed, into a repository of its own and reads it there. A starter's lines
+ * under its path with the suffix removed, into a repository of its own and reads it there, together with the stored
+ * AsciiDoc documents, such as the guideline, whose anchors that Markdown links to. A starter's lines
  * marking what a SNAPSHOT harness alone keeps are removed first, as {@code airness:new} removes them from the
  * application it writes.
  */
 class SelfMarkdownTest {
 
-    private static final Pattern STORED = Pattern.compile("\\.md\\.(?:asset|fixture)$");
+    private static final Pattern STORED = Pattern.compile("(\\.(?:md|adoc))\\.(?:asset|fixture)$");
     private static final Pattern SNAPSHOT_MARKER = Pattern.compile("(?m)^.*@SNAPSHOT_ONLY_(?:BEGIN|END)@.*\\n");
 
     @Test
@@ -47,13 +48,14 @@ class SelfMarkdownTest {
         GitFixture fixture = new GitFixture("self-markdown-assets");
         stored.forEach(
             file -> fixture.write(
-                STORED.matcher(repository.relativize(file).toString()).replaceFirst(".md"),
+                STORED.matcher(repository.relativize(file).toString()).replaceFirst("$1"),
                 SNAPSHOT_MARKER.matcher(Repository.readText(file).orElseThrow()).replaceAll("")
             )
         );
+        long markdown = stored.stream().filter(file -> file.toString().contains(".md.")).count();
         MarkdownCheck check = new MarkdownCheck(fixture.root());
         assertAll(
-            () -> assertEquals(stored.size(), check.scanned(), "every stored Markdown file is read"),
+            () -> assertEquals(markdown, check.scanned(), "every stored Markdown file is read"),
             () -> assertTrue(check.scanned() > 0, "a check that read nothing proves nothing about the assets"),
             () -> assertEquals(List.of(), SelfFindings.broken(check.findings()))
         );

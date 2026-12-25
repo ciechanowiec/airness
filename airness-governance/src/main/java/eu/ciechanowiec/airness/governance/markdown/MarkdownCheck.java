@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Every Markdown document of the committable tree holds to the structure a reader, human or agent, can rely on:
@@ -26,7 +27,7 @@ import java.util.stream.Collectors;
 public final class MarkdownCheck {
 
     private static final String LINKS = "Markdown links that lead nowhere (point each at a committed file, a"
-        + " heading of one or a definition, or remove it)";
+        + " heading or declared anchor of one, or a definition, or remove it)";
     private static final String OUTLINE = "Markdown headings that break the outline (write each with #, one level"
         + " below its section, with text, no closing punctuation and a title its siblings do not share)";
     private static final String SECTIONS = "Markdown sections that are empty or hold a single subsection (give the"
@@ -44,6 +45,7 @@ public final class MarkdownCheck {
     private static final String WORDING = "Markdown links and images that do not say what they show (name the"
         + " destination in the link text, and describe each image in its alt text)";
     private static final String MARKDOWN = ".md";
+    private static final String ASCIIDOC = ".adoc";
 
     private final List<MarkdownDocument> documents;
     private final MarkdownLinks links;
@@ -55,14 +57,17 @@ public final class MarkdownCheck {
      */
     public MarkdownCheck(Path root) {
         List<Path> files = Repository.trackedFiles(root);
-        this.documents = files.stream()
-            .filter(file -> String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(MARKDOWN))
-            .filter(file -> !Files.isSymbolicLink(file))
-            .sorted()
+        this.documents = written(files, MARKDOWN)
             .map(file -> MarkdownDocument.parse(slashed(root.relativize(file)), Repository.readText(file).orElse("")))
             .toList();
-        Map<String, Set<String>> anchors = this.documents.stream()
-            .collect(Collectors.toUnmodifiableMap(MarkdownDocument::path, MarkdownAnchors::of));
+        Map<String, Set<String>> anchors = Stream.concat(
+            this.documents.stream().map(document -> Map.entry(document.path(), MarkdownAnchors.of(document))),
+            written(files, ASCIIDOC).map(
+                file -> Map.entry(
+                    slashed(root.relativize(file)), AsciidocAnchors.of(Repository.readText(file).orElse(""))
+                )
+            )
+        ).collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
         this.links = new MarkdownLinks(
             files.stream().map(file -> slashed(root.relativize(file))).collect(Collectors.toUnmodifiableSet()),
             anchors
@@ -102,6 +107,14 @@ public final class MarkdownCheck {
             headline, this.documents.stream().flatMap(document -> rule.apply(document).stream())
                 .toList()
         );
+    }
+
+    // The regular files of one format, in order. A symbolic link is a second path to a document, not a second one.
+    private static Stream<Path> written(List<Path> files, String suffix) {
+        return files.stream()
+            .filter(file -> String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT).endsWith(suffix))
+            .filter(file -> !Files.isSymbolicLink(file))
+            .sorted();
     }
 
     private static String slashed(Path relative) {

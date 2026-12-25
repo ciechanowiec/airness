@@ -14,7 +14,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 import { hasExtension, JAVASCRIPT_EXTENSIONS, matchesRole, type RolePattern } from '#src/file-roles'
 import { PROJECT_SETUP_FILE } from '#src/settings'
-import { guidelineRules, STRUCTURAL_NUMBERS } from './eslint-guideline-rules.js'
+import { guidelineRules, SMALL_WHOLE_NUMBERS } from './eslint-guideline-rules.js'
 import { immutabilityPlugin as functional } from './eslint-immutability.js'
 import { javaScriptParser } from './eslint-javascript-parser.js'
 import type { FlatConfigBlock, RuleTable } from './eslint-types.js'
@@ -180,7 +180,7 @@ export const javascriptBlock = (files: readonly FileMatcher[]): FlatConfigBlock 
     'no-magic-numbers': [
       'error',
       {
-        ignore: STRUCTURAL_NUMBERS,
+        ignore: SMALL_WHOLE_NUMBERS,
         ignoreDefaultValues: true,
         ignoreClassFieldInitialValues: true,
         enforceConst: true,

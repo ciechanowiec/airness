@@ -21,7 +21,8 @@ import java.util.stream.Stream;
  * one exception a project legitimately needs: an invalid credential committed on purpose as a fixture.
  * It is the wrong arrangement for everything else in it. A project that owns the file also owns
  * {@code useDefault}, and one line setting that to false leaves the scan running, finding nothing, and
- * passing. The standard says outright that a check the repository can turn off is not a rule.
+ * passing. The section Harness Integrity of the standard has the harness reject any setting of the
+ * repository that skips a check or narrows its scope.
  *
  * <p>So the file stays the project's and its shape does not. An exception names the rule it applies to
  * and the exact value it excuses, which is what an invalid fixture can always say about itself and what

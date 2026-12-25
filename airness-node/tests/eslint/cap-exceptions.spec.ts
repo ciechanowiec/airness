@@ -38,16 +38,16 @@ const JAVASCRIPT: string = '["<matcher>"]'
 const TESTS: string = '["tests/**"]'
 const END_TO_END: string = '["tests/e2e/**/*.ts","tests/e2e/**/*.tsx"]'
 
-const COMPLEXITY: string = '|Cyclomatic complexity per callable |8'
+const COMPLEXITY: string = '|[[cyclomatic-complexity-cap]]Cyclomatic complexity per xref:#callable[callable] |8'
 const DEPTH: string = '|Control-structure nesting depth |3 levels'
 const FILE_LENGTH: string = 'A line is a physical line of a file, blank and comment lines included.'
-const CALLABLE_LENGTH: string = '|Callable length |50 lines'
-const PARAMETERS: string = '|Parameters per callable |4'
+const CALLABLE_LENGTH: string = '|[[callable-length-cap]]xref:#callable[Callable] length |50 lines'
+const PARAMETERS: string = '|[[parameter-cap]]Parameters per xref:#callable[callable] |4'
 const STRICTER: string = 'may set caps stricter than the table'
 const LINE_LENGTH: string = '|Line length |120 characters'
-const NAMED_NUMBER: string = 'a number appears only where a declaration names it'
-const TEST_NUMBERS: string = 'the inputs and expected values that a test states'
-const CAP_EXCEPTION: string = "a construct whose measured value doesn't reflect the logic that the cap limits"
+const NAMED_NUMBER: string = 'a number in code has a name that says what the number means'
+const TEST_NUMBERS: string = 'the inputs and expected values of tests'
+const TEST_GROUP_LENGTH: string = "doesn't apply to a xref:#callable[callable] that only groups tests"
 
 const LENGTHS: string = '{"max":500,"skipBlankLines":false,"skipComments":false}'
 const FUNCTION_LENGTHS: string = '{"max":50,"skipBlankLines":false,"skipComments":false}'
@@ -84,11 +84,11 @@ const INVENTORY: readonly Row[] = [
   [JAVASCRIPT, 'max-params', '["error",4]', PARAMETERS],
   [JAVASCRIPT, 'sonarjs/cognitive-complexity', '["error",8]', STRICTER],
   [TESTS, '@typescript-eslint/no-magic-numbers', '"off"', TEST_NUMBERS],
-  [TESTS, 'airness-specs/function-length', '"error"', CAP_EXCEPTION],
-  [TESTS, 'max-lines-per-function', '"off"', CAP_EXCEPTION],
+  [TESTS, 'airness-specs/function-length', '"error"', TEST_GROUP_LENGTH],
+  [TESTS, 'max-lines-per-function', '"off"', TEST_GROUP_LENGTH],
   [END_TO_END, '@typescript-eslint/no-magic-numbers', '"off"', TEST_NUMBERS],
-  [END_TO_END, 'airness-specs/function-length', '"error"', CAP_EXCEPTION],
-  [END_TO_END, 'max-lines-per-function', '"off"', CAP_EXCEPTION],
+  [END_TO_END, 'airness-specs/function-length', '"error"', TEST_GROUP_LENGTH],
+  [END_TO_END, 'max-lines-per-function', '"off"', TEST_GROUP_LENGTH],
 ]
 
 interface Block {
