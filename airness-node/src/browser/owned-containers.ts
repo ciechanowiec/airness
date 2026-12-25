@@ -124,8 +124,16 @@ const processStart = (execute: ProcessRunner, pid: number): string | undefined =
 const isPresent = (execute: ProcessRunner, name: string): boolean =>
   execute('docker', ['container', 'inspect', name]).code === 0
 
+// Docker refuses a second removal while the first is still under way, and lists the container until it ends.
+const REMOVAL_UNDER_WAY: string = 'is already in progress'
+
 // Another run may remove the same container at the same moment, which is why a failed removal only counts
-// while the container is still there.
+// while the container is still there and nobody else is removing it.
+const isStuck = (execute: ProcessRunner, name: string): boolean => {
+  const removed: RunResult = execute('docker', ['rm', '--force', name])
+  return removed.code !== 0 && !removed.output.includes(REMOVAL_UNDER_WAY) && isPresent(execute, name)
+}
+
 const removeOrphans = (execute: ProcessRunner, host: string): OwnershipFailure | undefined => {
   const listed: RunResult = execute('docker', ownedContainerListingArguments)
   if (listed.code !== 0) {
@@ -140,10 +148,7 @@ const removeOrphans = (execute: ProcessRunner, host: string): OwnershipFailure |
         container.owner !== undefined &&
         isOrphanedContainer(container.owner, host, processStart(execute, container.owner.pid)),
     )
-    .filter(
-      (container: ListedContainer): boolean =>
-        execute('docker', ['rm', '--force', container.name]).code !== 0 && isPresent(execute, container.name),
-    )
+    .filter((container: ListedContainer): boolean => isStuck(execute, container.name))
     .map((container: ListedContainer): string => container.name)
   return stuck.length === 0
     ? undefined

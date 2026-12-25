@@ -135,6 +135,17 @@ describe('a run claiming the containers it starts', () => {
     expect(isOwnershipFailure(claim)).toBe(false)
   })
 
+  it('counts a removal another run has under way as done, although the container is still listed', () => {
+    const removing: RunResult = answered('Error: removal of container teron-ab-db is already in progress', 1)
+    const present: readonly string[] = ['teron-ab-db', 'dam-cd-objects']
+    const claim: ContainerOwner | OwnershipFailure = claimOwnership(
+      '.',
+      (command: string, commandArguments: readonly string[]): RunResult =>
+        commandArguments[0] === 'rm' ? removing : machine([], LISTING, present)(command, commandArguments),
+    )
+    expect(isOwnershipFailure(claim)).toBe(false)
+  })
+
   it('fails naming a container it could not remove that is still there', () => {
     const claim: ContainerOwner | OwnershipFailure = claimOwnership('.', machine([], LISTING, ['dam-cd-objects']))
     expect(isOwnershipFailure(claim) && claim.details).toEqual(['remove it with docker rm --force: dam-cd-objects'])
