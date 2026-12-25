@@ -4,6 +4,7 @@
 import type { DesignTools } from './layout-design.js'
 import type { DigitCell } from './layout-facts.js'
 import type { fieldOf } from './layout-fields.js'
+import type { nameOf } from './layout-names.js'
 import type { overrideStyle, PageInlineStyle } from './layout-override.js'
 import type { ElementPlace, UnmeasuredElement } from './layout-scope.js'
 import type {
@@ -123,6 +124,7 @@ export interface LayoutTools extends SizesTools, ElementTools, DesignTools, Besi
   readonly formFactsOf: (element: PageElement, tools: LayoutTools) => Pick<LayoutNode, 'control' | 'field'>
   readonly digitCellsOf: (elements: readonly PageElement[]) => readonly DigitCell[]
   readonly lineHeightOf: (style: PageStyle) => number
+  readonly nameOf: typeof nameOf
   readonly labelOf: (element: PageElement, tools: LayoutTools) => string
   readonly paintOrderOf: (style: PageStyle) => Pick<LayoutNode, 'opacity' | 'rotate' | 'transform' | 'zIndex'>
   readonly isClippedToTextOf: (style: PageStyle) => boolean

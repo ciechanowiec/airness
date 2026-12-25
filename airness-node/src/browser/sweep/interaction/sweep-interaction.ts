@@ -1,6 +1,7 @@
 // The sweep's interaction pass: hover (hover/sweep-hover.ts) and keyboard focus on every control.
 import { type Locator, type Page, test } from '@playwright/test'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
+import { subjectText } from '#src/browser/layout/layout-names'
 import { axeElementFindings } from '#src/browser/scan/axe-probe'
 import { contrastRules } from '#src/browser/scan/axe-rules'
 import { type CarriedJudgement, judgeCarried } from '#src/browser/scan/browser-exemptions'
@@ -81,13 +82,15 @@ declare const getComputedStyle: ComputedStyleOf
 
 const PROBE_SELECTOR: string = `[${PROBE_ATTRIBUTE}]`
 /**
- * A finding on a driven element, judged against the exemptions above it.
+ * A finding on a driven element, naming the element by its name and box beside its label, judged against the
+ * exemptions above it.
  * @param finding the finding.
  * @param facts the element and the exemptions above it.
  * @returns the visit carrying the finding, or the exemption that excused it.
  */
 export const carried = (finding: BrowserFinding, facts: TargetFacts | undefined): Visit => {
-  const judged: CarriedJudgement = judgeCarried(finding, facts?.exemptions ?? [])
+  const named: BrowserFinding = facts === undefined ? finding : { ...finding, subjects: [subjectText(facts)] }
+  const judged: CarriedJudgement = judgeCarried(named, facts?.exemptions ?? [])
   return {
     findings: judged.finding === undefined ? [] : [judged.finding],
     used: judged.used,
