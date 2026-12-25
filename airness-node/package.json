@@ -146,6 +146,7 @@
     "browser:compare-geometry": "node scripts/browser/compare-geometry.ts",
     "browser:engine-webgl": "node scripts/browser/engine-webgl.ts",
     "browser:settle-fonts": "node scripts/browser/settle-fonts.ts",
+    "browser:fragment-requests": "node scripts/browser/fragment-requests.ts",
     "browser:table-text": "node scripts/browser/table-text.ts",
     "browser:create-a11y-page": "node scripts/browser/create-a11y-page.ts",
     "browser:create-visual-pages": "node scripts/browser/create-visual-pages.ts",

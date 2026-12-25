@@ -8,9 +8,9 @@ import { servedByOf } from '#src/browser/browser-server-policy'
 import { cachingProblems, type Exchange } from '#src/browser/caching-headers'
 import { DOCUMENT_RULE, documentProblems } from '#src/browser/document-budget'
 import { coversRequestedRoute } from '#src/browser/routes/route-coverage'
-import { requestedFragments } from '#src/browser/scan/a11y'
+import { loadedFragments, requestedFragments } from '#src/browser/scan/a11y'
 import { type BrowserFinding, findingAt } from '#src/browser/scan/browser-findings'
-import type { FragmentVerdict } from '#src/browser/scan/htmx-fragments'
+import type { FragmentAnswer, FragmentVerdict } from '#src/browser/scan/htmx-fragments'
 import { engineOf, lastNavigationIndex } from '#src/browser/scan/scanner'
 import { securityHeaderProblems } from '#src/browser/security-headers'
 import { STATEMENT_RULE, statementProblems } from '#src/browser/statement-budget'
@@ -198,7 +198,8 @@ const absolute = (value: string, base: string): readonly string[] => {
 }
 
 /**
- * Request the fragments a crawled page names that no earlier page did, in the crawl's session.
+ * Judge the fragments a crawled page requested or names that no earlier page did, asking in the crawl's session for
+ * those it only names.
  * @param page the crawled page.
  * @param soFar the crawl's fragments before this page.
  * @param values the page's `hx-get` values.
@@ -214,14 +215,19 @@ const crawledFragments = async (
   const fresh: readonly string[] = values.filter((value: string): boolean =>
     absolute(value, page.url()).some((url: string): boolean => !soFar.requestedFragments.has(url)),
   )
-  if (fresh.length === 0) {
+  const observed: readonly FragmentAnswer[] = await loadedFragments(page)
+  const loaded: readonly FragmentAnswer[] = observed.filter(
+    (answer: FragmentAnswer): boolean => !soFar.requestedFragments.has(answer.url),
+  )
+  if (fresh.length === 0 && loaded.length === 0) {
     return { requestedFragments: soFar.requestedFragments, fragments: soFar.fragments, findings: [] }
   }
-  const verdict: FragmentVerdict = await requestedFragments(page, fresh)
+  const verdict: FragmentVerdict = await requestedFragments(page, fresh, loaded)
   return {
     requestedFragments: new Set<string>([
       ...soFar.requestedFragments,
       ...fresh.flatMap((value: string): readonly string[] => absolute(value, page.url())),
+      ...loaded.map((answer: FragmentAnswer): string => answer.url),
     ]),
     fragments: new Set<string>([...soFar.fragments, ...verdict.credited]),
     findings: verdict.problems.map(
