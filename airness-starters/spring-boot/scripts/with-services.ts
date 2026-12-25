@@ -60,7 +60,7 @@ process.exitCode = await withServices({
     {
       key: 'objects',
       alias: 'objects',
-      image: 'rustfs/rustfs:1.0.7',
+      image: 'rustfs/rustfs:1.1.0',
       environment: { RUSTFS_ACCESS_KEY: STORAGE_KEY, RUSTFS_SECRET_KEY: storageCredential },
       ports: ['9000/tcp'],
       command: ['/data'],
@@ -89,14 +89,14 @@ process.exitCode = await withServices({
     },
     {
       key: 'mail',
-      image: 'axllent/mailpit:v1.34.1',
+      image: 'axllent/mailpit:v1.35.1',
       ports: [SMTP_PORT],
       ready: ['/mailpit', 'readyz'],
     },
     {
       key: 'images',
       alias: 'images',
-      image: 'darthsim/imgproxy:v4.0.25',
+      image: 'darthsim/imgproxy:v4.0.28',
       environment: {
         IMGPROXY_KEY: signingKey,
         IMGPROXY_SALT: signingSalt,

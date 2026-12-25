@@ -13,6 +13,9 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -142,6 +145,10 @@ public final class Repository {
     /**
      * Every path git lists as committable below a directory, each once, whatever kind of entry it is.
      *
+     * <p>A path below a symbolic link is left out. The index keeps the files of a directory that a link has since
+     * replaced until the change is staged, and each of them still resolves, through the link, to a file listed under
+     * its own path. Git carries the link and never what lies behind it.
+     *
      * @param directory the directory to list
      * @return the listed paths, resolved against the directory
      */
@@ -168,11 +175,22 @@ public final class Repository {
     }
 
     private static List<Path> named(Path directory, String names) {
-        return Arrays.stream(names.split("\0", -1))
+        List<Path> paths = Arrays.stream(names.split("\0", -1))
             .filter(name -> !name.isEmpty())
             .map(directory::resolve)
             .distinct()
             .toList();
+        Set<Path> linked = paths.stream()
+            .map(Path::getParent)
+            .distinct()
+            .filter(parent -> passesThroughLink(directory, parent))
+            .collect(Collectors.toSet());
+        return paths.stream().filter(path -> !linked.contains(path.getParent())).toList();
+    }
+
+    private static boolean passesThroughLink(Path directory, Path parent) {
+        return Stream.iterate(parent, path -> !directory.equals(path), Path::getParent)
+            .anyMatch(Files::isSymbolicLink);
     }
 
     /**

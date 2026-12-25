@@ -44,6 +44,7 @@ class ShellcheckScanTest {
         assertTrue(options.containsAll(List.of("--norc", "--severity=style", "--check-sourced", "--external-sources")));
         assertEquals("--", options.getLast());
         assertTrue(options.stream().anyMatch(option -> option.contains("check-set-e-suppressed")));
+        assertTrue(options.stream().anyMatch(option -> option.contains("require-double-equals")));
     }
 
     @Test

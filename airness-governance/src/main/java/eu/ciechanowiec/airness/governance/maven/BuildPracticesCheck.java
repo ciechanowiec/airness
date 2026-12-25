@@ -81,6 +81,7 @@ public final class BuildPracticesCheck {
         "dependencyManagement", "dependencies", "repositories", "pluginRepositories", "build", "reporting", "profiles"
     );
 
+    private static final Pattern RELEASE = Pattern.compile("^(?:1\\.)?(\\d+)$");
     private static final Pattern JAVA_VERSION = Pattern.compile("^[ \\t]*java-version:[ \\t]*['\"]?(\\d+)");
 
     private final Path pom;
@@ -155,7 +156,7 @@ public final class BuildPracticesCheck {
     }
 
     private static Optional<Integer> javaRelease(String value) {
-        Matcher release = Pattern.compile("^(?:1\\.)?(\\d+)$").matcher(value);
+        Matcher release = RELEASE.matcher(value);
         return release.matches() ? Optional.of(Integer.parseInt(release.group(1))) : Optional.empty();
     }
 

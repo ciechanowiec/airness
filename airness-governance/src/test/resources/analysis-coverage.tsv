@@ -36,7 +36,7 @@ PMD	AvoidReassigningLoopVariables	existing	ModifiedControlVariable	Related sourc
 PMD	AvoidReassigningParameters	existing	ParameterAssignment	Related source forms already fail this Checkstyle gate; the original retains its own scope and semantics.
 PMD	AvoidRethrowingException	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
 PMD	AvoidStringBufferField	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.
-PMD	AvoidSynchronizedAtMethodLevel	full	PMD.AvoidSynchronizedAtMethodLevel	Explicit synchronized method modifier.
+PMD	AvoidSynchronizedAtMethodLevel	full	PMD.AvoidSynchronizedAtMethodLevel	Explicit synchronized method modifier, except on an override.
 PMD	AvoidSynchronizedStatement	full	PMD.AvoidSynchronizedStatement	Every synchronized statement.
 PMD	AvoidThreadGroup	partial	PMD.AvoidThreadGroup	The name-only method-call branch of the original XPath; constructor type resolution remains with PMD.
 PMD	AvoidThrowingNewInstanceOfSameException	retained	-	Retains original rule-specific API, type, usage or data-flow analysis; no name-only or textual approximation is enabled.

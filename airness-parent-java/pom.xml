@@ -208,7 +208,7 @@
                     class path, because the package belongs to the module, so the copy compiles, ships and
                     is ignored while the platform's own class runs in its place.
 
-                    Thirteen more checks are off by default in Error Prone and on here, each for a defect
+                    Twenty-four more checks are off by default in Error Prone and on here, each for a defect
                     the default set leaves alone. CheckedExceptionNotThrown reports a throws clause naming a
                     checked exception the body cannot throw, RedundantThrows one naming an exception another
                     of its entries already covers, and ThrowsUncheckedException one naming an unchecked
@@ -229,15 +229,30 @@
                     ignores. StaticQualifiedUsingExpression reports a static member reached through an
                     instance, which reads as if the result depended on that instance.
 
+                    ClasspathShadowing is the same defect as BootclasspathShadowing
+                    against a dependency: two classes under one name, of which the order of the class path
+                    picks one. EqualsBrokenForNull reports an equals that throws for null,
+                    ComparisonContractViolated a comparison that never answers zero, and
+                    TimeUnitMismatch a value whose name states one unit handed to a parameter that states
+                    another. InsecureCryptoUsage reports a cipher in ECB mode or with a mode left to the
+                    provider, and BanSerializableRead Java deserialization, which runs code the stream
+                    chooses. TransientMisuse reports a static transient field, UnnecessaryBoxedVariable a
+                    boxed local that never holds null, UnnecessaryOptionalGet a get() inside a lambda that
+                    already receives the value, RecordComponentAccessorAnnotationConflict an annotation of a
+                    record component that an explicit accessor drops, and ConstantPatternCompile a constant
+                    pattern compiled again at every call.
+
                     -Xlint names its categories one by one rather than through all, so a JDK upgrade that
                     brings a new category changes nothing until the category is named here, and -Werror
                     turns every warning of a named category into an error. Every category the pinned JDK
                     offers is named, with identity standing for its deprecated alias synchronization, except
-                    three, which are turned off by name so none can return as a default. Two judge the build
-                    rather than the source. processing warns that no annotation processor claimed an
+                    four, which are turned off by name so none can return as a default. Three judge the build
+                    rather than the source. classfile warns about a defect in the class file of a dependency,
+                    such as an annotation whose own class the library declares as provided and never ships,
+                    which nothing in the project can repair. processing warns that no annotation processor claimed an
                     annotation, which holds for nearly every source once Lombok and Error Prone sit on the
                     processor path. path warns about a class path element that does not exist, which every
-                    module without production classes hands its own test compilation. The third, restricted,
+                    module without production classes hands its own test compilation. The fourth, restricted,
                     warns at every call of a restricted method of the foreign function interface. The
                     runtime grants such a call through the launch, not the source: the artifact-content
                     check holds a runnable archive whose classes make one to its Enable-Native-Access entry,
@@ -271,9 +286,9 @@
                         <arg>-XDcompilePolicy=simple</arg>
                         <arg>--should-stop=ifError=FLOW</arg>
                         <arg>-parameters</arg>
-                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -Xep:BootclasspathShadowing:ERROR -Xep:CheckedExceptionNotThrown:ERROR -Xep:RedundantThrows:ERROR -Xep:ThrowsUncheckedException:ERROR -Xep:RedundantNullCheck:ERROR -Xep:RedundantOverride:ERROR -Xep:FieldCanBeLocal:ERROR -Xep:UnnecessaryFinal:ERROR -Xep:UnnecessaryAnonymousClass:ERROR -Xep:StringFormatWithLiteral:ERROR -Xep:FunctionalInterfaceClash:ERROR -Xep:PrimitiveArrayPassedToVarargsMethod:ERROR -Xep:MissingRuntimeRetention:ERROR -Xep:StaticQualifiedUsingExpression:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
+                        <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -Xep:JSpecifyUnrecognizedAnnotationLocation:ERROR -Xep:BootclasspathShadowing:ERROR -Xep:CheckedExceptionNotThrown:ERROR -Xep:RedundantThrows:ERROR -Xep:ThrowsUncheckedException:ERROR -Xep:RedundantNullCheck:ERROR -Xep:RedundantOverride:ERROR -Xep:FieldCanBeLocal:ERROR -Xep:UnnecessaryFinal:ERROR -Xep:UnnecessaryAnonymousClass:ERROR -Xep:StringFormatWithLiteral:ERROR -Xep:FunctionalInterfaceClash:ERROR -Xep:PrimitiveArrayPassedToVarargsMethod:ERROR -Xep:MissingRuntimeRetention:ERROR -Xep:StaticQualifiedUsingExpression:ERROR -Xep:ClasspathShadowing:ERROR -Xep:EqualsBrokenForNull:ERROR -Xep:ComparisonContractViolated:ERROR -Xep:TimeUnitMismatch:ERROR -Xep:InsecureCryptoUsage:ERROR -Xep:BanSerializableRead:ERROR -Xep:TransientMisuse:ERROR -Xep:UnnecessaryBoxedVariable:ERROR -Xep:UnnecessaryOptionalGet:ERROR -Xep:RecordComponentAccessorAnnotationConflict:ERROR -Xep:ConstantPatternCompile:ERROR -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
                         <arg>-Werror</arg>
-                        <arg>-Xlint:auxiliaryclass,cast,classfile,dangling-doc-comments,dep-ann,deprecation,divzero,empty,exports,fallthrough,finally,identity,incubating,lossy-conversions,missing-explicit-ctor,module,opens,options,output-file-clash,overloads,overrides,preview,rawtypes,removal,requires-automatic,requires-transitive-automatic,serial,static,strictfp,text-blocks,this-escape,try,unchecked,varargs,-path,-processing,-restricted</arg>
+                        <arg>-Xlint:auxiliaryclass,cast,dangling-doc-comments,dep-ann,deprecation,divzero,empty,exports,fallthrough,finally,identity,incubating,lossy-conversions,missing-explicit-ctor,module,opens,options,output-file-clash,overloads,overrides,preview,rawtypes,removal,requires-automatic,requires-transitive-automatic,serial,static,strictfp,text-blocks,this-escape,try,unchecked,varargs,-classfile,-path,-processing,-restricted</arg>
                         <arg>-Xdoclint:all,-missing</arg>
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
                         <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
@@ -891,8 +906,8 @@
                                 <arg>-XDcompilePolicy=simple</arg>
                                 <arg>--should-stop=ifError=FLOW</arg>
                                 <arg>-parameters</arg>
-                                <arg>-Xplugin:ErrorProne -XepAllErrorsAsWarnings -Xep:NullAway:WARN -Xep:JSpecifyUnrecognizedAnnotationLocation:WARN -Xep:BootclasspathShadowing:WARN -Xep:CheckedExceptionNotThrown:WARN -Xep:RedundantThrows:WARN -Xep:ThrowsUncheckedException:WARN -Xep:RedundantNullCheck:WARN -Xep:RedundantOverride:WARN -Xep:FieldCanBeLocal:WARN -Xep:UnnecessaryFinal:WARN -Xep:UnnecessaryAnonymousClass:WARN -Xep:StringFormatWithLiteral:WARN -Xep:FunctionalInterfaceClash:WARN -Xep:PrimitiveArrayPassedToVarargsMethod:WARN -Xep:MissingRuntimeRetention:WARN -Xep:StaticQualifiedUsingExpression:WARN -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
-                                <arg>-Xlint:auxiliaryclass,cast,classfile,dangling-doc-comments,dep-ann,deprecation,divzero,empty,exports,fallthrough,finally,identity,incubating,lossy-conversions,missing-explicit-ctor,module,opens,options,output-file-clash,overloads,overrides,preview,rawtypes,removal,requires-automatic,requires-transitive-automatic,serial,static,strictfp,text-blocks,this-escape,try,unchecked,varargs,-path,-processing,-restricted</arg>
+                                <arg>-Xplugin:ErrorProne -XepAllErrorsAsWarnings -Xep:NullAway:WARN -Xep:JSpecifyUnrecognizedAnnotationLocation:WARN -Xep:BootclasspathShadowing:WARN -Xep:CheckedExceptionNotThrown:WARN -Xep:RedundantThrows:WARN -Xep:ThrowsUncheckedException:WARN -Xep:RedundantNullCheck:WARN -Xep:RedundantOverride:WARN -Xep:FieldCanBeLocal:WARN -Xep:UnnecessaryFinal:WARN -Xep:UnnecessaryAnonymousClass:WARN -Xep:StringFormatWithLiteral:WARN -Xep:FunctionalInterfaceClash:WARN -Xep:PrimitiveArrayPassedToVarargsMethod:WARN -Xep:MissingRuntimeRetention:WARN -Xep:StaticQualifiedUsingExpression:WARN -Xep:ClasspathShadowing:WARN -Xep:EqualsBrokenForNull:WARN -Xep:ComparisonContractViolated:WARN -Xep:TimeUnitMismatch:WARN -Xep:InsecureCryptoUsage:WARN -Xep:BanSerializableRead:WARN -Xep:TransientMisuse:WARN -Xep:UnnecessaryBoxedVariable:WARN -Xep:UnnecessaryOptionalGet:WARN -Xep:RecordComponentAccessorAnnotationConflict:WARN -Xep:ConstantPatternCompile:WARN -XepOpt:NullAway:AnnotatedPackages=${airness.package.root} -XepOpt:NullAway:ExcludedFieldAnnotations=${airness.nullaway.excluded-field-annotations}</arg>
+                                <arg>-Xlint:auxiliaryclass,cast,dangling-doc-comments,dep-ann,deprecation,divzero,empty,exports,fallthrough,finally,identity,incubating,lossy-conversions,missing-explicit-ctor,module,opens,options,output-file-clash,overloads,overrides,preview,rawtypes,removal,requires-automatic,requires-transitive-automatic,serial,static,strictfp,text-blocks,this-escape,try,unchecked,varargs,-classfile,-path,-processing,-restricted</arg>
                                 <arg>-Xdoclint:all,-missing</arg>
                                 <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
                                 <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>

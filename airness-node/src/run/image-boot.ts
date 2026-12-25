@@ -60,8 +60,7 @@ export const parseBootRequest = (text: string | undefined): BootRequest | undefi
 
 /** The answer to one request, with its headers named in lower case, or why none came. */
 type ProbeOutcome =
-  | { readonly status: number; readonly headers: Readonly<Record<string, string>> }
-  | { readonly problem: string }
+  { readonly status: number; readonly headers: Readonly<Record<string, string>> } | { readonly problem: string }
 
 /** The verdict of one boot. */
 export interface BootVerdict {

@@ -28,7 +28,7 @@ services:
   # S3-compatible storage for uploads. The health check creates the upload bucket, so it answers once RustFS
   # accepts requests and the bucket the application writes to exists.
   objects:
-    image: rustfs/rustfs:1.0.7
+    image: rustfs/rustfs:1.1.0
     command: ["/data"]
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID}
@@ -51,7 +51,7 @@ services:
   # keycloak/realm.json at every start, which scripts/local.ts forces, so the realm always names the ports this run
   # chose. A deployment signs in through a provider of its own instead, configured through the OIDC_ variables.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
@@ -85,7 +85,7 @@ services:
   # one, on the port scripts/local.ts chooses and prints; the SMTP port is published for the development server on the
   # host. A deployment sends through Amazon SES instead.
   mail:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 5s

@@ -49,6 +49,7 @@ eu.ciechanowiec.airness.errorprone.spring.AirnessSpringSignInIsDelegated
 eu.ciechanowiec.airness.errorprone.redundancy.AirnessStreamIsDirect
 eu.ciechanowiec.airness.errorprone.text.AirnessTextEmptinessUsesIsEmpty
 eu.ciechanowiec.airness.errorprone.AirnessThreadIsVirtual
+eu.ciechanowiec.airness.errorprone.thread.AirnessSynchronizedIsInherited
 eu.ciechanowiec.airness.errorprone.thread.AirnessThreadLocalIsRemoved
 eu.ciechanowiec.airness.errorprone.AirnessToArrayIsTyped
 eu.ciechanowiec.airness.errorprone.redundancy.AirnessToStringIsImplicit

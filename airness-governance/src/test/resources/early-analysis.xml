@@ -331,7 +331,13 @@
         </case>
     </rule>
     <rule tool="PMD" name="AvoidSynchronizedAtMethodLevel" id="PMD.AvoidSynchronizedAtMethodLevel" coverage="full">
-        <boundary>Explicit synchronized method modifier.</boundary>
+        <boundary>Explicit synchronized method modifier, except on an override.</boundary>
+        <case findings="0">
+            <source>package example;&#10;class Sample extends java.io.ByteArrayOutputStream { @Override public synchronized void reset() {} }&#10;</source>
+        </case>
+        <case findings="0">
+            <source>package example;&#10;class Sample extends java.io.ByteArrayOutputStream { @java.lang.Override public synchronized void reset() {} }&#10;</source>
+        </case>
         <case findings="1">
             <source>package example;&#10;class Sample { synchronized void inspect() {} }&#10;</source>
         </case>

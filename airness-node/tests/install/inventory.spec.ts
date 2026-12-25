@@ -72,8 +72,8 @@ describe('the npm inventory', () => {
       rewrites: [],
     }
     const set: ResolvedSet = resolvedSetOf(lockfile, [])
-    expect(set.missing.map((entry: ResolvedPackage): string => entry.name)).toEqual(['gone'])
-    expect(set.elsewhere.map((entry: ResolvedPackage): string => entry.name)).toEqual(['native', 'fallback'])
+    expect(set.missing.map((listed: ResolvedPackage): string => listed.name)).toEqual(['gone'])
+    expect(set.elsewhere.map((listed: ResolvedPackage): string => listed.name)).toEqual(['native', 'fallback'])
   })
 
   it('marks what member dependencies reach as production and keeps the notice files of those alone', () => {

@@ -93,8 +93,7 @@ const readEmptyInPage = (ids: readonly string[]): readonly string[] => {
   return ids.filter((id: string): boolean => {
     const target: DomElement | null = document.querySelector(`#${CSS.escape(id)}`)
     return (
-      target !== null &&
-      target.textContent.trim() === '' &&
+      target?.textContent.trim() === '' &&
       target.querySelector(shownWithoutText) === null &&
       ![target, ...target.querySelectorAll('*')].some(
         (element: DomElement): boolean =>

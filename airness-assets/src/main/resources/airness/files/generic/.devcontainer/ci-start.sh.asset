@@ -32,5 +32,5 @@ if [ -n "${GITHUB_ENV-}" ]; then
 fi
 
 # The installation reports on standard error, so the standard output stays what devcontainer up prints.
-npm install --global @devcontainers/cli@0.92.0 >&2
+npm install --global @devcontainers/cli@0.93.0 >&2
 devcontainer up --workspace-folder "${repository}"

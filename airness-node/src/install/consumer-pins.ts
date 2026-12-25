@@ -5,7 +5,7 @@
 import { asText, readKey } from '#src/json-shapes'
 
 /** The Storybook release the browser sweep reads stories from, through its index and its preview. */
-export const STORYBOOK_VERSION: string = '11.0.2'
+export const STORYBOOK_VERSION: string = '11.1.0'
 
 /** The package that carries Storybook's own version, and every package of its repository with it. */
 const STORYBOOK: string = 'storybook'

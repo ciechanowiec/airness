@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { run } from '@/exec.js'
 import { ignoredWorkingTreePaths, workingTreeFiles, workingTreeFingerprint } from '@/working-tree.js'
 import { PROCESS_TIME } from './helpers/process-time.js'
 
@@ -27,6 +28,23 @@ describe('working-tree evidence', PROCESS_TIME, () => {
       writeFileSync(path.join(root, 'dist/output.js'), 'generated\n')
       expect(workingTreeFiles(root)).toEqual(['.gitignore', 'new source.ts', 'source.ts'])
     })
+  })
+
+  it('leaves out an indexed path that a link now covers', () => {
+    const root: string = mkdtempSync(path.join(tmpdir(), 'airness linked '))
+    try {
+      for (const directory of ['real', 'linked']) {
+        mkdirSync(path.join(root, directory))
+        writeFileSync(path.join(root, directory, 'note.md'), `${directory}\n`)
+      }
+      expect(run('git', ['init', '--quiet'], { cwd: root }).code).toBe(0)
+      expect(run('git', ['add', '.'], { cwd: root }).code).toBe(0)
+      rmSync(path.join(root, 'linked'), { recursive: true })
+      symlinkSync('real', path.join(root, 'linked'))
+      expect(workingTreeFiles(root)).toEqual(['linked', 'real/note.md'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('names an ignored directory once and passes over what Git would carry', () => {

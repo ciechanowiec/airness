@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 
 class PageAccessibilityTest {
 
+    private static final Pattern ENABLED = Pattern.compile("\"([a-z-]+)\": \\{ \"enabled\": true }");
+
     @Test
     void readsEveryVerdictTheRulesReport() {
         assertEquals(List.of(), AxeAudit.of(List.of()).problems(), AxeLibrary.version());
@@ -20,8 +22,7 @@ class PageAccessibilityTest {
     @Test
     void asksOnlyRulesTheClasspathDefines() {
         String library = AxeLibrary.rules();
-        List<String> rules = Pattern.compile("\"([a-z-]+)\": \\{ \"enabled\": true }")
-            .matcher(AxeAudit.OPTIONS).results().map(found -> found.group(1)).toList();
+        List<String> rules = ENABLED.matcher(AxeAudit.OPTIONS).results().map(found -> found.group(1)).toList();
         assertTrue(rules.contains("color-contrast-enhanced"), AxeAudit.OPTIONS);
         rules.forEach(rule -> assertTrue(library.contains("id:\"" + rule + "\""), rule));
         String raised = AxeAudit.script(AccessibilityLevel.AAA, AccessibilityLevel.AAA);

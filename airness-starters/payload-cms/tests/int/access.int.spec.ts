@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 
 import type { AccessResult, FieldAccess } from 'payload'
 import { describe, expect, it } from 'vitest'
@@ -72,8 +72,8 @@ describe('access helper properties (fast-check)', () => {
     id: fc.integer(),
   })
 
-  it('admins are always a subset of admins-or-editors', () => {
-    fc.assert(
+  it('admins are always a subset of admins-or-editors', async () => {
+    await fc.assert(
       fc.property(anyUser, ({ roles, id }) => {
         const argument: ReturnType<typeof accessArgument> = accessArgument(buildUser(roles, id))
         return admins(argument) !== true || adminsOrEditors(argument) === true
@@ -86,8 +86,8 @@ describe('access helper properties (fast-check)', () => {
     expect(admins(accessArgument(null))).toBe(false)
   })
 
-  it('adminsOrSelf scopes every non-admin to their own record id and no other', () => {
-    fc.assert(
+  it('adminsOrSelf scopes every non-admin to their own record id and no other', async () => {
+    await fc.assert(
       fc.property(nonAdminUser, ({ roles, id }) => {
         const result: AccessResult | Promise<AccessResult> = adminsOrSelf(accessArgument(buildUser(roles, id)))
         return JSON.stringify(result) === JSON.stringify({ id: { equals: id } })

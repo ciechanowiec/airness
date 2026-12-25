@@ -6,11 +6,12 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { formatCommand } from '@/cli/format-command.js'
 import { type Gate, gateById } from '@/cli/gates.js'
+import { type RunResult, runNode } from '@/exec.js'
 import { type GateResult, passed } from '@/gate-result.js'
 import { configReferences } from '@/lint/gate-config-references.js'
 import { css, cssWrite } from '@/lint/gate-css.js'
 import { tailwindTokens } from '@/lint/gate-tailwind-tokens.js'
-import type { Member } from '@/project.js'
+import { harnessDirectory, type Member } from '@/project.js'
 import { build } from '@/run/gate-build.js'
 import { bundle } from '@/run/gate-bundle.js'
 import { tests } from '@/run/gate-tests.js'
@@ -19,6 +20,9 @@ import { memberAt, removeProject, temporaryProject } from '../helpers/temporary-
 
 // Stylelint and Prettier each start a process that reads the stylesheets.
 const TOOL_TIMEOUT_MS: number = 60_000
+
+// The built command line, run as a process of its own where a spec reads what it prints.
+const BIN: string = path.join(harnessDirectory(), 'dist', 'bin.js')
 
 // A Thymeleaf expression opens with the characters a template literal reads as a placeholder.
 const DOLLAR: string = '$'
@@ -444,6 +448,27 @@ describe('a stylesheet-only tooling project', PROCESS_TIME, () => {
     async () => {
       const result: GateResult = await withMember(Tooling, Manifest, css)
       expect(result).toMatchObject({ ok: true, summary: '1 stylesheet(s) pass Stylelint and formatting' })
+    },
+    TOOL_TIMEOUT_MS,
+  )
+
+  // The format command fails on what no formatter repairs, so it names the place and the repair as the gate does.
+  it(
+    'prints where a finding of its stylesheets stands and how to repair it when formatted',
+    () => {
+      const root: string = temporaryProject({
+        ...Tooling,
+        'package.json': `${JSON.stringify(Manifest)}\n`,
+        'src/main/resources/static/css/site.css': '.a:hover {\n  transform: scale(1.25);\n}\n',
+      })
+      try {
+        const { code, output: printed }: RunResult = runNode(BIN, ['format'], { cwd: root })
+        expect(code).toBe(1)
+        expect(printed).toContain('a stylesheet moves an element on hover where a device may not hover')
+        expect(printed).toMatch(/css\/site\.css:\d+ `[^`]*transform[^`]*` moves on hover.*@media \(hover: hover\)/u)
+      } finally {
+        removeProject(root)
+      }
     },
     TOOL_TIMEOUT_MS,
   )

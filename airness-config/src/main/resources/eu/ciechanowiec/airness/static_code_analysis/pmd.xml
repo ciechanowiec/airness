@@ -268,6 +268,17 @@
     <!--
     MULTITHREADING
 
+    An override of a synchronized method has to be synchronized too, or it drops the lock its callers rely on, which
+    Error Prone reports as UnsynchronizedOverridesSynchronized. PMD reads no supertype here, so every override passes,
+    and AirnessSynchronizedIsInherited reports the one whose overridden methods are not synchronized.
+    -->
+    <rule ref="category/java/multithreading.xml/AvoidSynchronizedAtMethodLevel">
+        <properties>
+            <property name="violationSuppressXPath"
+                value="self::MethodDeclaration[ModifierList/Annotation[@SimpleName = 'Override']]"/>
+        </properties>
+    </rule>
+    <!--
     UseConcurrentHashMap reads any variable declared as a Map and built by a constructor, and asks for a
     ConcurrentHashMap whether or not a second thread ever sees it. A map local to one method, which is
     what a grouping or a ranking is built in, has no concurrent access at all, and the message presumes

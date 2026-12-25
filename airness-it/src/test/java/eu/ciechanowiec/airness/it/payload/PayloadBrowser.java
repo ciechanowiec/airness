@@ -29,7 +29,7 @@ final class PayloadBrowser {
     private static final String ID = "payload_browser";
     private static final String FIXTURE = "fixture";
     private static final String IMAGE
-        = "postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71";
+        = "postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5";
     // Waits for the database to accept connections for up to a minute, asking once a second.
     private static final String READINESS_SECONDS = "60";
     private static final String READY = "until pg_isready --host=127.0.0.1 --username=fixture --dbname=fixture"

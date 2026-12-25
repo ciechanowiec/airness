@@ -33,7 +33,7 @@ public final class Realm {
     /**
      * The image of the provider, which compose.yaml and the verification wrapper run too.
      */
-    public static final String IMAGE = "quay.io/keycloak/keycloak:26.8.2";
+    public static final String IMAGE = "quay.io/keycloak/keycloak:26.8.4";
 
     /**
      * The realm the people of the application live in.

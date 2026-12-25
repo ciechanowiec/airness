@@ -42,7 +42,7 @@
         <commons-codec.version>1.23.0</commons-codec.version>
         <junit4.version>4.13.2</junit4.version>
         <hamcrest.version>3.0</hamcrest.version>
-        <spring-data.version>4.2.0</spring-data.version>
+        <spring-data.version>4.2.1</spring-data.version>
         <jakarta-persistence.version>3.2.0</jakarta-persistence.version>
     </properties>
 

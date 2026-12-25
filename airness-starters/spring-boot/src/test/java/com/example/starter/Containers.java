@@ -36,17 +36,17 @@ public final class Containers {
     /**
      * The image of the object store, which compose.yaml and the verification wrapper run too.
      */
-    public static final String STORAGE_IMAGE = "rustfs/rustfs:1.0.7";
+    public static final String STORAGE_IMAGE = "rustfs/rustfs:1.1.0";
 
     /**
      * The image of the renderer, which compose.yaml and the verification wrapper run too.
      */
-    public static final String IMAGING_IMAGE = "darthsim/imgproxy:v4.0.25";
+    public static final String IMAGING_IMAGE = "darthsim/imgproxy:v4.0.28";
 
     /**
      * The image of the mail server, which compose.yaml and the verification wrapper run too.
      */
-    public static final String MAIL_IMAGE = "axllent/mailpit:v1.34.1";
+    public static final String MAIL_IMAGE = "axllent/mailpit:v1.35.1";
 
     /**
      * The address every letter of the suite comes from.

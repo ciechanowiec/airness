@@ -4,9 +4,29 @@ import { existsSync, lstatSync, readFileSync, readlinkSync } from 'node:fs'
 import path from 'node:path'
 import { MAX_OUTPUT_BYTES } from './exec.js'
 
-/** Enumerate tracked and non-ignored untracked paths on each call, including indexed deletions. */
+const isLink = (full: string): boolean => lstatSync(full, { throwIfNoEntry: false })?.isSymbolicLink() ?? false
+
+// Whether a directory, or one above it below the root, is a symbolic link.
+const isBehindLink = (root: string, directory: string): boolean =>
+  directory !== '.' && (isLink(path.join(root, directory)) || isBehindLink(root, path.dirname(directory)))
+
+// The index keeps the files of a directory a link has since replaced until the change is staged, and each still
+// resolves, through the link, to a file listed under its own path. Git carries the link and never what is behind it.
+const withoutLinked = (root: string, files: readonly string[]): readonly string[] => {
+  const linked: ReadonlySet<string> = new Set(
+    [...new Set(files.map((file: string): string => path.dirname(file)))].filter((directory: string): boolean =>
+      isBehindLink(root, directory),
+    ),
+  )
+  return files.filter((file: string): boolean => !linked.has(path.dirname(file)))
+}
+
+/**
+ * Enumerate tracked and non-ignored untracked paths on each call, including indexed deletions. A path below a
+ * symbolic link is left out.
+ */
 export const workingTreeFiles = (root: string): readonly string[] =>
-  [
+  withoutLinked(root, [
     ...new Set(
       execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
         cwd: root,
@@ -17,7 +37,7 @@ export const workingTreeFiles = (root: string): readonly string[] =>
         .split('\0')
         .filter((file: string): boolean => file !== ''),
     ),
-  ].toSorted((left: string, right: string): number => left.localeCompare(right, 'en'))
+  ]).toSorted((left: string, right: string): number => left.localeCompare(right, 'en'))
 
 /** Analyzer inputs omit absent paths; fingerprints still retain indexed deletions as evidence. */
 export const presentWorkingTreeFiles = (root: string): readonly string[] =>

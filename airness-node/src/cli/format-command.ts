@@ -1,11 +1,23 @@
 // Formatting is an explicit write operation. Its tools share the gates' selection and configuration.
 
 import { hasScriptSources } from '#src/facets'
+import { printFindings } from '#src/gate-invocation'
 import type { GateResult } from '#src/gate-result'
 import { biomeWrite } from '#src/lint/gate-biome'
 import { cssWrite } from '#src/lint/gate-css'
 import { eslintWrite } from '#src/lint/gate-eslint'
 import { type Member, membersOf } from '#src/project'
+
+// A failure is printed as its gate prints it, so the finding names the file, the line and the repair. What a tool
+// printed on a pass is shown whole.
+const report = (result: GateResult): void => {
+  if (result.ok) {
+    console.info(result.output ?? result.summary)
+    return
+  }
+  console.info(result.summary)
+  printFindings(result.findings)
+}
 
 const formatMember = (member: Member): number => {
   console.info(`Formatting ${member.path}`)
@@ -18,7 +30,7 @@ const formatMember = (member: Member): number => {
     cssWrite(member),
   ]
   for (const result of results) {
-    console.info(result.output ?? result.summary)
+    report(result)
   }
   return results.every((result: GateResult): boolean => result.ok) ? 0 : 1
 }

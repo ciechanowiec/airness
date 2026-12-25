@@ -50,7 +50,7 @@ process.exitCode = await withServices({
     },
     {
       key: 'objects',
-      image: 'rustfs/rustfs:1.0.7',
+      image: 'rustfs/rustfs:1.1.0',
       environment: { RUSTFS_ACCESS_KEY: storageAccessKey, RUSTFS_SECRET_KEY: storageSecretKey },
       ports: ['9000/tcp'],
       command: ['/data'],
@@ -79,7 +79,7 @@ process.exitCode = await withServices({
     },
     {
       key: 'mail',
-      image: 'axllent/mailpit:v1.34.1',
+      image: 'axllent/mailpit:v1.35.1',
       // A spec tells it to refuse every email for a while, to see what the application does when a server does not
       // take one.
       environment: { MP_ENABLE_CHAOS: 'true' },

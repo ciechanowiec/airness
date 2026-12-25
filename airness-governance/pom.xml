@@ -24,10 +24,10 @@
     </description>
 
     <properties>
-        <jackson.version>2.23.0</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <unbescape.version>1.1.8.RELEASE</unbescape.version>
         <snakeyaml.version>2.7</snakeyaml.version>
-        <spring.version>7.1.0</spring.version>
+        <spring.version>7.1.1</spring.version>
     </properties>
 
     <dependencies>
@@ -179,7 +179,7 @@
                 </exclusion>
                 <!--
                     The tests load only the Checkstyle modules, which never call Plexus. The plugin's report
-                    and container trees ask for plexus-utils 4.0.3 and 3.0.18 against the 3.6.2 that
+                    and container trees ask for plexus-utils 4.0.3 and 3.0.18 against the one that
                     maven-artifact brings, a split that enforcer 3.7.0 reports now that it mediates the test
                     scope, so the copy the Checkstyle modules never use is left out.
                 -->

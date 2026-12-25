@@ -4,15 +4,15 @@
   "license": "LicenseRef-Proprietary",
   "type": "module",
   "dependencies": {
-    "next": "16.4.6",
+    "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@airness/node": "@AIRNESS_VERSION@",
-    "@playwright/test": "1.65.1",
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "6.0.3",

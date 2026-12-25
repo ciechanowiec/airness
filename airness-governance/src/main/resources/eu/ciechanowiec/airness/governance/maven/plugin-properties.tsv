@@ -386,6 +386,7 @@ maven-surefire-plugin	surefire.printSummary	PROJECT
 maven-surefire-plugin	surefire.reportFormat	PROJECT
 maven-surefire-plugin	surefire.reportNameSuffix	PROJECT
 maven-surefire-plugin	surefire.rerunFailingTestsCount	RESERVED
+maven-surefire-plugin	surefire.runLastFailed	RESERVED
 maven-surefire-plugin	surefire.runOrder	PROJECT
 maven-surefire-plugin	surefire.runOrder.random.seed	PROJECT
 maven-surefire-plugin	surefire.runOrder.statisticsFile.checksum	PROJECT
@@ -436,6 +437,7 @@ maven-failsafe-plugin	failsafe.parallel.timeout	PROJECT
 maven-failsafe-plugin	failsafe.printSummary	PROJECT
 maven-failsafe-plugin	failsafe.reportFormat	PROJECT
 maven-failsafe-plugin	failsafe.rerunFailingTestsCount	RESERVED
+maven-failsafe-plugin	failsafe.runLastFailed	RESERVED
 maven-failsafe-plugin	failsafe.runOrder	PROJECT
 maven-failsafe-plugin	failsafe.runOrder.random.seed	PROJECT
 maven-failsafe-plugin	failsafe.runOrder.statisticsFile.checksum	PROJECT

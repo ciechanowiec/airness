@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -22,7 +23,9 @@ import java.util.function.Predicate;
  * to replace it. While the line stands, pnpm fails every install with a refused connection, and the next process to
  * bind the port would serve the harness packages, so the line goes before the first install. A line whose port
  * answers stays, because it names a registry that serves the packages now: the one this build started, or one a
- * caller started, as the integration suite does. Every other line stays as it is written.
+ * caller started, as the integration suite does. So does a line whose port leaves the connection waiting, because this
+ * machine refuses a port nothing listens on at once, and only a listener too busy to accept keeps a caller waiting.
+ * Every other line stays as it is written.
  */
 public final class StaleHarnessRoutes {
 
@@ -37,7 +40,7 @@ public final class StaleHarnessRoutes {
     private static final Duration PROBE = Duration.ofSeconds(1);
 
     /**
-     * Whether something accepts a connection at a host and port of this machine.
+     * Whether something listens at a host and port of this machine.
      */
     private final Predicate<InetSocketAddress> answering;
 
@@ -46,7 +49,7 @@ public final class StaleHarnessRoutes {
     }
 
     /**
-     * The routes of this machine, each judged by whether its port accepts a connection.
+     * The routes of this machine, each judged by whether something listens on its port.
      *
      * @return the routes
      */
@@ -126,13 +129,19 @@ public final class StaleHarnessRoutes {
 
     private static boolean answers(InetSocketAddress address) {
         try (Socket socket = new Socket()) {
-            socket.connect(
-                new InetSocketAddress(address.getHostString(), address.getPort()), Math.toIntExact(PROBE.toMillis())
-            );
+            reach(socket, new InetSocketAddress(address.getHostString(), address.getPort()));
             return true;
         } catch (IOException _) {
-            // A refused or unanswered connection is what a registry that no longer runs gives.
+            // A refused connection is what a registry that no longer runs gives.
             return false;
+        }
+    }
+
+    private static void reach(Socket socket, InetSocketAddress address) throws IOException {
+        try {
+            socket.connect(address, Math.toIntExact(PROBE.toMillis()));
+        } catch (SocketTimeoutException _) {
+            // Only a listener whose queue is full, as on a busy machine, leaves a local connection waiting.
         }
     }
 }

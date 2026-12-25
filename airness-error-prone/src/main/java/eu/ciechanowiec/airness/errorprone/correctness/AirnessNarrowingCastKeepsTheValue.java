@@ -29,6 +29,12 @@ import org.jspecify.annotations.Nullable;
  * reads like rounding but is not, and {@link Math#floor}, {@link Math#ceil}, {@link Math#round} or
  * {@link Math#rint} states which of those the code means.
  *
+ * <p>{@link java.util.zip.CRC32}, {@link java.util.zip.CRC32C} and {@link java.util.zip.Adler32} answer an unsigned
+ * 32-bit value in a {@code long}, so its cast to {@code int} keeps every bit, while {@link Math#toIntExact} would
+ * throw for the upper half of its range. That cast passes. Another {@link java.util.zip.Checksum}, and a variable
+ * declared as that interface, may hold 64 bits, so its cast is reported. An unsigned value is narrowed by
+ * {@link Integer#parseUnsignedInt(String)}, which throws when the value needs more than 32 bits.
+ *
  * <p>A constant the target type holds passes, and so does the result of one of those rounding methods, whose
  * caller has already said how the value is rounded. The casts between the integral types narrower than
  * {@code long}, which byte and character handling writes on purpose, and the cast from {@code double} to
@@ -60,8 +66,14 @@ public final class AirnessNarrowingCastKeepsTheValue extends BugChecker implemen
         .onClassAny("java.lang.Math", "java.lang.StrictMath")
         .namedAnyOf("floor", "ceil", "round", "rint");
 
+    private static final Matcher<ExpressionTree> CHECKSUM = MethodMatchers.instanceMethod()
+        .onExactClassAny("java.util.zip.CRC32", "java.util.zip.CRC32C", "java.util.zip.Adler32")
+        .named("getValue")
+        .withNoParameters();
+
     private static final String WRAPPED = "Narrow the long with Math.toIntExact, which throws when the value does"
-        + " not fit, rather than with a cast that wraps it into an unrelated number";
+        + " not fit, or an unsigned 32-bit value with Integer.parseUnsignedInt(Long.toString(value)), rather than"
+        + " with a cast that wraps it into an unrelated number";
 
     private static final String TRUNCATED = "Say how the fraction goes with Math.floor, Math.ceil, Math.round or"
         + " Math.rint rather than with a cast that drops it toward zero";
@@ -71,7 +83,7 @@ public final class AirnessNarrowingCastKeepsTheValue extends BugChecker implemen
         TypeKind target = kind(ASTHelpers.getType(cast.getType()));
         ExpressionTree operand = ASTHelpers.stripParentheses(cast.getExpression());
         TypeKind source = kind(ASTHelpers.getType(operand));
-        boolean lossy = narrows(source, target) && !ROUNDED.matches(operand, state) && !fits(operand, target);
+        boolean lossy = narrows(source, target) && !keeps(operand, target, state);
         String message = source == TypeKind.LONG ? WRAPPED : TRUNCATED;
         return lossy ? this.buildDescription(cast).setMessage(message).build() : Description.NO_MATCH;
     }
@@ -80,6 +92,11 @@ public final class AirnessNarrowingCastKeepsTheValue extends BugChecker implemen
         boolean fromLong = source == TypeKind.LONG && target != TypeKind.LONG;
         boolean fromFloating = source == TypeKind.DOUBLE || source == TypeKind.FLOAT;
         return (fromLong || fromFloating) && INTEGRAL.contains(target);
+    }
+
+    private static boolean keeps(ExpressionTree operand, TypeKind target, VisitorState state) {
+        boolean checksum = target == TypeKind.INT && CHECKSUM.matches(operand, state);
+        return checksum || ROUNDED.matches(operand, state) || fits(operand, target);
     }
 
     private static boolean fits(ExpressionTree operand, TypeKind target) {

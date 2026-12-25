@@ -136,6 +136,28 @@ class RepositoryTest {
         assertFalse(Repository.trackedFiles(root).contains(root.resolve("directory")));
     }
 
+    // The index keeps the files of a directory a link has replaced until the change is staged, and each resolves
+    // through the link to a file listed under its own path.
+    @Test
+    @SneakyThrows
+    void leavesOutAnIndexedPathThatALinkNowCovers() {
+        GitFixture fixture = new GitFixture("repository-covered")
+            .write("real/skill/SKILL.md", "skill\n")
+            .write("links/skill/SKILL.md", "pointer\n")
+            .commit("feat(core): add the first fixture file");
+        Path root = fixture.root();
+        Files.delete(root.resolve("links/skill/SKILL.md"));
+        Files.delete(root.resolve("links/skill"));
+        Files.createSymbolicLink(root.resolve("links/skill"), Path.of("../real/skill"));
+        List<Path> expected = List.of(root.resolve("links/skill"), root.resolve("real/skill/SKILL.md"));
+        assertEquals(expected, Repository.trackedFiles(root).stream().sorted().toList());
+        assertEquals(expected, Repository.listed(root).stream().sorted().toList());
+        assertEquals(
+            Optional.of(List.of(root.resolve("links/skill"))), Repository.committableFiles(root.resolve("links")),
+            "the listing below a directory judges the links between that directory and the path"
+        );
+    }
+
     // Git resolves links in the root it reports, and Maven keeps the spelling it was given, as under mvn -f.
     @Test
     @SneakyThrows

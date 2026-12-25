@@ -415,12 +415,12 @@ const disclosureStep = async (page: Page): Promise<readonly StepRecord[]> => {
  * Load a sampled location again with reduced motion emulated and nothing held still, scroll it twice and open
  * its first disclosure, and judge what moved.
  * @param page the test's page, in the touch-phone context of the scrolling pass.
- * @param location the location.
+ * @param sampled the location.
  * @returns the visit carrying the findings.
  */
-export const reducedMotionVisit = async (page: Page, location: SweepLocation): Promise<Visit> => {
-  const place: FindingPlace = placeAt(page, location, PHONE, STATE)
-  const loaded: readonly BrowserFinding[] = await loadLocation(page, location, PHONE, {
+export const reducedMotionVisit = async (page: Page, sampled: SweepLocation): Promise<Visit> => {
+  const place: FindingPlace = placeAt(page, sampled, PHONE, STATE)
+  const loaded: readonly BrowserFinding[] = await loadLocation(page, sampled, PHONE, {
     ...place,
     motion: 'reduce',
     isStill: false,

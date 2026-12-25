@@ -202,8 +202,7 @@ const readStorageEnvironment = (source: EnvironmentSource): StorageResult => {
 }
 
 type MailResult =
-  | { readonly ok: true; readonly mail: MailEnvironment }
-  | { readonly ok: false; readonly issues: readonly string[] }
+  { readonly ok: true; readonly mail: MailEnvironment } | { readonly ok: false; readonly issues: readonly string[] }
 
 type PortResult = { readonly port: number } | { readonly issue: string }
 
@@ -237,8 +236,7 @@ const readMailEnvironment = (source: EnvironmentSource): MailResult => {
 }
 
 type OidcResult =
-  | { readonly ok: true; readonly oidc: OidcEnvironment }
-  | { readonly ok: false; readonly issues: readonly string[] }
+  { readonly ok: true; readonly oidc: OidcEnvironment } | { readonly ok: false; readonly issues: readonly string[] }
 
 // The identity provider, validated the same way: the issuer, the client ID and the client secret present, the issuer,
 // the optional internal origin and the optional logout URL URLs.
