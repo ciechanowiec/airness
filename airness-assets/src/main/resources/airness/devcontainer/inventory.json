@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:8c53521b209e47e9",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:49912a4705abf2ef",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -4852,11 +4852,6 @@
     "purl" : "pkg:golang/github.com/hashicorp/go-cty-funcs@v0.0.0-20250818135842-6aab67130928",
     "properties" : [ ]
   }, {
-    "name" : "github.com/hashicorp/go-getter",
-    "version" : "v1.8.8",
-    "purl" : "pkg:golang/github.com/hashicorp/go-getter@v1.8.8",
-    "properties" : [ ]
-  }, {
     "name" : "github.com/hashicorp/go-hclog",
     "version" : "v1.6.3",
     "purl" : "pkg:golang/github.com/hashicorp/go-hclog@v1.6.3",
@@ -5533,8 +5528,8 @@
     "properties" : [ ]
   }, {
     "name" : "github.com/opentofu/opentofu",
-    "version" : "v1.13.11",
-    "purl" : "pkg:golang/github.com/opentofu/opentofu@v1.13.11",
+    "version" : "v1.13.13",
+    "purl" : "pkg:golang/github.com/opentofu/opentofu@v1.13.13",
     "properties" : [ ]
   }, {
     "name" : "github.com/opentofu/registry-address/v2",

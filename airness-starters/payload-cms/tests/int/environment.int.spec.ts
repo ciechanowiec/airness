@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { isDevelopment, loadServerEnvironment, type ServerEnvironment } from '@/lib/environment'
 
@@ -219,8 +219,8 @@ describe('loadServerEnvironment rejections', () => {
 })
 
 describe('loadServerEnvironment properties (fast-check)', () => {
-  it('preserves the secret and database, and defaults the server URL, for any non-empty inputs', () => {
-    fc.assert(
+  it('preserves the secret and database, and defaults the server URL, for any non-empty inputs', async () => {
+    await fc.assert(
       fc.property(nonEmpty, nonEmpty, (secret: string, database: string): boolean => {
         const environment: ServerEnvironment = environmentFrom([
           ['PAYLOAD_SECRET', secret],
@@ -235,8 +235,8 @@ describe('loadServerEnvironment properties (fast-check)', () => {
     )
   })
 
-  it('preserves any valid web URL as the server URL', () => {
-    fc.assert(
+  it('preserves any valid web URL as the server URL', async () => {
+    await fc.assert(
       fc.property(
         nonEmpty,
         nonEmpty,
@@ -251,8 +251,8 @@ describe('loadServerEnvironment properties (fast-check)', () => {
     )
   })
 
-  it('always throws (naming the key) when a required variable is absent', () => {
-    fc.assert(
+  it('always throws (naming the key) when a required variable is absent', async () => {
+    await fc.assert(
       fc.property(nonEmpty, (database: string): boolean => {
         try {
           environmentFrom([['DATABASE_URL', database]])

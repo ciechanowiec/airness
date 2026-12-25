@@ -98,9 +98,11 @@
         "declaration-property-value-no-unknown": null,
         "value-no-invalid": null,
         "color-no-invalid-hex": true,
+        "unit-no-unknown": true,
+        "function-linear-gradient-no-nonstandard-direction": true,
         "no-empty-source": null
       },
-      "$comment": "An empty stylesheet is valid: a framework template often ships an empty stylesheet for optional application styles. value-no-invalid parses a value as CSS, so a Sass function call or map lookup such as map-get($colors, primary) reads as malformed; it is off here for the reason declaration-property-value-no-unknown is, and both still judge every plain stylesheet."
+      "$comment": "An empty stylesheet is valid: a framework template often ships an empty stylesheet for optional application styles. value-no-invalid parses a value as CSS, so a Sass function call or map lookup such as map-get($colors, primary) reads as malformed; it is off here for the reason declaration-property-value-no-unknown is, and both still judge every plain stylesheet. color-no-invalid-hex, unit-no-unknown and function-linear-gradient-no-nonstandard-direction read one part of a value each, which Sass leaves as CSS writes it, so they hold SCSS to what those two would have reported."
     }
   ]
 }

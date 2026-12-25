@@ -28,7 +28,7 @@ class PayloadReportOnlyTest {
     void preflightReportsATypePackageAtAnotherVersionThanTheLayerPins() {
         Execution run = PayloadFixtures.report();
         assertTrue(
-            run.matches("@types/react resolves to 19[.]2[.]2, but the Payload layer runs 19[.]3[.]3"), run::toString
+            run.matches("@types/react resolves to 19[.]2[.]2, but the Payload layer runs 19[.]3[.]4"), run::toString
         );
     }
 

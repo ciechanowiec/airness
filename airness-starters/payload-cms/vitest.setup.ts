@@ -4,7 +4,7 @@
 import 'dotenv/config'
 
 import { cleanup } from '@testing-library/react'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterEach } from 'vitest'
 
 // Property-based tests (fast-check) run with a FIXED seed and run count, so the same inputs are

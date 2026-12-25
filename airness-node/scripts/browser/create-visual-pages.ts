@@ -327,11 +327,11 @@ const SITEMAP_ROUTE: string = `export function GET(request: Request): Response {
 const STORY_RENDER_DELAY_MS: number = 600
 
 // The server listens on the port the harness hands it in PORT, which a verification run chooses for itself.
-const storyServer = (mode: Mode): string => {
-  const text: string = mode === 'defects' ? '<p style="font-size:10px">Tiny story text</p>' : '<p>Story text</p>'
+const storyServer = (storyMode: Mode): string => {
+  const text: string = storyMode === 'defects' ? '<p style="font-size:10px">Tiny story text</p>' : '<p>Story text</p>'
   // The preview loads none of the application's styles, so the button carries its own 44px target size.
   const action: string =
-    mode === 'defects'
+    storyMode === 'defects'
       ? '<button type="button" style="outline:none;min-width:44px;min-height:44px">Story action</button>'
       : '<button type="button" style="min-width:44px;min-height:44px">Story action</button>'
   const story: string = JSON.stringify(`<h1>Story</h1>${text}${action}`)

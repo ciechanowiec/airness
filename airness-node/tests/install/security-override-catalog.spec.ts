@@ -29,7 +29,7 @@ describe('the installed security-override catalogue', () => {
     const parents: readonly string[] = SECURITY_OVERRIDES.filter(
       (approval: SecurityOverride): boolean => approval.dependency === 'minimatch',
     ).map((approval: SecurityOverride): string => approval.parent)
-    expect(parents).toEqual(['type-coverage-core@2.31.2'])
+    expect(parents).toEqual(['type-coverage-core@2.31.3'])
   })
 
   it('refuses malformed layer policy rather than silently granting an exception', () => {

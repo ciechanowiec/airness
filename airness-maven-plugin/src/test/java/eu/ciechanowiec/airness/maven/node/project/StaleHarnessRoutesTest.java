@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -111,6 +112,32 @@ class StaleHarnessRoutesTest {
         Path npmrc = this.npmrc(route(port));
         assertEquals(List.of(route(port).strip()), routes.forget(npmrc), "a closed port refuses the connection");
         assertFalse(Files.exists(npmrc));
+    }
+
+    // Three callers fill a queue of one on every system, and connecting without blocking lets each of them wait there.
+    @Test
+    @SneakyThrows
+    void keepsARouteToARegistryTooBusyToAcceptAConnection() {
+        try (
+            ServerSocket busy = new ServerSocket(0, 1, InetAddress.getByAddress(new byte[] {127, 0, 0, 1}));
+            SocketChannel first = SocketChannel.open();
+            SocketChannel second = SocketChannel.open();
+            SocketChannel third = SocketChannel.open()
+        ) {
+            queue(first, busy);
+            queue(second, busy);
+            queue(third, busy);
+            Path npmrc = this.npmrc(route(busy.getLocalPort()));
+            assertEquals(
+                List.of(), StaleHarnessRoutes.onThisMachine().forget(npmrc), "a registry with a full queue runs"
+            );
+        }
+    }
+
+    @SneakyThrows
+    private static void queue(SocketChannel caller, ServerSocket server) {
+        caller.configureBlocking(false);
+        caller.connect(server.getLocalSocketAddress());
     }
 
     private static String route(int port) {

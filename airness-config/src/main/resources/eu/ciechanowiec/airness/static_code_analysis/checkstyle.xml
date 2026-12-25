@@ -241,8 +241,8 @@
         </module>
         <module name="MatchXpath">
             <property name="id" value="PMD.AvoidSynchronizedAtMethodLevel"/>
-            <property name="query" value="//METHOD_DEF[MODIFIERS/LITERAL_SYNCHRONIZED]"/>
-            <message key="matchxpath.match" value="Avoid method-level synchronization; make the required synchronization explicit."/>
+            <property name="query" value="//METHOD_DEF[MODIFIERS/LITERAL_SYNCHRONIZED][not(MODIFIERS/ANNOTATION/IDENT[@text='Override'] or MODIFIERS/ANNOTATION/DOT/IDENT[@text='Override'])]"/>
+            <message key="matchxpath.match" value="Avoid method-level synchronization; make the required synchronization explicit. Only an override of a synchronized method carries the modifier."/>
         </module>
         <module name="MatchXpath">
             <property name="id" value="PMD.AvoidSynchronizedStatement"/>

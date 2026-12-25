@@ -16,6 +16,8 @@ interface DesignVariant {
 const NOTICE: string =
   'Every club in the league plays at home on the first Saturday of the month, before the travelling fixtures begin.'
 
+const TROPHY: string = '\u{1F3C6}'
+
 const labelled = (label: string, id: string, attributes: string): string =>
   `<label htmlFor="${id}">${label}</label><input id="${id}" ${attributes} />`
 
@@ -99,8 +101,8 @@ export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
     valid: '<p><a href="/" className="shadow-ring outlined-ring">Fixtures</a></p>',
   },
   'emoji-icon': {
-    defect: '<p><a href="/">\u{1F3C6} Fixtures</a></p>',
-    valid: '<p><a href="/">Fixtures</a> won the cup \u{1F3C6} last year.</p>',
+    defect: `<p><a href="/">${TROPHY} Fixtures</a></p>`,
+    valid: `<p><a href="/">Fixtures</a> won the cup ${TROPHY} last year.</p>`,
   },
   'line-cramped': {
     defect: `<p className="cramped">${NOTICE} ${NOTICE}</p>`,

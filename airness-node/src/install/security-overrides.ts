@@ -26,7 +26,7 @@ export const SECURITY_OVERRIDES: readonly SecurityOverride[] = [
     addedOn: '2026-10-28',
   },
   {
-    parent: 'type-coverage-core@2.31.2',
+    parent: 'type-coverage-core@2.31.3',
     dependency: 'minimatch',
     version: '11.0.10',
     advisories: ['GHSA-g3hv-75wg-m249', 'GHSA-3924-r96c-gp9w'],

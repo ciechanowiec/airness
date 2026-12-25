@@ -16,7 +16,8 @@ final class ShellcheckScan {
     private static final List<String> OPTIONAL = List.of(
         "add-default-case", "avoid-negated-conditions", "avoid-nullary-conditions",
         "check-extra-masked-returns", "check-set-e-suppressed", "deprecate-which",
-        "quote-safe-variables", "require-double-brackets", "require-variable-braces", "useless-use-of-cat"
+        "quote-safe-variables", "require-double-brackets", "require-double-equals", "require-variable-braces",
+        "useless-use-of-cat"
     );
 
     // The rules actionlint leaves out for the script of a workflow step.

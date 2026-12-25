@@ -117,6 +117,9 @@ export const testIdiomRules: RuleTable = {
   // opposite of what the bare-number ban exists to achieve. This is a role distinction, not a
   // convenience: production code names its constants, and a spec states its literals.
   '@typescript-eslint/no-magic-numbers': 'off',
+  // A fixture often stands in for the part of a type the code under test reads.
+  '@typescript-eslint/no-unsafe-type-assertion': 'off',
+  'unicorn/no-magic-escape-sequences': 'off', // the escape is the input or the expected value itself.
   'sonarjs/no-duplicate-string': 'off', // fixture data repeats by nature; naming each is noise.
   'unicorn/no-top-level-assignment-in-function': 'off', // the standard vitest beforeAll pattern.
   'unicorn/max-nested-calls': 'off', // expect(fn(arg(value))) assertions are idiomatic.

@@ -57,8 +57,8 @@ final class JavaWebFixtures {
           },
           "devDependencies": {
             "@airness/node": "@AIRNESS_VERSION@",
-            "@playwright/test": "1.65.1",
-            "@types/node": "26.6.11"
+            "@playwright/test": "1.66.1",
+            "@types/node": "26.6.12"
           },
           "airness": {
             "clock": "real",

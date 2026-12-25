@@ -28,7 +28,7 @@ class ModelBuildPolicyTest {
     // mode does not soften a preflight refusal.
     private static final String REACTIVE_PROFILE = "<profiles><profile><id>reactive</id><dependencies><dependency>"
         + "<groupId>org.springframework.boot</groupId>"
-        + "<artifactId>spring-boot-starter-webflux</artifactId><version>4.2.0</version>"
+        + "<artifactId>spring-boot-starter-webflux</artifactId><version>4.2.1</version>"
         + "</dependency></dependencies></profile></profiles>";
 
     // The Git configuration the tests read is the harness's, so a consumer that names its own is refused.

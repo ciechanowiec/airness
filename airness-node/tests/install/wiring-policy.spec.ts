@@ -93,8 +93,8 @@ const STORYBOOK_MONOREPO: unknown = {
 const monorepoManifest = (): unknown => STORYBOOK_MONOREPO
 
 const storybookFinding = (name: string): string =>
-  `${name} resolves to 10.6.9, but the harness runs Storybook 11.0.2, at which Storybook releases every ` +
-  'package of its repository; declare it at exactly 11.0.2'
+  `${name} resolves to 10.6.9, but the harness runs Storybook 11.1.0, at which Storybook releases every ` +
+  'package of its repository; declare it at exactly 11.1.0'
 
 describe('wiring', () => {
   it('passes the harness at the parent version with the suite libraries at the harness versions', () => {
@@ -254,7 +254,7 @@ describe('wiring', () => {
     (name: string) => {
       const inMonorepo: Partial<WiringInputs> = { installedManifest: monorepoManifest }
       expect(
-        everyDeclaration({ name, specifier: '11.0.2', version: '11.0.2' }).map((dependencies) =>
+        everyDeclaration({ name, specifier: '11.1.0', version: '11.1.0' }).map((dependencies) =>
           findingsOf(dependencies, inMonorepo),
         ),
       ).toEqual(EVERY_BLOCK.map(() => []))
@@ -272,7 +272,7 @@ describe('wiring', () => {
         [
           HARNESS,
           ...SUITE,
-          { name: 'storybook', specifier: '11.0.2', version: '11.0.2', block: 'devDependencies' },
+          { name: 'storybook', specifier: '11.1.0', version: '11.1.0', block: 'devDependencies' },
           { name: '@storybook/nextjs-vite', specifier: '10.6.9', version: '10.6.9', block: 'devDependencies' },
         ],
         { installedManifest: monorepoManifest },

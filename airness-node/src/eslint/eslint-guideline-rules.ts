@@ -131,6 +131,19 @@ export const guidelineRules: RuleTable = {
   'no-void': ['error', { allowAsStatement: true }],
   '@typescript-eslint/no-misused-promises': 'error',
   '@typescript-eslint/default-param-last': 'error',
+  // Arithmetic and comparison on an `any`, which the compiler lets through whatever the value turns out to be.
+  '@typescript-eslint/no-unsafe-operand': 'error',
+  // A function whose result is discarded: one that returns a value where the caller expects none loses that value,
+  // and one that returns a promise there loses its rejection.
+  '@typescript-eslint/strict-void-return': 'error',
+  // An assertion to a narrower type is a claim the compiler does not check. A type guard makes the same claim and
+  // tests it. The specs are exempt in testIdiomRules, where a fixture stands in for part of a type on purpose.
+  '@typescript-eslint/no-unsafe-type-assertion': 'error',
+  // An inner name that hides an outer one reads as the outer one.
+  '@typescript-eslint/no-shadow': 'error',
+  // A loop that cannot run twice, and a condition nothing in the loop changes, which ends at once or never.
+  'no-unreachable-loop': 'error',
+  'no-unmodified-loop-condition': 'error',
   '@typescript-eslint/require-array-sort-compare': ['error', { ignoreStringArrays: true }],
   // Ban calls into APIs marked `@deprecated` - yours or a framework's (Next/React or a CMS). The
   // type-checker reads the JSDoc tag and fails the build at the call site, so deprecated usage is
@@ -286,6 +299,9 @@ export const guidelineRules: RuleTable = {
   // outcome of the promise it was meant only to clean up after; cleanup that handles its own errors awaits it in a
   // try block instead.
   'unicorn/no-async-promise-finally': 'error',
+  // A caught error rethrown under a changed message loses the message it was thrown with; a new error with the caught
+  // one as its cause keeps both. Outside unicorn's recommended set.
+  'unicorn/no-caught-error-message-rewrite': 'error',
   // Explicit arguments document behavior even when they match today's dependency defaults.
   'unicorn/no-unnecessary-default-arguments': 'off',
   // The harness exists to invoke analyzers, and it invokes them by name so the project's own installed

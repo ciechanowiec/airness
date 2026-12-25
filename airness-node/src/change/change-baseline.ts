@@ -40,8 +40,7 @@ export interface BaselineFacts {
 
 /** The commit a change is measured from, or why there is none. */
 export type Baseline =
-  | { readonly commit: string; readonly branch: string }
-  | { readonly commit: undefined; readonly problem: string }
+  { readonly commit: string; readonly branch: string } | { readonly commit: undefined; readonly problem: string }
 
 /**
  * Decide the commit a change is measured from. Local `main` is never it: a commit made on it would be

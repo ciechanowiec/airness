@@ -3,7 +3,7 @@ maven 3.10.3
 # END AIRNESS MANAGED: generic
 
 # BEGIN AIRNESS MANAGED: opentofu
-opentofu 1.13.11
+opentofu 1.13.13
 # END AIRNESS MANAGED: opentofu
 
 # BEGIN AIRNESS MANAGED: node

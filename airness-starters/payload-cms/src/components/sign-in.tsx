@@ -25,6 +25,7 @@ export const SignIn = ({ searchParams }: SignInProperties): ReactElement => (
         Signing in did not succeed. Try again, or ask an administrator for access.
       </p>
     )}
+    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- an endpoint, not a page: only a full navigation follows its redirect to the identity provider */}
     <a className="btn btn--style-primary btn--size-large" href={SIGN_IN_ADDRESS}>
       Sign in
     </a>

@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 
 /** The image both start, pinned. */
-export const KEYCLOAK_IMAGE: string = 'quay.io/keycloak/keycloak:26.8.2'
+export const KEYCLOAK_IMAGE: string = 'quay.io/keycloak/keycloak:26.8.4'
 
 /** The realm the application's users live in. */
 export const REALM: string = 'starter'

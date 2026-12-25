@@ -71,4 +71,31 @@ class AirnessNarrowingCastKeepsTheValueTest {
             """;
         assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
     }
+
+    @Test
+    void passesTheCastOfA32BitChecksumToIntAndReportsAnyOther(@TempDir Path directory) {
+        String source = """
+            package example;
+
+            import java.util.zip.Adler32;
+            import java.util.zip.CRC32;
+            import java.util.zip.CRC32C;
+            import java.util.zip.CheckedInputStream;
+            import java.util.zip.Checksum;
+
+            class Sums {
+                void sum(CRC32 crc, CRC32C other, Adler32 adler, Checksum any, CheckedInputStream stream, long value) {
+                    int first = (int) crc.getValue();
+                    int second = (int) (adler.getValue());
+                    int third = (int) other.getValue();
+                    int wide = (int) any.getValue(); /* reported */
+                    int streamed = (int) stream.getChecksum().getValue(); /* reported */
+                    int fourth = Integer.parseUnsignedInt(Long.toString(value));
+                    short low = (short) crc.getValue(); /* reported */
+                    int held = (int) value; /* reported */
+                }
+            }
+            """;
+        assertEquals(ErrorProneRule.marked(source), ErrorProneRule.findings(directory, CHECK, source));
+    }
 }

@@ -146,7 +146,7 @@ resource "aws_iam_role_policy" "task" {
 
 locals {
   # The imgproxy that compose.yaml runs, pinned to its digest.
-  images_image = "darthsim/imgproxy:v4.0.25@sha256:cad8bfc8031d75efaeab622454f62a3e10dd1fe3a21056d40ab67aed812388cb"
+  images_image = "darthsim/imgproxy:v4.0.28@sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae"
   images_port  = 8081
   secret_arn   = aws_secretsmanager_secret.app.arn
   log_options = {

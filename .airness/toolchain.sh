@@ -40,10 +40,11 @@ pin() {
 
 sha256() {
     if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum | cut -d ' ' -f 1
+        line="$(sha256sum)"
     else
-        shasum -a 256 | cut -d ' ' -f 1
+        line="$(shasum -a 256)"
     fi
+    printf '%s\n' "${line%% *}"
 }
 
 # Wraps a value in single quotes for a shell to read back, so a path holding a space or a quote survives eval.
@@ -317,7 +318,9 @@ case "${system}-${machine}" in
     *) fail "The Airness toolchain supports linux-x64, linux-arm64 and macos-arm64, not ${system} ${machine}" ;;
 esac
 tools="$(sed -n 's/^\([a-z0-9-]*\)[.]version=.*$/\1/p' "${manifest}")"
-digest="$(cat "${manifest}" "${0}" | sha256)"
+pins="$(sha256 < "${manifest}")"
+installer="$(sha256 < "${0}")"
+digest="$(printf '%s %s' "${pins}" "${installer}" | sha256)"
 digest="$(printf '%s' "${digest}" | cut -c 1-16)"
 root="${HOME}/.airness/toolchain/${digest}"
 

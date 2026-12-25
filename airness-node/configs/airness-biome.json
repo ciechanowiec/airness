@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -126,6 +126,7 @@
           }
         },
         "noEmptyBlockStatements": "error",
+        "noNestedPromises": "error",
         "noLeakedRender": "error"
       },
       "security": {

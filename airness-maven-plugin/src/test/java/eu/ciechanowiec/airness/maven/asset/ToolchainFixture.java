@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.asset;
 import eu.ciechanowiec.airness.maven.ArchiveServer;
 import eu.ciechanowiec.airness.maven.ArchiveServer.Entry;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -129,14 +130,12 @@ final class ToolchainFixture implements AutoCloseable {
         }
     }
 
-    // The toolchain directory the installer names by the digest of the manifest and of itself.
+    // The toolchain directory the installer names by the digest of the digests of the manifest and of itself.
     @SneakyThrows
     Path toolchain() {
-        byte[] manifest = Files.readAllBytes(this.manifest());
-        byte[] script = Files.readAllBytes(this.installer());
-        byte[] both = new byte[manifest.length + script.length];
-        System.arraycopy(manifest, 0, both, 0, manifest.length);
-        System.arraycopy(script, 0, both, manifest.length, script.length);
+        String manifest = ArchiveServer.sha256(Files.readAllBytes(this.manifest()));
+        String script = ArchiveServer.sha256(Files.readAllBytes(this.installer()));
+        byte[] both = (manifest + ' ' + script).getBytes(StandardCharsets.UTF_8);
         String digest = ArchiveServer.sha256(both).substring(0, DIGEST_DIGITS);
         return this.home.resolve(".airness/toolchain").resolve(digest);
     }

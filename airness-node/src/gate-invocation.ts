@@ -68,6 +68,16 @@ const printOutputs = (gateId: string, outcomes: readonly MemberOutcome[]): void 
   }
 }
 
+/**
+ * Print the findings of a gate under its verdict, each naming its place and its repair.
+ * @param findings the findings to print.
+ */
+export const printFindings = (findings: readonly string[]): void => {
+  for (const finding of findings) {
+    console.info(`  ${finding}`)
+  }
+}
+
 // Write the result file when one was asked for, and print the verdict and its findings. Only a failure exits
 // nonzero, since a gate with nothing to judge is not applicable.
 const reportGate = (invocation: GateInvocation, result: ResultFile): number => {
@@ -75,9 +85,7 @@ const reportGate = (invocation: GateInvocation, result: ResultFile): number => {
     writeJson(invocation.result, result)
   }
   console.info(`${STATUS_LABELS[result.status]} ${invocation.id}  ${result.summary}`)
-  for (const finding of result.findings) {
-    console.info(`  ${finding}`)
-  }
+  printFindings(result.findings)
   return result.status === 'failed' ? 1 : 0
 }
 

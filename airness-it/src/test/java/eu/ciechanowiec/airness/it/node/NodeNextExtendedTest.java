@@ -58,8 +58,8 @@ class NodeNextExtendedTest {
     @Test
     void theSbomIsCyclonedxAndNamesTheResolvedNextByItsPackageUrl() {
         assertTrue(
-            NodeNextFixtures.extendedFiles().fileMatches(RESULTS + "bom.cdx.json", "\"pkg:npm/next@16[.]4[.]6\""),
-            "bom.cdx.json names no pkg:npm/next@16.4.6"
+            NodeNextFixtures.extendedFiles().fileMatches(RESULTS + "bom.cdx.json", "\"pkg:npm/next@16[.]5[.]3\""),
+            "bom.cdx.json names no pkg:npm/next@16.5.3"
         );
     }
 
