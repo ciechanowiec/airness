@@ -4,6 +4,7 @@ import {
   findUnsweptRoutes,
   type RouteSweep,
   type UnsweptRoute,
+  uncoveredRoutes,
 } from '@/browser/routes/route-coverage.js'
 import type { DeclaredRoute } from '@/browser/routes/route-map.js'
 import type { SpecSource } from '@/browser/scan/axe-coverage.js'
@@ -404,6 +405,34 @@ describe('completed project scans', () => {
       }),
     ).toEqual(['/posts/[slug]'])
     expect(routesOf({ declaredRoutes: [routeOf('/profile')], completedRoutes: ['/other'] })).toEqual(['/profile'])
+  })
+})
+
+describe('the routes nothing covers yet', () => {
+  it('leaves out every route crawled, credited, fetched as a fragment, scanned or skipped', () => {
+    const declared: readonly DeclaredRoute[] = [
+      routeOf('/'),
+      routeOf('/moved'),
+      routeOf('/notes'),
+      routeOf('/profile'),
+      routeOf('/admin/users'),
+      routeOf('/posts/[slug]', true),
+    ]
+    const uncovered: readonly DeclaredRoute[] = uncoveredRoutes(
+      sweepOf({
+        declaredRoutes: declared,
+        visitedRoutes: ['/'],
+        answeredRoutes: ['/moved'],
+        fragmentRoutes: ['/notes'],
+        completedRoutes: ['/profile'],
+      }),
+    )
+    expect(uncovered).toEqual([routeOf('/posts/[slug]', true)])
+  })
+
+  it('keeps a route a specification only names', () => {
+    const named: RouteSweep = sweepOf({ declaredRoutes: [routeOf('/profile')], specs: [SCANNING_SPEC] })
+    expect(uncoveredRoutes(named)).toEqual([routeOf('/profile')])
   })
 })
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DeclaredRoute } from '@/browser/routes/route-map.js'
+import { isProgressLine } from '@/browser/sweep/sweep-progress.js'
 import {
   answeredSeed,
   INVENTORY_SOURCE,
@@ -10,6 +11,7 @@ import {
   seedAnswersOf,
   seededCoverageLines,
   seededRoutesOf,
+  uncoveredNotice,
   withSeeds,
 } from '@/browser/sweep/sweep-seeds.js'
 
@@ -143,5 +145,31 @@ describe('how seeds are reported', () => {
       { visitor: 'signed-in', seeded: [{ route: '/account', answer: 'answered 403' }] },
     ])
     expect([...answers]).toEqual([['/account', ['was forwarded to /login', 'answered 403 signed in']]])
+  })
+})
+
+const NOTICE: string =
+  'covered by no page the sweep crawled or seeded, no fragment it fetched and no skipped prefix. Each still needs a ' +
+  'completed expectSweptPage scan from a project specification in this run, or the summary will fail:'
+
+describe('the notice of routes nothing covers yet', () => {
+  it('lists each route once, with what requesting it came to, in lines the run log shows live', () => {
+    const lines: readonly string[] = uncoveredNotice(
+      ['/orders/[id]', '/account', '/orders/[id]'],
+      new Map<string, readonly string[]>([['/account', ['was forwarded to /login', 'answered 403 signed in']]]),
+    )
+    expect(lines).toEqual([
+      `[airness-sweep] notice: 2 inventory routes are ${NOTICE}`,
+      '[airness-sweep]   /orders/[id]',
+      '[airness-sweep]   /account (it was forwarded to /login, and answered 403 signed in)',
+    ])
+    expect(lines.every((line: string): boolean => isProgressLine(line))).toBe(true)
+  })
+
+  it('speaks of a single route as one, and says nothing where every route is covered', () => {
+    expect(uncoveredNotice(['/orders/[id]'], new Map())[0]).toBe(
+      `[airness-sweep] notice: 1 inventory route is ${NOTICE}`,
+    )
+    expect(uncoveredNotice([], new Map())).toEqual([])
   })
 })

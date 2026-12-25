@@ -8,6 +8,7 @@
 // template sampling and the route ceiling apply to it alike. A pattern with a variable names a family of
 // addresses, none of which the sweep could guess, so it stays with links and with the project's specifications.
 import { type DeclaredRoute, normalisedRoute } from '#src/browser/routes/route-map'
+import { noticeLine } from './sweep-progress.js'
 import { isAtRouteCeiling, isOwnAnswer, type Visitor } from './sweep-visitors.js'
 
 /** What a seeded route names as the place it was found, where a crawled route names the page that linked it. */
@@ -151,6 +152,35 @@ export const seededCoverageLines = (seeded: readonly SeededRoute[]): readonly st
   seeded.map((seed: SeededRoute): string =>
     seed.answer === undefined ? `  seeded: ${seed.route}` : `  seeded: ${seed.route} (${seed.answer})`,
   )
+
+/**
+ * The notice discovery ends with where some inventory routes are covered by nothing yet, so that a specification
+ * missing for one is written now rather than after the last pass. It is no failure: a specification may reach a route
+ * by clicking, without naming it, and only its completed scan tells.
+ * @param routes the uncovered routes, as the inventory declares them.
+ * @param answers what each visitor's request of a route came to, for the routes the sweep requested by itself.
+ * @returns the notice, one line for the run log per entry, or nothing when every route is covered.
+ */
+export const uncoveredNotice = (
+  routes: readonly string[],
+  answers: ReadonlyMap<string, readonly string[]>,
+): readonly string[] => {
+  const distinct: readonly string[] = [...new Set<string>(routes)]
+  if (distinct.length === 0) {
+    return []
+  }
+  const subject: string =
+    distinct.length === 1 ? '1 inventory route is' : `${String(distinct.length)} inventory routes are`
+  return [
+    `notice: ${subject} covered by no page the sweep crawled or seeded, no fragment it fetched and no skipped ` +
+      'prefix. Each still needs a completed expectSweptPage scan from a project specification in this run, or the ' +
+      'summary will fail:',
+    ...distinct.map((route: string): string => {
+      const answered: readonly string[] = answers.get(normalisedRoute(route)) ?? []
+      return answered.length === 0 ? `  ${route}` : `  ${route} (it ${answered.join(', and ')})`
+    }),
+  ].map((line: string): string => noticeLine(line))
+}
 
 /** The seeds one visitor's discovery reported. */
 interface VisitorSeeds {

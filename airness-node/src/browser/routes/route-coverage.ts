@@ -93,7 +93,7 @@ export const coversRequestedRoute = (redirects: readonly number[], requested: st
 
 // A credited redirect is covered at its source address even if it leaves the public surface.
 // Both visits and redirects credit only the declaration selected from the complete route set.
-const coveredFiles = (sweep: RouteSweep): ReadonlySet<string> =>
+const coveredFiles = (sweep: Omit<RouteSweep, 'everyFile' | 'specs'>): ReadonlySet<string> =>
   new Set(
     [
       ...sweep.visitedRoutes,
@@ -186,15 +186,23 @@ const unsweptRoute = (sweep: RouteSweep, route: DeclaredRoute): UnsweptRoute[] =
 }
 
 /**
+ * The declared pages nothing has covered: no page or fragment the sweep reached, no completed scan, and no skipped
+ * prefix. A specification that names one is not asked about, since only its completed scan covers it.
+ * @param sweep what the project declares, what was reached, and the prefixes the sweep skips.
+ * @returns the routes, in the order they were declared.
+ */
+export const uncoveredRoutes = (sweep: Omit<RouteSweep, 'everyFile' | 'specs'>): readonly DeclaredRoute[] => {
+  const covered: ReadonlySet<string> = coveredFiles(sweep)
+  return sweep.declaredRoutes.filter(
+    (route: DeclaredRoute): boolean =>
+      !(isSkippedRoute(route.route, sweep.skippedPrefixes, sweep.customSkippedPrefixes) || covered.has(route.file)),
+  )
+}
+
+/**
  * The declared pages the sweep did not cover and nothing else scans.
  * @param sweep what the crawl reached, what the project declares, and where a scan would be written.
  * @returns one violation per page nothing looked at, in the order the routes were declared.
  */
-export const findUnsweptRoutes = (sweep: RouteSweep): readonly UnsweptRoute[] => {
-  const covered: ReadonlySet<string> = coveredFiles(sweep)
-  return sweep.declaredRoutes.flatMap((route: DeclaredRoute): UnsweptRoute[] =>
-    isSkippedRoute(route.route, sweep.skippedPrefixes, sweep.customSkippedPrefixes) || covered.has(route.file)
-      ? []
-      : unsweptRoute(sweep, route),
-  )
-}
+export const findUnsweptRoutes = (sweep: RouteSweep): readonly UnsweptRoute[] =>
+  uncoveredRoutes(sweep).flatMap((route: DeclaredRoute): UnsweptRoute[] => unsweptRoute(sweep, route))
