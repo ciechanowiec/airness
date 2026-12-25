@@ -6,6 +6,7 @@
 import { type Browser, type Page, type PinnedServer, startPinnedServer } from '#browser/pinned-server'
 import { TABLE_CASES, TABLE_STYLES, type TableCase } from '#browser/table-text-cases'
 import { measurePage } from '#harness/browser/layout/layout'
+import { reflowCandidates } from '#harness/browser/layout/layout-defects'
 import type { LayoutSnapshot } from '#harness/browser/layout/layout-snapshot'
 import type { CandidateFinding } from '#harness/browser/scan/browser-exemptions'
 import { restingCandidates } from '#harness/browser/scan/browser-rules'
@@ -28,7 +29,7 @@ const JUDGED: ReadonlySet<string> = new Set<string>(TABLE_CASES.flatMap((each: T
 const shortfallOf = async (page: Page, engine: string, each: TableCase): Promise<readonly string[]> => {
   await page.setContent(documentOf(each.body))
   const measured: LayoutSnapshot = await measurePage(page, '/table')
-  const found: readonly CandidateFinding[] = restingCandidates(measured).filter(
+  const found: readonly CandidateFinding[] = [...restingCandidates(measured), ...reflowCandidates(measured)].filter(
     (candidate: CandidateFinding): boolean => JUDGED.has(candidate.rule),
   )
   const rules: readonly string[] = [...new Set<string>(found.map((candidate: CandidateFinding) => candidate.rule))]

@@ -5,6 +5,7 @@
 import type { AccessibilityLevel } from '#src/accessibility-levels'
 import { DESIGN_RULES, designCandidates } from '#src/browser/layout/design-rules'
 import { findUppercaseText, UPPERCASE_TEXT_RULE } from '#src/browser/layout/layout-capitals'
+import { CELL_OVERFLOW_RULE, findCellOverflow } from '#src/browser/layout/layout-cells'
 import { CONCEALED_OVERFLOW_RULE, findConcealedOverflow } from '#src/browser/layout/layout-concealed'
 import { CONTROL_LEVEL_RULE, findUnlevelControls } from '#src/browser/layout/layout-controls'
 import { DIGITS_RULE, findMisalignedDigits } from '#src/browser/layout/layout-digits'
@@ -39,9 +40,9 @@ export const FOCUS_RING_WIDTH: number = 4
 /**
  * The element rules of the resting scan beyond geometry: T4, text a missing value leaked into, M1 to M5,
  * `image-heavy`, WCAG 1.4.8's text presentation, the wrapping of a block's last lines, words broken in table cells,
- * WCAG 1.3.2's reading order, the ground of a pinned box, a button level with the field beside it, the edge of a rounded box, running text in
- * capitals, what a field says it collects, the digits of a column of numbers, a field's visible label and its placeholder, and
- * where a link leads.
+ * WCAG 1.3.2's reading order, the ground of a pinned box, the content of a cell painted over the next cell's, a
+ * button level with the field beside it, the edge of a rounded box, running text in capitals, what a field says it
+ * collects, the digits of a column of numbers, a field's visible label and its placeholder, and where a link leads.
  */
 export const RESTING_ELEMENT_RULES: readonly string[] = [
   'small-text',
@@ -59,6 +60,7 @@ export const RESTING_ELEMENT_RULES: readonly string[] = [
   WORD_BROKEN_RULE,
   'reading-order',
   STICKY_SEE_THROUGH_RULE,
+  CELL_OVERFLOW_RULE,
   CONTROL_LEVEL_RULE,
   ROUNDED_EDGE_RULE,
   UPPERCASE_TEXT_RULE,
@@ -451,8 +453,8 @@ export const instability = (first: GeometrySnapshot, second: GeometrySnapshot): 
  * Every element candidate the resting scan's text and media rules find on one page.
  * @param snapshot the measured page.
  * @returns the candidates of T4, `placeholder-text`, M1 to M5, `image-heavy`, `text-justified`, `line-length`, `text-wrap`,
- *   `word-broken`, `reading-order`, `sticky-see-through`, `control-level`, `rounded-edge`, `uppercase-text`, `autofill-missing` and
- *   `digits-misaligned`.
+ *   `word-broken`, `reading-order`, `sticky-see-through`, `cell-overflow`, `control-level`, `rounded-edge`,
+ *   `uppercase-text`, `autofill-missing` and `digits-misaligned`.
  */
 export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateFinding[] => [
   ...findSmallText(snapshot),
@@ -464,6 +466,7 @@ export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateF
   ...findBrokenWords(snapshot),
   ...findReorderedText(snapshot),
   ...findSeeThroughPins(snapshot),
+  ...findCellOverflow(snapshot),
   ...findUnlevelControls(snapshot),
   ...findRoundedEdges(snapshot),
   ...findUppercaseText(snapshot),

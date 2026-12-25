@@ -113,6 +113,7 @@ export interface LayoutTools extends SizesTools, ElementTools, DesignTools, Besi
   readonly roundRects: (rects: ArrayLike<PageRect>) => readonly LayoutRect[]
   readonly ownText: (element: PageElement, tools: LayoutTools) => readonly PageText[]
   readonly textOf: (element: PageElement, style: PageStyle, tools: LayoutTools) => OwnText
+  readonly cellOf: (element: PageElement) => PageElement | null
   readonly splitWordsOf: (texts: readonly PageText[], hyphens: string, tools: LayoutTools) => readonly SplitWord[]
   readonly tokenAround: typeof tokenAround
   readonly bordersOf: (style: PageStyle) => LayoutBorders

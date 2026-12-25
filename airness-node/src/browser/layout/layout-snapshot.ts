@@ -111,6 +111,8 @@ export interface LayoutNode {
   readonly borders: LayoutBorders
   /** The computed radius of each corner. */
   readonly corners: LayoutCorners
+  /** Whether the element is a cell of a table: a `td`, a `th`, or an element with the role of a cell or a header. */
+  readonly isTableCell: boolean
   /** What the element is as a form control, or undefined for an element that is none. */
   readonly control: LayoutControl | undefined
   /** What the element says it collects, or undefined for an element that is no input a reader can fill. */

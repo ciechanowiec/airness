@@ -46,6 +46,7 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'word-broken',
   'reading-order',
   'sticky-see-through',
+  'cell-overflow',
   'control-level',
   'rounded-edge',
   'uppercase-text',

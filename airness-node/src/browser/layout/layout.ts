@@ -115,6 +115,10 @@ const ownText = (element: PageElement, tools: LayoutTools): readonly PageText[] 
   )
 }
 
+// The table cell an element is or lies in.
+const cellOf = (element: PageElement): PageElement | null =>
+  element.closest('td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]')
+
 // The runs of letters the page draws in more than one box. A text node drawn in one box holds none, so its words are
 // measured only where it takes several.
 const splitWordsOf = (texts: readonly PageText[], hyphens: string, tools: LayoutTools): readonly SplitWord[] => {
@@ -153,7 +157,6 @@ const splitWordsOf = (texts: readonly PageText[], hyphens: string, tools: Layout
 // chooses its line breaks where the engine can set them evenly.
 const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): OwnText => {
   const cjk: RegExp = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
-  const cells: string = 'td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]'
   const range: PageRange = document.createRange()
   // Preserved spaces can hang outside a wrapped line without hiding a glyph. Measure words so a
   // clipped blank space is not reported as lost text, including whitespace at soft line breaks.
@@ -177,7 +180,7 @@ const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): Own
     textRects: words.map((word: LayoutWord): LayoutRect => word.rect),
     words,
     splitWords:
-      element.closest(cells) === null
+      tools.cellOf(element) === null
         ? []
         : tools.splitWordsOf(
             texts,
@@ -224,8 +227,7 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
   const style: PageStyle = getComputedStyle(element)
   const read = (property: string): string => style.getPropertyValue(property)
   const attribute = (name: string): string => element.getAttribute(name) ?? ''
-  const overflows: ReadonlySet<string> = new Set<string>([read('overflow-x'), read('overflow-y')])
-  const isClipping: boolean = overflows.has('hidden') || overflows.has('clip')
+  const isClipping: boolean = /hidden|clip/u.test(`${read('overflow-x')} ${read('overflow-y')}`)
   return {
     index: context.index,
     parent: context.parent,
@@ -247,6 +249,7 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
     boxShadow: read('box-shadow'),
     borders: tools.bordersOf(style),
     corners: tools.cornersOf(style, element.getBoundingClientRect().width),
+    isTableCell: tools.cellOf(element) === element,
     ...tools.formFactsOf(element, tools),
     isAriaHidden: element.getAttribute('aria-hidden') === 'true',
     isInert: element.getAttribute('inert') !== null,
@@ -374,6 +377,7 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   roundRects,
   ownText,
   textOf,
+  cellOf,
   splitWordsOf,
   flowTextOf,
   textBeside,

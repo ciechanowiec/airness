@@ -63,7 +63,10 @@ const WHOLE_WORDS: readonly TableCase[] = [
   { name: 'a hyphenated name', body: narrow('60px', 'Lindqvist-Wierzbicka') },
   { name: 'a word longer than any column', body: narrow('90px', 'Donaudampfschifffahrtsgesellschaft') },
   { name: 'a soft hyphen', body: narrow('60px', 'Reser&shy;vation') },
-  { name: 'automatic hyphenation', body: narrow('52px', 'reservation', 'hyphens: auto; -webkit-hyphens: auto') },
+  {
+    name: 'automatic hyphenation',
+    body: narrow('52px', 'reservation', 'hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere'),
+  },
   { name: 'a line break opportunity', body: narrow('60px', 'Reser<wbr>vation') },
   { name: 'Chinese', body: narrow('40px', '预订已经确认了') },
   { name: 'Japanese', body: narrow('40px', '予約が確認されました') },
@@ -89,6 +92,163 @@ const WHOLE_WORDS: readonly TableCase[] = [
   { name: 'words a comment and a tag part', body: narrow('200px', 'Lind<!-- -->qvist, <i>Anna</i>') },
 ].map((whole: Omit<TableCase, 'rules'>): TableCase => ({ ...whole, rules: [] }))
 
+const CELL_OVERFLOW: readonly string[] = ['cell-overflow']
+const TEXT_OVERLAP: readonly string[] = ['text-overlap']
+
+// A row whose first cell holds the content in a column too narrow for it, beside a cell that holds the neighbour.
+const beside = (content: string, neighbour: string, cellStyle: string = ''): string =>
+  '<table class="fixed"><colgroup><col style="width: 80px"><col></colgroup>' +
+  `<tbody><tr><td style="white-space: nowrap; ${cellStyle}">${content}</td><td>${neighbour}</td></tr></tbody></table>`
+
+const WIDE_BUTTON: string = '<button type="button" class="wide-button">Cancel</button>'
+
+// A photograph of one pixel, drawn wider than its column.
+const PHOTO: string =
+  '<img alt="Parcel" style="width: 120px; height: 40px; max-width: none" src="data:image/png;base64,' +
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==">'
+
+const OVER_NEIGHBOURS: readonly TableCase[] = [
+  { name: 'a button over text', body: beside(WIDE_BUTTON, 'Ready'), rules: CELL_OVERFLOW },
+  {
+    name: 'an opaque positioned button over text',
+    body: beside('<button type="button" class="wide-button" style="position: relative">Cancel</button>', 'Ready'),
+    rules: CELL_OVERFLOW,
+  },
+  {
+    name: 'a button over a button',
+    body: beside(WIDE_BUTTON, '<button type="button">Pay</button>'),
+    rules: CELL_OVERFLOW,
+  },
+  { name: 'text over a checkbox', body: beside('Lindqvist Wierz', '<input type="checkbox">'), rules: CELL_OVERFLOW },
+  { name: 'a badge over text', body: beside('<span class="badge">Confirmed</span>', 'Ready'), rules: CELL_OVERFLOW },
+  { name: 'a photograph over text', body: beside(PHOTO, 'Ready'), rules: CELL_OVERFLOW },
+  {
+    name: 'a select over text',
+    body: beside('<select style="width: 140px" aria-label="State"><option>Ready</option></select>', 'Ready'),
+    rules: CELL_OVERFLOW,
+  },
+  {
+    name: 'right-to-left overflow',
+    body: `<div dir="rtl">${beside(WIDE_BUTTON, 'Ready')}</div>`,
+    rules: CELL_OVERFLOW,
+  },
+  {
+    name: 'the content of a spanning cell past its span',
+    body:
+      '<table class="fixed"><tbody><tr><td>Anna</td><td>Paid</td><td>Ready</td></tr>' +
+      '<tr><td colspan="2"><button type="button" style="width: 260px">Cancel</button></td><td>Ready</td></tr>' +
+      '</tbody></table>',
+    rules: CELL_OVERFLOW,
+  },
+  {
+    name: 'a grid of ARIA cells',
+    body:
+      '<div role="grid"><div role="row" style="display: flex"><div role="gridcell" style="width: 80px">' +
+      `${WIDE_BUTTON}</div><div role="gridcell" style="width: 120px">Ready</div></div></div>`,
+    rules: CELL_OVERFLOW,
+  },
+  {
+    name: 'text over text, which another rule names',
+    body: beside('Lindqvist Wierzbicki', 'Ready'),
+    rules: TEXT_OVERLAP,
+  },
+  {
+    name: 'a button whose text meets text, which another rule names',
+    body: beside('<button type="button">Cancel the whole order</button>', 'Ready'),
+    rules: TEXT_OVERLAP,
+  },
+]
+
+const APART: readonly TableCase[] = [
+  { name: 'a button over an empty cell', body: beside(WIDE_BUTTON, '') },
+  {
+    name: 'a button over the empty side of a cell',
+    body: beside(WIDE_BUTTON, '<div style="text-align: right">Ready</div>'),
+  },
+  {
+    name: 'a button over the padding of a cell',
+    body: beside(
+      '<button type="button" style="width: 86px">Cancel</button>',
+      '<div style="padding-left: 12px">Ready</div>',
+    ),
+  },
+  {
+    name: 'buttons that fill their cells',
+    body: beside(
+      '<button type="button" class="filling">Cancel</button>',
+      '<button type="button" class="filling">Pay</button>',
+    ),
+  },
+  {
+    name: 'a button that draws no box',
+    body: beside('<button type="button" class="wide-button ghost">Go</button>', 'Ready'),
+  },
+  {
+    name: 'actions hidden until the row is hovered',
+    body: beside('<button type="button" class="wide-button" style="opacity: 0">Cancel</button>', 'Ready'),
+  },
+  {
+    name: 'an invisible button',
+    body: beside('<button type="button" class="wide-button" style="visibility: hidden">Cancel</button>', 'Ready'),
+  },
+  { name: 'a cell that clips', body: beside(WIDE_BUTTON, 'Ready', 'overflow: hidden') },
+  {
+    name: 'a scroller inside a cell',
+    body: beside(`<div style="overflow-x: auto; width: 70px">${WIDE_BUTTON}</div>`, 'Ready'),
+  },
+  {
+    name: 'an open menu laid over the row',
+    body: beside('<div style="position: relative">Go<div class="menu">Cancel order</div></div>', 'Ready'),
+  },
+  {
+    name: 'a closed menu',
+    body: beside('<div style="position: relative">Go<div class="menu" hidden>Cancel order</div></div>', 'Ready'),
+  },
+  {
+    name: 'an open dialog in a cell',
+    body: beside('<dialog open style="margin: 0; top: 10px; left: 20px">Cancel order</dialog>', 'Ready'),
+  },
+  {
+    name: 'a pinned column over scrolled cells',
+    body:
+      '<div id="scroller" style="overflow-x: auto; width: 200px"><table><tbody><tr>' +
+      '<td class="pinned"><span class="badge">Confirmed</span></td>' +
+      '<td><button type="button" style="width: 300px; text-align: left">Cancel</button></td><td>Ready</td>' +
+      '</tr></tbody></table></div><script>document.querySelector("#scroller").scrollLeft = 60</script>',
+  },
+  {
+    name: 'a neighbour that covers what runs into it',
+    body:
+      '<table class="fixed"><colgroup><col style="width: 80px"><col></colgroup><tbody><tr>' +
+      `<td>${WIDE_BUTTON}</td><td style="position: relative; background: #ffffff">Ready</td></tr></tbody></table>`,
+  },
+  {
+    name: 'spanning cells filled by their content',
+    body:
+      '<table class="fixed"><tbody><tr><td>Anna</td><td>Paid</td><td>Ready</td></tr>' +
+      '<tr><td colspan="2"><button type="button" style="width: 100%">Cancel</button></td><td>Ready</td></tr>' +
+      '<tr><td rowspan="2"><button type="button">Pay</button></td><td>Paid</td><td>Ready</td></tr>' +
+      '<tr><td>Paid</td><td>Ready</td></tr></tbody></table>',
+  },
+  {
+    name: 'a table inside a cell',
+    body:
+      '<table><tbody><tr><td><table><tbody><tr><td><button type="button">Pay</button></td><td>Paid</td></tr></tbody>' +
+      '</table></td><td>Ready</td></tr></tbody></table>',
+  },
+  {
+    name: 'content that overlaps inside its own cell',
+    body: beside(
+      '<button type="button">Go</button><span class="badge" style="margin-left: -4px; padding: 2px">New</span>',
+      'Ready',
+    ),
+  },
+  {
+    name: 'a bar drawn behind the next cell',
+    body: beside('<div style="width: 160px; height: 24px; background: #dbeafe"></div>', 'Ready'),
+  },
+].map((apart: Omit<TableCase, 'rules'>): TableCase => ({ ...apart, rules: [] }))
+
 /** The styles every case is drawn with. */
 export const TABLE_STYLES: string = `
 body { margin: 0; font: 16px/1.4 sans-serif; text-wrap: pretty; background: #ffffff; color: #111827; }
@@ -100,8 +260,16 @@ td, th, [role="gridcell"] { padding: 4px; border: 1px solid #d1d5db; text-align:
 .initial::first-letter { font-size: 28px; }
 .drop::first-letter { float: left; font-size: 48px; line-height: 1; }
 .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button { padding: 4px; border: 1px solid #111827; background: #e5e7eb; font: inherit; }
+.wide-button { width: 120px; text-align: start; }
+.ghost { border: 0; background: transparent; }
+.filling { box-sizing: border-box; width: 100%; }
+.badge { display: inline-block; padding: 2px 24px 2px 2px; background: #dbeafe; }
+.menu { position: absolute; left: 0; width: 200px; background: #ffffff; border: 1px solid #111827; }
+.menu[hidden] { display: none; }
+.pinned { position: sticky; left: 0; background: #ffffff; }
 .vertical { display: block; height: 40px; writing-mode: vertical-rl; overflow-wrap: anywhere; }
 `
 
 /** Every case, the defects before the look-alikes of each rule. */
-export const TABLE_CASES: readonly TableCase[] = [...BROKEN_WORDS, ...WHOLE_WORDS]
+export const TABLE_CASES: readonly TableCase[] = [...BROKEN_WORDS, ...WHOLE_WORDS, ...OVER_NEIGHBOURS, ...APART]
