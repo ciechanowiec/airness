@@ -22,6 +22,7 @@ import {
   type LayoutRect,
   type LayoutSnapshot,
 } from '#src/browser/layout/layout-snapshot'
+import { findBrokenWords, WORD_BROKEN_RULE } from '#src/browser/layout/layout-words'
 import { isRendered, mediaCandidates } from '#src/browser/layout/media-rules'
 import type { CandidateFinding } from './browser-exemptions.js'
 import { contrastRatio, isByteChanged, luminanceAt, RGBA_BYTES } from './pixel-contrast.js'
@@ -37,8 +38,8 @@ export const FOCUS_RING_WIDTH: number = 4
 
 /**
  * The element rules of the resting scan beyond geometry: T4, text a missing value leaked into, M1 to M5,
- * `image-heavy`, WCAG 1.4.8's text presentation, the wrapping of a block's last lines, WCAG 1.3.2's reading order,
- * the ground of a pinned box, a button level with the field beside it, the edge of a rounded box, running text in
+ * `image-heavy`, WCAG 1.4.8's text presentation, the wrapping of a block's last lines, words broken in table cells,
+ * WCAG 1.3.2's reading order, the ground of a pinned box, a button level with the field beside it, the edge of a rounded box, running text in
  * capitals, what a field says it collects, the digits of a column of numbers, a field's visible label and its placeholder, and
  * where a link leads.
  */
@@ -55,6 +56,7 @@ export const RESTING_ELEMENT_RULES: readonly string[] = [
   'text-justified',
   'line-length',
   'text-wrap',
+  WORD_BROKEN_RULE,
   'reading-order',
   STICKY_SEE_THROUGH_RULE,
   CONTROL_LEVEL_RULE,
@@ -449,7 +451,7 @@ export const instability = (first: GeometrySnapshot, second: GeometrySnapshot): 
  * Every element candidate the resting scan's text and media rules find on one page.
  * @param snapshot the measured page.
  * @returns the candidates of T4, `placeholder-text`, M1 to M5, `image-heavy`, `text-justified`, `line-length`, `text-wrap`,
- *   `reading-order`, `sticky-see-through`, `control-level`, `rounded-edge`, `uppercase-text`, `autofill-missing` and
+ *   `word-broken`, `reading-order`, `sticky-see-through`, `control-level`, `rounded-edge`, `uppercase-text`, `autofill-missing` and
  *   `digits-misaligned`.
  */
 export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateFinding[] => [
@@ -459,6 +461,7 @@ export const restingCandidates = (snapshot: LayoutSnapshot): readonly CandidateF
   ...findJustifiedText(snapshot),
   ...findLongLines(snapshot),
   ...findUnevenWrap(snapshot),
+  ...findBrokenWords(snapshot),
   ...findReorderedText(snapshot),
   ...findSeeThroughPins(snapshot),
   ...findUnlevelControls(snapshot),

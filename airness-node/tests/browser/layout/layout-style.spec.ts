@@ -57,8 +57,9 @@ describe('the computed style of one element', () => {
     ]).toEqual([24, 0])
   })
 
-  it('reads the stacking order and any turn', () => {
-    expect(paintOrderOf(styleOf({ 'z-index': '2', transform: 'none', rotate: '3deg' }))).toEqual({
+  it('reads the opacity, the stacking order and any turn', () => {
+    expect(paintOrderOf(styleOf({ opacity: '0.5', 'z-index': '2', transform: 'none', rotate: '3deg' }))).toEqual({
+      opacity: 0.5,
       zIndex: '2',
       transform: 'none',
       rotate: '3deg',

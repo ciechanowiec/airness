@@ -50,6 +50,19 @@ const UNSCROLLED: Pick<LayoutNode, 'clientHeight' | 'clientWidth' | 'scrollHeigh
   clientHeight: 0,
 }
 
+// A box that draws nothing of its own.
+const UNPAINTED: Pick<
+  LayoutNode,
+  'backdropFilter' | 'backgroundColor' | 'backgroundImage' | 'borders' | 'boxShadow' | 'isBackgroundClippedToText'
+> = {
+  backgroundColor: TRANSPARENT,
+  backgroundImage: 'none',
+  backdropFilter: 'none',
+  isBackgroundClippedToText: false,
+  boxShadow: 'none',
+  borders: NO_BORDERS,
+}
+
 export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 'parent'>): LayoutNode => ({
   label: `div#n${String(fields.index)}`,
   tag: 'div',
@@ -57,22 +70,19 @@ export const nodeOf = (fields: Partial<LayoutNode> & Pick<LayoutNode, 'index' | 
   textRects: [],
   words: [],
   ownTexts: [],
+  splitWords: [],
   lineHeight: 0,
   text: '',
   display: 'block',
   visibility: 'visible',
+  opacity: 1,
   position: 'static',
   zIndex: 'auto',
   transform: 'none',
   rotate: 'none',
-  backgroundColor: TRANSPARENT,
-  backgroundImage: 'none',
-  backdropFilter: 'none',
+  ...UNPAINTED,
   insets: { top: undefined, right: undefined, bottom: undefined, left: undefined },
   stuckOffset: { x: 0, y: 0 },
-  isBackgroundClippedToText: false,
-  boxShadow: 'none',
-  borders: NO_BORDERS,
   corners: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
   control: undefined,
   field: undefined,
@@ -145,6 +155,7 @@ export const EXEMPTIBLE_RULES: readonly string[] = [
   'text-justified',
   'line-length',
   'text-wrap',
+  'word-broken',
   'reading-order',
   'sticky-see-through',
   'control-level',

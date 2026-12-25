@@ -27,17 +27,9 @@ import {
   textRectsOf,
 } from './layout-elements.js'
 import { fieldOf } from './layout-fields.js'
+import { loadedSourceOf, mediaOf, weightOf } from './layout-media.js'
 import { overrideStyle } from './layout-override.js'
-import type {
-  LayoutTools,
-  NodeContext,
-  OwnText,
-  PageBox,
-  PageElement,
-  PageRange,
-  PageRect,
-  PageText,
-} from './layout-page.js'
+import type { LayoutTools, NodeContext, OwnText, PageElement, PageRange, PageRect, PageText } from './layout-page.js'
 import { reservedBoxOf } from './layout-reserved.js'
 import {
   type ElementPlace,
@@ -48,14 +40,7 @@ import {
   unmeasuredOf,
   wholePage,
 } from './layout-scope.js'
-import type {
-  FontFaceFacts,
-  LayoutNode,
-  LayoutRect,
-  LayoutSnapshot,
-  LayoutWord,
-  MediaFacts,
-} from './layout-snapshot.js'
+import type { FontFaceFacts, LayoutNode, LayoutRect, LayoutSnapshot, LayoutWord, SplitWord } from './layout-snapshot.js'
 import { SIZES_STEPS, type SourceSizes } from './layout-sources.js'
 import { stuckOffsetOf } from './layout-stuck.js'
 import {
@@ -70,6 +55,7 @@ import {
   pinningOf,
 } from './layout-style.js'
 import { measuredBy } from './layout-transport.js'
+import { flowTextOf, textBeside, tokenAround } from './layout-words.js'
 import { adoptStyle } from './page-style.js'
 
 /** The viewports every layout scan runs at, the harness's own first. */
@@ -87,9 +73,6 @@ declare const document: {
   readonly querySelectorAll: (selectors: string) => ArrayLike<PageElement>
 }
 declare const getComputedStyle: (element: PageElement) => PageStyle
-declare const performance: {
-  readonly getEntriesByName: (name: string) => ArrayLike<{ readonly encodedBodySize?: number }>
-}
 declare const CSS: { readonly supports: (condition: string) => boolean }
 declare const scrollX: number
 declare const scrollY: number
@@ -132,12 +115,45 @@ const ownText = (element: PageElement, tools: LayoutTools): readonly PageText[] 
   )
 }
 
+// The runs of letters the page draws in more than one box. A text node drawn in one box holds none, so its words are
+// measured only where it takes several.
+const splitWordsOf = (texts: readonly PageText[], hyphens: string, tools: LayoutTools): readonly SplitWord[] => {
+  const range: PageRange = document.createRange()
+  const boxesOf = (text: PageText, start: number, end: number): ArrayLike<PageRect> => {
+    range.setStart(text, start)
+    range.setEnd(text, end)
+    return range.getClientRects()
+  }
+  return texts
+    .filter((text: PageText): boolean => boxesOf(text, 0, (text.textContent ?? '').length).length > 1)
+    .flatMap((text: PageText): readonly SplitWord[] =>
+      Array.from((text.textContent ?? '').matchAll(/[\p{L}\p{M}]+/gu)).flatMap(
+        (match: RegExpExecArray): readonly SplitWord[] => {
+          const start: number = match.index
+          const end: number = start + match[0].length
+          const boxes: ArrayLike<PageRect> = boxesOf(text, start, end)
+          return boxes.length > 1
+            ? [
+                {
+                  word: match[0],
+                  token: tools.tokenAround(text, { start, end }, tools),
+                  rects: tools.roundRects(boxes),
+                  hyphens,
+                },
+              ]
+            : []
+        },
+      ),
+    )
+}
+
 // Each word's rects, and the characters each draws: a word wrapped over two lines shares its characters
 // between its rects by width, which is exact for a monospaced script such as Chinese and close for others.
-// Beside them, the block's alignment, whether it keeps the author's own spaces and line breaks, and how it
+// Beside them, the words of a table cell drawn in several boxes, the block's alignment, whether it keeps the author's own spaces and line breaks, and how it
 // chooses its line breaks where the engine can set them evenly.
 const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): OwnText => {
   const cjk: RegExp = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
+  const cells: string = 'td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]'
   const range: PageRange = document.createRange()
   // Preserved spaces can hang outside a wrapped line without hiding a glyph. Measure words so a
   // clipped blank space is not reported as lost text, including whitespace at soft line breaks.
@@ -160,6 +176,14 @@ const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): Own
   return {
     textRects: words.map((word: LayoutWord): LayoutRect => word.rect),
     words,
+    splitWords:
+      element.closest(cells) === null
+        ? []
+        : tools.splitWordsOf(
+            texts,
+            style.getPropertyValue('hyphens') || style.getPropertyValue('-webkit-hyphens'),
+            tools,
+          ),
     ownTexts: texts.map((text: PageText): string => (text.textContent ?? '').trim()),
     textAlign: style.getPropertyValue('text-align'),
     textAlignLast: style.getPropertyValue('text-align-last'),
@@ -247,62 +271,11 @@ const describe = (element: PageElement, context: NodeContext, tools: LayoutTools
   }
 }
 
-// The weight of a source: the bytes Resource Timing says the browser received for it, or for a `data:` source
-// the bytes its data encodes, three for every four characters of Base64.
-const weightOf = (source: string): number => {
-  const base64Bytes: number = 3
-  const base64Characters: number = 4
-  const header: string = source.slice(0, Math.max(source.indexOf(','), 0))
-  const encoded: number = source.length - header.length - 1
-  const inline: number = header.endsWith(';base64') ? Math.floor((encoded * base64Bytes) / base64Characters) : encoded
-  return source.startsWith('data:') ? inline : (performance.getEntriesByName(source)[0]?.encodedBodySize ?? 0)
-}
-
-// The source an element shows, its pixel size, the file's own where it was decoded alone, and its weight.
-const loadedSourceOf = (
-  element: PageElement,
-  sources: SourceSizes,
-  tools: LayoutTools,
-): Pick<MediaFacts, 'encodedBytes' | 'isVector' | 'naturalHeight' | 'naturalWidth'> => {
-  const source: string = element.currentSrc ?? element.getAttribute('src') ?? ''
-  const file: PageBox = sources.get(source) ?? {
-    width: element.naturalWidth ?? 0,
-    height: element.naturalHeight ?? 0,
-  }
-  return {
-    isVector: /\.svg(?:[?#]|$)|^data:image\/svg/iu.test(source),
-    naturalWidth: file.width,
-    naturalHeight: file.height,
-    encodedBytes: tools.weightOf(source),
-  }
-}
-
-const mediaOf = (
-  element: PageElement,
-  style: PageStyle,
-  sources: SourceSizes,
-  tools: LayoutTools,
-): MediaFacts | undefined => {
-  const tag: string = element.tagName.toLowerCase()
-  if (!['img', 'video', 'iframe', 'embed', 'object'].includes(tag)) {
-    return undefined
-  }
-  const box: PageBox = element.getBoundingClientRect()
-  const reserved: PageBox = tools.reservedBoxOf(element, tools)
-  return {
-    isComplete: tag !== 'img' || element.complete === true,
-    ...tools.loadedSourceOf(element, sources, tools),
-    ...tools.contentSizeOf(box, style),
-    objectFit: style.getPropertyValue('object-fit'),
-    reservedWidth: Math.round(reserved.width),
-    reservedHeight: Math.round(reserved.height),
-    ...(tag === 'img' && tools.slotOf(element, tools)),
-  }
-}
-
-// The width sweep measures only geometry, so it skips the media placeholders, the font set and the
+// The width sweep measures only geometry, so it skips the media placeholders, the split words, the font set and the
 // widths of digits.
 const noMedia = (): undefined => undefined
+
+const noSplitWords = (): readonly SplitWord[] => []
 
 const noSourceSizes = (): Promise<SourceSizes> => Promise.resolve(new Map())
 
@@ -401,6 +374,10 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   roundRects,
   ownText,
   textOf,
+  splitWordsOf,
+  flowTextOf,
+  textBeside,
+  tokenAround,
   bordersOf,
   cornersOf,
   controlOf,
@@ -442,6 +419,7 @@ const IN_PAGE_SOURCE: string = `(${String(measureDocument)})(${toolsSource(STEPS
 const GEOMETRY_STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   ...STEPS,
   mediaOf: noMedia,
+  splitWordsOf: noSplitWords,
   sourceSizesOf: noSourceSizes,
   fontFacesOf: none,
   digitCellsOf: none,

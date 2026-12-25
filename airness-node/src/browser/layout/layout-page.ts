@@ -14,10 +14,12 @@ import type {
   LayoutNode,
   LayoutRect,
   MediaFacts,
+  SplitWord,
 } from './layout-snapshot.js'
 import type { SizesTools, SourceSizes } from './layout-sources.js'
 import type { stuckOffsetOf } from './layout-stuck.js'
 import type { flowOf, PageStyle } from './layout-style.js'
+import type { BesideTools, FlowNode, tokenAround } from './layout-words.js'
 
 export interface PageRect {
   readonly left: number
@@ -26,10 +28,7 @@ export interface PageRect {
   readonly bottom: number
 }
 
-export interface PageText {
-  readonly nodeType: number
-  readonly textContent: string | null
-}
+export type PageText = FlowNode
 
 export interface PageRange {
   readonly setStart: (node: PageText, offset: number) => void
@@ -89,7 +88,15 @@ export interface NodeContext {
 /** An element's own text, and how the block it is set in lays out its lines. */
 export type OwnText = Pick<
   LayoutNode,
-  'ownTexts' | 'textAlign' | 'textAlignLast' | 'textRects' | 'textTransform' | 'textWrapStyle' | 'whiteSpace' | 'words'
+  | 'ownTexts'
+  | 'splitWords'
+  | 'textAlign'
+  | 'textAlignLast'
+  | 'textRects'
+  | 'textTransform'
+  | 'textWrapStyle'
+  | 'whiteSpace'
+  | 'words'
 >
 
 /** The steps that list the measured elements of a page and name where one sits among them. */
@@ -102,10 +109,12 @@ export interface ElementTools {
 }
 
 /** The steps of the page code, each handed the others. */
-export interface LayoutTools extends SizesTools, ElementTools, DesignTools {
+export interface LayoutTools extends SizesTools, ElementTools, DesignTools, BesideTools {
   readonly roundRects: (rects: ArrayLike<PageRect>) => readonly LayoutRect[]
   readonly ownText: (element: PageElement, tools: LayoutTools) => readonly PageText[]
   readonly textOf: (element: PageElement, style: PageStyle, tools: LayoutTools) => OwnText
+  readonly splitWordsOf: (texts: readonly PageText[], hyphens: string, tools: LayoutTools) => readonly SplitWord[]
+  readonly tokenAround: typeof tokenAround
   readonly bordersOf: (style: PageStyle) => LayoutBorders
   readonly cornersOf: (style: PageStyle, width: number) => LayoutCorners
   readonly controlOf: (element: PageElement) => LayoutControl | undefined
@@ -114,7 +123,7 @@ export interface LayoutTools extends SizesTools, ElementTools, DesignTools {
   readonly digitCellsOf: (elements: readonly PageElement[]) => readonly DigitCell[]
   readonly lineHeightOf: (style: PageStyle) => number
   readonly labelOf: (element: PageElement, tools: LayoutTools) => string
-  readonly paintOrderOf: (style: PageStyle) => Pick<LayoutNode, 'rotate' | 'transform' | 'zIndex'>
+  readonly paintOrderOf: (style: PageStyle) => Pick<LayoutNode, 'opacity' | 'rotate' | 'transform' | 'zIndex'>
   readonly isClippedToTextOf: (style: PageStyle) => boolean
   readonly pinningOf: (style: PageStyle) => Pick<LayoutNode, 'backdropFilter' | 'insets'>
   readonly flowOf: typeof flowOf
