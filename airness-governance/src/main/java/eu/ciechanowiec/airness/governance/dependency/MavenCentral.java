@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.governance.dependency;
 
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.TransientRetry;
 import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
 import java.io.IOException;
@@ -23,8 +24,8 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
  * Multi-Release JAR qualifier, which Maven orders above the plain release it repackages although its own
  * maintainers say they do not intend to support the format. Any unreachable registry, non-200
  * response, or absence of a stable release throws, so the version check fails closed rather than
- * passing on missing data. Maven Central's answers are kept for the day by {@link CentralAnswers}, which keeps
- * only the answers this class returns, never a failure.
+ * passing on missing data. Maven Central's answers are kept by {@link PublisherAnswers}, which
+ * keeps only the answers this class returns, and lets a recent one stand in for a failure.
  *
  * <p>The registry is a parameter rather than a constant, because a check that can only ever reach one
  * host is a check nobody can watch fail. Pointing it at a host that does not answer is how the caller
@@ -43,10 +44,10 @@ final class MavenCentral {
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
     private static final int OK = 200;
 
-    static Optional<VersionUpdate> update(String registry, OwnedCoordinate declared, CentralAnswers answers) {
+    static Optional<VersionUpdate> update(String registry, OwnedCoordinate declared, PublisherAnswers answers) {
         DeclaredCoordinate coordinate = declared.coordinate();
         String url = metadataUrl(registry, coordinate);
-        String metadata = answers.answer(url, () -> fetch(url));
+        String metadata = answers.answer(url, () -> listing(url));
         String latest = MavenMetadata.versions(metadata).stream()
             .filter(version -> !PRERELEASE.matcher(version).matches())
             .filter(version -> DependencyFreshnessRules.sameScheme(coordinate.version(), version))
@@ -72,6 +73,15 @@ final class MavenCentral {
         String base = registry.endsWith(SLASH) ? registry : registry + SLASH;
         String group = coordinate.groupId().replace('.', '/');
         return base + group + SLASH + coordinate.artifactId() + "/maven-metadata.xml";
+    }
+
+    // A page that lists no version, as an error page does, is a failure, so it never replaces the last answer.
+    private static String listing(String url) {
+        String metadata = fetch(url);
+        if (MavenMetadata.versions(metadata).isEmpty()) {
+            throw new IllegalStateException("Registry listed no versions at " + url);
+        }
+        return metadata;
     }
 
     private static String fetch(String url) {

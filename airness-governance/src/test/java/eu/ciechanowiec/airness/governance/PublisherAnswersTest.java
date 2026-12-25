@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.governance.dependency;
+package eu.ciechanowiec.airness.governance;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,11 +26,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Maven Central's answers are kept for the UTC day they were given on, one file per address, and only answers are
- * kept: a failure is never kept, so a build with no answer of the day fails when Central refuses it, and an address
- * of any other host is asked every time.
+ * The last answer of each publisher is kept, one file per address, and stands in for a week while the publisher
+ * cannot be read. Maven Central is asked once a day in UTC and every other publisher on every build. A failure is
+ * never kept, so a build without a recent answer fails.
  */
-class CentralAnswersTest {
+class PublisherAnswersTest {
 
     private static final String CENTRAL = "https://repo1.maven.org/maven2/";
     private static final String MAVEN = CENTRAL + "org/apache/maven/apache-maven/maven-metadata.xml";
@@ -49,7 +48,7 @@ class CentralAnswersTest {
     // Entries that cannot be read: bytes that are no UTF-8, nothing, a date alone, another address and no date.
     private final List<byte[]> corruptions;
 
-    CentralAnswersTest() {
+    PublisherAnswersTest() {
         this.asked = new AtomicInteger();
         this.corruptions = List.of(
             new byte[] {(byte) 0xC3, (byte) 0x28, (byte) 0xFF},
@@ -63,8 +62,8 @@ class CentralAnswersTest {
 
     @Test
     void answersFromTheEntryAnEarlierBuildKeptThatDay() {
-        CentralAnswers first = this.answers(EVENING);
-        CentralAnswers second = this.answers(EVENING);
+        PublisherAnswers first = this.answers(EVENING);
+        PublisherAnswers second = this.answers(EVENING);
         assertAll(
             () -> assertEquals(MAVEN_ANSWER, first.answer(MAVEN, this.central(MAVEN_ANSWER))),
             () -> assertEquals(MAVEN_ANSWER, second.answer(MAVEN, this.central("<metadata/>"))),
@@ -78,7 +77,7 @@ class CentralAnswersTest {
     @Test
     void asksAgainOnTheNextDayInUtcAndReplacesTheEntry() {
         this.answers(EVENING).answer(MAVEN, this.central(MAVEN_ANSWER));
-        CentralAnswers nextDay = this.answers(MORNING);
+        PublisherAnswers nextDay = this.answers(MORNING);
         String newer = "<metadata><version>3.10.4</version></metadata>";
         assertAll(
             () -> assertEquals(newer, nextDay.answer(MAVEN, this.central(newer))),
@@ -92,7 +91,7 @@ class CentralAnswersTest {
 
     @Test
     void neverKeepsAFailureSoCentralIsAskedAgain() {
-        CentralAnswers answers = this.answers(EVENING);
+        PublisherAnswers answers = this.answers(EVENING);
         IllegalStateException refused = assertThrows(
             IllegalStateException.class, () -> answers.answer(MAVEN, this.refusal())
         );
@@ -101,21 +100,6 @@ class CentralAnswersTest {
             () -> assertTrue(this.entries().isEmpty(), "and nothing is kept of it"),
             () -> assertEquals(MAVEN_ANSWER, answers.answer(MAVEN, this.central(MAVEN_ANSWER))),
             () -> assertEquals(2, this.asked.get(), "so the next build asks Central again")
-        );
-    }
-
-    @Test
-    @SneakyThrows
-    void failsClosedWhenNoAnswerOfTheDayIsKeptAndCentralRefuses() {
-        this.answers(EVENING).answer(MAVEN, this.central(MAVEN_ANSWER));
-        CentralAnswers nextDay = this.answers(MORNING);
-        assertThrows(
-            IllegalStateException.class, () -> nextDay.answer(MAVEN, this.refusal()),
-            "yesterday's answer never stands in for a refusal today"
-        );
-        assertTrue(
-            Files.readString(this.entries().getFirst()).startsWith("2026-12-14\n"),
-            "and the refusal left yesterday's entry as it was, for the next build to ask about again"
         );
     }
 
@@ -136,7 +120,7 @@ class CentralAnswersTest {
     @Test
     void writesEachEntryWholeAndLeavesNoPartialFileBehind() {
         List<String> answered = this.sideBySide();
-        List<String> bodies = IntStream.range(0, BUILDS).mapToObj(CentralAnswersTest::body).toList();
+        List<String> bodies = IntStream.range(0, BUILDS).mapToObj(PublisherAnswersTest::body).toList();
         assertAll(
             () -> assertTrue(bodies.containsAll(answered), "every build got a whole answer: " + answered),
             () -> assertEquals(1, this.entries().size(), "one entry is left, and no temporary file beside it"),
@@ -160,7 +144,7 @@ class CentralAnswersTest {
 
     @Test
     void keepsAnEntryForEachAddressAndNamesItReadably() {
-        CentralAnswers answers = this.answers(EVENING);
+        PublisherAnswers answers = this.answers(EVENING);
         String mirror = MAVEN.replace("repo1.maven.org", "repo.maven.apache.org");
         String plugin = "https://repo1.maven.org/maven2/org/sample/sample-plugin/maven-metadata.xml";
         answers.answer(MAVEN, this.central(MAVEN_ANSWER));
@@ -180,25 +164,26 @@ class CentralAnswersTest {
     }
 
     @Test
-    void asksEveryTimeAboutAnAddressThatIsNotCentralsMetadata() {
+    void keepsNothingOfThisMachineOfPlainHttpOrOfAnAddressWithACredential() {
         List<String> addresses = List.of(
             "http://127.0.0.1:41234/org/apache/maven/apache-maven/maven-metadata.xml",
+            "https://127.0.0.1/maven2/org/apache/maven/apache-maven/maven-metadata.xml",
             "https://localhost/maven2/org/apache/maven/apache-maven/maven-metadata.xml",
-            "https://[::1]/maven2/org/apache/maven/apache-maven/maven-metadata.xml",
-            "https://registry.example.invalid/maven2/org/apache/maven/apache-maven/maven-metadata.xml",
+            "https://registry.localhost/kit", "https://[::1]/maven2/org/apache/maven/apache-maven/maven-metadata.xml",
             "http://repo1.maven.org/maven2/org/apache/maven/apache-maven/maven-metadata.xml",
-            "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.10.3/apache-maven-3.10.3.pom",
-            MAVEN + "?fresh=true",
-            "https://repo1.maven.org/maven2/a b/maven-metadata.xml",
-            "https://api.adoptium.net/v3/info/available_releases"
+            "https://" + "reader:word" + "@registry.example.org/kit",
+            "https://repo1.maven.org/maven2/a b/maven-metadata.xml"
         );
-        CentralAnswers answers = this.answers(EVENING);
-        addresses.forEach(address -> answers.answer(address, this.central(MAVEN_ANSWER)));
+        PublisherAnswers answers = this.answers(EVENING);
         addresses.forEach(address -> answers.answer(address, this.central(MAVEN_ANSWER)));
         assertAll(
-            () -> assertEquals(2 * addresses.size(), this.asked.get(), "each address was asked both times"),
-            () -> assertEquals(0, answers.keptAnswers()),
-            () -> assertFalse(Files.exists(this.home.resolve("maven-metadata")), "and nothing was kept")
+            () -> assertEquals(addresses.size(), this.asked.get()),
+            () -> assertFalse(Files.exists(this.home.resolve("publisher-answers")), "nothing was kept"),
+            () -> addresses.forEach(
+                address -> assertThrows(
+                    IllegalStateException.class, () -> answers.answer(address, this.refusal()), address
+                )
+            )
         );
     }
 
@@ -206,7 +191,7 @@ class CentralAnswersTest {
     @SneakyThrows
     void stillAnswersWhenTheFolderCannotBeWritten() {
         Path occupied = Files.writeString(this.home.resolve("occupied"), "a file where the folder would be");
-        CentralAnswers answers = new CentralAnswers(occupied, EVENING);
+        PublisherAnswers answers = new PublisherAnswers(occupied, EVENING, true);
         assertAll(
             () -> assertEquals(MAVEN_ANSWER, answers.answer(MAVEN, this.central(MAVEN_ANSWER))),
             () -> assertEquals(MAVEN_ANSWER, answers.answer(MAVEN, this.central(MAVEN_ANSWER))),
@@ -215,30 +200,13 @@ class CentralAnswersTest {
     }
 
     @Test
-    void readsTheVersionsOfADependencyFromTheAnswerKeptThatDay() {
-        CentralAnswers answers = this.answers(EVENING);
-        answers.answer(
-            CENTRAL + "sample/library/maven-metadata.xml", this.central(MAVEN_ANSWER.replace("3.10.3", "3.0.0"))
-        );
-        DependencyFreshnessCheck check = new DependencyFreshnessCheck(
-            List.of(new OwnedCoordinate("pom.xml", new DeclaredCoordinate("sample", "library", "1.0.0"))),
-            CENTRAL, answers
-        );
-        assertAll(
-            () -> assertEquals(1, answers.keptAnswers(), "the check read the kept answer rather than asking Central"),
-            () -> assertEquals("3.0.0", check.updates().getFirst().latest()),
-            () -> assertEquals(1, this.asked.get())
-        );
-    }
-
-    @Test
     void keepsTheAnswersOfTheHomeFolder() {
-        Path expected = Path.of(System.getProperty("user.home"), ".cache", "airness", "maven-metadata");
-        assertEquals(expected, CentralAnswers.inHome().directory());
+        Path expected = Path.of(System.getProperty("user.home"), ".cache", "airness", "publisher-answers");
+        assertEquals(expected, PublisherAnswers.inHome().directory());
     }
 
-    private CentralAnswers answers(Clock clock) {
-        return new CentralAnswers(this.home.resolve("maven-metadata"), clock);
+    private PublisherAnswers answers(Clock clock) {
+        return new PublisherAnswers(this.home.resolve("publisher-answers"), clock, true);
     }
 
     private Supplier<String> central(String answer) {
@@ -268,7 +236,7 @@ class CentralAnswersTest {
                 )
             ).toList();
             start.countDown();
-            return answers.stream().map(CentralAnswersTest::result).toList();
+            return answers.stream().map(PublisherAnswersTest::result).toList();
         }
     }
 
@@ -283,7 +251,7 @@ class CentralAnswersTest {
 
     @SneakyThrows
     private List<Path> entries() {
-        Path directory = this.home.resolve("maven-metadata");
+        Path directory = this.home.resolve("publisher-answers");
         if (!Files.isDirectory(directory)) {
             return List.of();
         }

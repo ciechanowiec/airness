@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -73,7 +74,7 @@ class PlaywrightBrowserTest {
     void listsABrowserAtTheReleaseThePluginsPlaywrightDrives() {
         assertEquals(
             List.of(PlaywrightBrowser.named(CHROMIUM).orElseThrow().version()),
-            ReleaseSources.published().releases(CHROMIUM, "1.0.0")
+            ReleaseSources.published(PublisherAnswers.inHome()).releases(CHROMIUM, "1.0.0")
         );
     }
 

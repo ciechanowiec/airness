@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.it.node;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Consumer;
@@ -94,8 +95,8 @@ class NodeLibraryInstallTest {
     }
 
     @Test
-    void thePinnedNodeAndPnpmAnswerToTheToolchainFreshnessBound() {
-        assertTrue(
+    void theToolchainOnlyAirnessCanMoveIsNotHeldToTheFreshnessBound() {
+        assertFalse(
             NodeLibraryFixtures.clean().matches(
                 "Version checking asked the publishers of the pinned toolchain about its releases"
             ),

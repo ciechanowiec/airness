@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.governance.dependency;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.blocklist.Blocklist;
 import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinate;
 import eu.ciechanowiec.airness.governance.maven.DeclaredCoordinates;
@@ -53,17 +54,19 @@ public final class DependencyFreshnessCheck {
      * @param registry    registry base URL
      */
     public DependencyFreshnessCheck(Collection<OwnedCoordinate> coordinates, String registry) {
-        this(coordinates, registry, CentralAnswers.inHome());
+        this(coordinates, registry, PublisherAnswers.inHome());
     }
 
     /**
-     * Uses coordinates whose versions have already been resolved, and the answers Maven Central gave today.
+     * Uses coordinates whose versions have already been resolved, and the last answers of the registry.
      *
      * @param coordinates directly declared dependencies, plugins, and parents with their owners
      * @param registry    registry base URL
-     * @param answers     the answers kept for the day, which a registry other than Maven Central never reads
+     * @param answers     the last answers, which stand in for a registry that cannot be read
      */
-    public DependencyFreshnessCheck(Collection<OwnedCoordinate> coordinates, String registry, CentralAnswers answers) {
+    public DependencyFreshnessCheck(
+        Collection<OwnedCoordinate> coordinates, String registry, PublisherAnswers answers
+    ) {
         List<OwnedCoordinate> checkable = coordinates.stream()
             .filter(MavenCentral::checkable)
             .distinct()

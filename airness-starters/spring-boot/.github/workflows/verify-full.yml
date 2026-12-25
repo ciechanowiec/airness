@@ -49,6 +49,15 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}-
             maven-${{ runner.os }}-${{ runner.arch }}-
 
+      # The last answer of each publisher about its releases stands in for up to a week while the publisher can't be
+      # read, so an outage of one doesn't stop the build.
+      - name: 'Restore and keep the answers of the publishers'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/airness/publisher-answers
+          key: publisher-answers-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: publisher-answers-${{ runner.os }}-
+
       - name: 'List the libraries the Maven repository was restored with'
         run: |
           mkdir -p ~/.m2/repository

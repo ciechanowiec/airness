@@ -1,15 +1,16 @@
 package eu.ciechanowiec.airness.maven.lifecycle;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.Refusal;
 import eu.ciechanowiec.airness.governance.blocklist.Blocklist;
 import eu.ciechanowiec.airness.governance.container.ContainerFreshnessCheck;
 import eu.ciechanowiec.airness.governance.container.ImageRegistries;
 import eu.ciechanowiec.airness.governance.container.ProjectImageFreshness;
-import eu.ciechanowiec.airness.governance.dependency.CentralAnswers;
 import eu.ciechanowiec.airness.governance.dependency.DependencyFreshnessCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.OncePerSession;
+import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
 import eu.ciechanowiec.airness.maven.toolchain.ReleaseSources;
 import eu.ciechanowiec.airness.maven.toolchain.ToolchainFreshness;
@@ -29,26 +30,27 @@ import org.apache.maven.project.MavenProject;
  * <p>This runs once over every pom in the reactor and its complete parent chain. Reading raw poms
  * reaches management, reporting, plugin classpaths, annotation processors, and inactive profiles
  * instead of limiting the verdict to coordinates active in the effective model. It reports every
- * stable update, fails only Maven coordinates at the major-version bound, and reports container updates
- * without a failure threshold. It fails rather than passes when a registry cannot be read. The one
- * exception is a registry that answers and refuses an anonymous reader an image the repository names, as a
- * private registry does: that image is listed as unread, because a refusal is an answer about the image
- * rather than a failure to get one, and a project's private registry is no reason for its build to fail.
+ * stable update, fails only Maven coordinates at the major-version bound, and reports container
+ * updates without a failure threshold. It fails rather than passes when a registry cannot be read and
+ * gave no answer lately. The one exception is a registry that answers and refuses an anonymous reader
+ * an image the repository names, as a private registry does: that image is listed as unread, because a
+ * refusal is an answer about the image rather than a failure to get one, and a project's private
+ * registry is no reason for its build to fail.
  *
  * <p>The images the repository names are read with the readers the blocklist judges them with: Dockerfiles,
  * compose files and workflows, the Testcontainers references of every module's Java sources, and the services
  * wrapper of every node project a module declares. One set of registries serves both reports, so a catalogue
  * is read once however many files and reports ask about it.
  *
- * <p>Maven Central's answers are kept for the UTC day under {@code ~/.cache/airness/maven-metadata}, as
- * {@link CentralAnswers} describes, so the builds of one day ask it about each artifact once.
+ * <p>The last answer of every publisher is kept, as {@link PublisherAnswers} describes, and stands in with a warning
+ * while the publisher cannot be read. The builds of one day ask Maven Central about each artifact once.
  *
  * <p>The npm packages of a node project are judged per module by {@code npm-dependencies}, once each module has
  * written its inventory.
  *
- * <p>Every build also holds the toolchain {@code .airness/toolchain.properties} pins to the releases each tool's
- * publisher lists, Temurin, Node and Ubuntu Base by their long-term-support releases alone. See
- * {@link ToolchainFreshness} for the bound.
+ * <p>The build of Airness itself also holds the toolchain {@code .airness/toolchain.properties} pins to the
+ * releases each tool's publisher lists, Temurin, Node and Ubuntu Base by their long-term-support releases alone. No
+ * other repository can move those pins, so none is held to them. See {@link ToolchainFreshness} for the bound.
  */
 @Mojo(name = "dependency-freshness", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
@@ -59,7 +61,7 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
 
     @Override
     protected List<Findings> findings() {
-        CentralAnswers answers = CentralAnswers.inHome();
+        PublisherAnswers answers = PublisherAnswers.inHome();
         DependencyFreshnessCheck dependencies = new DependencyFreshnessCheck(
             VersionCoordinates.from(this.session()), MAVEN_CENTRAL, answers
         );
@@ -72,7 +74,7 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
             )
         );
         this.reportUpdates(dependencies);
-        ImageRegistries registries = new ImageRegistries();
+        ImageRegistries registries = new ImageRegistries(answers);
         ContainerFreshnessCheck containers = new ContainerFreshnessCheck(
             VersionImages.from(this.session()), registries
         );
@@ -82,15 +84,16 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
             reference -> Blocklist.image(reference).map(Refusal::reason)
         );
         this.reportProjectImages(images);
-        return Stream.of(dependencies.findings(), this.pinnedToolchain())
-            .flatMap(List::stream)
-            .toList();
+        List<Findings> toolchain = RepositoryProjects.selfTree(this.project(), this.repositoryRoot())
+            ? this.pinnedToolchain(answers) : List.of();
+        answers.standIns().forEach(this.getLog()::warn);
+        return Stream.of(dependencies.findings(), toolchain).flatMap(List::stream).toList();
     }
 
     // The toolchain the manifest pins, against the releases each tool's publisher lists.
-    private List<Findings> pinnedToolchain() {
+    private List<Findings> pinnedToolchain(PublisherAnswers answers) {
         ToolchainFreshness check = ToolchainFreshness.of(
-            ToolchainManifest.shipped(), ReleaseSources.published()::releases
+            ToolchainManifest.shipped(), ReleaseSources.published(answers)::releases
         );
         this.getLog().info("Version checking asked the publishers of the pinned toolchain about its releases");
         if (check.updates().isEmpty()) {

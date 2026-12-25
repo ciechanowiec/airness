@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.npm;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.dependency.OwnedCoordinate;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.HarnessVersions;
@@ -42,14 +43,16 @@ public final class NpmDependenciesMojo extends AbstractGovernanceMojo {
                     + " licenses are judged where they install"
             );
         }
-        List<Findings> licenses = new NpmLicenses(MavenReportPolicy.from(this.project())).findings(evidence);
-        NpmFreshness freshness = this.freshness(evidence);
+        PublisherAnswers answers = PublisherAnswers.inHome();
+        NpmFreshness freshness = this.freshness(evidence, answers);
         this.getLog().info("Version checking asked npm registries about " + freshness.scanned() + " package(s)");
+        answers.standIns().forEach(this.getLog()::warn);
         freshness.updates().forEach(update -> this.getLog().info("  " + update.report()));
+        List<Findings> licenses = new NpmLicenses(MavenReportPolicy.from(this.project())).findings(evidence);
         return Stream.concat(licenses.stream(), freshness.findings().stream()).toList();
     }
 
-    private NpmFreshness freshness(List<NpmEvidence> evidence) {
+    private NpmFreshness freshness(List<NpmEvidence> evidence, PublisherAnswers answers) {
         Map<String, NpmRegistries> registries = evidence.stream().collect(
             Collectors.toUnmodifiableMap(
                 NpmEvidence::subject, entry -> NpmRegistries.of(entry.directory(), System.getenv())
@@ -63,7 +66,7 @@ public final class NpmDependenciesMojo extends AbstractGovernanceMojo {
         return NpmFreshness.of(
             declared,
             coordinate -> Optional.ofNullable(registries.get(coordinate.owner())).orElseThrow()
-                .versions(coordinate.coordinate().artifactId())
+                .versions(coordinate.coordinate().artifactId(), answers)
         );
     }
 

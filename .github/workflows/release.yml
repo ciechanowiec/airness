@@ -286,21 +286,23 @@ jobs:
         shell: bash
         run: echo "value=$(date --utc +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
-      # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
+      # Airness keeps the last answer of each publisher about its releases, and Maven Central's for the UTC day it was
       # given on, and every build of this job reads it there rather than asking Central again, which answers the
       # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A run restores the latest
       # answers of the day this job kept, or else those any job kept that day, and keeps what it added under a key
-      # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
-      # answer of an earlier day is never read, so no earlier day is restored.
-      - name: 'Restore the Maven Central answers of the day'
+      # of its own run and attempt, because a cache is never saved again under a key it was restored from. The
+      # answers of the latest earlier day are restored when the day has none, because an answer of the last week
+      # stands in while its publisher can't be read.
+      - name: 'Restore the answers of the publishers'
         id: day-answers
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/airness/maven-metadata
-          key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ~/.cache/airness/publisher-answers
+          key: publisher-answers-${{ runner.os }}-${{ steps.today.outputs.value }}-release-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-release-
-            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-
+            publisher-answers-${{ runner.os }}-${{ steps.today.outputs.value }}-release-
+            publisher-answers-${{ runner.os }}-${{ steps.today.outputs.value }}-
+            publisher-answers-${{ runner.os }}-
 
       - name: 'Pull the pinned sweep browsers'
         uses: ./.github/actions/pull-sweep-browsers
@@ -417,11 +419,11 @@ jobs:
 
       # Kept whether the build passed or failed, since each answer is written the moment Central gives it: a build
       # that Central throttles still keeps the answers it got, and the next attempt asks only for the rest.
-      - name: 'Keep the Maven Central answers of the day'
+      - name: 'Keep the answers of the publishers'
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/airness/maven-metadata
+          path: ~/.cache/airness/publisher-answers
           key: ${{ steps.day-answers.outputs.cache-primary-key }}
 
   # Holds id-token and runs no build: it installs the pinned Node from its official archive, checked against
@@ -596,18 +598,20 @@ jobs:
           today="$(date --utc +%Y-%m-%d)"
           {
             echo "today=${today}"
-            echo "metadata=maven-metadata-${RUNNER_OS}-${today}-central-answers-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            echo "metadata=publisher-answers-${RUNNER_OS}-${today}-central-answers-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
             echo "records=site-descriptor-records-${RUNNER_OS}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           } >> "$GITHUB_OUTPUT"
 
-      # The answers any run kept today, so that this job asks only what no run of the day had an answer for.
-      - name: 'Restore the Maven Central answers of the day'
+      # The latest answers any run kept, those of today first, so that this job asks Maven Central only what no run of
+      # the day had an answer for. An answer of the last week stands in while its publisher can't be read.
+      - name: 'Restore the answers of the publishers'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/airness/maven-metadata
+          path: ~/.cache/airness/publisher-answers
           key: ${{ steps.keys.outputs.metadata }}
           restore-keys: |
-            maven-metadata-${{ runner.os }}-${{ steps.keys.outputs.today }}-
+            publisher-answers-${{ runner.os }}-${{ steps.keys.outputs.today }}-
+            publisher-answers-${{ runner.os }}-
 
       - name: 'Install Airness artifacts'
         run: |
@@ -623,7 +627,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/airness/maven-metadata
+          path: ~/.cache/airness/publisher-answers
           key: ${{ steps.keys.outputs.metadata }}
 
       # Maven keeps a site descriptor that Central doesn't hold as a record beside the parent, by which it answers
@@ -724,21 +728,23 @@ jobs:
         shell: bash
         run: echo "value=$(date --utc +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
-      # Airness keeps Maven Central's answer about the versions of each declared artifact for the UTC day it was
+      # Airness keeps the last answer of each publisher about its releases, and Maven Central's for the UTC day it was
       # given on, and every build of this job reads it there rather than asking Central again, which answers the
       # many builds of parallel jobs from a hosted runner's addresses with HTTP 429. A run restores the latest
       # answers of the day this group kept, or else those any job kept that day, and keeps what it added under a key
-      # of its own run and attempt, because a cache is never saved again under a key it was restored from. An
-      # answer of an earlier day is never read, so no earlier day is restored.
-      - name: 'Restore the Maven Central answers of the day'
+      # of its own run and attempt, because a cache is never saved again under a key it was restored from. The
+      # answers of the latest earlier day are restored when the day has none, because an answer of the last week
+      # stands in while its publisher can't be read.
+      - name: 'Restore the answers of the publishers'
         id: day-answers
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/airness/maven-metadata
-          key: maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ~/.cache/airness/publisher-answers
+          key: publisher-answers-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group }}-
-            maven-metadata-${{ runner.os }}-${{ steps.today.outputs.value }}-
+            publisher-answers-${{ runner.os }}-${{ steps.today.outputs.value }}-${{ matrix.group }}-
+            publisher-answers-${{ runner.os }}-${{ steps.today.outputs.value }}-
+            publisher-answers-${{ runner.os }}-
 
       # The answers central-answers asked for about the release, which no earlier run of the day had, join the ones
       # restored above, and the step above keeps them all for the later runs of the day.
@@ -746,7 +752,7 @@ jobs:
         if: ${{ needs.central-answers.outputs.metadata_key != '' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/airness/maven-metadata
+          path: ~/.cache/airness/publisher-answers
           key: ${{ needs.central-answers.outputs.metadata_key }}
 
       - name: 'Pull the pinned sweep browsers'
@@ -794,11 +800,11 @@ jobs:
 
       # Kept whether the build passed or failed, since each answer is written the moment Central gives it: a build
       # that Central throttles still keeps the answers it got, and the next attempt asks only for the rest.
-      - name: 'Keep the Maven Central answers of the day'
+      - name: 'Keep the answers of the publishers'
         if: ${{ !cancelled() }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/airness/maven-metadata
+          path: ~/.cache/airness/publisher-answers
           key: ${{ steps.day-answers.outputs.cache-primary-key }}
 
   # The image of the dev container this release pins, which every build of that dev container reads as a cache.

@@ -11,7 +11,7 @@
 # each Airness parent, and leaves behind what the consumer builds read in their place:
 #
 # - the version check of each project keeps Central's answer about every artifact it declares, and every artifact
-#   the poms of its parents declare, in ~/.cache/airness/maven-metadata, as every build does;
+#   the poms of its parents declare, in ~/.cache/airness/publisher-answers, as every build does;
 # - the site descriptor of each Airness parent is asked for through the mirror the consumers use, and the 404 that
 #   Central gives leaves a record beside the parent in the Maven repository, by which Maven answers the same request
 #   for the rest of the day without asking. A refused request leaves no such record, and the consumer asks again.

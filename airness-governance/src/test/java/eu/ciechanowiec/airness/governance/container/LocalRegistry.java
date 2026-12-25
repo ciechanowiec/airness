@@ -31,7 +31,8 @@ final class LocalRegistry implements AutoCloseable {
     private static final Pattern MANIFEST = Pattern.compile("^/v2/(.+)/manifests/([^/]+)$");
     private static final int OK = 200;
     private static final int NOT_FOUND = 404;
-    private static final int UNAVAILABLE = 503;
+    // A failure no request is repeated after, so a test does not wait through the pauses of the retries.
+    private static final int FAILURE = 400;
     private static final String HEAD = "HEAD";
 
     private final HttpServer server;
@@ -151,7 +152,7 @@ final class LocalRegistry implements AutoCloseable {
     // it will not show an anonymous reader.
     private Optional<Answer> status(String repository) {
         boolean unknown = !this.repositories.containsKey(repository);
-        Optional<Answer> failure = Optional.of(new Answer(UNAVAILABLE, "unavailable"))
+        Optional<Answer> failure = Optional.of(new Answer(FAILURE, "failure"))
             .filter(_ -> this.failing.get());
         return failure.or(
             () -> Optional.of(new Answer(NOT_FOUND, "{\"errors\":[{\"code\":\"NAME_UNKNOWN\"}]}")).filter(_ -> unknown)

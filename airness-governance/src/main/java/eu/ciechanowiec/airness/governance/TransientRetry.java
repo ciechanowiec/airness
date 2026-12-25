@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * rate limit (429) or a server error (5xx). Any other answer, a 404 among them, is returned at once for the
  * caller to judge. A rate limit is waited out for longer than the other failures, because a registry such as Maven
  * Central turns the shared addresses of a CI runner away for minutes at a time, while a server that fails or does
- * not connect is retried only a few times, so a registry that is down fails a build within seconds. When the
+ * not connect is retried only a few times, so one request to a registry that is down fails within seconds. When the
  * attempts or the time allowed for rate limits run out, the last answer is returned, which the caller refuses as
  * before, and when the last attempt does not connect the request fails naming how often it was tried, so a
  * registry that cannot be read never passes a check.

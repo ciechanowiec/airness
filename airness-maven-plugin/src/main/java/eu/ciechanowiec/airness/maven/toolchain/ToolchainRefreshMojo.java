@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.toolchain;
 
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import java.io.IOException;
@@ -73,10 +74,12 @@ public final class ToolchainRefreshMojo extends AbstractMojo {
         Path root = Repository.rootFrom(top.getBasedir().toPath());
         Path asset = root.resolve(ASSET);
         Path dockerfile = root.resolve(DOCKERFILE);
+        PublisherAnswers answers = PublisherAnswers.inHome();
         try {
             RefreshedManifest refreshed = new ToolchainRefresh(
-                ReleaseSources.published()::releases, PlaywrightBrowser::named, ArchiveDigest::sha256
+                ReleaseSources.published(answers)::releases, PlaywrightBrowser::named, ArchiveDigest::sha256
             ).refreshed(Files.readString(asset));
+            answers.standIns().forEach(this.getLog()::warn);
             SnapshotPins pins = new SnapshotPins(Files.readString(dockerfile));
             String moment = MOMENT.format(LocalDate.now(ZoneOffset.UTC));
             RefreshedManifest snapshot = pins.moved(moment, newest(moment, pins.packages()));

@@ -6,18 +6,34 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.maven.ArchiveServer;
 import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Each publisher's listing is read the way it names its releases, Temurin and Ubuntu for their long-term-support
  * lines alone, and a listing that cannot be read fails.
  */
 class ReleaseSourcesTest {
+
+    private static final String JDK = "jdk";
+    private static final String PINNED = "25.0.5.1+2";
+    private static final String LATEST
+        = "<a href=\"/adoptium/temurin25-binaries/releases/tag/jdk-25.0.6.1+7\">";
+
+    private static final Map<String, String> PATHS = Map.of(
+        JDK, temurin(25), "maven", "/central/org/apache/maven/apache-maven/maven-metadata.xml",
+        "docker", "/docker/linux/static/stable/x86_64/", "compose", "/github/docker/compose/releases.atom",
+        "opentofu", "/github/opentofu/opentofu/releases.atom", "node", "/nodejs/index.json",
+        "pnpm", "/npm/@pnpm/exe", "ubuntu", "/ubuntu/ubuntu-base/releases/"
+    );
 
     private final ArchiveServer server;
     private final ReleaseSources sources;
@@ -26,10 +42,10 @@ class ReleaseSourcesTest {
         this.server = new ArchiveServer();
         this.sources = new ReleaseSources(
             Map.of(
-                "adoptium", this.address("/adoptium/"), "central", this.address("/central/"),
-                "docker", this.address("/docker/"), "github", this.address("/github/"),
+                "central", this.address("/central/"), "docker", this.address("/docker/"),
+                "github", this.address("/github/"),
                 "nodejs", this.address("/nodejs/"), "npm", this.address("/npm/"), "ubuntu", this.address("/ubuntu/")
-            )
+            ), PublisherAnswers.inHome()
         );
     }
 
@@ -39,11 +55,79 @@ class ReleaseSourcesTest {
     }
 
     @Test
-    void readsTheNewestBuildOfEveryLongTermSupportFeatureOfTemurinFromThePinnedOneOn() {
-        this.serve("/adoptium/info/available_releases", "{\"available_lts_releases\": [21, 25, 29]}");
-        this.serve("/adoptium/assets/latest/25/hotspot", build("25.0.6+7-LTS"));
-        this.serve("/adoptium/assets/latest/29/hotspot", build("29.0.1+3-LTS"));
-        assertEquals(List.of("25.0.6+7", "29.0.1+3"), this.sources.releases("jdk", "25.0.5.1+2"));
+    void readsTheNewestBuildOfThePinnedTemurinFeatureAndOfTheTwoLongTermSupportOnesAfterIt() {
+        this.serve(temurin(25), LATEST);
+        assertEquals(List.of("25.0.6.1+7"), this.sources.releases(JDK, PINNED), "no later one is published");
+        this.serve(temurin(26), "<a href=\"/adoptium/temurin26-binaries/releases/tag/jdk-26.0.2+1\">");
+        this.serve(temurin(29), "<a href=\"/adoptium/temurin29-binaries/releases/tag/jdk-29%2B36\">");
+        this.serve(temurin(33), "<a href=\"/adoptium/temurin33-binaries/releases/tag/jdk-33.0.1+3\">");
+        assertEquals(
+            List.of("25.0.6.1+7", "29+36", "33.0.1+3"), this.sources.releases(JDK, PINNED),
+            "a feature between two long-term-support ones is not read"
+        );
+    }
+
+    @Test
+    void passesOverALaterTemurinFeatureThatPublishesPreviewsAlone() {
+        this.serve(temurin(25), LATEST);
+        this.serve(
+            temurin(29),
+            "<a href=\"/adoptium/temurin29-binaries/releases/tag/jdk-29%2B9-ea-beta\">"
+                + " <a href=\"/adoptium/temurin29-binaries/releases/tag/jdk-29+10-ea-beta\">"
+        );
+        this.serve(temurin(33), "There aren't any releases here");
+        assertEquals(List.of("25.0.6.1+7"), this.sources.releases(JDK, PINNED));
+    }
+
+    @Test
+    void neverKeepsAPageThatNamesNoReleaseInPlaceOfTheLastAnswer(@TempDir Path home) {
+        Map<String, String> listings = Map.of(
+            JDK, LATEST, "maven", "<version>3.10.3</version>", "docker", "docker-29.11.0.tgz",
+            "compose", "/releases/tag/v5.8.1\"", "opentofu", "/releases/tag/v1.13.12\"",
+            "node", "[{\"version\": \"v26.13.1\", \"lts\": \"Name\"}]", "pnpm", "{\"versions\": {\"12.23.0\": {}}}",
+            "ubuntu", "href=\"26.04.1/\""
+        );
+        PATHS.forEach(
+            (tool, path) -> {
+                ReleaseSources kept = new ReleaseSources(this.sources.addresses(), PublisherAnswers.in(home));
+                this.serve(path, Optional.ofNullable(listings.get(tool)).orElseThrow());
+                List<String> named = kept.releases(tool, PINNED);
+                this.serve(path, "<html><body>Unavailable</body></html>");
+                assertEquals(named, kept.releases(tool, PINNED), tool);
+                assertEquals(named, kept.releases(tool, PINNED), "the page was not kept for " + tool);
+            }
+        );
+    }
+
+    @Test
+    void tellsAnOutageOfGithubFromAFeatureWithoutARelease(@TempDir Path home) {
+        ReleaseSources kept = new ReleaseSources(
+            Map.of("github", this.address("/github/")), PublisherAnswers.in(home)
+        );
+        this.server.refuse(temurin(25), 403);
+        assertThrows(IllegalStateException.class, () -> kept.releases(JDK, PINNED), "nothing is known yet");
+        this.serve(temurin(25), LATEST);
+        assertEquals(List.of("25.0.6.1+7"), kept.releases(JDK, PINNED), "29 and 33 have no release");
+        this.server.refuse(temurin(29), 403);
+        this.server.refuse(temurin(33), 403);
+        assertEquals(List.of("25.0.6.1+7"), kept.releases(JDK, PINNED), "and had none when GitHub went down");
+        assertEquals(2, kept.answers().standIns().size());
+    }
+
+    @Test
+    void failsOnATemurinFeatureThatCannotBeReadOrNamesNoBuild() {
+        assertThrows(
+            IllegalStateException.class, () -> this.sources.releases(JDK, PINNED), "the pinned one is missing"
+        );
+        this.serve(temurin(25), "<a href=\"/adoptium/temurin25-binaries/releases/tag/jdk-25.0.6+7\">");
+        this.server.refuse(temurin(29), 403);
+        assertThrows(
+            IllegalStateException.class, () -> this.sources.releases(JDK, PINNED), "a later one is refused"
+        );
+        this.serve(temurin(25), "<a href=\"/adoptium/temurin25-binaries/releases/tag/jdk-25%2B36-ea-beta\">");
+        assertThrows(
+            IllegalStateException.class, () -> this.sources.releases(JDK, PINNED), "a preview is no build"
+        );
     }
 
     @Test
@@ -104,14 +188,14 @@ class ReleaseSourcesTest {
         IllegalStateException missing = assertThrows(
             IllegalStateException.class, () -> this.sources.releases("maven", "3.10.2")
         );
-        this.serve("/adoptium/info/available_releases", "not json");
+        this.serve("/nodejs/index.json", "not json");
         assertAll(
             () -> assertTrue(String.valueOf(missing.getMessage()).endsWith("answered with HTTP 404")),
-            () -> assertThrows(IllegalStateException.class, () -> this.sources.releases("jdk", "25.0.5.1+2")),
+            () -> assertThrows(IllegalStateException.class, () -> this.sources.releases("node", "26.13.1")),
             () -> assertThrows(IllegalStateException.class, () -> this.sources.releases("kit", "1.0.0")),
             () -> assertThrows(
                 IllegalStateException.class,
-                () -> new ReleaseSources(Map.of()).releases("docker", "29.10.2")
+                () -> new ReleaseSources(Map.of(), PublisherAnswers.inHome()).releases("docker", "29.10.2")
             )
         );
     }
@@ -119,7 +203,7 @@ class ReleaseSourcesTest {
     @Test
     void knowsAListingOfEveryToolTheShippedManifestPins() {
         ToolchainManifest manifest = ToolchainManifest.shipped();
-        ReleaseSources nowhere = new ReleaseSources(Map.of());
+        ReleaseSources nowhere = new ReleaseSources(Map.of(), PublisherAnswers.inHome());
         manifest.tools().stream().filter(tool -> manifest.revision(tool).isEmpty()).forEach(
             tool -> {
                 IllegalStateException refused = assertThrows(
@@ -138,7 +222,7 @@ class ReleaseSourcesTest {
         return this.server.uri(path).toString();
     }
 
-    private static String build(String version) {
-        return "[{\"version\": {\"openjdk_version\": \"" + version + "\"}}]";
+    private static String temurin(int feature) {
+        return "/github/adoptium/temurin" + feature + "-binaries/releases/latest";
     }
 }

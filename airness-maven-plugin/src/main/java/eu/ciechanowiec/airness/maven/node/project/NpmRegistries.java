@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.TransientRetry;
 import java.io.IOException;
 import java.net.URI;
@@ -198,6 +199,24 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
         }
         List<String> named = versions.propertyStream().map(Map.Entry::getKey).toList();
         return released(named, listing.path("dist-tags").path("latest").asText(""));
+    }
+
+    /**
+     * The versions {@link #versions(String)} reads, or the ones it read lately while the registry cannot be read. A
+     * listing read with a credential is never kept, because the folder of the answers may be shared.
+     *
+     * @param name    the package name, scoped or not
+     * @param answers the last answers
+     * @return the versions
+     * @throws IllegalStateException when the listing cannot be read and no recent answer stands in
+     */
+    public List<String> versions(String name, PublisherAnswers answers) {
+        String registry = this.registry(name);
+        if (this.token(registry).isPresent()) {
+            return this.versions(name);
+        }
+        return answers.answer(registry + name.replace(SLASH, "%2f"), () -> String.join("\n", this.versions(name)))
+            .lines().toList();
     }
 
     /**
