@@ -1,5 +1,5 @@
 // The pages of the visual contract that hold a table: a ledger whose pinned column the counts pass beneath, and the
-// orders whose first column is too narrow for what it holds.
+// orders whose first column is too narrow for the names or the button it holds.
 
 /** A fixture page's body with its defect, and the same markup repaired. */
 interface TableVariant {
@@ -46,6 +46,11 @@ const ORDERS: readonly (readonly [string, string])[] = [
 const orderRow = ([customer, state]: readonly [string, string]): string =>
   `<tr><td>${customer}</td><td>${state}</td></tr>`
 
+// One order to cancel, its button in a column of the class given, beside the state of the order.
+const cancelling = (tableClass: string): string =>
+  `<table className="${tableClass}"><thead><tr><th scope="col">Action</th><th scope="col">State</th></tr></thead>` +
+  '<tbody><tr><td><button type="button" className="cancel">Cancel</button></td><td>Confirmed</td></tr></tbody></table>'
+
 // The orders by customer, in a table whose layout the class sets.
 const orders = (tableClass: string): string =>
   `<table className="${tableClass}"><thead><tr><th scope="col">Customer</th><th scope="col">State</th></tr></thead>` +
@@ -66,6 +71,9 @@ export const TABLE_PAGES: Readonly<Record<string, TableVariant>> = {
   // A fixed layout gives the customer a column two letters wide, and `overflow-wrap` breaks each name to fit it. The
   // repair lets the columns take the width of their words.
   'word-broken': { defect: orders('orders orders-squeezed'), valid: orders('orders') },
+  // A fixed layout gives the button a column narrower than it is, and the button runs over the state beside it. The
+  // repair lets the column take the width of the button.
+  'cell-overflow': { defect: cancelling('orders orders-cramped'), valid: cancelling('orders') },
 }
 
 /** The styles of these pages. */
@@ -83,4 +91,7 @@ export const TABLE_PAGE_STYLES: string = `
 .orders th, .orders td { padding: 4px; text-align: start; }
 .orders-squeezed { table-layout: fixed; overflow-wrap: anywhere; }
 .orders-squeezed th:first-child { width: 24px; }
+.orders-cramped { table-layout: fixed; }
+.orders-cramped th:first-child { width: 80px; }
+.cancel { width: 120px; text-align: start; }
 `

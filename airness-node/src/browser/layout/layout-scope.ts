@@ -170,6 +170,7 @@ const RENDERS_NOTHING: Omit<LayoutNode, 'exemption' | 'exemptionReason' | 'index
   boxShadow: 'none',
   borders: { top: NO_BORDER, right: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER },
   corners: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
+  isTableCell: false,
   control: undefined,
   field: undefined,
   isAriaHidden: false,

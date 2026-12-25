@@ -19,6 +19,7 @@
 [line-length] /line-length @1280x800 (chromium, resting): a line of
 [word-broken] /word-broken @390x844 (chromium, resting): "Customer" broken over
 [word-broken] /word-broken @1280x800 (chromium, resting): "Lindqvist" broken over
+[cell-overflow] /cell-overflow @390x844 (chromium, resting): content of a table cell runs
 [reading-order] /reading-order @390x844 (chromium, resting): div.figure shows dd "12" before dt "Branches", which comes first in the document, through order: -1 on dd "12"
 [sticky-see-through] /sticky-see-through @390x844 (chromium, resting): th.stock-name.stock-name-veiled "Item" stays pinned while th "Jan" passes beneath it as div.ledger-scroll scrolls
 [class-silenced] /class-silenced @390x844 (chromium, resting): p.size-large.size-small

@@ -80,9 +80,14 @@ const isIntersecting = (first: LayoutRect, second: LayoutRect): boolean => {
   return shared.right - shared.left > TEXT_OVERLAP_TOLERANCE && shared.bottom - shared.top > TEXT_OVERLAP_TOLERANCE
 }
 
-// What of an element's text a reader can see: each line box, cut by the element's own box when that box
-// hides its overflow, as an ellipsis or a line clamp does, and then by every ancestor that clips it.
-const visibleLineBoxesOf = (snapshot: LayoutSnapshot, node: LayoutNode): readonly LayoutRect[] => {
+/**
+ * What of an element's text a reader can see: each line box, cut by the element's own box when that box hides its
+ * overflow, as an ellipsis or a line clamp does, and then by every ancestor that clips it.
+ * @param snapshot the measured page.
+ * @param node the element.
+ * @returns the visible part of each line box.
+ */
+export const visibleLineBoxesOf = (snapshot: LayoutSnapshot, node: LayoutNode): readonly LayoutRect[] => {
   const own: LayoutRect | undefined = clipOf(node)
   const boxes: readonly LayoutRect[] = lineBoxesOf(node)
   return visibleRectsOf(
@@ -150,12 +155,24 @@ export const isPaintedAfter = (snapshot: LayoutSnapshot, cover: LayoutNode, unde
   )
 }
 
-// Whether `under`'s text at `region` is painted beneath an opaque background of `over` or of one of its
-// ancestors, such as an open menu panel laid over the page. In one stacking context every in-flow
-// background is painted before any text, so only a positioned layer covers text: it is painted after
-// the in-flow content beside it, and after another positioned layer of no higher `z-index` before it in
-// the document.
-const isCoveredBy = (snapshot: LayoutSnapshot, under: LayoutNode, over: LayoutNode, region: LayoutRect): boolean =>
+/**
+ * Whether one element's text at a region is painted beneath an opaque background of another or of one of its
+ * ancestors, such as an open menu panel laid over the page. In one stacking context every in-flow
+ * background is painted before any text, so only a positioned layer covers text: it is painted after
+ * the in-flow content beside it, and after another positioned layer of no higher `z-index` before it in
+ * the document.
+ * @param snapshot the measured page.
+ * @param under the element that may lie beneath.
+ * @param over the element that may be laid over it.
+ * @param region the region where the two meet.
+ * @returns true when a reader sees nothing of the first there.
+ */
+export const isCoveredBy = (
+  snapshot: LayoutSnapshot,
+  under: LayoutNode,
+  over: LayoutNode,
+  region: LayoutRect,
+): boolean =>
   [over, ...ancestorsOf(snapshot, over)].some(
     (cover: LayoutNode): boolean =>
       isOpaqueOver(snapshot, cover, under, region) && isPaintedAfter(snapshot, cover, under),
