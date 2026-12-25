@@ -97,6 +97,15 @@ describe('content of a cell over the next cell', () => {
       { label: 'span', tag: 'select', control: 'field' as const, borders: { ...BODY.borders, top: GREEN_BORDER } },
     ],
     ['a slider', { label: 'span', tag: 'input' }],
+    ['a link of one icon on a ground', { label: 'span', tag: 'a', backgroundColor: TINT }],
+    [
+      'a link of one icon in a border',
+      {
+        label: 'span',
+        tag: 'a',
+        borders: { top: GREEN_BORDER, right: GREEN_BORDER, bottom: GREEN_BORDER, left: GREEN_BORDER },
+      },
+    ],
     ['a positioned button', { ...BUTTON, label: 'span', position: 'relative' }],
   ])('reports %s', (_what: string, content: Partial<LayoutNode>) => {
     expect(messages(row({ content }))).toEqual(runsOver(40, 'span', 'p "Ready"'))
@@ -106,6 +115,19 @@ describe('content of a cell over the next cell', () => {
     const name: Partial<LayoutNode> = { label: 'p "Lindqvist"', textRects: [rect(4, 10, 120, 26)] }
     const box: Partial<LayoutNode> = { tag: 'input', label: 'input', rects: [rect(90, 10, 106, 26)] }
     expect(messages(row({ content: name, neighbour: box }))).toEqual(runsOver(16, 'p "Lindqvist"', 'input'))
+  })
+
+  it.each([
+    ['a badge', { backgroundColor: TINT, textRects: [rect(130, 10, 170, 26)] }],
+    ['a photograph', { tag: 'img', media: PHOTO }],
+  ])('reports a control that runs out beneath %s', (_what: string, shape: Partial<LayoutNode>) => {
+    expect(messages(row({ neighbour: { ...shape, label: 'span' } }))).toEqual(runsOver(40, 'button', 'span'))
+  })
+
+  it('reports text cut off behind a control laid over it', () => {
+    const name: Partial<LayoutNode> = { label: 'p "Lindqvist"', textRects: [rect(4, 10, 120, 26)] }
+    const field: Partial<LayoutNode> = { ...BUTTON, label: 'select', position: 'relative' }
+    expect(messages(row({ content: name, neighbour: field }))).toEqual(runsOver(36, 'p "Lindqvist"', 'select'))
   })
 
   it('leaves overlapping text to the rule that names it', () => {
@@ -118,9 +140,13 @@ describe('content of a cell over the next cell', () => {
     ['runs over an empty cell', { neighbour: {} }],
     ['runs over padding', { neighbour: { ...READY, textRects: [rect(130, 10, 170, 26)] } }],
     ['meets text by a rounding alone', { neighbour: { ...READY, textRects: [rect(122, 10, 170, 26)] } }],
-    ['covers a shape that is no control', { neighbour: { tag: 'img', media: PHOTO } }],
+    [
+      'is a badge over a photograph',
+      { content: { backgroundColor: TINT, textRects: [rect(6, 10, 60, 26)] }, neighbour: { tag: 'img', media: PHOTO } },
+    ],
     ['fills its cell', { content: { ...BUTTON, rects: [rect(0, 0, 81, 40)] } }],
     ['draws no box', { content: { tag: 'button', control: 'button' as const, boxShadow: 'rgba(0, 0, 0, 0) 0px 0px' } }],
+    ['is an underlined link', { content: { tag: 'a', borders: { ...BODY.borders, bottom: GREEN_BORDER } } }],
     ['is a bar without text', { content: { backgroundColor: TINT } }],
     ['is a vector image', { content: { tag: 'img', media: { ...PHOTO, isVector: true } } }],
     ['is transparent', { content: { ...BUTTON, opacity: 0 } }],

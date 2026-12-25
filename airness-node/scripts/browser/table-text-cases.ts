@@ -119,6 +119,30 @@ const OVER_NEIGHBOURS: readonly TableCase[] = [
     body: beside(WIDE_BUTTON, '<button type="button">Pay</button>'),
     rules: CELL_OVERFLOW,
   },
+  {
+    name: 'a button beneath the side of a badge',
+    body: beside(
+      '<button type="button" style="width: 90px; text-align: start">Go</button>',
+      '<span class="badge" style="padding-left: 24px">Confirmed</span>',
+    ),
+    rules: CELL_OVERFLOW,
+  },
+  {
+    name: 'a link of one icon beneath the side of a badge',
+    body: beside(
+      '<a href="#order" class="icon-link"><svg aria-hidden="true" width="16" height="16"></svg></a>',
+      '<span class="badge" style="padding-left: 24px">Confirmed</span>',
+    ),
+    rules: CELL_OVERFLOW,
+  },
+  {
+    name: 'text cut off behind a positioned select',
+    body: beside(
+      'Lindqvist Wierz',
+      '<select style="position: relative; background: #ffffff" aria-label="State"><option>Ready</option></select>',
+    ),
+    rules: CELL_OVERFLOW,
+  },
   { name: 'text over a checkbox', body: beside('Lindqvist Wierz', '<input type="checkbox">'), rules: CELL_OVERFLOW },
   { name: 'a badge over text', body: beside('<span class="badge">Confirmed</span>', 'Ready'), rules: CELL_OVERFLOW },
   { name: 'a photograph over text', body: beside(PHOTO, 'Ready'), rules: CELL_OVERFLOW },
@@ -244,6 +268,17 @@ const APART: readonly TableCase[] = [
     ),
   },
   {
+    name: 'an underlined link over the side of a badge',
+    body: beside(
+      '<a href="#order" style="text-decoration: none; border-bottom: 1px solid">Lindqvist W</a>',
+      '<span class="badge" style="padding-left: 60px">Ready</span>',
+    ),
+  },
+  {
+    name: 'a badge over the side of a badge',
+    body: beside('<span class="badge">Confirm</span>', '<span class="badge" style="padding-left: 40px">Ready</span>'),
+  },
+  {
     name: 'a bar drawn behind the next cell',
     body: beside('<div style="width: 160px; height: 24px; background: #dbeafe"></div>', 'Ready'),
   },
@@ -265,6 +300,7 @@ button { padding: 4px; border: 1px solid #111827; background: #e5e7eb; font: inh
 .ghost { border: 0; background: transparent; }
 .filling { box-sizing: border-box; width: 100%; }
 .badge { display: inline-block; padding: 2px 24px 2px 2px; background: #dbeafe; }
+.icon-link { display: inline-block; margin-left: 66px; padding: 4px; border: 1px solid #111827; }
 .menu { position: absolute; left: 0; width: 200px; background: #ffffff; border: 1px solid #111827; }
 .menu[hidden] { display: none; }
 .pinned { position: sticky; left: 0; background: #ffffff; }
