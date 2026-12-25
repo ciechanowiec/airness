@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:0775700cf7e5ddff",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:8c53521b209e47e9",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -1058,14 +1058,14 @@
     } ]
   }, {
     "name" : "libexpat1",
-    "version" : "2.7.4-1ubuntu0.5",
-    "purl" : "pkg:deb/ubuntu/libexpat1@2.7.4-1ubuntu0.5?distro=ubuntu-26.04",
+    "version" : "2.7.4-1ubuntu0.6",
+    "purl" : "pkg:deb/ubuntu/libexpat1@2.7.4-1ubuntu0.6?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "expat"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "1ubuntu0.5"
+      "value" : "1ubuntu0.6"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "2.7.4"
