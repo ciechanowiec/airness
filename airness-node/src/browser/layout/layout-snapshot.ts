@@ -74,12 +74,19 @@ export interface LayoutNode {
   readonly words: readonly LayoutWord[]
   /** The element's own non-blank text nodes, each trimmed, in document order. */
   readonly ownTexts: readonly string[]
+  /**
+   * The runs of letters of the element's own text the page draws in more than one box, where it lies in a table cell.
+   * Empty anywhere else, and in a measurement of geometry alone.
+   */
+  readonly splitWords: readonly SplitWord[]
   /** The computed `line-height` in CSS pixels, or 0 for `normal`. */
   readonly lineHeight: number
   /** The element's whole text, trimmed. Reported only where a clip could hide part of it. */
   readonly text: string
   readonly display: string
   readonly visibility: string
+  /** The computed `opacity`, from 0 to 1. */
+  readonly opacity: number
   readonly position: string
   /** The computed `z-index`: `auto` or an integer. */
   readonly zIndex: string
@@ -181,6 +188,16 @@ export interface LayoutWord {
   readonly characters: number
   /** How many of them are Chinese, Japanese or Korean, whose lines WCAG 1.4.8 measures at half the length. */
   readonly cjkCharacters: number
+}
+
+/** One run of letters of an element's own text that the page draws in more than one box. */
+export interface SplitWord {
+  readonly word: string
+  /** The word with everything set against it, up to the spaces around it, in the inline elements beside it too. */
+  readonly token: string
+  readonly rects: readonly LayoutRect[]
+  /** The computed `hyphens` of the element. */
+  readonly hyphens: string
 }
 
 /** What an image, video, frame or embed reports about the content it shows. */
@@ -385,6 +402,17 @@ export const isInClip = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
   return node.isClipped || (parent !== undefined && isInClip(snapshot, parent))
 }
 
+/**
+ * Whether an element or one of its ancestors is fully transparent, as the actions of a row shown on hover are.
+ * @param snapshot the measured page.
+ * @param node the element.
+ * @returns true inside a subtree an opacity of zero hides.
+ */
+export const isInTransparent = (snapshot: LayoutSnapshot, node: LayoutNode): boolean => {
+  const parent: LayoutNode | undefined = snapshot.nodes[node.parent]
+  return node.opacity === 0 || (parent !== undefined && isInTransparent(snapshot, parent))
+}
+
 // A matrix turns a box when it moves either axis toward the other: `b` and `c` of `matrix(a, b, c, d, e,
 // f)`, and the six off-diagonal terms of the column-major `matrix3d`. What is left is scaling and
 // translation, under which a bounding rectangle is still the painted box.
@@ -470,27 +498,3 @@ export const keyOf = (snapshot: LayoutSnapshot, node: LayoutNode): string => {
     .indexOf(node)
   return `${keyOf(snapshot, parent)}/${node.tag}:${String(position)}`
 }
-
-/**
- * The font faces of a page measured twice, each as loaded as it was in either measurement.
- *
- * A page cannot unload a face it has loaded, but a browser can drop what it holds of one: WebKit, after
- * a stall, can report every face of an unchanged page unloaded again while its text still renders in
- * them. A face loaded in the first measurement is therefore not judged missing in the second. Faces
- * are paired by position, so a font set that changed between the two is taken from the second as it is.
- * @param first the faces of the first measurement.
- * @param second the faces of the second.
- * @returns the faces to judge.
- */
-export const heldFontFaces = (
-  first: readonly FontFaceFacts[],
-  second: readonly FontFaceFacts[],
-): readonly FontFaceFacts[] =>
-  first.length === second.length
-    ? second.map((face: FontFaceFacts, index: number): FontFaceFacts => {
-        const earlier: FontFaceFacts | undefined = first[index]
-        return earlier?.status === 'loaded' && earlier.family === face.family && face.status === 'unloaded'
-          ? { ...face, status: 'loaded' }
-          : face
-      })
-    : second

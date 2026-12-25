@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type FontFaceFacts, heldFontFaces } from '@/browser/layout/layout-snapshot'
+import { heldFontFaces } from '@/browser/layout/layout-fonts'
+import type { FontFaceFacts } from '@/browser/layout/layout-snapshot'
 
 const face = (family: string, status: string): FontFaceFacts => ({
   family,

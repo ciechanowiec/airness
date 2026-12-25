@@ -77,9 +77,10 @@ export const lineHeightOf = (style: PageStyle): number => {
 /**
  * What decides how an element is painted against the others.
  * @param style the element's computed style.
- * @returns its stacking order, transform and rotation.
+ * @returns its opacity, stacking order, transform and rotation.
  */
-export const paintOrderOf = (style: PageStyle): Pick<LayoutNode, 'rotate' | 'transform' | 'zIndex'> => ({
+export const paintOrderOf = (style: PageStyle): Pick<LayoutNode, 'opacity' | 'rotate' | 'transform' | 'zIndex'> => ({
+  opacity: Number(style.getPropertyValue('opacity')),
   zIndex: style.getPropertyValue('z-index'),
   transform: style.getPropertyValue('transform'),
   rotate: style.getPropertyValue('rotate'),
