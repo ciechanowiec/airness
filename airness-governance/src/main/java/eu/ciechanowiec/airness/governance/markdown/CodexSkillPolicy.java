@@ -37,7 +37,7 @@ final class CodexSkillPolicy {
      *
      * @param yaml the content of the file
      * @return whether the file forbids an implicit start, {@code false} for a file that does not parse, which the
-     * check of data files reports
+     *         check of data files reports
      */
     static boolean manualOnly(String yaml) {
         try {
