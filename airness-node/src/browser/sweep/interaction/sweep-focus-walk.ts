@@ -142,9 +142,6 @@ export const focusSamplesInPage = (shares: readonly (readonly [number, number])[
 /** One stop of a keyboard walk, and what the walk tells the stop after it. */
 export interface WalkStop<Carry> {
   readonly visit: Visit
-  /** What only a stop the walk has not visited yet adds, kept apart because a visited stop is the walk wrapping. */
-  readonly order: Visit
-  readonly key: string | undefined
   readonly carry: Carry | undefined
 }
 
@@ -195,18 +192,21 @@ export interface Walk<Carry> {
 
 // A date, time or similar field takes a Tab press for each of its parts while focus stays on the one element, so
 // a press that leaves focus where the stop before left it moves within that control rather than coming back to
-// it. The walk presses on without judging the control again, up to this many presses, beyond which the control
-// is taken to hold focus.
-const MAX_PRESSES_INSIDE: number = 8
+// it. The walk presses on without judging the control again, because judging takes focus off it and the next press
+// would enter it at its first part once more. Judged once, the field is entered twice, so the fullest one, a date and
+// time down to the millisecond in a locale of twelve hours, keeps focus for nine presses. Beyond this many, the
+// control is taken to hold focus.
+const MAX_PRESSES_INSIDE: number = 10
 
 /**
  * Press the walk's key through the page once from where focus is: each stop is judged, and the walk ends when
- * focus leaves the document or comes back to an element already visited.
+ * focus leaves the document or comes back to an element already visited. Where focus went is read before anything is
+ * judged, and a visited element is not judged again, so focus is left where the walk ended for the checks after it.
  * @param page the page.
  * @param walk the key and how each stop is judged.
  * @param remaining how many more stops the walk may judge.
  * @param walked where the walk is.
- * @returns each stop's visit, and the order visit of each stop not visited before.
+ * @returns each stop's visit.
  */
 export const walkFocus = async <Carry>(
   page: Page,
@@ -222,20 +222,21 @@ export const walkFocus = async <Carry>(
   const walkOn = async (left: number, onward: Walked<Carry>): Promise<readonly Visit[]> =>
     await onFreshStack(async (): Promise<readonly Visit[]> => await walkFocus(page, walk, left, onward))
   await page.keyboard.press(walk.key)
-  const stop: WalkStop<Carry> = await walk.stopAt(walked.carry)
-  if (stop.key !== undefined && stop.key === walked.last && walked.inside < MAX_PRESSES_INSIDE) {
+  const reached: TargetFacts | undefined = await targetFacts(page, null)
+  const key: string | undefined = reached?.key
+  if (key !== undefined && key === walked.last && walked.inside < MAX_PRESSES_INSIDE) {
     return await walkOn(remaining, { ...walked, inside: walked.inside + 1 })
   }
-  if (stop.key === undefined || walked.seen.has(stop.key)) {
-    return [stop.visit]
+  if (key === undefined || walked.seen.has(key)) {
+    return []
   }
+  const stop: WalkStop<Carry> = await walk.stopAt(walked.carry)
   return [
     stop.visit,
-    stop.order,
     ...(await walkOn(remaining - 1, {
-      seen: new Set<string>([...walked.seen, stop.key]),
+      seen: new Set<string>([...walked.seen, key]),
       carry: stop.carry,
-      last: stop.key,
+      last: key,
       inside: 0,
     })),
   ]
@@ -307,11 +308,8 @@ export const scrollRest = async (page: Page): Promise<void> => {
 const backwardStop = async (page: Page, place: FindingPlace, carry: CarryFinding): Promise<WalkStop<never>> => {
   await scrollRest(page)
   const facts: TargetFacts | undefined = await targetFacts(page, null)
-  if (facts === undefined) {
-    return { visit: EMPTY_VISIT, order: EMPTY_VISIT, key: undefined, carry: undefined }
-  }
-  if (!(await isPerceivableWithin(page.locator(':focus')))) {
-    return { visit: EMPTY_VISIT, order: EMPTY_VISIT, key: facts.key, carry: undefined }
+  if (facts === undefined || !(await isPerceivableWithin(page.locator(':focus')))) {
+    return { visit: EMPTY_VISIT, carry: undefined }
   }
   const measured: FocusMeasurement | undefined = await page.evaluate(focusShapeInPage)
   const shares: readonly (readonly [number, number])[] =
@@ -321,12 +319,7 @@ const backwardStop = async (page: Page, place: FindingPlace, carry: CarryFinding
     ...place,
     state: place.state === 'normal motion' ? 'focus by Shift+Tab, normal motion' : 'focus by Shift+Tab',
   }
-  return {
-    visit: obscuredVisit(backwardPlace, facts, samples, carry),
-    order: EMPTY_VISIT,
-    key: facts.key,
-    carry: undefined,
-  }
+  return { visit: obscuredVisit(backwardPlace, facts, samples, carry), carry: undefined }
 }
 
 /** How far the backward walk may go, and whether the page is held still, as the walk forward settled it. */

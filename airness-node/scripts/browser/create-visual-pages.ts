@@ -66,6 +66,10 @@ const PROSE: string =
   'The season opens on the first Saturday of the month, when every club in the league plays at home before ' +
   'the travelling fixtures begin, and tickets for those opening matches go on sale a fortnight before.'
 
+// A field of many parts, each a stop of its own for the Tab key while focus stays on the one element.
+const DATE_FIELD: string =
+  '<p><label>Kick-off <input type="datetime-local" step="0.001" style={{ fontSize: 16 }} /></label></p>'
+
 // Each page's body in both modes. The valid body is the same markup repaired, never a different page.
 const PAGES: Readonly<Record<string, Variant>> = {
   'small-text': { defect: '<p className="tiny">Fine print</p>', valid: '<p className="legible">Fine print</p>' },
@@ -114,9 +118,10 @@ const PAGES: Readonly<Record<string, Variant>> = {
   'focus-guard': { defect: '<Guard redirects={false} />', valid: '<Guard redirects={true} />' },
   'font-load': { defect: '<p className="broken-font">Display text</p>', valid: '<p>Display text</p>' },
   'page-error': { defect: '<Complaint />', valid: '<p>Nothing to complain about.</p>' },
+  // The date field ahead of the button takes a Tab press for each of its parts, and the walk has to come out of it.
   'focus-visible': {
-    defect: '<button type="button" className="no-ring">Silent focus</button>',
-    valid: '<button type="button">Visible focus</button>',
+    defect: `${DATE_FIELD}<button type="button" className="no-ring">Silent focus</button>`,
+    valid: `${DATE_FIELD}<button type="button">Visible focus</button>`,
   },
   // Source order runs down the page; the defect reverses it visually, so tabbing climbs.
   'focus-order': {
