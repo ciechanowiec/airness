@@ -16,13 +16,27 @@ class ShellcheckScanTest {
 
     @Test
     @SneakyThrows
-    void namesTheRuleAndOriginalScriptLocation(@TempDir Path directory) {
+    void namesTheRuleAndTheScriptByItsPathInTheRepository(@TempDir Path directory) {
         Path report = Files.writeString(
             directory.resolve("report.json"), """
-                {"comments":[{"file":"/input/test.sh","line":2,"code":2086,"message":"Quote the variable"}]}
+                {"comments":[{"file":"/input/scripts/run.sh","line":2,"code":2086,"message":"Quote the variable"}]}
                 """
         );
-        assertEquals(List.of("/input/test.sh:2 SC2086: Quote the variable"), ShellcheckScan.read(report));
+        assertEquals(List.of("scripts/run.sh:2 SC2086: Quote the variable"), ShellcheckScan.read(report));
+    }
+
+    @Test
+    @SneakyThrows
+    void namesASourcedScriptByItsPathInTheRepository(@TempDir Path directory) {
+        Path report = Files.writeString(
+            directory.resolve("report.json"), """
+                {"comments":[
+                  {"file":"/input/scripts/../lib/log.sh","line":3,"code":2086,"message":"Quote the variable"},
+                  {"file":"lib/log.sh","line":3,"code":2086,"message":"Quote the variable"}
+                ]}
+                """
+        );
+        assertEquals(List.of("lib/log.sh:3 SC2086: Quote the variable"), ShellcheckScan.read(report));
     }
 
     @Test
