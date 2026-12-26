@@ -10,20 +10,19 @@
 // link that draws no background and no border shows only its text. A box laid over the page on purpose, such as an open
 // menu, a dialog or a pinned column, is a layer of its own, and only what lies in one layer is compared. A neighbouring
 // cell that paints an opaque ground over what runs into it hides it, and the two do not meet either.
-import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
-import { intersectionOf, outerBoxOf, visibleRectsOf } from './layout-clip.js'
+
+import { intersectionOf, isInTransparent, outerBoxOf, visibleRectsOf } from '#src/browser/layout/layout-clip'
 import {
   hasArea,
   hasBorderOn,
   hasPaintedBackground,
   isAncestorOf,
-  isInTransparent,
   isInTurn,
   type LayoutNode,
   type LayoutRect,
   type LayoutSide,
   type LayoutSnapshot,
-} from './layout-snapshot.js'
+} from '#src/browser/layout/layout-snapshot'
 import {
   ancestorsOf,
   findOverlappingText,
@@ -31,8 +30,9 @@ import {
   isReadableText,
   type TextFinding,
   visibleLineBoxesOf,
-} from './layout-text.js'
-import { isRendered } from './media-rules.js'
+} from '#src/browser/layout/layout-text'
+import { isRendered } from '#src/browser/layout/media-rules'
+import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
 
 /** The rule content painted over a neighbouring cell's is reported under. */
 export const CELL_OVERFLOW_RULE: string = 'cell-overflow'

@@ -10,19 +10,19 @@
 // at a soft hyphen, a `<wbr>` or where the browser hyphenates, is set as its author asked. A part of an address, a
 // path or an identifier has no better place to break. Chinese or Thai breaks between any two characters or where only
 // a dictionary knows, and a word longer than any column can be asked to hold breaks in the best layout.
-import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
-import { clipOf, intersectionOf, visibleRectsOf } from './layout-clip.js'
-import { isPreformatted } from './layout-lines.js'
+
+import { clipOf, intersectionOf, isInTransparent, visibleRectsOf } from '#src/browser/layout/layout-clip'
+import { isPreformatted } from '#src/browser/layout/layout-lines'
 import {
   hasArea,
-  isInTransparent,
   isInTurn,
   type LayoutNode,
   type LayoutRect,
   type LayoutSnapshot,
   type SplitWord,
-} from './layout-snapshot.js'
-import { isReadableText } from './layout-text.js'
+} from '#src/browser/layout/layout-snapshot'
+import { isReadableText } from '#src/browser/layout/layout-text'
+import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
 
 /** The rule a broken word is reported under. */
 export const WORD_BROKEN_RULE: string = 'word-broken'
@@ -73,7 +73,8 @@ export const flowTextOf = (node: FlowNode): string => {
   if (node.nodeType !== elementNode) {
     return node.nodeType === textNode ? text : ''
   }
-  const byTag: Readonly<Record<string, string>> = { BR: ' ', WBR: '\u{200B}' }
+  const zeroWidthSpace: string = '\u{200B}'
+  const byTag: Readonly<Record<string, string>> = { BR: ' ', WBR: zeroWidthSpace }
   const byDisplay: Readonly<Record<string, string>> = { inline: text, contents: text, none: '' }
   return byTag[node.tagName ?? ''] ?? byDisplay[getComputedStyle(node).getPropertyValue('display')] ?? ' '
 }

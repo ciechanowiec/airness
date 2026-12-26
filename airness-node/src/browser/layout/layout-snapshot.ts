@@ -404,17 +404,6 @@ export const isInClip = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
   return node.isClipped || (parent !== undefined && isInClip(snapshot, parent))
 }
 
-/**
- * Whether an element or one of its ancestors is fully transparent, as the actions of a row shown on hover are.
- * @param snapshot the measured page.
- * @param node the element.
- * @returns true inside a subtree an opacity of zero hides.
- */
-export const isInTransparent = (snapshot: LayoutSnapshot, node: LayoutNode): boolean => {
-  const parent: LayoutNode | undefined = snapshot.nodes[node.parent]
-  return node.opacity === 0 || (parent !== undefined && isInTransparent(snapshot, parent))
-}
-
 // A matrix turns a box when it moves either axis toward the other: `b` and `c` of `matrix(a, b, c, d, e,
 // f)`, and the six off-diagonal terms of the column-major `matrix3d`. What is left is scaling and
 // translation, under which a bounding rectangle is still the painted box.

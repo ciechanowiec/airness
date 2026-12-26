@@ -2,9 +2,8 @@
 import { existsSync } from 'node:fs'
 import { expect, type Page, type Response, type TestInfo, test } from '@playwright/test'
 import { BROKEN_LINK_RULE } from '#src/browser/browser-health'
-import { uncoveredRoutes } from '#src/browser/routes/route-coverage'
 import type { DeclaredRoute } from '#src/browser/routes/route-map'
-import { declaredRoutes, isSkippedSweepRoute, MAX_SWEEP_ROUTES, SKIPPED_ROUTE_PREFIXES } from '#src/browser/scan/a11y'
+import { declaredRoutes, isSkippedSweepRoute, MAX_SWEEP_ROUTES } from '#src/browser/scan/a11y'
 import {
   alternateHrefs,
   type DiscoveredStory,
@@ -15,7 +14,7 @@ import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/
 import { breakpointEdges } from '#src/browser/scan/browser-viewports'
 import { isFragmentDocument } from '#src/browser/scan/htmx-fragments'
 import { repeatedTitles, type TitledPage } from '#src/browser/scan/page-titles'
-import { clearCompletedScans, completedScanRoutes } from '#src/browser/scan/scan-evidence'
+import { clearCompletedScans } from '#src/browser/scan/scan-evidence'
 import { engineOf } from '#src/browser/scan/scanner'
 import {
   type CrawledLoad,
@@ -46,9 +45,7 @@ import {
   type QueuedCrawl,
   queuedRoute,
   seedAnswer,
-  seedAnswersOf,
   seededRoutesOf,
-  uncoveredNotice,
   withSeeds,
 } from './sweep-seeds.js'
 import {
@@ -68,14 +65,13 @@ import {
   type DiscoveryReport,
   discoveryFile,
   discoveryReportFile,
-  isDiscoveryReport,
   origin,
   preparePage,
-  readJson,
   type SweepLocation,
   visitedAs,
   WHOLE_PASS,
 } from './sweep-shared.js'
+import { noticeUncovered } from './sweep-uncovered.js'
 import {
   distinctLocations,
   hasSignedInVisitor,
@@ -426,47 +422,6 @@ const unprivilegedVisitProblems = async (
   return existsSync(session)
     ? unprivilegedProblems(await guardedAnswers([...crawled.credited], session), projectSettings.unprivilegedRoutes)
     : []
-}
-
-// Whether this visitor's discovery is the last one, after which every route the sweep reaches is known.
-const isLastVisitor = (visitor: Visitor): boolean =>
-  visitor === 'signed-in' || !hasSignedInVisitor(projectDirectory, existsSync)
-
-// Say which inventory routes nothing covers yet, over both visitors' discoveries, once the last has crawled. The
-// summary judges the same question after every pass, when a scan a specification completed counts too.
-const noticeUncovered = (declared: readonly DeclaredRoute[], visitor: Visitor, info: TestInfo): void => {
-  if (!isLastVisitor(visitor)) {
-    return
-  }
-  const visitors: readonly Visitor[] = visitor === 'signed-in' ? ['anonymous', 'signed-in'] : ['anonymous']
-  const visits: readonly (readonly [Visitor, DiscoveryReport])[] = visitors.flatMap((each: Visitor) => {
-    const report: DiscoveryReport | undefined = readJson(discoveryReportFile(info, each), isDiscoveryReport)
-    return report === undefined ? [] : [[each, report] as const]
-  })
-  const routesOf = (read: (report: DiscoveryReport) => readonly string[]): readonly string[] =>
-    visits.flatMap(([, report]: readonly [Visitor, DiscoveryReport]): readonly string[] => read(report))
-  const uncovered: readonly DeclaredRoute[] = uncoveredRoutes({
-    declaredRoutes: declared,
-    visitedRoutes: routesOf((report: DiscoveryReport): readonly string[] => report.visitedRoutes),
-    answeredRoutes: routesOf((report: DiscoveryReport): readonly string[] => report.answeredRoutes),
-    fragmentRoutes: routesOf((report: DiscoveryReport): readonly string[] => report.fragmentRoutes),
-    completedRoutes: completedScanRoutes(info.project.outputDir, origin),
-    skippedPrefixes: SKIPPED_ROUTE_PREFIXES,
-    customSkippedPrefixes: projectSettings.accessibilityCustomSkipRoutes,
-  })
-  const answers: ReadonlyMap<string, readonly string[]> = seedAnswersOf(
-    visits.map(([each, report]: readonly [Visitor, DiscoveryReport]) => ({
-      visitor: each,
-      seeded: report.seededRoutes,
-    })),
-  )
-  const lines: readonly string[] = uncoveredNotice(
-    uncovered.map((route: DeclaredRoute): string => route.route),
-    answers,
-  )
-  for (const line of lines) {
-    console.info(line)
-  }
 }
 
 /**

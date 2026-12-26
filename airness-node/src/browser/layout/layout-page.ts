@@ -20,7 +20,7 @@ import type {
 import type { SizesTools, SourceSizes } from './layout-sources.js'
 import type { stuckOffsetOf } from './layout-stuck.js'
 import type { flowOf, PageStyle } from './layout-style.js'
-import type { BesideTools, FlowNode, tokenAround } from './layout-words.js'
+import type { BesideTools, FlowNode, tokenAround } from './tables/layout-words.js'
 
 export interface PageRect {
   readonly left: number
