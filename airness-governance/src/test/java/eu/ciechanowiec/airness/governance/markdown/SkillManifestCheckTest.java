@@ -60,6 +60,7 @@ class SkillManifestCheckTest {
             () -> assertEquals(List.of(), disagreeing("", "policy: {allow_implicit_invocation: true}")),
             () -> assertEquals(List.of(), disagreeing("disable-model-invocation: false", "")),
             () -> assertEquals(List.of(), disagreeing(MANUAL, CODEX_MANUAL)),
+            () -> assertEquals(List.of(), disagreeing(MANUAL, "policy: {allow_implicit_invocation: False}")),
             () -> assertEquals(List.of(), disagreeing(MANUAL, "policy:\n  allow_implicit_invocation: false"))
         );
     }
@@ -72,6 +73,8 @@ class SkillManifestCheckTest {
             () -> assertEquals(named, disagreeing(MANUAL, "interface: {display_name: Release}"), "no policy"),
             () -> assertEquals(named, disagreeing(MANUAL, "policy: {allow_implicit_invocation: true}"), "allowed"),
             () -> assertEquals(named, disagreeing(MANUAL, "policy: ["), "a policy that does not parse"),
+            () -> assertEquals(named, disagreeing(MANUAL, "policy: {allow_implicit_invocation: no}"), "text to Codex"),
+            () -> assertEquals(named, disagreeing(MANUAL, "policy: {allow_implicit_invocation: 'false'}"), "quoted"),
             () -> assertEquals(named, disagreeing("", CODEX_MANUAL), "only Codex is restricted"),
             () -> assertEquals(named, disagreeing("disable-model-invocation: false", CODEX_MANUAL), "explicit false")
         );
