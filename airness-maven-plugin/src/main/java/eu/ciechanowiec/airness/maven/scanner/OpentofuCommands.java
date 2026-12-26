@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.scanner;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -12,14 +13,16 @@ import lombok.experimental.UtilityClass;
  * then validated over the writable copy of the input the scan staged, because initialization writes the module's
  * {@code .terraform} directory. Initialization is the one scanner step that reaches the network: it downloads the
  * providers and modules the committed lock file pins and refuses any other, into a provider cache kept between
- * runs. It carries no credentials and configures no backend. Validation and the tests then run with no network, so a
- * test proves what the configuration decides and reaches no provider's service. All of them run as the
+ * runs. It carries no credentials and configures no backend. Validation, the printing of the configuration and the
+ * tests then run with no network, so a test proves what the configuration decides and reaches no provider's service.
+ * All of them run as the
  * owner of the staged copy, so what they write can be deleted with it.
  */
 @UtilityClass
 final class OpentofuCommands {
 
     static final String EXECUTABLE = "tofu";
+    static final String SHOW = "show";
     private static final String PROVIDERS = "/providers";
     private static final String ROOTS = "/opt/hostca";
     private static final String NO_COLOR = "-no-color";
@@ -33,7 +36,7 @@ final class OpentofuCommands {
      *
      * @param process   the pinned OpenTofu over the staged repository
      * @param workspace what its commands mount beside the staged repository
-     * @param operation {@code init}, {@code validate} or {@code test}
+     * @param operation {@code init}, {@code validate}, {@code show} or {@code test}
      * @param module    the module, relative to the repository root
      * @return the command
      */
@@ -66,6 +69,8 @@ final class OpentofuCommands {
                 process.image(), operation, "-json", NO_COLOR
             )
         );
+        // Without a target, show prints the state. The configuration is what a root module names without one.
+        Stream.of("-config").filter(_ -> SHOW.equals(operation)).forEach(command::add);
         return List.copyOf(command);
     }
 

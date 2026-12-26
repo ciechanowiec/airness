@@ -64,6 +64,17 @@ class OpentofuCommandsTest {
     }
 
     @Test
+    void showsTheConfigurationRatherThanTheStateWithoutTheNetwork(@TempDir Path directory) {
+        OpentofuWorkspace workspace = workspace(directory, Optional.empty());
+        List<String> command = OpentofuCommands.of(process(directory), workspace, "show", Path.of("infra/live"));
+
+        assertEquals(NONE, command.get(command.indexOf(NETWORK) + 1));
+        assertEquals(
+            List.of("show", "-json", "-no-color", "-config"), command.subList(command.size() - 4, command.size())
+        );
+    }
+
+    @Test
     void refusesAnImageTheInstalledPolicyDoesNotOwn(@TempDir Path directory) {
         ScannerProcess foreign = new ScannerProcess(
             "ghcr.io/example/opentofu:1.0@sha256:" + "a".repeat(64), tree(directory)

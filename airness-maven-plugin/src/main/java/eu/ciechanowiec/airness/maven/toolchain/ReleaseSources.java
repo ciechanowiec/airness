@@ -5,13 +5,7 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.PublisherAnswers;
-import eu.ciechanowiec.airness.governance.TransientRetry;
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import eu.ciechanowiec.airness.governance.PublisherPage;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,9 +43,6 @@ public record ReleaseSources(Map<String, String> addresses, PublisherAnswers ans
         "npm", "https://registry.npmjs.org/",
         "ubuntu", "https://cdimage.ubuntu.com/"
     );
-    private static final Duration TIMEOUT = Duration.ofSeconds(30);
-    private static final int OK = 200;
-    private static final int NOT_FOUND = 404;
     private static final int LTS_STEP = 4;
     // Kept for a feature without a release, so an outage of GitHub is told apart from it.
     private static final String UNPUBLISHED = "";
@@ -128,7 +119,7 @@ public record ReleaseSources(Map<String, String> addresses, PublisherAnswers ans
         List<String> pinned = this.read(GITHUB, temurinRelease(feature), ReleaseSources::temurinBuild);
         Stream<String> later = IntStream.of(feature + LTS_STEP, feature + 2 * LTS_STEP)
             .mapToObj(next -> this.address(GITHUB, temurinRelease(next)))
-            .map(address -> this.answers.answer(address, () -> fetched(address).orElse(UNPUBLISHED)))
+            .map(address -> this.answers.answer(address, () -> PublisherPage.fetched(address).orElse(UNPUBLISHED)))
             .flatMap(page -> temurinBuild(page).stream());
         return Stream.concat(pinned.stream(), later).toList();
     }
@@ -165,46 +156,13 @@ public record ReleaseSources(Map<String, String> addresses, PublisherAnswers ans
     // The releases a listing names, read from it by the given function.
     private List<String> read(String publisher, String path, Function<String, List<String>> releases) {
         String address = this.address(publisher, path);
-        return releases.apply(this.answers.answer(address, () -> listing(address, releases)));
-    }
-
-    // A page that names no release, as an error page does, is a failure, so it never replaces the last answer.
-    private static String listing(String address, Function<String, List<String>> releases) {
-        String page = fetched(address).orElseThrow(
-            () -> new IllegalStateException(address + " answered with HTTP " + NOT_FOUND)
-        );
-        if (releases.apply(page).isEmpty()) {
-            throw new IllegalStateException(address + " names no release");
-        }
-        return page;
+        return releases.apply(this.answers.answer(address, () -> PublisherPage.listing(address, releases)));
     }
 
     private String address(String publisher, String path) {
         return Optional.ofNullable(this.addresses.get(publisher)).orElseThrow(
             () -> new IllegalStateException("No address names the listing of " + publisher)
         ) + path;
-    }
-
-    // What an address answers with, empty when it answers that nothing is there.
-    private static Optional<String> fetched(String address) {
-        HttpResponse<String> response = sent(address);
-        return switch (response.statusCode()) {
-            case OK -> Optional.of(response.body());
-            case NOT_FOUND -> Optional.empty();
-            default -> throw new IllegalStateException(address + " answered with HTTP " + response.statusCode());
-        };
-    }
-
-    private static HttpResponse<String> sent(String address) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(address)).timeout(TIMEOUT).GET().build();
-        try (HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()) {
-            return TransientRetry.REGISTRIES.send(client, request);
-        } catch (IOException exception) {
-            throw new IllegalStateException(address + " could not be read: " + exception.getMessage(), exception);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while reading " + address, exception);
-        }
     }
 
     private static JsonNode json(String text) {

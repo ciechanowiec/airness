@@ -11,6 +11,8 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public final class OpentofuFiles {
 
+    private static final String LOCK = ".terraform.lock.hcl";
+
     /**
      * Whether a file declares part of a module.
      *
@@ -20,5 +22,15 @@ public final class OpentofuFiles {
     public static boolean configuration(Path file) {
         String name = Optional.ofNullable(file.getFileName()).map(Path::toString).orElse("");
         return name.endsWith(".tf") || name.endsWith(".tf.json");
+    }
+
+    /**
+     * Whether a file pins the providers of a module.
+     *
+     * @param file the file
+     * @return whether it is the lock file {@code tofu init} writes
+     */
+    public static boolean lock(Path file) {
+        return Optional.ofNullable(file.getFileName()).map(Path::toString).filter(LOCK::equals).isPresent();
     }
 }

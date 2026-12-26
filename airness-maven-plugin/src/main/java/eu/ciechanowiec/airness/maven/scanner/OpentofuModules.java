@@ -5,6 +5,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -19,6 +22,8 @@ import java.util.stream.Stream;
  * @param tested the modules that hold tests, relative to the repository root
  */
 record OpentofuModules(OpentofuRun run, List<Path> roots, List<Path> tested) {
+
+    private static final String SHOWN = "show.json";
 
     /**
      * Copies both lists, so the scan cannot change while it runs.
@@ -51,6 +56,16 @@ record OpentofuModules(OpentofuRun run, List<Path> roots, List<Path> tested) {
         return invalid.isEmpty() && this.tested.contains(module) ? this.failing(module) : invalid;
     }
 
+    /**
+     * What OpenTofu printed of the configuration of every root module that is valid, once {@link #findings()} ran.
+     *
+     * @return the file that holds the configuration, by the root module, relative to the repository root
+     */
+    Map<Path, Path> configurations() {
+        return this.roots.stream().filter(module -> Files.exists(this.run.output(module, SHOWN)))
+            .collect(Collectors.toMap(Function.identity(), module -> this.run.output(module, SHOWN)));
+    }
+
     private List<String> invalid(Path module) throws IOException {
         Path initialized = this.run.output(module, "init.txt");
         int exit = this.run.execute("init", module, initialized);
@@ -63,7 +78,19 @@ record OpentofuModules(OpentofuRun run, List<Path> roots, List<Path> tested) {
     private List<String> diagnostics(Path module) throws IOException {
         Path report = this.run.output(module, "validate.json");
         int exit = this.run.execute("validate", module, report);
-        return OpentofuReport.diagnostics(module, exit, report);
+        List<String> diagnostics = OpentofuReport.diagnostics(module, exit, report);
+        if (diagnostics.isEmpty()) {
+            this.show(module);
+        }
+        return diagnostics;
+    }
+
+    private void show(Path module) throws IOException {
+        Path shown = this.run.output(module, SHOWN);
+        int exit = this.run.execute(OpentofuCommands.SHOW, module, shown);
+        if (exit != 0) {
+            throw new IOException("tofu show failed in " + module + "; see " + shown);
+        }
     }
 
     private List<String> failing(Path module) throws IOException {

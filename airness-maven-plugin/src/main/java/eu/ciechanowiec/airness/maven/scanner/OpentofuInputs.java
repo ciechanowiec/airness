@@ -28,7 +28,6 @@ import java.util.stream.Stream;
  */
 record OpentofuInputs(Path root, List<Path> files) {
 
-    private static final String LOCK = ".terraform.lock.hcl";
     private static final String TERRAFORM_REGISTRY = "registry.terraform.io";
     private static final String TESTS = "tests";
     private static final Pattern TEST = Pattern.compile(".+\\.(?:tftest|tofutest)\\.(?:hcl|json)");
@@ -60,7 +59,7 @@ record OpentofuInputs(Path root, List<Path> files) {
                 + " write the configuration as .tf"
         );
         Stream<String> registry = this.files.stream()
-            .filter(file -> OpentofuFiles.configuration(file) || LOCK.equals(name(file)))
+            .filter(file -> OpentofuFiles.configuration(file) || OpentofuFiles.lock(file))
             .filter(file -> text(file).contains(TERRAFORM_REGISTRY))
             .map(
                 file -> this.relative(file) + ": names " + TERRAFORM_REGISTRY + ", the registry of Terraform, which"
