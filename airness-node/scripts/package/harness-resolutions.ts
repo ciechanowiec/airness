@@ -4,14 +4,15 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { RESOLUTIONS_FILE } from '#src/install/harness-resolutions'
-import { LOCKFILE, type Lockfile, productionKeys, readLockfile, splitPackageKey } from '#src/install/lockfile'
+import {
+  type Coordinate,
+  LOCKFILE,
+  type Lockfile,
+  productionKeys,
+  readLockfile,
+  splitPackageKey,
+} from '#src/install/lockfile'
 import { writeJson } from '#src/project'
-
-/** One resolved package, by name and version. */
-interface Coordinate {
-  readonly name: string
-  readonly version: string
-}
 
 const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
 

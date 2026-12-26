@@ -81,12 +81,25 @@ const withoutPeers = (version: string): string => {
   return peers === -1 ? version : version.slice(0, peers)
 }
 
+/** One package by name and version, whatever peers it was resolved with. */
+export interface Coordinate {
+  readonly name: string
+  readonly version: string
+}
+
+/**
+ * The text that names a coordinate.
+ * @param coordinate the package's name and version.
+ * @returns the `name@version` text.
+ */
+export const coordinateText = (coordinate: Coordinate): string => `${coordinate.name}@${coordinate.version}`
+
 /**
  * Split a `name@version` key on its last `@`, since a scoped name starts with one.
  * @param key the key, such as `@airness/node@1.0.8`.
  * @returns the name and the version; the version is empty when the key has none.
  */
-export const splitPackageKey = (key: string): { readonly name: string; readonly version: string } => {
+export const splitPackageKey = (key: string): Coordinate => {
   const plain: string = withoutPeers(key)
   const at: number = plain.lastIndexOf('@')
   return at > 0 ? { name: plain.slice(0, at), version: plain.slice(at + 1) } : { name: plain, version: '' }
@@ -139,7 +152,7 @@ const EDGE_BLOCKS: readonly string[] = ['dependencies', 'optionalDependencies']
  * @param value the version the lockfile records for it.
  * @returns the `name@version` snapshot key.
  */
-const targetKey = (name: string, value: string): string => {
+export const targetKey = (name: string, value: string): string => {
   const plain: string = withoutPeers(value)
   const at: number = plain.indexOf('@', 1)
   return at > 0 && !plain.slice(0, at).includes(':') ? value : `${name}@${value}`
@@ -195,10 +208,9 @@ const productionRootsOf = (importers: Record<string, unknown>): readonly string[
  */
 export const productionKeys = (lockfile: Lockfile): ReadonlySet<string> =>
   new Set(
-    [...reachableKeys(lockfile, lockfile.productionRoots)].map((key: string): string => {
-      const { name, version } = splitPackageKey(key)
-      return `${name}@${version}`
-    }),
+    [...reachableKeys(lockfile, lockfile.productionRoots)].map((key: string): string =>
+      coordinateText(splitPackageKey(key)),
+    ),
   )
 
 /**

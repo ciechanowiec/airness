@@ -1,7 +1,7 @@
 // The resolved set of a node project, as the lockfile names it, matched to what pnpm installed on this
 // host. The lockfile decides which packages exist; the installed copies only supply their manifests.
 import type { InstalledPackage } from './installed-packages.js'
-import { type Lockfile, type ResolvedPackage, splitPackageKey } from './lockfile.js'
+import { coordinateText, type Lockfile, type ResolvedPackage, splitPackageKey } from './lockfile.js'
 
 /** The lockfile's packages, split by what this host holds of them. */
 export interface ResolvedSet {
@@ -18,8 +18,6 @@ export interface ResolvedSet {
   readonly missing: readonly ResolvedPackage[]
 }
 
-const coordinate = (name: string, version: string): string => `${name}@${version}`
-
 // Every package this host should hold: what the importers reach through the snapshot edges, stopping at a
 // package limited to other systems that the install left out, since what only it needs is left out with it.
 // The walk advances one dependency level per step, so its depth is the depth of the graph, not the number of
@@ -28,11 +26,10 @@ const expectedHere = (lockfile: Lockfile, isInstalled: (key: string) => boolean)
   const limited: ReadonlySet<string> = new Set(
     lockfile.packages
       .filter((resolved: ResolvedPackage): boolean => resolved.isPlatformLimited)
-      .map((resolved: ResolvedPackage): string => coordinate(resolved.name, resolved.version)),
+      .map((resolved: ResolvedPackage): string => coordinateText(resolved)),
   )
   const isReachable = (key: string): boolean => {
-    const { name, version } = splitPackageKey(key)
-    const reached: string = coordinate(name, version)
+    const reached: string = coordinateText(splitPackageKey(key))
     return !limited.has(reached) || isInstalled(reached)
   }
   const visit = (level: readonly string[], seen: ReadonlySet<string>): ReadonlySet<string> => {
@@ -48,10 +45,7 @@ const expectedHere = (lockfile: Lockfile, isInstalled: (key: string) => boolean)
     )
   }
   return new Set(
-    [...visit(lockfile.roots, new Set())].map((key: string): string => {
-      const { name, version } = splitPackageKey(key)
-      return coordinate(name, version)
-    }),
+    [...visit(lockfile.roots, new Set())].map((key: string): string => coordinateText(splitPackageKey(key))),
   )
 }
 
@@ -63,20 +57,17 @@ const expectedHere = (lockfile: Lockfile, isInstalled: (key: string) => boolean)
  */
 export const resolvedSetOf = (lockfile: Lockfile, installed: readonly InstalledPackage[]): ResolvedSet => {
   const byCoordinate: ReadonlyMap<string, InstalledPackage> = new Map(
-    installed.map((entry: InstalledPackage): readonly [string, InstalledPackage] => [
-      coordinate(entry.name, entry.version),
-      entry,
-    ]),
+    installed.map((entry: InstalledPackage): readonly [string, InstalledPackage] => [coordinateText(entry), entry]),
   )
   const expected: ReadonlySet<string> = expectedHere(lockfile, (key: string): boolean => byCoordinate.has(key))
   const absent: readonly ResolvedPackage[] = lockfile.packages.filter(
-    (resolved: ResolvedPackage): boolean => !byCoordinate.has(coordinate(resolved.name, resolved.version)),
+    (resolved: ResolvedPackage): boolean => !byCoordinate.has(coordinateText(resolved)),
   )
-  const isExpected = (resolved: ResolvedPackage): boolean => expected.has(coordinate(resolved.name, resolved.version))
+  const isExpected = (resolved: ResolvedPackage): boolean => expected.has(coordinateText(resolved))
   return {
     lockfile,
     installed: lockfile.packages.flatMap((resolved: ResolvedPackage): readonly InstalledPackage[] => {
-      const entry: InstalledPackage | undefined = byCoordinate.get(coordinate(resolved.name, resolved.version))
+      const entry: InstalledPackage | undefined = byCoordinate.get(coordinateText(resolved))
       return entry === undefined ? [] : [entry]
     }),
     elsewhere: absent.filter((resolved: ResolvedPackage): boolean => !isExpected(resolved)),
