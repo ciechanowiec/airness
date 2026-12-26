@@ -41,6 +41,9 @@ record SkillManifest(boolean present, Map<String, String> keys) {
     private static final Pattern WHEN = Pattern.compile("(?i)\\bwhen");
     private static final String NAME = "name";
     private static final String DESCRIPTION = "description";
+    private static final String MANUAL = "disable-model-invocation";
+    private static final String TRUE = "true";
+    private static final Set<String> SWITCH = Set.of(TRUE, "false");
 
     /**
      * Copies the keys, so the manifest cannot change after it was read.
@@ -84,9 +87,18 @@ record SkillManifest(boolean present, Map<String, String> keys) {
         if (!this.present) {
             return List.of("[frontmatter] file must open with valid \"---\" frontmatter");
         }
-        return Stream.of(this.name(directory), this.description(), this.unknownKeys())
+        return Stream.of(this.name(directory), this.description(), this.manual(), this.unknownKeys())
             .flatMap(List::stream)
             .toList();
+    }
+
+    /**
+     * Whether Claude Code and GitHub Copilot start the skill only when it is named.
+     *
+     * @return whether the frontmatter forbids an agent to start the skill on its own
+     */
+    boolean manualOnly() {
+        return TRUE.equals(this.keys.get(MANUAL));
     }
 
     private List<String> name(String directory) {
@@ -111,6 +123,14 @@ record SkillManifest(boolean present, Map<String, String> keys) {
         return WHEN.matcher(description).find()
             ? List.of()
             : List.of("[description] description must say when to use the skill (\"when ...\" clause)");
+    }
+
+    private List<String> manual() {
+        return Optional.ofNullable(this.keys.get(MANUAL))
+            .filter(value -> !SWITCH.contains(value))
+            .map(value -> "[" + MANUAL + "] value \"" + value + "\" must be true or false")
+            .stream()
+            .toList();
     }
 
     private List<String> unknownKeys() {

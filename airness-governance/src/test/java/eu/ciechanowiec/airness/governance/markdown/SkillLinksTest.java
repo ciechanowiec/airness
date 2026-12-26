@@ -118,6 +118,20 @@ class SkillLinksTest {
     }
 
     @Test
+    void reportsASkillOnlyGitHubCopilotReads() {
+        Path root = skills("links-copilot", RELEASE).write(".github/skills/release/SKILL.md", "# Other\n").root();
+        link(root, RELEASE_LINK, RELEASE_TARGET);
+        assertEquals(
+            List.of(
+                Path.of(".github", "skills", RELEASE) + " (move the skill to .agents/skills, or delete it if it is only"
+                    + " a pointer or a copy, then run mvn airness:assets-sync)"
+            ),
+            offences(root, "Entries of .github/skills"),
+            "the skill would replace the shared one of the same name in one agent alone"
+        );
+    }
+
+    @Test
     void replacesOneLinkForTheWholeDirectoryByOneForEachSkill() {
         Path root = skills("links-whole", RELEASE, "review").root();
         link(root, LINKS, "../.agents/skills");

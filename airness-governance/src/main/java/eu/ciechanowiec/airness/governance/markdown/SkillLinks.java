@@ -21,7 +21,8 @@ import java.util.stream.Stream;
  *
  * <p>Most coding agents read {@code .agents/skills}, and Claude Code reads {@code .claude/skills} alone. A skill kept
  * in one of the two is missing for half of the agents, and one kept in both is two copies that drift apart. A
- * link gives every agent the same file, and Claude Code follows a link to the directory of a skill.
+ * link gives every agent the same file, and Claude Code follows a link to the directory of a skill. GitHub Copilot also
+ * reads {@code .github/skills}, and ahead of the shared directory, so a skill there is reported too.
  *
  * <p>A link carries nothing of its own, so {@link #repair()} creates, corrects and removes links freely. A directory
  * or a file standing where a link belongs may hold somebody's work, so it is reported and never touched.
@@ -31,6 +32,7 @@ public final class SkillLinks {
     private static final Path SKILLS = Path.of(".agents", "skills");
     private static final Path CLAUDE = Path.of(".claude");
     private static final Path LINKS = CLAUDE.resolve("skills");
+    private static final Path COPILOT = Path.of(".github", "skills");
     private static final Path UPWARD = Path.of("..", "..");
     private static final int NAME = 2;
     private static final String SYNC = " (run mvn airness:assets-sync to repair the links)";
@@ -42,10 +44,13 @@ public final class SkillLinks {
         + " .agents/skills";
     private static final String OCCUPIED = "Entries of .claude/skills that are no link, so other agents never see them"
         + " or two copies drift apart";
+    private static final String COPILOT_ONLY = "Entries of .github/skills, which GitHub Copilot reads before the shared"
+        + " skills and other agents never see";
 
     private final Path root;
     private final Set<String> skills;
     private final Set<String> entries;
+    private final Set<String> copilotOnly;
 
     /**
      * Reads which skills the working tree holds and what stands where their links belong. What Git ignores, such
@@ -58,6 +63,7 @@ public final class SkillLinks {
         List<Path> files = Repository.trackedFiles(root).stream().map(root::relativize).toList();
         this.skills = names(files, SKILLS, path -> path.getNameCount() > NAME + 1);
         this.entries = names(files, LINKS, _ -> true);
+        this.copilotOnly = names(files, COPILOT, _ -> true);
     }
 
     /**
@@ -69,7 +75,8 @@ public final class SkillLinks {
         return List.of(
             new Findings(UNLINKED, this.unlinked().map(name -> SKILLS.resolve(name) + SYNC).toList()),
             new Findings(ASTRAY, this.astray().map(link -> link + SYNC).toList()),
-            new Findings(OCCUPIED, this.occupied().map(name -> LINKS.resolve(name) + MOVE).toList())
+            new Findings(OCCUPIED, this.occupied().map(name -> LINKS.resolve(name) + MOVE).toList()),
+            new Findings(COPILOT_ONLY, this.copilotOnly.stream().map(name -> COPILOT.resolve(name) + MOVE).toList())
         );
     }
 

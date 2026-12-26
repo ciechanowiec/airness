@@ -45,6 +45,15 @@ class SkillManifestTest {
     }
 
     @Test
+    void reportsAManualOnlySettingThatIsNeitherTrueNorFalse() {
+        String content = "---\nname: lint\ndescription: Use when linting.\ndisable-model-invocation: yes\n---\n";
+        assertEquals(
+            List.of("[disable-model-invocation] value \"yes\" must be true or false"), violations(content, "lint"),
+            "agents could read another spelling differently"
+        );
+    }
+
+    @Test
     void reportsEveryNameDescriptionAndKeyDefect() {
         String content = """
             ---

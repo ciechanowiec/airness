@@ -56,7 +56,7 @@ class SharedStarterFilesTest {
             .distinct()
             .map(repository::resolve)
             .filter(Files::isDirectory)
-            .flatMap(directory -> listed(directory).map(repository::relativize))
+            .flatMap(directory -> files(directory).stream().map(repository::relativize))
             .filter(path -> !copied.contains(path))
             .toList();
         assertEquals(List.of(), missing, "every file beside an original that is shared is shared too");
@@ -79,13 +79,6 @@ class SharedStarterFilesTest {
     private static List<Path> files(Path directory) {
         try (Stream<Path> walk = Files.walk(directory)) {
             return walk.filter(Files::isRegularFile).sorted().toList();
-        }
-    }
-
-    @SneakyThrows
-    private static Stream<Path> listed(Path directory) {
-        try (Stream<Path> entries = Files.list(directory)) {
-            return entries.filter(Files::isRegularFile).sorted().toList().stream();
         }
     }
 }
