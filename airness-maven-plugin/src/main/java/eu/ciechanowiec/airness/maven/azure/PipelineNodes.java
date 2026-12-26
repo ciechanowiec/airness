@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.azure;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
@@ -23,6 +24,8 @@ import org.yaml.snakeyaml.nodes.SequenceNode;
 final class PipelineNodes {
 
     private static final String EXPRESSION = "${{";
+    // Mappings whose keys and values belong to the project or to a task, so one called script there is no step.
+    private static final Set<String> FOREIGN = Set.of("env", "inputs", "variables");
     private static final Pattern DIRECTIVE = Pattern.compile(
         "\\s*\\$\\{\\{\\s*(?:if|elseif|else|each|insert)\\b.*}}\\s*", Pattern.DOTALL
     );
@@ -45,6 +48,16 @@ final class PipelineNodes {
      */
     static List<NodeTuple> entries(MappingNode mapping) {
         return mapping.getValue().stream().flatMap(PipelineNodes::entry).toList();
+    }
+
+    /**
+     * The values of a mapping that can hold stages, jobs and steps, those of every branch among them.
+     *
+     * @param mapping the mapping
+     * @return the value of each entry, without the mappings whose keys belong to the project or to a task
+     */
+    static Stream<Node> parts(MappingNode mapping) {
+        return entries(mapping).stream().filter(entry -> !FOREIGN.contains(key(entry))).map(NodeTuple::getValueNode);
     }
 
     /**
