@@ -766,6 +766,18 @@
                                     <goal>scan-secrets</goal>
                                 </goals>
                             </execution>
+                            <!--
+                                The npm packages against the vulnerability database, beside the scan of the Maven
+                                dependencies above and before the browser sweep and the images, which take most of the
+                                time, so a vulnerable package fails without waiting for them.
+                            -->
+                            <execution>
+                                <id>airness-npm-vulnerabilities</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>npm-vulnerabilities</goal>
+                                </goals>
+                            </execution>
                             <execution>
                                 <id>airness-shell-and-iac</id>
                                 <phase>prepare-package</phase>

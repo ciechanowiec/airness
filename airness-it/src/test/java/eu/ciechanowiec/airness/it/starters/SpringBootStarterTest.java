@@ -98,6 +98,15 @@ class SpringBootStarterTest {
     }
 
     @Test
+    void theNpmPackagesOfTheSpringBootApplicationAreLookedUpBeforeTheBrowserSweep() {
+        Execution verified = StarterFixtures.springBootVerification();
+        assertTrue(
+            verified.before("asks OSV about the npm packages of 1 project", "Node gate e2e in [.] passed"),
+            verified::toString
+        );
+    }
+
+    @Test
     void theBrowserSweepAndTheEndToEndSuitePassOnTheSpringBootApplication() {
         Execution verified = StarterFixtures.springBootVerification();
         assertTrue(verified.matches("Node gate e2e in [.] passed"), verified::toString);

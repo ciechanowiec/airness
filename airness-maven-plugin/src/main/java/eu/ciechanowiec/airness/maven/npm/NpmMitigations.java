@@ -41,6 +41,16 @@ record NpmMitigations(Path directory, List<NpmMitigation> entries) {
                 this.directory + "/package.json: unused " + SETTING + " entries: " + unused
             );
         }
+        return this.mitigated(findings);
+    }
+
+    /**
+     * The findings with the account of each one an entry covers, whether or not every entry covers one.
+     *
+     * @param findings the findings
+     * @return the findings, most severe first
+     */
+    List<ReportAdvisory> mitigated(List<OsvAdvisory> findings) {
         return findings.stream().map(this::mitigate).sorted(ReportAdvisory.TRIAGE).toList();
     }
 

@@ -26,13 +26,13 @@ import java.util.stream.Stream;
  *
  * <p>The npm SBOM names every resolved package by its package URL, which is what OSV's batch query takes, so the
  * scan needs no Docker, no credential and no lockfile reader of its own. A system package a shipped image holds is
- * asked as {@link OsvQuery} describes. It runs under the extended profile with
- * the compliance report, as the Maven scan does. A query or an advisory that cannot be read fails the scan: an
+ * asked as {@link OsvQuery} describes. It runs under the extended profile, for the npm packages at {@code package}
+ * and for every package with the compliance report. A query or an advisory that cannot be read fails the scan: an
  * unreachable database is never a clean result. A query OSV answers in part, with a page token in place of the
  * rest of its vulnerabilities, is asked again with that token until no token comes back: OSV cuts a query short
  * when it runs long, and reading the first page alone would pass the vulnerabilities on the pages it never asked
- * for. A withdrawn advisory is passed over. The findings retain the database's aliases so project mitigations
- * can identify the exact advisory they address.
+ * for. A withdrawn advisory is passed over. The findings retain the database's aliases so project mitigations can
+ * identify the exact advisory they address.
  *
  * @param base   the OSV API, ending in a slash
  * @param client the HTTP client every request of one scan shares
