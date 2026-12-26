@@ -38,7 +38,7 @@ const isCloudFrontFile: (filePath: string) => boolean = allowlistedJavaScript(
   projectDirectory,
 )
 
-// `next-env.d.ts` is the ambient declaration file `next build` writes and rewrites, whatever a project keeps.
+// `next-env.d.ts` is the ambient declaration file Next.js generates and rewrites, whatever a project keeps.
 const IGNORED: readonly string[] = [
   'target/**',
   'dist/**',

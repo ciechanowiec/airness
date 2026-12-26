@@ -1,6 +1,6 @@
-// The first setup file the shipped Vitest config loads. It does three things: it reads the project
-// environment, it makes a component suite's DOM nodes instances of its EventTarget, and it installs the
-// network guard.
+// The first setup file the shipped Vitest config loads. It does four things: it reads the project
+// environment, it makes a component suite's DOM nodes instances of its EventTarget, it hides the DOM's
+// partial Web Animations from Motion, and it installs the network guard.
 //
 // It imports node builtins and the harness's own modules, and NOTHING ELSE. A setup file that lives inside
 // node_modules/@airness/node resolves `vitest`, `fast-check`, and `@testing-library/*` to the
@@ -58,6 +58,19 @@ for (const file of runEnvironmentFiles(existsSync)) {
 // A component suite's DOM must answer `instanceof EventTarget` for its nodes as a browser does; the module says why
 // happy-dom does not. Repeating it per spec file repairs nothing twice, since a repaired scope already answers.
 unifyEventTarget(globalThis)
+
+// happy-dom implements only a part of Web Animations: setting `startTime`, by which Motion starts an animation, starts
+// nothing, so an element with an exit animation never leaves the page. Motion looks for `animate` on
+// `Element.prototype` itself and, without it, runs the animation as in a browser that has no Web Animations. A
+// component that calls `element.animate()` still finds the inherited method, which plays and finishes. A window's
+// classes outlive a spec file, so the method may have moved already, and jsdom has none.
+if (typeof Element !== 'undefined') {
+  const animate: PropertyDescriptor | undefined = Reflect.getOwnPropertyDescriptor(Element.prototype, 'animate')
+  if (animate !== undefined) {
+    Reflect.deleteProperty(Element.prototype, 'animate')
+    Reflect.defineProperty(Node.prototype, 'animate', animate)
+  }
+}
 
 // Vitest re-runs a setup module once per spec file, while the builtins it patches live for the whole
 // worker. Without a mark, each file would wrap the previous file's wrapper one layer deeper.

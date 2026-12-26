@@ -224,6 +224,29 @@ describe('a change outside the source roots', () => {
     expect(targetsOf(scope)).toEqual({ routes: [], stories: [] })
   })
 
+  it('changes no page for what AI agents read, whatever its format', () => {
+    const scope: SweepScope = scopeOf(
+      'AGENTS.md',
+      '.agents/skills/example/SKILL.md',
+      '.agents/skills/example/agents/openai.yaml',
+      '.claude/skills/example',
+      '.claude/settings.json',
+    )
+    expect(targetsOf(scope)).toEqual({ routes: [], stories: [] })
+  })
+
+  it('follows a document at the root a page imports', () => {
+    const graph: Readonly<Record<string, readonly string[]>> = {
+      ...GRAPH,
+      [`${APP}/about/page.tsx`]: ['CHANGELOG.md'],
+      'CHANGELOG.md': [],
+    }
+    expect(targetsOf(sweepScopeOf({ ...SOLE, graph, changed: changes('CHANGELOG.md') }))).toEqual({
+      routes: ['/about'],
+      stories: [],
+    })
+  })
+
   it('sweeps everything when a file outside the source roots is deleted', () => {
     const scope: SweepScope = sweepScopeOf({ ...SOLE, changed: [{ path: 'messages/fr.json', isDeleted: true }] })
     expect(scope.isComplete).toBe(true)
@@ -301,6 +324,20 @@ describe('an application in a workspace', () => {
       routes: [],
       stories: [],
     })
+  })
+
+  it('changes no page for agent files and root documents no member owns, unless the application imports one', () => {
+    const documents: readonly ChangedFile[] = changes(
+      'AGENTS.md',
+      'README-guideline-software-project.adoc',
+      '.agents/skills/example/SKILL.md',
+      'fe/.claude/settings.json',
+    )
+    const unowned: ScopeInputs = { ...frontend, members: ['cms', 'fe'] }
+    expect(targetsOf(sweepScopeOf({ ...unowned, changed: documents }))).toEqual({ routes: [], stories: [] })
+    const importing: ScopeInputs = { ...unowned, graph: { ...graph, '../AGENTS.md': [] } }
+    expect(sweepScopeOf({ ...importing, changed: documents }).isComplete).toBe(true)
+    expect(sweepScopeOf({ ...unowned, changed: changes('docs/tour.txt') }).isComplete).toBe(true)
   })
 
   it('sweeps everything when the repository manifest or the application manifest changes', () => {

@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { clockedEnvironment } from '#src/browser/clock-environment'
 // The Next.js facet's production build, which the bundle gate then measures and the e2e gate serves. It runs
 // the member's own `next`, so the build is of the framework version the member locked, and records the build
 // it produced, so the later gates judge this build of this tree and no other. Next writes its output to the
@@ -13,7 +12,7 @@ import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { runApp } from './app-process.js'
 import { developmentCopies } from './development-copies.js'
 import { memberBin } from './member-tools.js'
-import { buildDirectoryOf, forgetBuild, NEXT_ENVIRONMENT, stampBuild } from './next-build.js'
+import { buildDirectoryOf, forgetBuild, nextEnvironment, stampBuild, UNRESOLVED_NEXT } from './next-build.js'
 import {
   carryNotices,
   type LgplPackage,
@@ -73,17 +72,12 @@ const shipLicenses = (member: Member, context: GateContext, next: NextOutput | u
 const buildApp = (member: Member, context: GateContext): GateResult => {
   const next: string | undefined = memberBin(member, 'next')
   if (next === undefined) {
-    return failed('next could not be resolved from the member', [
-      'the member declares next but resolves no installed copy; airness:node-dependencies installs it',
-    ])
+    return UNRESOLVED_NEXT
   }
   const built: GateResult = fromRun(
     runApp(member, [next, 'build'], {
       cwd: member.root,
-      env: {
-        ...NEXT_ENVIRONMENT,
-        ...clockedEnvironment(member, '--no-deprecation'),
-      },
+      env: nextEnvironment(member),
     }),
     'the production build succeeds',
     'the production build failed',
