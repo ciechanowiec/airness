@@ -1,16 +1,11 @@
 package eu.ciechanowiec.airness.maven.node.project;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.Findings;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import eu.ciechanowiec.airness.governance.Repository;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -31,13 +26,7 @@ import org.jspecify.annotations.Nullable;
 public final class DependencySpecifiers {
 
     private static final String HEADLINE = "Name the exact version of every registry dependency";
-    private static final String ALIAS = "npm:";
     private static final String CATALOG = "catalog";
-    private static final String CATALOGS = "catalogs";
-    private static final Pattern EXACT = Pattern.compile(
-        "=?v?\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?"
-    );
-    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final List<String> offences;
 
@@ -63,7 +52,7 @@ public final class DependencySpecifiers {
     private static Stream<String> problems(Path module, Path file) {
         String name = module.relativize(file).toString().replace('\\', '/');
         return specifiers(file)
-            .filter(specifier -> loose(specifier.getValue()))
+            .filter(specifier -> new DependencySpecifier(specifier.getValue()).loose())
             .map(
                 specifier -> name + ": " + specifier.getKey() + " asks for " + specifier.getValue()
                     + "; name the exact version"
@@ -79,50 +68,21 @@ public final class DependencySpecifiers {
         return PnpmWorkspace.FILE.equals(name) ? catalogs(file) : Stream.empty();
     }
 
-    private static boolean loose(String specifier) {
-        String version = specifier.startsWith(ALIAS) ? aliased(specifier) : specifier;
-        boolean located = version.contains(":") || version.contains("/");
-        return !located && !EXACT.matcher(version).matches();
-    }
-
-    // The version an alias asks for: npm:name@version or npm:@scope/name@version, none when it names no version.
-    private static String aliased(String specifier) {
-        int at = specifier.lastIndexOf('@');
-        return at > ALIAS.length() ? specifier.substring(at + 1) : "";
-    }
-
     private static Stream<Map.Entry<String, String>> manifest(Path file) {
-        JsonNode document = json(file);
-        return PackageManifests.INSTALLED.stream().flatMap(
-            section -> document.path(section).propertyStream()
-                .map(dependency -> Map.entry(section + " " + dependency.getKey(), dependency.getValue().asText()))
-        );
+        return PackageManifests.installed(Repository.read(file))
+            .map(dependency -> Map.entry(dependency.section() + " " + dependency.name(), dependency.specifier()));
     }
 
     private static Stream<Map.Entry<String, String>> catalogs(Path file) {
         Map<?, ?> settings = PnpmWorkspace.settings(file);
-        Stream<Map.Entry<String, String>> named = mapping(settings.get(CATALOGS)).entrySet().stream()
-            .flatMap(catalog -> entries(CATALOGS + "." + catalog.getKey(), catalog.getValue()));
+        Stream<Map.Entry<String, String>> named = PnpmWorkspace.mapping(settings.get(PnpmWorkspace.CATALOGS)).entrySet()
+            .stream()
+            .flatMap(catalog -> entries(PnpmWorkspace.CATALOGS + "." + catalog.getKey(), catalog.getValue()));
         return Stream.concat(entries(CATALOG, settings.get(CATALOG)), named);
     }
 
     private static Stream<Map.Entry<String, String>> entries(String label, @Nullable Object catalog) {
-        return mapping(catalog).entrySet().stream()
+        return PnpmWorkspace.mapping(catalog).entrySet().stream()
             .map(entry -> Map.entry(label + " " + entry.getKey(), String.valueOf(entry.getValue())));
-    }
-
-    private static Map<?, ?> mapping(@Nullable Object value) {
-        return value instanceof Map<?, ?> map ? map : Map.of();
-    }
-
-    // A file another check refuses as unreadable declares nothing here, so it is reported once.
-    private static JsonNode json(Path file) {
-        try {
-            return MAPPER.readTree(file.toFile());
-        } catch (JsonProcessingException _) {
-            return MAPPER.missingNode();
-        } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + file, exception);
-        }
     }
 }

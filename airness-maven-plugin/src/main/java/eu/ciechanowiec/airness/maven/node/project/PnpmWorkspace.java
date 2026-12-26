@@ -7,11 +7,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -32,6 +34,8 @@ import org.yaml.snakeyaml.error.YAMLException;
 record PnpmWorkspace(Path root, List<PathMatcher> included, List<PathMatcher> excluded) {
 
     static final String FILE = "pnpm-workspace.yaml";
+    static final String CATALOGS = "catalogs";
+    private static final String DEFAULT_CATALOG = "default";
     private static final String NEGATION = "!";
     private static final String CURRENT = "./";
     private static final String GLOBSTAR_SUFFIX = "/**";
@@ -89,6 +93,36 @@ record PnpmWorkspace(Path root, List<PathMatcher> included, List<PathMatcher> ex
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read " + file, exception);
         }
+    }
+
+    /**
+     * The versions one catalog of the settings names.
+     *
+     * @param settings the settings, as {@link #settings} reads them
+     * @param catalog  the catalog's name, empty or {@code default} for the one that stands under {@code catalog}, which
+     *                 may also stand under its name among the others
+     * @return the specifier of each package, by its name
+     */
+    static Map<String, String> catalog(Map<?, ?> settings, String catalog) {
+        boolean standard = catalog.isEmpty() || DEFAULT_CATALOG.equals(catalog);
+        Map<String, String> entries = new LinkedHashMap<>();
+        Stream.of(
+            mapping(mapping(settings.get(CATALOGS)).get(standard ? DEFAULT_CATALOG : catalog)),
+            standard ? mapping(settings.get("catalog")) : Map.of()
+        ).forEach(
+            named -> named.forEach((name, specifier) -> entries.put(String.valueOf(name), String.valueOf(specifier)))
+        );
+        return entries;
+    }
+
+    /**
+     * A setting that holds a mapping.
+     *
+     * @param value the setting
+     * @return the mapping, empty for any other value
+     */
+    static Map<?, ?> mapping(@Nullable Object value) {
+        return value instanceof Map<?, ?> map ? map : Map.of();
     }
 
     /**

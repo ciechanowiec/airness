@@ -26,6 +26,8 @@ public record ImageReference(String raw, String repository, Optional<String> tag
 
     private static final Set<String> DOCKER_HUB_HOSTS = Set.of("docker.io", "index.docker.io");
     private static final String OFFICIAL_NAMESPACE = "library/";
+    private static final String MIRROR = "public.ecr.aws/";
+    private static final String MIRRORED_HUB = "docker/";
     private static final String LOCAL_HOST = "localhost";
     private static final String LOOPBACK = "127.";
     private static final String MUTABLE_TAG = "latest";
@@ -74,6 +76,22 @@ public record ImageReference(String raw, String repository, Optional<String> tag
         int at = this.raw.indexOf(DIGEST_SEPARATOR);
         String named = at < 0 ? this.raw : this.raw.substring(0, at);
         return this.tag.map(held -> named.substring(0, named.length() - held.length() - 1)).orElse(named);
+    }
+
+    /**
+     * The repository under the name Docker Hub gives it, for an image read through the public mirror of AWS, so that
+     * one image is recognised wherever it is pulled from. {@link #repository()} keeps the host, because a registry
+     * is asked, and a digest compared, where the reference points.
+     *
+     * @return the name on Docker Hub, such as {@code postgres} for {@code public.ecr.aws/docker/library/postgres}, or
+     *         the repository unchanged
+     */
+    public String product() {
+        String mirrored = this.repository.startsWith(MIRROR)
+            ? this.repository.substring(MIRROR.length()) : this.repository;
+        return withoutOfficialNamespace(
+            mirrored.startsWith(MIRRORED_HUB) ? mirrored.substring(MIRRORED_HUB.length()) : mirrored
+        );
     }
 
     /**

@@ -25,8 +25,9 @@ import org.apache.maven.plugins.annotations.ResolutionScope;
 
 /**
  * Nothing the project reaches is software Airness refuses by name: no coordinate its poms declare or
- * Maven resolves, no image a Dockerfile, a compose file, a workflow, or a Testcontainers literal pulls,
- * no system package a Dockerfile installs, no build extension, and no JDK that is not an open build,
+ * Maven resolves, no image a Dockerfile, a compose file, a workflow, a shell script, an Azure Pipelines
+ * definition, or a Testcontainers literal pulls, no system package a Dockerfile installs, no build extension, and no
+ * JDK that is not an open build,
  * whether a workflow installs it, a version manager selects it, or this build runs on it. No build step the
  * module declares runs a Node executable by name either, since that runs whatever Node the machine has.
  *

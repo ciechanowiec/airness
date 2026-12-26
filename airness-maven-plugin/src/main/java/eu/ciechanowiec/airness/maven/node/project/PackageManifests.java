@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.node.project;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.node.PackageManifest;
@@ -55,6 +56,30 @@ public final class PackageManifests {
         );
     }
 
+    /**
+     * Every dependency a manifest installs, under the section that declares it. A file another check refuses as
+     * unreadable declares nothing here, so it is reported once.
+     *
+     * @param manifest the text of the manifest
+     * @return the section, the name and the specifier of each, in file order within a section
+     */
+    static Stream<Declaration> installed(String manifest) {
+        JsonNode document = lenient(manifest);
+        return INSTALLED.stream().flatMap(
+            section -> document.path(section).propertyStream()
+                .map(entry -> new Declaration(section, entry.getKey(), entry.getValue().asText()))
+        );
+    }
+
+    private static JsonNode lenient(String manifest) {
+        ObjectMapper mapper = new ObjectMapper();
+        try {
+            return mapper.readTree(manifest);
+        } catch (JsonProcessingException _) {
+            return mapper.missingNode();
+        }
+    }
+
     private static Optional<JsonNode> read(Path file) {
         try {
             return Optional.ofNullable(new ObjectMapper().readTree(file.toFile()));
@@ -67,5 +92,15 @@ public final class PackageManifests {
         return node.isObject()
             ? node.propertyStream().map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet())
             : Set.of();
+    }
+
+    /**
+     * A dependency a manifest installs.
+     *
+     * @param section   the section that declares it
+     * @param name      the name it is declared by
+     * @param specifier what it asks for
+     */
+    public record Declaration(String section, String name, String specifier) {
     }
 }

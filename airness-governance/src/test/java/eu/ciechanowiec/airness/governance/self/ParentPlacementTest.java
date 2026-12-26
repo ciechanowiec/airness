@@ -51,7 +51,7 @@ class ParentPlacementTest {
                     "publication-content", "publication-metadata", "repository-policy", "require-full-history",
                     "require-online", "require-report-browser", "required-profiles", "runner-images", "scan-secrets",
                     "shellcheck", "skills", "provenance", "third-party-notices", "toolchain",
-                    "tree-snapshot", "tree-verify", "typography",
+                    "tree-snapshot", "tree-verify", "typography", "version-agreement",
                     /*
                      * Java goals bound here only for their position: a child parent's verify executions run
                      * after module-complete, which this file binds last. Each skips a module with no archive or no

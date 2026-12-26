@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.maven.lifecycle;
+package eu.ciechanowiec.airness.maven.version;
 
 import eu.ciechanowiec.airness.governance.BlocklistFiles;
 import eu.ciechanowiec.airness.governance.Located;
@@ -6,6 +6,7 @@ import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.action.WorkflowFile;
 import eu.ciechanowiec.airness.governance.blocklist.JavaImageLiterals;
 import eu.ciechanowiec.airness.governance.blocklist.NodeImageLiterals;
+import eu.ciechanowiec.airness.governance.blocklist.ScriptAndPipelineImages;
 import eu.ciechanowiec.airness.governance.container.ComposeFile;
 import eu.ciechanowiec.airness.governance.container.DockerfileText;
 import eu.ciechanowiec.airness.governance.container.NamedImage;
@@ -21,14 +22,15 @@ import lombok.experimental.UtilityClass;
 
 /**
  * Reads every container image the repository names, with where it names it, through the readers the blocklist
- * judges the same images with: the Dockerfiles, compose files and workflows of the working tree, the Testcontainers
- * references of the Java sources, and the images the services wrapper of each node project starts.
+ * judges the same images with: the Dockerfiles, compose files, workflows, shell scripts and Azure Pipelines definitions
+ * of the working tree, the Testcontainers references of the Java sources, and the images the services wrapper of each
+ * node project starts.
  *
  * <p>The files that belong to no module are read once for the whole repository. The Java sources and the node
  * projects are read for every module of the reactor, since the report runs once for the whole build.
  */
 @UtilityClass
-final class ProjectImages {
+public final class ProjectImages {
 
     private static final Set<String> SCRIPTS = Set.of(".ts", ".mts", ".cts", ".js", ".mjs", ".cjs");
     private static final List<String> RESOLVED = List.of("", ".ts", ".mts", ".js", "/index.ts", "/index.js");
@@ -44,20 +46,33 @@ final class ProjectImages {
      * @param nodeProjects the directory of every node project a module declares
      * @return the references with their locations, the same reference once for every place that names it
      */
-    static List<NamedImage> from(Path root, Collection<Path> sourceRoots, Collection<Path> nodeProjects) {
+    public static List<NamedImage> from(Path root, Collection<Path> sourceRoots, Collection<Path> nodeProjects) {
         Path real = Repository.real(root);
         List<Path> tracked = Repository.trackedFiles(real);
         return Stream.of(
-            BlocklistFiles.dockerfiles(tracked).stream()
-                .flatMap(file -> named(real, file, DockerfileText.images(text(file)))),
+            inDockerfiles(real).stream(),
             BlocklistFiles.composeFiles(tracked).stream().flatMap(file -> compose(real, file)),
             BlocklistFiles.workflows(real, tracked).stream()
                 .flatMap(file -> named(real, file, WorkflowFile.images(text(file)))),
+            ScriptAndPipelineImages.in(real).stream(),
             JavaSources.under(real, sourceRoots).stream()
                 .flatMap(file -> named(real, file, JavaImageLiterals.in(text(file)))),
             scripts(tracked, nodeProjects).stream()
                 .flatMap(file -> named(real, file, NodeImageLiterals.in(text(file), sibling(file))))
         ).flatMap(Function.identity()).toList();
+    }
+
+    /**
+     * Every image the Dockerfiles of the repository name.
+     *
+     * @param root the working tree root
+     * @return the references with their locations
+     */
+    public static List<NamedImage> inDockerfiles(Path root) {
+        Path real = Repository.real(root);
+        return BlocklistFiles.dockerfiles(Repository.trackedFiles(real)).stream()
+            .flatMap(file -> named(real, file, DockerfileText.images(text(file))))
+            .toList();
     }
 
     private static Stream<NamedImage> compose(Path root, Path file) {

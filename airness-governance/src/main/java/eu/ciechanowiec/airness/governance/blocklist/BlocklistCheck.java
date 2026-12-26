@@ -22,9 +22,9 @@ import java.util.stream.Stream;
  *
  * <p>The resolved set is read beside the declarations rather than instead of them. A refused driver
  * three levels under a starter is found only in the resolved set, and a refused plugin or a declaration
- * in an inactive profile is found only in the raw pom. The repository-wide files, the Dockerfiles and
- * compose files and workflows, are read once by {@link RepositoryBlocklistCheck} rather than once per
- * module.
+ * in an inactive profile is found only in the raw pom. The repository-wide files, the Dockerfiles,
+ * compose files, workflows, shell scripts and Azure Pipelines definitions, are read once by
+ * {@link RepositoryBlocklistCheck} rather than once per module.
  */
 public final class BlocklistCheck {
 
