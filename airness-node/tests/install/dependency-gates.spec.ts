@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
+import { major } from 'semver'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { GateResult } from '@/gate-result.js'
 import { installScripts } from '@/install/gate-install-scripts.js'
@@ -11,7 +12,8 @@ import { npmInventory } from '@/install/gate-npm-inventory.js'
 import { npmSbom } from '@/install/gate-npm-sbom.js'
 import { releaseAge } from '@/install/gate-release-age.js'
 import { wiring } from '@/install/gate-wiring.js'
-import type { Member } from '@/project.js'
+import { shippedResolutions } from '@/install/harness-resolutions.js'
+import { harnessDirectory, type Member } from '@/project.js'
 import { installIntoStore, type StoredPackage } from '../helpers/package-store.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
 import { memberAt, removeProject, temporaryProject } from '../helpers/temporary-project.js'
@@ -123,6 +125,24 @@ describe('wiring', PROCESS_TIME, () => {
       ]) {
         expect(findings).toContain(rewrite)
       }
+    })
+  })
+
+  // The version comes from the shipped resolutions, so a refresh of the harness's dependencies leaves the case valid.
+  it('reports what the manifests in the virtual store let move past the version the lockfile holds', async () => {
+    const newest: string = String(shippedResolutions(harnessDirectory())?.get('semver')?.at(-1))
+    const held: string = `${String(major(newest))}.0.0`
+    const lockfile: string = LOCKFILE.concat(
+      `snapshots:\n  '@airness/node@2.0.0':\n    dependencies:\n      semver: ${held}\n  semver@${held}: {}\n`,
+    )
+    await withProject({ 'pnpm-lock.yaml': lockfile, 'pnpm-workspace.yaml': WORKSPACE }, (root: string): void => {
+      installIntoStore(root, [
+        { name: '@airness/node', version: '2.0.0', manifest: { dependencies: { semver: `^${held}` } } },
+      ])
+      process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.0'
+      const findings: string = findingsOf(wiring(memberAt(root)))
+      delete process.env['AIRNESS_HARNESS_VERSIONS']
+      expect(findings).toContain(`resolves semver ${held} for @airness/node, older than the ${newest}`)
     })
   })
 })

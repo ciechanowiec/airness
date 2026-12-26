@@ -15,6 +15,7 @@ import { asText, readKey } from '#src/json-shapes'
 import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { isStorybookPackage, type MajorPin, majorOf, majorPins, STORYBOOK_VERSION } from './consumer-pins.js'
 import { type HarnessResolutions, RESOLUTIONS_FILE, staleHarnessFindings } from './harness-resolutions.js'
+import type { InstalledPackage } from './installed-packages.js'
 import { type DirectDependency, LOCKFILE, type Lockfile, type ResolvedPackage } from './lockfile.js'
 
 /**
@@ -42,6 +43,17 @@ const LOCAL_PROTOCOL: RegExp = /^(?:link|file|workspace|portal):/u
 // The one local specifier allowed: this package's own link to itself, through which it runs its own gates.
 const SELF_LINK: string = 'link:.'
 
+/** What the versions a project resolves under the harness are compared by. */
+interface HarnessComparison {
+  /**
+   * The versions the harness's own lockfile resolves for what it installs, or undefined when the installed harness
+   * ships none.
+   */
+  readonly resolutions: HarnessResolutions | undefined
+  /** Reads the packages installed for the project, whose manifests name the range each dependency is asked for by. */
+  readonly installedPackages: () => readonly InstalledPackage[]
+}
+
 /** What the wiring rules read for one member. */
 export interface WiringInputs {
   readonly memberPath: string
@@ -67,11 +79,8 @@ export interface WiringInputs {
   readonly isFromItsRegistry?: (resolved: ResolvedPackage) => boolean
   /** The package.json the member installed for a direct dependency, or undefined when it installed none. */
   readonly installedManifest?: (name: string) => unknown
-  /**
-   * The versions the harness's own lockfile resolves for what it installs, or undefined when the installed harness
-   * ships none; absent, the comparison is not made.
-   */
-  readonly harnessResolutions?: HarnessResolutions | undefined
+  /** What the project's lockfile is compared with the harness's own by; absent, the comparison is not made. */
+  readonly harnessComparison?: HarnessComparison
 }
 
 // A harness package fetched from git, a directory or a stray tarball is not the release the parents name, even
@@ -179,19 +188,22 @@ const projectFindings = (inputs: WiringInputs, lockfile: Lockfile): readonly str
       inputs.isFromItsRegistry ?? ((resolved: ResolvedPackage): boolean => resolved.source === 'registry'),
     ),
     // The harness's own repository resolves what the harness installs in the very lockfile the versions come from.
-    ...(own === HARNESS_PACKAGE || !('harnessResolutions' in inputs)
+    ...(own === HARNESS_PACKAGE || inputs.harnessComparison === undefined
       ? []
-      : resolutionFindings(lockfile, inputs.harnessResolutions)),
+      : resolutionFindings(lockfile, inputs.harnessComparison)),
   ]
 }
 
-const resolutionFindings = (lockfile: Lockfile, resolutions: HarnessResolutions | undefined): readonly string[] =>
+const resolutionFindings = (
+  lockfile: Lockfile,
+  { resolutions, installedPackages }: HarnessComparison,
+): readonly string[] =>
   resolutions === undefined
     ? [
         `the installed ${HARNESS_PACKAGE} ships no dist/${RESOLUTIONS_FILE}, the versions its own lockfile ` +
           'resolves; install the released package again',
       ]
-    : staleHarnessFindings(lockfile, resolutions)
+    : staleHarnessFindings(lockfile, resolutions, installedPackages)
 
 const localSpecifierFindings = (
   dependencies: readonly DirectDependency[],

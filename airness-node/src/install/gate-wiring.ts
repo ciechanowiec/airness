@@ -24,6 +24,7 @@ import {
   workspaceCycleFindings,
 } from './install-config.js'
 import { installConfigOf } from './install-config-files.js'
+import { type InstalledPackage, installedPackages } from './installed-packages.js'
 import { LOCKFILE, type Lockfile, lockfileDefect, type ResolvedPackage, readLockfile } from './lockfile.js'
 import { manifestFindings } from './manifest-policy.js'
 import { isFromItsRegistry, type NpmConfig, npmConfigOf } from './npmrc.js'
@@ -84,7 +85,10 @@ export const wiring = (member: Member): GateResult => {
     moduleVersion: process.env[MODULE_VERSION_VARIABLE],
     module: process.env[MODULE_VARIABLE],
     pins: harnessPins(),
-    harnessResolutions: shippedResolutions(harnessDirectory()),
+    harnessComparison: {
+      resolutions: shippedResolutions(harnessDirectory()),
+      installedPackages: (): readonly InstalledPackage[] => installedPackages(member.projectRoot) ?? [],
+    },
     isFromItsRegistry: (resolved: ResolvedPackage): boolean => isFromItsRegistry(config, resolved),
     // pnpm links every direct dependency of a member into its own node_modules.
     installedManifest: (name: string): unknown =>
