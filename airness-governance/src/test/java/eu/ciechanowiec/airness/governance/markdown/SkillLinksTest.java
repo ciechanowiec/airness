@@ -11,6 +11,7 @@ import eu.ciechanowiec.airness.governance.Verdicts;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 
@@ -128,6 +129,32 @@ class SkillLinksTest {
             ),
             offences(root, "Entries of .github/skills"),
             "the skill would replace the shared one of the same name in one agent alone"
+        );
+    }
+
+    @Test
+    void reportsASkillOutsideTheRootAndNeverTouchesIt() {
+        Path root = skills("links-nested", RELEASE)
+            .write("apps/web/.agents/skills/example/SKILL.md", "Broken.\n")
+            .write("apps/web/.agents/skills/example/reference/steps.md", "# Steps\n")
+            .write("apps/web/.claude/skills/other/SKILL.md", "Broken.\n")
+            .write("libs/.github/skills/third/SKILL.md", "Broken.\n")
+            .write("templates/.agents/skills/packed/SKILL.md.fixture", "A template of a skill is none.\n")
+            .root();
+        link(root, RELEASE_LINK, RELEASE_TARGET);
+        link(root, "apps/web/.claude/skills/example", "../../.agents/skills/example");
+        link(root, "libs/.claude/skills", "../../.agents/skills");
+        String move = " (move the skill to .agents/skills at the root of the repository, or delete it if it is only a"
+            + " pointer or a copy, then run mvn airness:assets-sync)";
+        assertAll(
+            () -> assertEquals(
+                Stream.of(
+                    "apps/web/.agents/skills/example", "apps/web/.claude/skills/example",
+                    "apps/web/.claude/skills/other", "libs/.claude/skills", "libs/.github/skills/third"
+                ).map(skill -> Path.of(skill) + move).toList(),
+                offences(root, "rather than at its root")
+            ),
+            () -> assertEquals(List.of(), new SkillLinks(root).repair())
         );
     }
 

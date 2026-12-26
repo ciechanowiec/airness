@@ -26,10 +26,12 @@ import java.util.stream.Stream;
  */
 record SkillManifest(boolean present, Map<String, String> keys) {
 
-    // The keys the agent runtime recognises. Anything else is dead metadata that should not accrue.
+    // The keys of the frontmatter reference of Claude Code, https://code.claude.com/docs/en/skills, which holds those
+    // of the Agent Skills specification too. Anything else is dead metadata that should not accrue.
     private static final Set<String> ALLOWED = Set.of(
-        "name", "description", "license", "allowed-tools", "argument-hint", "disable-model-invocation", "model",
-        "metadata"
+        "name", "description", "when_to_use", "argument-hint", "arguments", "disable-model-invocation",
+        "user-invocable", "allowed-tools", "disallowed-tools", "model", "effort", "context", "agent", "background",
+        "hooks", "paths", "shell", "metadata", "license", "compatibility"
     );
     private static final Pattern KEBAB = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final Pattern FRONTMATTER = Pattern.compile("^---\\n([\\s\\S]*?)\\n---");

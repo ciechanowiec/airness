@@ -31,6 +31,38 @@ class SkillManifestTest {
     }
 
     @Test
+    void acceptsEveryKeyOfTheFrontmatterReference() {
+        String content = """
+            ---
+            name: conventions
+            description: Use when writing code.
+            when_to_use: The user names a convention.
+            argument-hint: "[topic]"
+            arguments: topic
+            disable-model-invocation: false
+            user-invocable: false
+            allowed-tools: Read Grep
+            disallowed-tools:
+              - AskUserQuestion
+            model: inherit
+            effort: high
+            context: fork
+            agent: Explore
+            background: false
+            hooks:
+              PreToolUse: []
+            paths: "src/**"
+            shell: bash
+            metadata:
+              owner: platform
+            license: MIT
+            compatibility: Requires git
+            ---
+            """;
+        assertEquals(List.of(), violations(content, "conventions"), "Claude Code documents each of these keys");
+    }
+
+    @Test
     void acceptsAManifestWrittenWithWindowsLineEndings() {
         String content = "---\r\nname: lint\r\ndescription: Use when linting.\r\n---\r\nBody.\r\n";
         assertEquals(List.of(), violations(content, "lint"), "line endings do not hide the frontmatter");
@@ -60,6 +92,9 @@ class SkillManifestTest {
             name: Release_Notes
             description: Drafts release notes.
             version: 2
+            tags: notes
+            category: writing
+            author: platform
             ---
             """;
         assertEquals(
@@ -67,6 +102,9 @@ class SkillManifestTest {
                 "[name] name \"Release_Notes\" must be kebab-case",
                 "[name] name \"Release_Notes\" must equal parent directory \"release-notes\"",
                 "[description] description must say when to use the skill (\"when ...\" clause)",
+                "[keys] unknown frontmatter key \"author\"",
+                "[keys] unknown frontmatter key \"category\"",
+                "[keys] unknown frontmatter key \"tags\"",
                 "[keys] unknown frontmatter key \"version\""
             ),
             violations(content, "release-notes"),
