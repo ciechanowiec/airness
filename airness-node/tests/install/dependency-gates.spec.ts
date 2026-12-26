@@ -129,6 +129,7 @@ describe('wiring', PROCESS_TIME, () => {
   })
 
   // The version comes from the shipped resolutions, so a refresh of the harness's dependencies leaves the case valid.
+  // With nothing installed no range is known, and install-scripts is the gate that fails the missing installation.
   it('reports what the manifests in the virtual store let move past the version the lockfile holds', async () => {
     const newest: string = String(shippedResolutions(harnessDirectory())?.get('semver')?.at(-1))
     const held: string = `${String(major(newest))}.0.0`
@@ -136,10 +137,11 @@ describe('wiring', PROCESS_TIME, () => {
       `snapshots:\n  '@airness/node@2.0.0':\n    dependencies:\n      semver: ${held}\n  semver@${held}: {}\n`,
     )
     await withProject({ 'pnpm-lock.yaml': lockfile, 'pnpm-workspace.yaml': WORKSPACE }, (root: string): void => {
+      process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.0'
+      expect(findingsOf(wiring(memberAt(root)))).not.toContain('resolves semver')
       installIntoStore(root, [
         { name: '@airness/node', version: '2.0.0', manifest: { dependencies: { semver: `^${held}` } } },
       ])
-      process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.0'
       const findings: string = findingsOf(wiring(memberAt(root)))
       delete process.env['AIRNESS_HARNESS_VERSIONS']
       expect(findings).toContain(`resolves semver ${held} for @airness/node, older than the ${newest}`)
