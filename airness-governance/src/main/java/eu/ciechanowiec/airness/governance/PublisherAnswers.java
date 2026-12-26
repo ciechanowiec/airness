@@ -26,8 +26,8 @@ import java.util.regex.Pattern;
  * last {@value #DAYS} days stands in, and {@link #standIns()} names it for the build to warn about. Its host is then
  * asked in this run only what no recent answer covers, so an outage costs the retries of one request rather than of
  * every address. Freshness moves over months, so an answer a few days old reaches the same verdict. Without such an
- * answer the failure reaches the build as it was. Nothing but freshness reads an answer here: a check that needs data
- * of the day, such as the one for known vulnerabilities, never does.
+ * answer the failure reaches the build as it was. Nothing but freshness and the support dates of AWS services
+ * reads an answer here: a check that needs data of the day, such as the one for known vulnerabilities, never does.
  *
  * <p>Maven Central is asked once a day in UTC about an artifact rather than on every build. Every build asks about
  * every declared coordinate, and the many builds of a CI run that start side by side from the addresses of a hosted

@@ -22,4 +22,13 @@ class OpentofuFilesTest {
             ).filter(file -> OpentofuFiles.configuration(Path.of(file))).toList()
         );
     }
+
+    @Test
+    void readsTheLockFileByItsWholeName() {
+        assertEquals(
+            List.of("infra/.terraform.lock.hcl"),
+            Stream.of("infra/.terraform.lock.hcl", "infra/terraform.lock.hcl", "infra/main.tf", "/")
+                .filter(file -> OpentofuFiles.lock(Path.of(file))).toList()
+        );
+    }
 }

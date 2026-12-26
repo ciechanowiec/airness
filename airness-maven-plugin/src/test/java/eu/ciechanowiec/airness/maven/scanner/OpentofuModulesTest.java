@@ -64,13 +64,20 @@ class OpentofuModulesTest {
             () -> assertEquals(List.of(), modules.findings()),
             () -> assertEquals(
                 List.of(
-                    "init", "validate", "init infra/live", "validate infra/live", "test infra/live",
+                    "init", "validate", "show", "init infra/live", "validate infra/live", "show infra/live",
+                    "test infra/live",
                     "init infra/size", "test infra/size"
                 ),
                 this.commands
             ),
             () -> assertTrue(Files.exists(this.directory.resolve("root-validate.json"))),
-            () -> assertTrue(Files.exists(this.directory.resolve("infra-size-test.json")))
+            () -> assertTrue(Files.exists(this.directory.resolve("infra-size-test.json"))),
+            () -> assertEquals(
+                Map.of(
+                    ROOT, this.directory.resolve("root-show.json"), LIVE, this.directory.resolve("infra-live-show.json")
+                ),
+                modules.configurations()
+            )
         );
     }
 
@@ -81,7 +88,8 @@ class OpentofuModulesTest {
         );
         assertAll(
             () -> assertEquals(List.of("infra/live: error: Unknown variable"), modules.findings()),
-            () -> assertEquals(List.of("init infra/live", "validate infra/live"), this.commands)
+            () -> assertEquals(List.of("init infra/live", "validate infra/live"), this.commands),
+            () -> assertEquals(Map.of(), modules.configurations())
         );
     }
 
@@ -99,6 +107,14 @@ class OpentofuModulesTest {
     @Test
     void failsWhenInitializationFailsWithoutSayingWhy() {
         OpentofuModules modules = this.modules(Map.of("init", Map.entry(125, "")), List.of(LIVE), List.of());
+        assertThrows(IOException.class, modules::findings);
+    }
+
+    @Test
+    void failsWhenTheConfigurationCannotBeShown() {
+        OpentofuModules modules = this.modules(
+            Map.of("validate", Map.entry(0, VALID), "show", Map.entry(1, "")), List.of(LIVE), List.of()
+        );
         assertThrows(IOException.class, modules::findings);
     }
 }
