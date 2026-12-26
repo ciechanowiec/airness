@@ -81,19 +81,20 @@ public final class SkillManifestCheck {
         );
     }
 
-    // Only a policy the repository carries counts: one Git ignores reaches no other checkout.
     private List<String> disagreeing() {
         return this.manifests.stream()
-            .filter(
-                manifest -> parsed(manifest).manualOnly()
-                    != Optional.of(manifest.resolveSibling(CodexSkillPolicy.FILE))
-                        .filter(this.files::contains)
-                        .flatMap(Repository::readText)
-                        .filter(CodexSkillPolicy::manualOnly)
-                        .isPresent()
-            )
+            .filter(manifest -> parsed(manifest).manualOnly() != this.manualOnlyInCodex(manifest))
             .map(manifest -> String.valueOf(this.root.relativize(manifest)))
             .toList();
+    }
+
+    // Only a policy the repository carries counts: one Git ignores reaches no other checkout.
+    private boolean manualOnlyInCodex(Path manifest) {
+        return Optional.of(manifest.resolveSibling(CodexSkillPolicy.FILE))
+            .filter(this.files::contains)
+            .flatMap(Repository::readText)
+            .filter(CodexSkillPolicy::manualOnly)
+            .isPresent();
     }
 
     private List<String> withoutManifest() {
