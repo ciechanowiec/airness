@@ -17,8 +17,6 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
@@ -117,20 +115,11 @@ public record NpmReportInputs(
     private static List<ReportAdvisory> advisories(
         List<NpmEvidence> evidence, OsvScan osv, String module, Map<Path, List<OsvAdvisory>> images
     ) {
-        Map<NpmEvidence, Set<String>> packages = evidence.stream().collect(
-            Collectors.toUnmodifiableMap(
-                entry -> entry, entry -> entry.packages().stream().map(NpmPackage::purl).collect(
-                    Collectors.toUnmodifiableSet()
-                )
-            )
-        );
-        List<OsvAdvisory> findings = osv.findings(packages.values().stream().flatMap(Set::stream).toList(), module);
+        NpmVulnerabilities found = NpmVulnerabilities.of(evidence, osv, module);
         return evidence.stream().flatMap(
             entry -> NpmMitigations.read(entry.directory()).apply(
                 Stream.concat(
-                    findings.stream().filter(
-                        finding -> Objects.requireNonNull(packages.get(entry)).contains(finding.advisory().artifact())
-                    ), images.getOrDefault(entry.directory(), List.of()).stream()
+                    found.of(entry).stream(), images.getOrDefault(entry.directory(), List.of()).stream()
                 ).toList()
             ).stream()
         ).toList();
