@@ -286,12 +286,7 @@ const focusStop = async (
 ): Promise<WalkStop<PreviousStop>> => {
   const facts: TargetFacts | undefined = await targetFacts(page, null)
   if (facts === undefined) {
-    return {
-      visit: EMPTY_VISIT,
-      order: EMPTY_VISIT,
-      key: undefined,
-      carry: undefined,
-    }
+    return { visit: EMPTY_VISIT, carry: undefined }
   }
   const hidden: string | undefined = await focusedHiddenReason(page)
   if (hidden !== undefined) {
@@ -300,8 +295,6 @@ const focusStop = async (
         findingAt(place, 'focus-visible', `${facts.label} holds focus but is not perceivable: ${hidden}`),
         facts,
       ),
-      order: EMPTY_VISIT,
-      key: facts.key,
       carry: previous,
     }
   }
@@ -316,7 +309,7 @@ const focusStop = async (
   const obscured: Visit = obscuredVisit(focusPlace, facts, state.samples, carried)
   const appearance: Visit =
     place.state === 'normal motion' ? EMPTY_VISIT : await focusAppearance(page, focusPlace, facts, state)
-  return { visit: merged([obscured, appearance]), order, key: facts.key, carry: here }
+  return { visit: merged([obscured, appearance, order]), carry: here }
 }
 
 // Tab through the page once from its start, judging every rule a focused element answers to.
