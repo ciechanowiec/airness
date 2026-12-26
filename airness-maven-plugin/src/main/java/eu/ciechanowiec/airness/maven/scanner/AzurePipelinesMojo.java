@@ -6,6 +6,7 @@ import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.action.AzureDefinitions;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
 import eu.ciechanowiec.airness.maven.azure.InlineScript;
+import eu.ciechanowiec.airness.maven.azure.PipelineConditions;
 import eu.ciechanowiec.airness.maven.azure.PipelineSchema;
 import eu.ciechanowiec.airness.maven.azure.PipelineScripts;
 import java.io.IOException;
@@ -31,8 +32,9 @@ import org.yaml.snakeyaml.error.YAMLException;
 import org.yaml.snakeyaml.nodes.Node;
 
 /**
- * Every Azure Pipelines definition is one Azure DevOps can read, and the shell scripts its steps carry pass
- * ShellCheck, as a GitHub Actions workflow and its scripts pass actionlint.
+ * Every Azure Pipelines definition is one Azure DevOps can read, its conditions name the status of the run they hold
+ * under, and the shell scripts its steps carry pass ShellCheck, as a GitHub Actions workflow and its scripts pass
+ * actionlint.
  *
  * <p>The definitions are held to the schema Microsoft publishes, in this build and without the network. The scripts
  * are written out, one file each, and read by the pinned ShellCheck image under the rules actionlint applies to the
@@ -42,6 +44,7 @@ import org.yaml.snakeyaml.nodes.Node;
 public final class AzurePipelinesMojo extends AbstractRepositoryMojo {
 
     private static final String READABLE = "Azure Pipelines definitions Azure DevOps cannot read (repair each line)";
+    private static final String CONDITIONS = "Azure Pipelines conditions that name no status of the run (repair each)";
     private static final String SCRIPTS = "Shell scripts in Azure Pipelines definitions that break ShellCheck rules";
     private static final String TOOL = "azure-pipelines";
 
@@ -61,9 +64,12 @@ public final class AzurePipelinesMojo extends AbstractRepositoryMojo {
             )
         );
         Findings readable = new Findings(
-            READABLE, Stream.concat(definitions.missing().stream(), read.problems().stream()).toList()
+            READABLE, Stream.concat(definitions.missing().stream(), read.schemaProblems().stream()).toList()
         );
-        return List.of(readable, new Findings(SCRIPTS, scripts.isEmpty() ? List.of() : this.check(scripts, pinned)));
+        return List.of(
+            readable, new Findings(CONDITIONS, read.conditionProblems()),
+            new Findings(SCRIPTS, scripts.isEmpty() ? List.of() : this.check(scripts, pinned))
+        );
     }
 
     private List<String> check(List<Map.Entry<String, InlineScript>> scripts, String pinned) {
@@ -102,21 +108,28 @@ public final class AzurePipelinesMojo extends AbstractRepositoryMojo {
     /**
      * What the definitions of one repository hold.
      *
-     * @param problems where each departs from the schema, or is no YAML
-     * @param scripts  the shell scripts of each, under its path
+     * @param schemaProblems    where each departs from the schema, or is no YAML
+     * @param conditionProblems where a condition of each names no status
+     * @param scripts           the shell scripts of each, under its path
      */
-    private record Definitions(List<String> problems, List<Map.Entry<String, InlineScript>> scripts) {
+    private record Definitions(
+        List<String> schemaProblems, List<String> conditionProblems, List<Map.Entry<String, InlineScript>> scripts
+    ) {
 
         static Definitions of(Path root, AzureDefinitions definitions) {
             boolean windows = definitions.files().stream().map(Repository::read)
                 .anyMatch(PipelineScripts::namesWindows);
-            Reader reader = new Reader(root, PipelineSchema.shipped(), new PipelineScripts(windows));
+            PipelineSchema schema = PipelineSchema.shipped();
+            Reader reader = new Reader(
+                root, schema, new PipelineConditions(schema.conditional()), new PipelineScripts(windows)
+            );
             List<Definitions> each = Stream.concat(
                 definitions.pipelines().stream().map(file -> reader.read(file, reader.schema()::pipeline)),
                 definitions.templates().stream().map(file -> reader.read(file, reader.schema()::template))
             ).toList();
             return new Definitions(
-                each.stream().flatMap(definition -> definition.problems().stream()).toList(),
+                each.stream().flatMap(definition -> definition.schemaProblems().stream()).toList(),
+                each.stream().flatMap(definition -> definition.conditionProblems().stream()).toList(),
                 each.stream().flatMap(definition -> definition.scripts().stream()).toList()
             );
         }
@@ -125,11 +138,14 @@ public final class AzurePipelinesMojo extends AbstractRepositoryMojo {
     /**
      * Reads one definition after another under the same rules.
      *
-     * @param root    the repository root
-     * @param schema  the schema each is held to
-     * @param scripts finds the shell scripts of each
+     * @param root       the repository root
+     * @param schema     the schema each is held to
+     * @param conditions finds the conditions of each that name no status
+     * @param scripts    finds the shell scripts of each
      */
-    private record Reader(Path root, PipelineSchema schema, PipelineScripts scripts) {
+    private record Reader(
+        Path root, PipelineSchema schema, PipelineConditions conditions, PipelineScripts scripts
+    ) {
 
         Definitions read(Path file, Function<Node, List<Located<String>>> rules) {
             String name = this.root.relativize(file).toString().replace('\\', '/');
@@ -139,13 +155,18 @@ public final class AzurePipelinesMojo extends AbstractRepositoryMojo {
                 );
                 List<Located<String>> problems = document.map(rules).orElse(List.of(new Located<>(1, "holds nothing")));
                 return new Definitions(
-                    problems.stream().map(problem -> name + ':' + problem.line() + ": " + problem.value()).toList(),
+                    placed(name, problems),
+                    placed(name, document.map(this.conditions::of).orElse(List.of())),
                     document.stream().flatMap(node -> this.scripts.of(node).stream())
                         .map(script -> Map.entry(name, script)).toList()
                 );
             } catch (YAMLException exception) {
-                return new Definitions(List.of(name + ": is no YAML: " + exception.getMessage()), List.of());
+                return new Definitions(List.of(name + ": is no YAML: " + exception.getMessage()), List.of(), List.of());
             }
+        }
+
+        private static List<String> placed(String name, List<Located<String>> problems) {
+            return problems.stream().map(problem -> name + ':' + problem.line() + ": " + problem.value()).toList();
         }
     }
 }

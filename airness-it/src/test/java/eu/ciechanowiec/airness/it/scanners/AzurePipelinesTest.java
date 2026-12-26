@@ -41,6 +41,13 @@ class AzurePipelinesTest {
     }
 
     @Test
+    void theConditionThatNamesNoStatusIsNamedAtItsLine() {
+        assertTrue(
+            Run.BROKEN.matches("ci/steps.yml:11: the condition eq[(].*[)] names no status"), Run.BROKEN::toString
+        );
+    }
+
+    @Test
     void theUnsafeExpansionIsNamedAtItsLineOfTheDefinition() {
         assertTrue(Run.BROKEN.matches("ci/steps.yml:7 SC2086"), Run.BROKEN::toString);
     }

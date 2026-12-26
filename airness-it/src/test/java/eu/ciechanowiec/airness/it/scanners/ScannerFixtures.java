@@ -191,6 +191,7 @@ final class ScannerFixtures {
               set -eu
               cd "$(Build.SourcesDirectory)"
               printf '%s\\n' "$(Build.Reason)"
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'Schedule'))
         """;
 
     private static final String STEPS = """
@@ -212,6 +213,8 @@ final class ScannerFixtures {
               echo $value
             displayNam: Greet
           - template: gone.yml
+          - script: make report
+            condition: eq(variables['Build.Reason'], 'Schedule')
         """;
 
     private static final String UNFORMATTED = """

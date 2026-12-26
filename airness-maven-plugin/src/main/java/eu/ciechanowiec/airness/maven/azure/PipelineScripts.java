@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -31,8 +30,6 @@ public record PipelineScripts(boolean windows) {
     private static final String SCRIPT = "script";
     private static final String BASH = "bash";
     private static final String INLINE = "inline";
-    // Mappings whose keys are names of the project's own, so one called script there is no step.
-    private static final Set<String> NAMED = Set.of("env", "inputs", "variables");
     private static final Map<String, Task> TASKS = Map.of(
         BASH, new Task("targetType", INLINE, SCRIPT),
         "azurecli", new Task("scriptType", BASH, "inlineScript"),
@@ -64,9 +61,7 @@ public record PipelineScripts(boolean windows) {
         return switch (node) {
             case MappingNode mapping -> {
                 boolean inside = PipelineNodes.value(mapping, "pool").flatMap(PipelineScripts::shell).orElse(shell);
-                yield PipelineNodes.entries(mapping).stream()
-                    .filter(entry -> !NAMED.contains(PipelineNodes.key(entry)))
-                    .flatMap(entry -> this.visit(entry.getValueNode(), inside));
+                yield PipelineNodes.parts(mapping).flatMap(part -> this.visit(part, inside));
             }
             case SequenceNode sequence -> PipelineNodes.items(sequence).stream()
                 .flatMap(item -> Stream.concat(step(item, shell).stream(), this.visit(item, shell)));

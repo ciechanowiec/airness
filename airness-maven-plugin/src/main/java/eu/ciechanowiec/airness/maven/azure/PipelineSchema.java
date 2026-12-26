@@ -12,7 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.yaml.snakeyaml.nodes.MappingNode;
 import org.yaml.snakeyaml.nodes.Node;
@@ -86,6 +88,18 @@ public final class PipelineSchema {
      */
     public List<Located<String>> template(Node document) {
         return this.located(TEMPLATE, document);
+    }
+
+    /**
+     * What tells a stage, a job or a step that takes a condition from any other mapping.
+     *
+     * @return the leading key of each kind the schema gives a condition
+     */
+    public Set<String> conditional() {
+        return this.definitions.findParents("firstProperty").stream()
+            .filter(kind -> kind.path("properties").has("condition"))
+            .map(kind -> kind.path("firstProperty").path(0).asText())
+            .collect(Collectors.toUnmodifiableSet());
     }
 
     private List<Located<String>> located(Collection<String> kinds, Node document) {
