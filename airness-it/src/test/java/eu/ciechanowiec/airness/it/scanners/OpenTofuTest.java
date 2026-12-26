@@ -101,6 +101,16 @@ class OpenTofuTest {
     }
 
     @Test
+    void aTestThatTargetsAResourceOfAMockedProviderPasses() {
+        assertEquals(0, Run.TARGETED.status(), Run.TARGETED::toString);
+    }
+
+    @Test
+    void theModuleOfTheTargetedTestIsFound() {
+        assertTrue(Run.TARGETED.matches("OpenTofu: 1 root module[(]s[)], 1 with tests"), Run.TARGETED::toString);
+    }
+
+    @Test
     void theTerraformRegistryIsRefused() {
         assertEquals(1, Run.REGISTRY.status(), Run.REGISTRY::toString);
     }
@@ -123,6 +133,7 @@ class OpenTofuTest {
         private static final Execution TOFU = ScannerFixtures.execution("opentofu_tofu");
         private static final Execution UNLOCKED = ScannerFixtures.execution("opentofu_unlocked");
         private static final Execution LOCKED = ScannerFixtures.execution("opentofu_locked");
+        private static final Execution TARGETED = ScannerFixtures.execution("opentofu_targeted");
         private static final Execution REGISTRY = ScannerFixtures.execution("opentofu_registry");
     }
 }

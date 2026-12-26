@@ -245,6 +245,21 @@ final class ScannerFixtures {
         }
         """;
 
+    private static final String TARGETED_TEST = """
+        mock_provider "random" {}
+
+        run "targeted" {
+          command = plan
+          plan_options {
+            target = [random_id.value]
+          }
+          assert {
+            condition     = random_id.value.byte_length == 8
+            error_message = "not eight bytes"
+          }
+        }
+        """;
+
     private static final String SOFT_FAIL = """
         soft-fail: true
         """;
@@ -357,6 +372,8 @@ final class ScannerFixtures {
         );
         private static final Execution OPENTOFU_LOCKED = CONSUMER.write("infra/live/.terraform.lock.hcl", LOCK)
             .maven("opentofu_locked", OPENTOFU);
+        private static final Execution OPENTOFU_TARGETED = CONSUMER
+            .write("infra/live/tests/targeted.tftest.hcl", TARGETED_TEST).maven("opentofu_targeted", OPENTOFU);
         private static final Execution OPENTOFU_REGISTRY = discarded(
             CONSUMER.edit(TOFU_MAIN, text -> text.replaceFirst(TERRAFORM_SOURCE, REGISTRY_SOURCE))
                 .maven("opentofu_registry", OPENTOFU)
@@ -375,8 +392,8 @@ final class ScannerFixtures {
         private static final Map<String, Execution> BY_ID = Stream.of(
             SHELL_CLEAN, SHELL_FAILURE, SHELL_HINT, CHECKOV_CLEAN, CHECKOV_FRAMEWORKS, CHECKOV_ZONES_OPEN,
             CHECKOV_ZONES_PINNED, CHECKOV_TERRAFORM, CHECKOV_PARSE, OPENTOFU_CLEAN, OPENTOFU_TESTED, OPENTOFU_FAILED,
-            OPENTOFU_FORMAT, OPENTOFU_INVALID, OPENTOFU_TOFU, OPENTOFU_UNLOCKED, OPENTOFU_LOCKED, OPENTOFU_REGISTRY,
-            AZURE_CLEAN, AZURE_BROKEN, CHECKOV_FAILURE, CHECKOV_OVERRIDE
+            OPENTOFU_FORMAT, OPENTOFU_INVALID, OPENTOFU_TOFU, OPENTOFU_UNLOCKED, OPENTOFU_LOCKED, OPENTOFU_TARGETED,
+            OPENTOFU_REGISTRY, AZURE_CLEAN, AZURE_BROKEN, CHECKOV_FAILURE, CHECKOV_OVERRIDE
         ).collect(Collectors.toUnmodifiableMap(Execution::id, Function.identity()));
 
         @SneakyThrows
