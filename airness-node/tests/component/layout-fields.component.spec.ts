@@ -1,9 +1,9 @@
 // What the page reads of a field and of a table's numbers, from a real document. The document lays nothing out, so
 // no digit has a width here; the browser sweep of the visual pages measures those.
 import { afterEach, describe, expect, it } from 'vitest'
-import { type DigitElement, digitCellsOf } from '@/browser/layout/layout-digits.js'
 import type { DigitCell, FieldFacts } from '@/browser/layout/layout-facts.js'
 import { fieldOf } from '@/browser/layout/layout-fields.js'
+import { type DigitElement, digitCellsOf } from '@/browser/layout/tables/layout-digits.js'
 
 const rendered = (markup: string): void => {
   document.body.replaceChildren(document.createRange().createContextualFragment(markup))

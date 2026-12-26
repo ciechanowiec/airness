@@ -161,6 +161,16 @@ const PAGES: Readonly<Record<string, Variant>> = {
       '<div className="figure"><dt>Members</dt><dd>340</dd></div></dl>',
     valid: '<div className="figures"><p><strong>12</strong> branches</p><p><strong>340</strong> members</p></div>',
   },
+  // A stock ledger wider than a phone, scrolled sideways under its first column, which sticks. The defect sets the
+  // column on a pale tint of partial alpha, which the counts show through; the repair makes it opaque, beside a
+  // transparent sticky note that nothing passes beneath.
+  'sticky-see-through': {
+    defect: stockLedger('stock-name stock-name-veiled'),
+    valid:
+      stockLedger('stock-name') +
+      '<div className="noted"><p className="side-note">Counted weekly</p><p className="noted-body">' +
+      `${STOCK_NOTE}</p></div>`,
+  },
   // Two classes on one element set the font size under the same condition, and the later rule silences the
   // earlier class. The repair keeps one, beside a shorthand and its longhand, a block and its modifier, an
   // override marked important, and a heading whose font size a wide-screen rule replaces where a later class
@@ -238,6 +248,15 @@ h1, p { margin: 0; }
 .figures { display: flex; gap: 24px; margin: 0; }
 .figure { display: flex; flex-direction: column; }
 .figure dd { order: -1; margin: 0; font-size: 2rem; }
+.ledger-scroll { overflow-x: auto; }
+.ledger-scroll:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.ledger-scroll table { border-collapse: collapse; }
+.ledger-scroll th, .ledger-scroll td { min-width: 7rem; padding: 8px; text-align: start; white-space: nowrap; }
+.stock-name { position: sticky; left: 0; background: #ffffff; }
+.stock-name-veiled { background: rgb(240 244 255 / 45%); }
+.noted { display: flex; gap: 16px; align-items: flex-start; min-height: 150svh; }
+.side-note { position: sticky; top: 0; flex: 0 0 auto; max-width: 40%; margin: 0; }
+.noted-body { min-width: 0; max-width: 16rem; margin: 0; }
 .size-large { font-size: 1.125rem; }
 .size-forced { font-size: 1.25rem !important; }
 .size-small { font-size: 0.875rem; }

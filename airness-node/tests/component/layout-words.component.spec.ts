@@ -1,6 +1,6 @@
 // The characters set against a word, read from a real document through the inline elements around it.
 import { afterEach, describe, expect, it } from 'vitest'
-import { type BesideTools, flowTextOf, textBeside, tokenAround } from '@/browser/layout/layout-words.js'
+import { type BesideTools, flowTextOf, textBeside, tokenAround } from '@/browser/layout/tables/layout-words.js'
 
 const TOOLS: BesideTools = { flowTextOf, textBeside }
 

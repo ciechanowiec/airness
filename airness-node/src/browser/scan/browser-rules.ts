@@ -5,10 +5,8 @@
 import type { AccessibilityLevel } from '#src/accessibility-levels'
 import { DESIGN_RULES, designCandidates } from '#src/browser/layout/design-rules'
 import { findUppercaseText, UPPERCASE_TEXT_RULE } from '#src/browser/layout/layout-capitals'
-import { CELL_OVERFLOW_RULE, findCellOverflow } from '#src/browser/layout/layout-cells'
 import { CONCEALED_OVERFLOW_RULE, findConcealedOverflow } from '#src/browser/layout/layout-concealed'
 import { CONTROL_LEVEL_RULE, findUnlevelControls } from '#src/browser/layout/layout-controls'
-import { DIGITS_RULE, findMisalignedDigits } from '#src/browser/layout/layout-digits'
 import { findRoundedEdges, ROUNDED_EDGE_RULE } from '#src/browser/layout/layout-edges'
 import { AUTOFILL_RULE, findUndeclaredFields } from '#src/browser/layout/layout-fields'
 import { findJustifiedText, findLongLines, findUnevenWrap } from '#src/browser/layout/layout-lines'
@@ -23,8 +21,10 @@ import {
   type LayoutRect,
   type LayoutSnapshot,
 } from '#src/browser/layout/layout-snapshot'
-import { findBrokenWords, WORD_BROKEN_RULE } from '#src/browser/layout/layout-words'
 import { isRendered, mediaCandidates } from '#src/browser/layout/media-rules'
+import { CELL_OVERFLOW_RULE, findCellOverflow } from '#src/browser/layout/tables/layout-cells'
+import { DIGITS_RULE, findMisalignedDigits } from '#src/browser/layout/tables/layout-digits'
+import { findBrokenWords, WORD_BROKEN_RULE } from '#src/browser/layout/tables/layout-words'
 import type { CandidateFinding } from './browser-exemptions.js'
 import { contrastRatio, isByteChanged, luminanceAt, RGBA_BYTES } from './pixel-contrast.js'
 

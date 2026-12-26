@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findCellOverflow } from '@/browser/layout/layout-cells'
 import type { LayoutNode, LayoutSnapshot, MediaFacts } from '@/browser/layout/layout-snapshot'
+import { findCellOverflow } from '@/browser/layout/tables/layout-cells'
 import type { CandidateFinding } from '@/browser/scan/browser-exemptions'
 import { RESTING_ELEMENT_RULES, restingCandidates } from '@/browser/scan/browser-rules'
 import { BODY, GREEN_BORDER, nodeOf, rect, snapshotOf, TINT, WHITE } from '../../helpers/layout-fixture.js'

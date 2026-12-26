@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LayoutNode, LayoutSnapshot, SplitWord } from '@/browser/layout/layout-snapshot'
-import { findBrokenWords } from '@/browser/layout/layout-words'
+import { findBrokenWords } from '@/browser/layout/tables/layout-words'
 import type { CandidateFinding } from '@/browser/scan/browser-exemptions'
 import { RESTING_ELEMENT_RULES, restingCandidates } from '@/browser/scan/browser-rules'
 import { BODY, FLOW, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { findMisalignedDigits } from '@/browser/layout/layout-digits'
 import type { DigitCell } from '@/browser/layout/layout-facts'
 import type { LayoutNode, LayoutSnapshot } from '@/browser/layout/layout-snapshot'
+import { findMisalignedDigits } from '@/browser/layout/tables/layout-digits'
 import type { CandidateFinding } from '@/browser/scan/browser-exemptions'
 import { restingCandidates } from '@/browser/scan/browser-rules'
 import { BODY, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'

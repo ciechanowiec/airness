@@ -156,3 +156,14 @@ export const textClippingAncestor = (
   node: LayoutNode,
   rects: readonly LayoutRect[],
 ): LayoutNode | undefined => clippingAncestor(snapshot, { node, rects, reach: reachPast(node, 'all') })
+
+/**
+ * Whether an element or one of its ancestors is fully transparent, as the actions of a row shown on hover are.
+ * @param snapshot the measured page.
+ * @param node the element.
+ * @returns true inside a subtree an opacity of zero hides.
+ */
+export const isInTransparent = (snapshot: LayoutSnapshot, node: LayoutNode): boolean => {
+  const parent: LayoutNode | undefined = snapshot.nodes[node.parent]
+  return node.opacity === 0 || (parent !== undefined && isInTransparent(snapshot, parent))
+}

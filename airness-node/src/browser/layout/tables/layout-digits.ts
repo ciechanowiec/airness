@@ -11,10 +11,11 @@
 // currency, a unit or separators around it, so a column of names with a number in them, of dates that spell the month
 // or of single digits is not. Digits are compared as shares of their font size, so a total set larger than its rows
 // compares with them.
+
+import type { DigitCell } from '#src/browser/layout/layout-facts'
+import type { LayoutNode, LayoutSnapshot } from '#src/browser/layout/layout-snapshot'
+import { isRendered } from '#src/browser/layout/media-rules'
 import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
-import type { DigitCell } from './layout-facts.js'
-import type { LayoutNode, LayoutSnapshot } from './layout-snapshot.js'
-import { isRendered } from './media-rules.js'
 
 /** The rule digits that do not line up are reported under. */
 export const DIGITS_RULE: string = 'digits-misaligned'

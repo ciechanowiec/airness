@@ -16,7 +16,6 @@ import { projectSettings } from '#src/project-settings'
 import { controlOf } from './layout-controls.js'
 import { layoutViewportsWith } from './layout-defects.js'
 import { DESIGN_STEPS, NO_DESIGN_STEPS } from './layout-design.js'
-import { digitCellsOf } from './layout-digits.js'
 import {
   isClosedDetails,
   isHiddenByDisclosure,
@@ -56,8 +55,9 @@ import {
   pinningOf,
 } from './layout-style.js'
 import { measuredBy } from './layout-transport.js'
-import { flowTextOf, textBeside, tokenAround } from './layout-words.js'
 import { adoptStyle } from './page-style.js'
+import { digitCellsOf } from './tables/layout-digits.js'
+import { flowTextOf, textBeside, tokenAround } from './tables/layout-words.js'
 
 /** The viewports every layout scan runs at, the harness's own first. */
 export const LAYOUT_SCAN_VIEWPORTS: readonly Viewport[] = layoutViewportsWith(projectSettings.layoutViewports)
