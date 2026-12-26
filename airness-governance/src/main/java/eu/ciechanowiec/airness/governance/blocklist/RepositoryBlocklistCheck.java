@@ -20,8 +20,9 @@ import java.util.stream.Stream;
 
 /**
  * Nothing the repository names outside its poms is software Airness refuses: not an image a Dockerfile,
- * a compose file, or a workflow pulls, not a system package a Dockerfile installs, not a build
- * extension, and not a JDK a workflow, a version manager, or this very build runs on.
+ * a compose file, a workflow, a shell script, or an Azure Pipelines definition pulls, not a system
+ * package a Dockerfile installs, not a build extension, and not a JDK a workflow, a version manager,
+ * or this very build runs on.
  *
  * <p>Read once for the whole repository, because none of these files belongs to a module. The module
  * half, the coordinates and the Testcontainers literals, is {@link BlocklistCheck}.
@@ -53,11 +54,13 @@ public final class RepositoryBlocklistCheck {
         List<Path> dockerfiles = BlocklistFiles.dockerfiles(tracked);
         List<Path> composeFiles = BlocklistFiles.composeFiles(tracked);
         List<Path> workflows = BlocklistFiles.workflows(root, tracked);
-        this.scanned = dockerfiles.size() + composeFiles.size() + workflows.size() + 1;
+        this.scanned = dockerfiles.size() + composeFiles.size() + workflows.size() + 1
+            + ScriptAndPipelineImages.scanned(root);
         this.offences = Stream.of(
             dockerfiles.stream().flatMap(file -> dockerfile(root, file)),
             composeFiles.stream().flatMap(file -> compose(root, file)),
             workflows.stream().flatMap(file -> workflow(root, file)),
+            ScriptAndPipelineImages.refused(root).stream(),
             extensions(root),
             sdkman(root),
             Blocklist.runtime(runtimeName).map(refusal -> refusal.at(BUILD_JDK)).stream()

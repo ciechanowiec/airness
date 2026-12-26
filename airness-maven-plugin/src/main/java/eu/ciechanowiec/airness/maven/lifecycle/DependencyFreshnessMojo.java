@@ -11,16 +11,15 @@ import eu.ciechanowiec.airness.governance.dependency.DependencyFreshnessCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.OncePerSession;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
-import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
 import eu.ciechanowiec.airness.maven.toolchain.ReleaseSources;
 import eu.ciechanowiec.airness.maven.toolchain.ToolchainFreshness;
 import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
-import java.nio.file.Path;
+import eu.ciechanowiec.airness.maven.version.ProjectImages;
+import eu.ciechanowiec.airness.maven.version.ReactorNodeProjects;
 import java.util.List;
 import java.util.stream.Stream;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
-import org.apache.maven.project.MavenProject;
 
 /**
  * No declared dependency, plugin, or parent trails the latest stable release by two major versions or
@@ -38,9 +37,9 @@ import org.apache.maven.project.MavenProject;
  * registry is no reason for its build to fail.
  *
  * <p>The images the repository names are read with the readers the blocklist judges them with: Dockerfiles,
- * compose files and workflows, the Testcontainers references of every module's Java sources, and the services
- * wrapper of every node project a module declares. One set of registries serves both reports, so a catalogue
- * is read once however many files and reports ask about it.
+ * compose files, workflows, shell scripts and Azure Pipelines definitions, the Testcontainers references of every
+ * module's Java sources, and the services wrapper of every node project a module declares. One set of
+ * registries serves both reports, so a catalogue is read once however many files and reports ask about it.
  *
  * <p>The last answer of every publisher is kept, as {@link PublisherAnswers} describes, and stands in with a warning
  * while the publisher cannot be read. The builds of one day ask Maven Central about each artifact once.
@@ -80,7 +79,9 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
         );
         this.reportContainers(containers);
         ProjectImageFreshness images = new ProjectImageFreshness(
-            ProjectImages.from(this.repositoryRoot(), this.reactorSourceRoots(), this.nodeProjects()), registries,
+            ProjectImages.from(
+                this.repositoryRoot(), this.reactorSourceRoots(), ReactorNodeProjects.of(this.session().getProjects())
+            ), registries,
             reference -> Blocklist.image(reference).map(Refusal::reason)
         );
         this.reportProjectImages(images);
@@ -103,19 +104,6 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
             check.updates().forEach(update -> this.getLog().info(INDENT + update));
         }
         return check.findings();
-    }
-
-    // The directory of every node project a module of the reactor declares.
-    private List<Path> nodeProjects() {
-        return this.session().getProjects().stream()
-            .flatMap(module -> NodeProjects.of(module.getBasedir().toPath(), declared(module)).projects().stream())
-            .map(NodeProjects.NodeProject::directory)
-            .distinct()
-            .toList();
-    }
-
-    private static String declared(MavenProject module) {
-        return module.getProperties().getProperty(NodeProjects.PROPERTY, "");
     }
 
     @Override

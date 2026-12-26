@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.maven.lifecycle;
+package eu.ciechanowiec.airness.maven.version;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -14,8 +14,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The update report reads every image the repository names, each with the file and line that name it: the
- * Dockerfiles, compose files and workflows of the working tree, the Testcontainers references of the Java sources,
- * and the services wrapper of a declared node project, the constant it imports from a module beside it included.
+ * Dockerfiles, compose files, workflows, shell scripts and Azure Pipelines definitions of the working tree, the
+ * Testcontainers references of the Java sources, and the services wrapper of a declared node project, the constant it
+ * imports from a module beside it included.
  */
 class ProjectImagesTest {
 
@@ -37,6 +38,8 @@ class ProjectImagesTest {
                 new NamedImage("node:26.8.2-alpine", "Dockerfile:1"),
                 new NamedImage("ghcr.io/example-org/oidc-mock:7.0.1", "compose.yaml:3 (service oidc)"),
                 new NamedImage("postgres:18.1", ".github/workflows/ci.yml:5"),
+                new NamedImage("valkey/valkey:9.0", "cache.sh:2"),
+                new NamedImage("alpine:3.24", "azure-pipelines.yml:3"),
                 new NamedImage("ghcr.io/example-org/oidc-mock:7.0.1", "app/src/test/java/sample/OidcIT.java:6"),
                 new NamedImage("quay.io/keycloak/keycloak:26.8.2", "web/scripts/with-services.ts:3")
             ),
@@ -55,6 +58,8 @@ class ProjectImagesTest {
                     image: ghcr.io/example-org/oidc-mock:7.0.1
                 """
         );
+        this.write("cache.sh", "#!/bin/sh\ndocker run --rm valkey/valkey:9.0\n");
+        this.write("azure-pipelines.yml", "jobs:\n  - job: verify\n    container: alpine:3.24\n");
         this.write(
             ".github/workflows/ci.yml", """
                 jobs:
