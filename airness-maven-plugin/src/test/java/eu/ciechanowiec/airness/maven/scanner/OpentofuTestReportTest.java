@@ -17,6 +17,9 @@ import org.junit.jupiter.api.io.TempDir;
 class OpentofuTestReportTest {
 
     private static final Path MODULE = Path.of("infra/live");
+    private static final String TARGETING = "Resource targeting is in effect";
+    private static final String PASSED = "{\"test_summary\":{\"status\":\"pass\",\"passed\":1,\"failed\":0}}\n";
+    private static final String FAILED = "{\"test_summary\":{\"status\":\"fail\",\"passed\":0,\"failed\":1}}\n";
 
     @Test
     @SneakyThrows
@@ -66,5 +69,55 @@ class OpentofuTestReportTest {
         assertThrows(IOException.class, () -> OpentofuTestReport.read(broken).findings(MODULE, 1));
         Path list = Files.writeString(directory.resolve("list.json"), "[]\n");
         assertThrows(IOException.class, () -> OpentofuTestReport.read(list).findings(MODULE, 1));
+    }
+
+    @Test
+    @SneakyThrows
+    void passesOverTheWarningThatARunBlockTargetsResources(@TempDir Path directory) {
+        Path report = Files.writeString(directory.resolve("a.json"), diagnostic("warning", TARGETING) + PASSED);
+
+        assertEquals(List.of(), OpentofuTestReport.read(report).findings(MODULE, 0));
+    }
+
+    @Test
+    @SneakyThrows
+    void reportsEveryOtherWarningOfAPassingRun(@TempDir Path directory) {
+        Path report = Files.writeString(
+            directory.resolve("a.json"),
+            diagnostic("warning", TARGETING) + diagnostic("warning", "Argument is deprecated")
+                + diagnostic("warning", "Applied changes may be incomplete") + PASSED
+        );
+
+        assertEquals(
+            List.of(
+                "infra/live: warning: Argument is deprecated: why",
+                "infra/live: warning: Applied changes may be incomplete: why"
+            ),
+            OpentofuTestReport.read(report).findings(MODULE, 0)
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void reportsAnErrorThatSharesTheSummaryOfTheTargetingWarning(@TempDir Path directory) {
+        Path report = Files.writeString(directory.resolve("a.json"), diagnostic("error", TARGETING) + FAILED);
+
+        assertEquals(
+            List.of("infra/live: error: Resource targeting is in effect: why"),
+            OpentofuTestReport.read(report).findings(MODULE, 1)
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void refusesAFailedRunThatOnlyTheTargetingWarningAccompanies(@TempDir Path directory) {
+        Path report = Files.writeString(directory.resolve("a.json"), diagnostic("warning", TARGETING) + FAILED);
+
+        assertThrows(IOException.class, () -> OpentofuTestReport.read(report).findings(MODULE, 1));
+    }
+
+    private static String diagnostic(String severity, String summary) {
+        return "{\"diagnostic\":{\"severity\":\"%s\",\"summary\":\"%s\",\"detail\":\"why\"}}%n"
+            .formatted(severity, summary);
     }
 }
