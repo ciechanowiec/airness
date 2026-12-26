@@ -42,6 +42,7 @@ RUN update-ca-certificates \
         curl=8.18.0-1ubuntu2.9 \
         git=1:2.53.0-1ubuntu1.2 \
         iptables=1.8.11-2ubuntu3 \
+        jq=1.8.1-4ubuntu2.2 \
         libatomic1=16-20260322-1ubuntu1.1 \
         openssh-client=1:10.2p1-2ubuntu3.8 \
         python3=3.14.3-0ubuntu2 \
