@@ -5,18 +5,37 @@
 // a report-only run, or a gate run by its execution id, would measure and serve whatever build was on disk.
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
+import { clockedEnvironment } from '#src/browser/clock-environment'
 import { type RunResult, runNode } from '#src/exec'
+import { failed, type GateResult } from '#src/gate-result'
 import { asRecord, asText } from '#src/json-shapes'
 import { type Member, writeJson } from '#src/project'
 import { workingTreeFingerprint } from '#src/working-tree'
 import { BUILD_DIRECTORY_MARKER, parseBuildDirectory } from './bundle-budget.js'
 
-/** The variables every Next.js command the facet runs is started with. */
-export const NEXT_ENVIRONMENT: Readonly<Record<string, string>> = {
+// The variables of a Next.js command whatever its clock. Outside CI, Next.js installs a missing type package by itself,
+// which would change the manifest and the lockfile. With `CI` set it names the package and fails.
+const NEXT_ENVIRONMENT: Readonly<Record<string, string>> = {
+  CI: '1',
   NEXT_TELEMETRY_DISABLED: '1',
   NODE_ENV: 'production',
   NODE_OPTIONS: `${process.env['NODE_OPTIONS'] ?? ''} --no-deprecation`.trim(),
 }
+
+/**
+ * The environment every command of the member's own `next` starts with, at the verification clock.
+ * @param member the Next.js application.
+ * @returns the variables.
+ */
+export const nextEnvironment = (member: Member): Readonly<Record<string, string>> => ({
+  ...NEXT_ENVIRONMENT,
+  ...clockedEnvironment(member, '--no-deprecation'),
+})
+
+/** The verdict of a gate that runs a Next.js command when the member resolves no installed Next.js. */
+export const UNRESOLVED_NEXT: GateResult = failed('next could not be resolved from the member', [
+  'the member declares next but resolves no installed copy; airness:node-dependencies installs it',
+])
 
 const PROBE_TIMEOUT_MS: number = 120_000
 const BUILD_ID_FILE: string = 'BUILD_ID'

@@ -234,6 +234,14 @@ export const guidelineRules: RuleTable = {
 
   // Unicorn tuned for the reality of the frameworks a project builds on.
   'unicorn/prevent-abbreviations': 'off', // req/params/props/config are intentional here.
+  // The typography check bans characters such as the right single quotation mark and the en dash from source
+  // files, so authored text can only escape them. This rule reports each escape and asks for a constant, which
+  // turns a readable sentence into a chain of names.
+  'unicorn/no-magic-escape-sequences': 'off',
+  // Calls `row?.group === selected` always false when both sides may hold the same string, although
+  // `prefer-optional-chain` demands that very spelling of a nullable comparison. TypeScript reports a comparison
+  // of types that do not overlap (TS2367).
+  'sonarjs/different-types-comparison': 'off',
   // Keep the sibling name-replacements rule ON (it catches genuine abbreviations like refs/dev), but
   // exempt the words the frameworks mandate verbatim: `params` (the Next.js App Router route prop and
   // its `generateStaticParams` export) and `req`/`doc` (the fixed hook/endpoint argument names of a CMS -

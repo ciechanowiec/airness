@@ -11,7 +11,7 @@ import { memberAt } from '../helpers/temporary-project.js'
 // The type-aware lint starts a process that reads the whole project.
 const TOOL_TIMEOUT_MS: number = 60_000
 
-const DEFECTS: string = String.raw`declare const loose: any
+const DEFECTS: string = `declare const loose: any
 declare const listen: (callback: () => void) => void
 declare const source: { readonly label: string } | string
 export const sum: number = loose * 2
@@ -42,7 +42,6 @@ export const rethrow = (action: () => void): void => {
     throw error
   }
 }
-export const bell: string = 'ring \u{7}'
 `
 
 const RULES: readonly string[] = [
@@ -53,7 +52,6 @@ const RULES: readonly string[] = [
   'no-unreachable-loop',
   'no-unmodified-loop-condition',
   'unicorn/no-caught-error-message-rewrite',
-  'unicorn/no-magic-escape-sequences',
 ]
 
 const LEGAL: string = String.raw`declare const listen: (callback: () => void) => void
@@ -97,8 +95,21 @@ export const spinUntil = (isReady: () => boolean, action: () => void): void => {
 export const labelOf = (source: string | { readonly label: string }): string =>
   typeof source === 'string' ? source : source.label
 
-/** A line with its end. */
-export const line: string = 'ring\n'
+/** Authored text, whose apostrophe and range the typography check lets a source file hold only as escapes. */
+export const caption: string = 'The museum\u{2019}s hours: 9\u{2013}17'
+
+/** A row of a grouped list. */
+export interface Row {
+  readonly group: string
+}
+
+/**
+ * Tell whether a row that may be missing belongs to the selected group.
+ * @param row the row.
+ * @param selected the selected group.
+ * @returns whether both name the same group.
+ */
+export const isSelected = (row: Row | null, selected: string | null): boolean => row?.group === selected
 
 /**
  * Find the first item that is not empty.
@@ -127,7 +138,7 @@ export const attempt = (action: () => void): void => {
 }
 `
 
-const SPEC: string = String.raw`import { expect, it } from 'vitest'
+const SPEC: string = `import { expect, it } from 'vitest'
 
 interface Order {
   readonly id: string
@@ -135,8 +146,8 @@ interface Order {
 }
 
 it('reads the id of an order', () => {
-  const order: Order = JSON.parse('{"id":"\u{61}"}') as Order
-  expect(order.id).toBe('\u{61}')
+  const order: Order = JSON.parse('{"id":"a"}') as Order
+  expect(order.id).toBe('a')
 })
 `
 
@@ -163,7 +174,7 @@ describe('the rules added to the presets', PROCESS_TIME, () => {
   )
 
   it(
-    'admits in a spec the fixture assertion and the escape it is about',
+    'admits in a spec the assertion a fixture is about',
     () => {
       withPlanted({ 'tests/order.spec.ts': SPEC }, (root: string): void => {
         const findings: string = findingsOf(eslint(memberAt(root)))

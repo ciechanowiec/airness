@@ -16,7 +16,8 @@ import lombok.experimental.UtilityClass;
  * The Next.js application in a pure TypeScript module whose parent is airness-parent-node, and its builds, run once and
  * in order: the clean Default build, the Extended gates run as the bound executions of the extended profile by their
  * ids, then a report-only run of the same executions after a validate, with a faint paragraph added and the budget
- * lowered. What a later build rewrites is copied aside right after the build the tests read it from.
+ * lowered. What a later build rewrites is copied aside right after the build the tests read it from. The gates that
+ * read types run apart from these builds, on a checkout of their own that nothing was built in.
  */
 @UtilityClass
 final class NodeNextFixtures {
@@ -25,6 +26,27 @@ final class NodeNextFixtures {
     private static final String BUNDLE_GATE = "airness:node-gate@node-gate-bundle";
     private static final String E2E_GATE = "airness:node-gate@node-gate-e2e";
     private static final String EXTENDED = "-Pextended";
+    private static final String POM = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+
+            <parent>
+                <groupId>eu.ciechanowiec</groupId>
+                <artifactId>airness-parent-node</artifactId>
+                <version>@AIRNESS_VERSION@</version>
+            </parent>
+
+            <groupId>org.sample</groupId>
+            <artifactId>site</artifactId>
+            <version>1.0.0</version>
+            <packaging>pom</packaging>
+
+            <properties>
+                <airness.package.root>org.sample</airness.package.root>
+            </properties>
+        </project>
+        """;
 
     /**
      * The proxy the assets goal seeded into the application, as it stood before the first build.
@@ -63,6 +85,16 @@ final class NodeNextFixtures {
     }
 
     /**
+     * The gates that read types, run on a fresh checkout of the application whose root layout lies in a dynamic segment
+     * and whose code reads the parameter of that segment through the types only Next.js generates.
+     *
+     * @return the finished build
+     */
+    static Execution freshTypes() {
+        return FreshTypes.BUILT;
+    }
+
+    /**
      * The report-only run of the build, bundle and end-to-end gates after a validate, with the planted findings.
      *
      * @return the finished build
@@ -71,40 +103,44 @@ final class NodeNextFixtures {
         return Report.BUILT;
     }
 
-    private static final class DefaultBuild {
+    @SneakyThrows
+    private static Consumer installed(String name) {
+        Consumer application = Consumer.empty(name).copyFrom(Harness.fixture("node-next"), ".")
+            .version("package.json");
+        NpmRegistry.shared().install(application);
+        return application.write("pom.xml", PomEdits.ownMetadata(POM, "site"));
+    }
 
-        private static final String POM = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <project xmlns="http://maven.apache.org/POM/4.0.0">
-                <modelVersion>4.0.0</modelVersion>
+    private static final class FreshTypes {
 
-                <parent>
-                    <groupId>eu.ciechanowiec</groupId>
-                    <artifactId>airness-parent-node</artifactId>
-                    <version>@AIRNESS_VERSION@</version>
-                </parent>
+        private static final String READER = """
+            import { locale } from 'next/root-params'
 
-                <groupId>org.sample</groupId>
-                <artifactId>site</artifactId>
-                <version>1.0.0</version>
-                <packaging>pom</packaging>
-
-                <properties>
-                    <airness.package.root>org.sample</airness.package.root>
-                </properties>
-            </project>
+            export const localeLength = async (): Promise<number> => {
+              const current: string = await locale()
+              return current.length
+            }
             """;
+
+        private static final Execution BUILT = installed("node-next-types")
+            .move("src/app/layout.tsx", "src/app/[locale]/layout.tsx")
+            .move("src/app/page.tsx", "src/app/[locale]/page.tsx")
+            .edit("src/app/[locale]/layout.tsx", layout -> layout.replace("./globals.css", "../globals.css"))
+            .write("src/locale-length.ts", READER).write(".gitignore", "node_modules\n.next\nnext-env.d.ts\ntarget\n")
+            .initialize().maven(
+                "node_next_types", "airness:node-gate@node-gate-types", "airness:node-gate@node-gate-eslint",
+                "airness:node-gate@node-gate-type-coverage"
+            );
+    }
+
+    private static final class DefaultBuild {
 
         private static final Consumer CONSUMER = application();
         private static final Optional<String> PROXY = CONSUMER.read("src/proxy.ts");
         private static final Execution BUILT = CONSUMER.maven("node_next", "clean", "verify");
 
-        @SneakyThrows
         private static Consumer application() {
-            Consumer application = Consumer.empty("node-next").copyFrom(Harness.fixture("node-next"), ".")
-                .version("package.json");
-            NpmRegistry.shared().install(application);
-            return application.write("pom.xml", PomEdits.ownMetadata(POM, "site")).initialize()
+            return installed("node-next").initialize()
                 .prepare("node_next_assets", "--quiet", "airness:assets-sync").commit(
                     "test(it): create a Next.js application fixture",
                     "The fixture proves the facet gates are bound in the installed node parent."

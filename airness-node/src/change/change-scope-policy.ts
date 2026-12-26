@@ -185,8 +185,12 @@ const NO_EFFECT_INPUTS: readonly RegExp[] = [
   /^tests\//u,
 ]
 
-const isNoEffectInput = (file: string): boolean =>
-  NO_EFFECT_INPUTS.some((pattern: RegExp): boolean => pattern.test(file))
+// What AI agents read, wherever it lies, and the documents at the root, which no page is built from unless it
+// imports one, so the import graph is asked first.
+const REPOSITORY_NO_EFFECT_INPUT: RegExp = /(?:^|\/)\.(?:agents|claude)\/|^[^/]+\.(?:md|adoc)$/u
+
+const isRepositoryNoEffectInput = (file: string, inputs: ScopeInputs): boolean =>
+  REPOSITORY_NO_EFFECT_INPUT.test(file) && inputs.graph[path.posix.relative(inputs.member, file)] === undefined
 
 // A file of this application: global, followed through the graph, or one of the files no page is built from.
 // The graph is asked first, because a module a page imports may lie outside the source roots. A deleted module
@@ -201,7 +205,7 @@ const ownEffect = (changed: ChangedFile, inputs: ScopeInputs, appRoot: string | 
   if (inputs.graph[file] !== undefined) {
     return { kind: 'graph', file }
   }
-  if (isNoEffectInput(file)) {
+  if (NO_EFFECT_INPUTS.some((pattern: RegExp): boolean => pattern.test(file))) {
     return NO_EFFECT
   }
   if (!isWithinSourceRoots(file, inputs.sourceRoots)) {
@@ -221,6 +225,9 @@ const isRepositoryInput = (file: string): boolean =>
   /\.(?:java|kt|scala|xml|ya?ml|properties|sql)$/u.test(file)
 
 const effectOf = (changed: ChangedFile, inputs: ScopeInputs, appRoot: string | undefined): Effect => {
+  if (isRepositoryNoEffectInput(changed.path, inputs)) {
+    return NO_EFFECT
+  }
   if (isRepositoryInput(changed.path)) {
     return globalEffect(`${changed.path} decides what is installed for every member`)
   }
@@ -331,8 +338,8 @@ const storyTargets = (inputs: ScopeInputs, reaches: readonly Reach[]): readonly 
  * request handling, an environment file, a public file, the Storybook configuration, a global
  * stylesheet, the root layout, a file under a source root the import graph does not hold, or any file
  * of a member the application runs beside or depends on. Otherwise the routes and stories whose entry
- * modules reach a changed module. A file outside every source root, such as documentation or a
- * workflow, and a file of an unrelated member, change no page.
+ * modules reach a changed module. A file `NO_EFFECT_INPUTS` or `REPOSITORY_NO_EFFECT_INPUT` matches changes no
+ * page unless the import graph holds it, and a file of an unrelated member changes none.
  * @param inputs the baseline, the change, and the application's members, files and graph.
  * @returns the scope, with a reason for each route and story or for covering everything.
  */
