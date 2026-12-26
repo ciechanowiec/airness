@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:49912a4705abf2ef",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:1e44e644033f5485",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -503,6 +503,20 @@
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "1.8.11"
+    } ]
+  }, {
+    "name" : "jq",
+    "version" : "1.8.1-4ubuntu2.2",
+    "purl" : "pkg:deb/ubuntu/jq@1.8.1-4ubuntu2.2?distro=ubuntu-26.04",
+    "properties" : [ {
+      "name" : "aquasecurity:trivy:SrcName",
+      "value" : "jq"
+    }, {
+      "name" : "aquasecurity:trivy:SrcRelease",
+      "value" : "4ubuntu2.2"
+    }, {
+      "name" : "aquasecurity:trivy:SrcVersion",
+      "value" : "1.8.1"
     } ]
   }, {
     "name" : "libacl1",
@@ -1486,6 +1500,20 @@
       "value" : "1.8.11"
     } ]
   }, {
+    "name" : "libjq1",
+    "version" : "1.8.1-4ubuntu2.2",
+    "purl" : "pkg:deb/ubuntu/libjq1@1.8.1-4ubuntu2.2?distro=ubuntu-26.04",
+    "properties" : [ {
+      "name" : "aquasecurity:trivy:SrcName",
+      "value" : "jq"
+    }, {
+      "name" : "aquasecurity:trivy:SrcRelease",
+      "value" : "4ubuntu2.2"
+    }, {
+      "name" : "aquasecurity:trivy:SrcVersion",
+      "value" : "1.8.1"
+    } ]
+  }, {
     "name" : "libk5crypto3",
     "version" : "1.22.1-2ubuntu4.4",
     "purl" : "pkg:deb/ubuntu/libk5crypto3@1.22.1-2ubuntu4.4?distro=ubuntu-26.04",
@@ -1773,6 +1801,20 @@
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "3.120"
+    } ]
+  }, {
+    "name" : "libonig5",
+    "version" : "6.9.10-1build1",
+    "purl" : "pkg:deb/ubuntu/libonig5@6.9.10-1build1?distro=ubuntu-26.04",
+    "properties" : [ {
+      "name" : "aquasecurity:trivy:SrcName",
+      "value" : "libonig"
+    }, {
+      "name" : "aquasecurity:trivy:SrcRelease",
+      "value" : "1build1"
+    }, {
+      "name" : "aquasecurity:trivy:SrcVersion",
+      "value" : "6.9.10"
     } ]
   }, {
     "name" : "libp11-kit0",
