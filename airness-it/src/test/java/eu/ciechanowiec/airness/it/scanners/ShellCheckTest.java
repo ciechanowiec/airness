@@ -30,8 +30,8 @@ class ShellCheckTest {
     }
 
     @Test
-    void theActualShellCheckRuleIsReported() {
-        assertTrue(Run.FAILURE.matches("SC2086"), Run.FAILURE::toString);
+    void theActualShellCheckRuleIsReportedAtThePathOfTheScriptInTheRepository() {
+        assertTrue(Run.FAILURE.matches("(^|\\s)run[.]sh:\\d+ SC2086"), Run.FAILURE::toString);
     }
 
     @Test

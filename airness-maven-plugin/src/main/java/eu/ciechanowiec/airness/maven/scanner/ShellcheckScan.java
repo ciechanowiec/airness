@@ -47,10 +47,26 @@ final class ShellcheckScan {
         );
     }
 
+    /**
+     * The findings on the scripts of the repository, each named by its path in the repository rather than in the
+     * container.
+     *
+     * @param report the report ShellCheck wrote
+     * @return one line per finding
+     * @throws IOException when the report cannot be read or a finding in it is incomplete
+     */
     static List<String> read(Path report) throws IOException {
+        Path mounted = report.getFileSystem().getPath(MountProbe.INPUT);
         return comments(report).stream().map(
-            comment -> "%s:%d SC%d: %s".formatted(comment.file(), comment.line(), comment.code(), comment.message())
+            comment -> "%s:%d SC%d: %s".formatted(
+                repositoryPath(mounted, comment.file()), comment.line(), comment.code(), comment.message()
+            )
         ).distinct().toList();
+    }
+
+    // ShellCheck names a sourced file by the path it found it under, such as /input/scripts/../lib/log.sh.
+    private static Path repositoryPath(Path mounted, String file) {
+        return mounted.relativize(mounted.resolve(file).normalize());
     }
 
     static List<Comment> comments(Path report) throws IOException {
