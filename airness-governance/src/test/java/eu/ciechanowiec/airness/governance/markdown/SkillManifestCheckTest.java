@@ -73,6 +73,7 @@ class SkillManifestCheckTest {
             () -> assertEquals(named, disagreeing(MANUAL, "interface: {display_name: Release}"), "no policy"),
             () -> assertEquals(named, disagreeing(MANUAL, "policy: {allow_implicit_invocation: true}"), "allowed"),
             () -> assertEquals(named, disagreeing(MANUAL, "policy: ["), "a policy that does not parse"),
+            () -> assertEquals(named, disagreeing(MANUAL, "policy: {[a, b]: false}"), "a key that is no text"),
             () -> assertEquals(named, disagreeing(MANUAL, "policy: {allow_implicit_invocation: no}"), "text to Codex"),
             () -> assertEquals(named, disagreeing(MANUAL, "policy: {allow_implicit_invocation: 'false'}"), "quoted"),
             () -> assertEquals(named, disagreeing("", CODEX_MANUAL), "only Codex is restricted"),
