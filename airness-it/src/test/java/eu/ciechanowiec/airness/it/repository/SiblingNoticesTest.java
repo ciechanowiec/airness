@@ -138,10 +138,11 @@ class SiblingNoticesTest {
         private static final Execution ACCEPT = REACTOR.maven("sibling_accept", ONLY, "product", CONTENT);
         private static final Execution REFUSED = refused();
 
-        // The notices of the product, told that the file they name is another one.
+        // The notices of the product, told that the file they name holds other bytes, since its digest names a file.
         private static Execution refused() {
             PRODUCT.edit(
-                "target/airness/notices/components.json", components -> components.replace("codec.wasm", "other.wasm")
+                "target/airness/notices/components.json",
+                components -> components.replaceAll("(\"fileDigest\" : \")[0-9a-f]{64}", "$1" + "0".repeat(64))
             );
             return REACTOR.maven("sibling_refused", ONLY, "product", CONTENT);
         }
