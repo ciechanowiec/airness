@@ -148,6 +148,7 @@
     "browser:settle-fonts": "node scripts/browser/settle-fonts.ts",
     "browser:fragment-requests": "node scripts/browser/fragment-requests.ts",
     "browser:table-text": "node scripts/browser/table-text.ts",
+    "browser:field-text": "node scripts/browser/field-text.ts",
     "browser:create-a11y-page": "node scripts/browser/create-a11y-page.ts",
     "browser:create-visual-pages": "node scripts/browser/create-visual-pages.ts",
     "browser:create-layout-pages": "node scripts/browser/create-layout-pages.ts",
@@ -263,8 +264,8 @@
         "reason": "the shipped sweep executes inside Playwright workers against real pages; its verdict policies, queue and deadlines are measured separately"
       },
       {
-        "pattern": "src/browser/sweep/{interaction/sweep-hit-target,interaction/sweep-pointer-only,interaction/sweep-paste,interaction/sweep-unrequested,interaction/sweep-reduced-motion,interaction/sweep-graphic-contrast,interaction/sweep-field-zoom,interaction/sweep-tap,interaction/sweep-tap-answer,sweep-rendering,sweep-rendering-protocol,sweep-text-resampling,interaction/sweep-class-silenced,interaction/sweep-inner-scroll,interaction/sweep-short-viewport}.ts",
-        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, field-size, touch, rendering, transformed-text, stylesheet-order, inner-scroller and short-viewport probes run inside Playwright workers against real pages; their verdicts and plans are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, field-zoom-policy.ts, tap-policy.ts, render-cost-policy.ts, text-resampling-policy.ts, class-silenced-policy.ts, inner-scroll-policy.ts and short-viewport-plan.ts"
+        "pattern": "src/browser/sweep/{interaction/sweep-hit-target,interaction/sweep-pointer-only,interaction/sweep-paste,interaction/sweep-unrequested,interaction/sweep-reduced-motion,interaction/sweep-graphic-contrast,touch/sweep-field-zoom,touch/sweep-select-text,touch/sweep-tap,touch/sweep-tap-answer,sweep-rendering,sweep-rendering-protocol,sweep-text-resampling,interaction/sweep-class-silenced,interaction/sweep-inner-scroll,interaction/sweep-short-viewport}.ts",
+        "reason": "the sweep's keyboard-reach, paste, change-of-context, reduced-motion, graphic-contrast, field-size, select-text, touch, rendering, transformed-text, stylesheet-order, inner-scroller and short-viewport probes run inside Playwright workers against real pages; their verdicts and plans are measured in pointer-only-policy.ts, paste-policy.ts, unrequested-change-policy.ts, reduced-motion-policy.ts, graphic-contrast-policy.ts, field-zoom-policy.ts, select-text-policy.ts, tap-policy.ts, render-cost-policy.ts, text-resampling-policy.ts, class-silenced-policy.ts, inner-scroll-policy.ts and short-viewport-plan.ts"
       },
       {
         "pattern": "src/browser/pinned-browsers.ts",
@@ -320,11 +321,13 @@
     "#browser/axe-pages": "./scripts/browser/visual-axe-pages.ts",
     "#browser/client-components": "./scripts/browser/visual-client-components.ts",
     "#browser/page-title": "./scripts/browser/page-title.ts",
+    "#browser/field-text-cases": "./scripts/browser/field-text-cases.ts",
     "#browser/design-pages": "./scripts/browser/visual-design-pages.ts",
     "#browser/stock-ledger": "./scripts/browser/visual-stock-ledger.ts",
     "#browser/focus-pages": "./scripts/browser/visual-focus-pages.ts",
     "#browser/interaction-components": "./scripts/browser/visual-interaction-components.ts",
     "#browser/aria-components": "./scripts/browser/visual-aria-components.ts",
+    "#browser/planted-cases": "./scripts/browser/planted-cases.ts",
     "#browser/pinned-server": "./scripts/browser/pinned-server.ts",
     "#browser/render-components": "./scripts/browser/visual-render-components.ts",
     "#browser/scroll-components": "./scripts/browser/visual-scroll-components.ts",

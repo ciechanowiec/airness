@@ -83,6 +83,7 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'graphic-contrast',
   'tap-ignored',
   'field-zoom',
+  'select-clipped',
   'filter-in-motion',
   'text-resampled',
 ]

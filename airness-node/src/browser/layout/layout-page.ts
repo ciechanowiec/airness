@@ -56,7 +56,7 @@ export interface PageElement {
   readonly scrollHeight: number
   readonly clientHeight: number
   readonly getAttribute: (name: string) => string | null
-  readonly contains: (other: PageElement) => boolean
+  readonly contains: (other: object) => boolean
   readonly matches: (selectors: string) => boolean
   readonly checkVisibility: (options: {
     readonly opacityProperty: boolean

@@ -11,13 +11,21 @@ interface DesignElement {
   readonly tagName: string
   readonly parentElement: DesignElement | null
   readonly children: ArrayLike<DesignElement>
-  readonly childNodes: ArrayLike<{ readonly nodeType: number; readonly textContent: string | null }>
+  readonly childNodes: ArrayLike<{
+    readonly nodeType: number
+    readonly textContent: string | null
+  }>
   readonly getAttribute: (name: string) => string | null
   readonly matches: (selectors: string) => boolean
   readonly closest: (selectors: string) => DesignElement | null
+  readonly contains: (other: object) => boolean
   readonly querySelector: (selectors: string) => DesignElement | null
   readonly querySelectorAll: (selectors: string) => ArrayLike<DesignElement>
-  readonly getBoundingClientRect: () => { readonly top: number; readonly width: number; readonly height: number }
+  readonly getBoundingClientRect: () => {
+    readonly top: number
+    readonly width: number
+    readonly height: number
+  }
   readonly checkVisibility: (options: {
     readonly opacityProperty: boolean
     readonly visibilityProperty: boolean
@@ -34,12 +42,27 @@ interface DesignStyle {
   readonly getPropertyValue: (property: string) => string
 }
 
+/** Which boxes around an element cut it: each, only one a positioned element is placed in, or none. */
+type HeldBy = 'flow' | 'positioned' | 'window'
+
+/** A label, or a box around it, on the way out to what holds both it and its field. */
+interface HeldLabel {
+  readonly element: DesignElement
+  readonly field: DesignElement
+  readonly heldBy: HeldBy
+}
+
 /** The steps of this file, each handed the others. */
 export interface DesignTools {
   readonly paintedOf: (layers: readonly Layer[]) => ColorBytes
   readonly groundOf: (element: DesignElement, tools: DesignTools) => readonly Layer[] | undefined
-  readonly isSeen: (element: DesignElement) => boolean
-  readonly hasSeenText: (element: DesignElement, tools: DesignTools) => boolean
+  readonly isClippedAway: (style: DesignStyle) => boolean
+  readonly isSeen: (element: DesignElement, tools: DesignTools) => boolean
+  readonly heldByAt: (element: DesignElement, heldBy: HeldBy) => HeldBy
+  readonly isHolding: (box: DesignStyle, held: HeldBy) => boolean
+  readonly isCuttingAway: (box: DesignElement) => boolean
+  readonly isHiddenAround: (label: HeldLabel, tools: DesignTools) => boolean
+  readonly hasSeenText: (element: DesignElement, field: DesignElement, tools: DesignTools) => boolean
   readonly isTypedInto: (element: DesignElement) => boolean
   readonly labelsOf: (element: DesignElement) => readonly DesignElement[]
   readonly entryOf: (element: DesignElement, node: number, tools: DesignTools) => EntryFacts | undefined
@@ -131,29 +154,75 @@ const groundOf = (element: DesignElement, tools: DesignTools): readonly Layer[] 
   return beneath === undefined ? undefined : [...beneath, own]
 }
 
+const isClippedAway = (style: DesignStyle): boolean =>
+  /^inset\((?:50|100)%/u.test(style.getPropertyValue('clip-path')) ||
+  /^rect\((?:0px|1px)[ ,]/u.test(style.getPropertyValue('clip'))
+
 // Whether a reader sees an element: drawn, larger than the pixel a visually hidden one is cut to, and not clipped away.
-const isSeen = (element: DesignElement): boolean => {
+const isSeen = (element: DesignElement, tools: DesignTools): boolean => {
   const hiddenSize: number = 2
-  const style: DesignStyle = getComputedStyle(element)
   const { width, height }: { readonly width: number; readonly height: number } = element.getBoundingClientRect()
   return (
     element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
     width > hiddenSize &&
     height > hiddenSize &&
-    !/^inset\((?:50|100)%/u.test(style.getPropertyValue('clip-path')) &&
-    !/^rect\((?:0px|1px)[ ,]/u.test(style.getPropertyValue('clip'))
+    !tools.isClippedAway(getComputedStyle(element))
   )
 }
 
-const hasSeenText = (element: DesignElement, tools: DesignTools): boolean => {
+// How a label is held by the boxes around it once its own position, or that of the box it was reached through, counts.
+const heldByAt = (element: DesignElement, heldBy: HeldBy): HeldBy => {
+  const position: string = getComputedStyle(element).getPropertyValue('position')
+  if (position === 'fixed') {
+    return 'window'
+  }
+  return position === 'absolute' ? 'positioned' : heldBy
+}
+
+// Whether an element held so is placed in a box, which can then cut it.
+const isHolding = (box: DesignStyle, held: HeldBy): boolean =>
+  held === 'flow' || (held === 'positioned' && box.getPropertyValue('position') !== 'static')
+
+// Whether a box cuts what it holds to a pixel or to nothing. Neither an inline box nor one without a box cuts anything.
+const isCuttingAway = (box: DesignElement): boolean => {
+  const hiddenSize: number = 2
+  const style: DesignStyle = getComputedStyle(box)
+  const { width, height }: { readonly width: number; readonly height: number } = box.getBoundingClientRect()
+  return (
+    !['inline', 'contents'].includes(style.getPropertyValue('display')) &&
+    ((width <= hiddenSize && style.getPropertyValue('overflow-x') !== 'visible') ||
+      (height <= hiddenSize && style.getPropertyValue('overflow-y') !== 'visible'))
+  )
+}
+
+// Whether a box around a label hides it: the box is clipped away, or cuts what it holds to nothing, as a visually hidden
+// wrapper does while the text inside keeps its own size. A box that holds the field as well hides both or neither, as a
+// closed panel does, so the walk ends there. A box cuts only what is placed in it: a label positioned against something
+// further out, or against the window, escapes it.
+const isHiddenAround = ({ element, field, heldBy }: HeldLabel, tools: DesignTools): boolean => {
+  const box: DesignElement | null = element.parentElement
+  if (box === null || box.contains(field)) {
+    return false
+  }
+  const style: DesignStyle = getComputedStyle(box)
+  const held: HeldBy = tools.heldByAt(element, heldBy)
+  const isPlaced: boolean = tools.isHolding(style, held)
+  return (
+    tools.isClippedAway(style) ||
+    (isPlaced && tools.isCuttingAway(box)) ||
+    tools.isHiddenAround({ element: box, field, heldBy: isPlaced ? 'flow' : held }, tools)
+  )
+}
+
+const hasSeenText = (element: DesignElement, field: DesignElement, tools: DesignTools): boolean => {
   const textNodeType: number = 3
   const hasOwn: boolean = Array.from(element.childNodes).some(
     (child: { readonly nodeType: number; readonly textContent: string | null }): boolean =>
       child.nodeType === textNodeType && (child.textContent ?? '').trim() !== '',
   )
   return (
-    (hasOwn && tools.isSeen(element)) ||
-    Array.from(element.children).some((child: DesignElement): boolean => tools.hasSeenText(child, tools))
+    (hasOwn && tools.isSeen(element, tools) && !tools.isHiddenAround({ element, field, heldBy: 'flow' }, tools)) ||
+    Array.from(element.children).some((child: DesignElement): boolean => tools.hasSeenText(child, field, tools))
   )
 }
 
@@ -207,7 +276,9 @@ const entryOf = (element: DesignElement, node: number, tools: DesignTools): Entr
   return {
     node,
     placeholder,
-    isLabelled: tools.labelsOf(element).some((label: DesignElement): boolean => tools.hasSeenText(label, tools)),
+    isLabelled: tools
+      .labelsOf(element)
+      .some((label: DesignElement): boolean => tools.hasSeenText(label, element, tools)),
     colors: ground === undefined ? undefined : [tools.paintedOf([...ground, drawn]), tools.paintedOf(ground)],
   }
 }
@@ -307,7 +378,12 @@ const designOf = (
 export const DESIGN_STEPS: DesignTools = {
   paintedOf,
   groundOf,
+  isClippedAway,
   isSeen,
+  heldByAt,
+  isHolding,
+  isCuttingAway,
+  isHiddenAround,
   hasSeenText,
   isTypedInto,
   labelsOf,
