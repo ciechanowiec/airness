@@ -28,6 +28,9 @@ import { coversEveryEngine } from '#src/change/change-scope-policy'
 import { writeJson } from '#src/project'
 import { projectDirectory, projectSettings } from '#src/project-settings'
 import { RENDERING_RULES } from './render-cost-policy.js'
+import { type SetAsideItem, setAsideItems } from './story/set-aside.js'
+import { neverLoadedAgainLine } from './story/story-timeout.js'
+import { setAsideDirectory } from './sweep-records.js'
 import { type SeededRoute, seedAnswersOf, seededCoverageLines } from './sweep-seeds.js'
 import {
   type Discovery,
@@ -127,6 +130,15 @@ const missingLine = (expected: ExpectedReport, visitor: Visitor): string =>
   `${expected.engine} ${expected.pass}${visitorText(visitor)} part ${String(expected.shard.index + 1)} of ` +
   `${String(expected.shard.count)}: did not record ${reportName(expected.pass, expected.shard)}`
 
+// A pass that ran out of budget, or lost a part, never came to its second loads, so what it had set aside was
+// neither judged nor failed by any part.
+const neverLoadedAgain = (info: TestInfo, expected: ExpectedReport, visitor: Visitor): readonly string[] =>
+  expected.shard.index > 0
+    ? []
+    : setAsideItems(setAsideDirectory(info, { ...expected, visitor })).map((item: SetAsideItem): string =>
+        neverLoadedAgainLine(`${expected.engine} ${expected.pass}${visitorText(visitor)}`, item.label, item.details),
+      )
+
 const MS_PER_SECOND: number = 1000
 
 const NOTHING_DISCOVERED: Discovery = {
@@ -143,6 +155,7 @@ const NO_DISCOVERY_REPORT: DiscoveryReport = {
   seededRoutes: [],
   findings: [],
   problems: [],
+  notes: [],
   places: 0,
   locations: [],
   elapsedMs: 0,
@@ -194,6 +207,15 @@ interface SweepRecord {
   readonly missing: readonly string[]
 }
 
+// Each note once, whichever part or viewport made it.
+const noteLines = (record: SweepRecord): readonly string[] =>
+  [
+    ...new Set<string>([
+      ...(record.discoveryReport?.notes ?? []),
+      ...record.reports.flatMap((report: PassReport): readonly string[] => report.notes),
+    ]),
+  ].map((note: string): string => `  note: ${note}`)
+
 const visitorCoverage = (record: SweepRecord): readonly string[] =>
   [
     ...(record.discoveryReport ?? NO_DISCOVERY_REPORT).scope.lines.map((line: string): string => `scope: ${line}`),
@@ -208,9 +230,7 @@ const visitorCoverage = (record: SweepRecord): readonly string[] =>
         passLine(engine, pass, record.reports, record.discoveryReport?.scope.isScoped ?? false),
       ),
     ),
-    ...[...new Set<string>(record.reports.flatMap((report: PassReport): readonly string[] => report.notes))].map(
-      (note: string): string => `  note: ${note}`,
-    ),
+    ...noteLines(record),
     ...record.missing,
   ].map((line: string): string => (record.visitor === 'signed-in' ? `signed in: ${line}` : line))
 
@@ -260,9 +280,10 @@ const readRecord = (info: TestInfo, visitor: Visitor): SweepRecord => {
     reports: read.flatMap((report: PassReport | undefined): readonly PassReport[] =>
       report === undefined ? [] : [report],
     ),
-    missing: expected.flatMap((part: ExpectedReport, index: number): readonly string[] =>
-      read[index] === undefined ? [missingLine(part, visitor)] : [],
-    ),
+    missing: expected.flatMap((part: ExpectedReport, index: number): readonly string[] => [
+      ...(read[index] === undefined ? [missingLine(part, visitor)] : []),
+      ...neverLoadedAgain(info, part, visitor),
+    ]),
   }
 }
 
@@ -383,6 +404,8 @@ export const expectSweepSummary = async (): Promise<void> => {
       ...stale,
     ]),
     problems,
+    // The notes of discovery; each pass below carries its own.
+    notes: records.flatMap((record: SweepRecord): readonly string[] => record.discoveryReport?.notes ?? []),
     scope: records[0]?.discoveryReport?.scope,
     seeded: records.flatMap((record: SweepRecord): readonly Readonly<Record<string, unknown>>[] =>
       (record.discoveryReport?.seededRoutes ?? []).map(
@@ -402,7 +425,9 @@ export const expectSweepSummary = async (): Promise<void> => {
       'discovery findings',
     )
     .toEqual([])
-  expect.soft(missing, 'sweep parts that did not finish; their own tests name the reason').toEqual([])
+  expect
+    .soft(missing, 'sweep parts and second loads that did not finish; the tests of their pass name the reason')
+    .toEqual([])
   expect(
     stale.map((finding: BrowserFinding): string => findingLine(finding)),
     'exemptions no pass used',

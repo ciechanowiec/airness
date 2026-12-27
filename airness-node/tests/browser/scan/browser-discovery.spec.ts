@@ -4,8 +4,10 @@ import {
   alternateHrefs,
   axeRulesExcludedAt,
   type DiscoveredStory,
+  inIndexOrder,
   localAddress,
   onOrigin,
+  type ReadStory,
   sitemapEntries,
   storiesOfIndex,
   storyLocation,
@@ -181,6 +183,20 @@ describe('story sampling', () => {
         story('button--other', 'UI/Button', 'http://localhost:6107'),
       ]).map((sampled: DiscoveredStory): string => sampled.id),
     ).toEqual(['button--primary', 'card--default', 'button--other'])
+  })
+
+  it('samples the same story when the first of a component was read last', () => {
+    const primary: DiscoveredStory = story('button--primary', 'UI/Button')
+    const ghost: DiscoveredStory = story('button--ghost', 'UI/Button')
+    const ordered: readonly ReadStory<string>[] = inIndexOrder(
+      [primary, ghost, story('card--default', 'UI/Card')],
+      [
+        { story: ghost, read: 'read first' },
+        { story: primary, read: 'read last' },
+      ],
+    )
+    expect(ordered.map(({ read }: ReadStory<string>): string => read)).toEqual(['read last', 'read first'])
+    expect(storySamples(ordered.map(({ story: each }: ReadStory<string>): DiscoveredStory => each))).toEqual([primary])
   })
 })
 

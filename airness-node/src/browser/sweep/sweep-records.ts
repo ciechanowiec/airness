@@ -85,6 +85,8 @@ export interface DiscoveryReport {
   readonly findings: readonly BrowserFinding[]
   /** Why the discovery is incomplete: the seed did not answer, the route cap, declared pages unswept. */
   readonly problems: readonly string[]
+  /** What did not fail and is still worth a reader's eye, such as a story that finished only on its second load. */
+  readonly notes: readonly string[]
   readonly places: number
   readonly locations: readonly string[]
   readonly elapsedMs: number
@@ -177,6 +179,15 @@ export const sweepRoot = (info: TestInfo, visitor: Visitor = visitorOfTags(info.
 export const engineDirectory = (info: TestInfo, engine: string, visitor?: Visitor): string =>
   path.join(sweepRoot(info, visitor), engine)
 
+/**
+ * The directory a pass keeps the items in whose story did not finish, until each has had its second load.
+ * @param info the running test.
+ * @param part the engine, pass and visitor; the visitor is by default the running test's.
+ * @returns the directory, which exists once the pass has kept an item.
+ */
+export const setAsideDirectory = (info: TestInfo, part: Omit<ReportPart, 'shard'>): string =>
+  path.join(engineDirectory(info, part.engine, part.visitor), 'set-aside', part.pass)
+
 const parsedJson = (file: string): unknown => {
   try {
     return JSON.parse(readFileSync(file, 'utf8'))
@@ -220,6 +231,7 @@ export const isDiscoveryReport = (value: unknown): value is DiscoveryReport =>
   hasArrays(value, [
     'findings',
     'problems',
+    'notes',
     'locations',
     'visitedRoutes',
     'answeredRoutes',

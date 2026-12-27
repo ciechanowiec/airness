@@ -135,9 +135,11 @@ export const ITEM_LIMIT_RULE: string = 'item-limit'
 
 // An item may take this many times its pass's allowance, and never less than the floor: generous enough
 // for a slow agent, while a page that hangs - an axe run that never returns - holds its part for a
-// minute or so rather than for the part's whole budget.
+// minute and a half rather than for the part's whole budget. The floor leaves a story both of its waits, half
+// a minute for its page to load and half a minute to render, and the time to read what held it up, so a load
+// that does not finish says so itself before the item is given up.
 const ITEM_ALLOWANCE_FACTOR: number = 4
-const ITEM_LIMIT_FLOOR_MS: number = 60_000
+const ITEM_LIMIT_FLOOR_MS: number = 90_000
 
 /**
  * The time one item of a pass may take before the part gives up on it and moves on.

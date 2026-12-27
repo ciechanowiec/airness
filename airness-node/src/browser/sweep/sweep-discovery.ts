@@ -21,21 +21,20 @@ import {
   settledUnrequested,
   type WatchedRead,
 } from '#src/browser/sweep/interaction/sweep-unrequested'
-import { routeReason, storyReason } from '#src/change/change-scope-policy'
 import { writeJson } from '#src/project'
 import { projectDirectory, projectSettings } from '#src/project-settings'
+import { type StoryFinds, storyLocations } from './story/story-reads.js'
 import { type AnswersSoFar, coversItsRoute, NO_ANSWERS, type PageAnswers, pageAnswers } from './sweep-answers.js'
-import { parseUrl, sitemapPages, storiesOf, storyLocations } from './sweep-discovery-sources.js'
+import { parseUrl, sitemapPages, storiesOf } from './sweep-discovery-sources.js'
 import { discoverNotFound, type NotFoundDiscovery } from './sweep-not-found.js'
 import { type PageFacts, readPageFacts } from './sweep-page-facts.js'
 import {
   type Chosen,
-  chosen,
   type NamedScope,
   namedScope,
   type ScopedFinds,
+  scopedFinds,
   scopeRecordOf,
-  storyFile,
 } from './sweep-scope.js'
 import {
   answeredSeed,
@@ -354,19 +353,14 @@ const problemsOf = (crawled: CrawlState): readonly string[] => [
       ]),
 ]
 
-const discoveryOf = async (page: Page, finds: ScopedFinds, declared: readonly DeclaredRoute[]): Promise<Discovery> => {
-  const routes: readonly string[] = finds.routes.map((route: Chosen<SweepLocation>): string => route.item.location)
-  const stories: readonly DiscoveredStory[] = finds.stories.map(
-    (story: Chosen<DiscoveredStory>): DiscoveredStory => story.item,
-  )
+const discoveryOf = (finds: ScopedFinds, read: StoryFinds, declared: readonly DeclaredRoute[]): Discovery => {
+  const routes: readonly SweepLocation[] = finds.routes.map((route: Chosen<SweepLocation>): SweepLocation => route.item)
+  const names: readonly string[] = routes.map((route: SweepLocation): string => route.location)
   return {
-    routes,
-    stories,
-    locations: [
-      ...finds.routes.map((route: Chosen<SweepLocation>): SweepLocation => route.item),
-      ...(await storyLocations(page, stories)),
-    ],
-    samples: templateSamples(routes, declared),
+    routes: names,
+    stories: read.stories,
+    locations: [...routes, ...read.locations],
+    samples: templateSamples(names, declared),
   }
 }
 
@@ -458,31 +452,34 @@ export const expectDiscoveredSite = async (page: Page): Promise<void> => {
   const declared: readonly DeclaredRoute[] = declaredRoutes()
   const found: VisitFinds = await visitFinds(page, visitor, declared)
   const { crawled, missing }: VisitFinds = found
-  const finds: ScopedFinds = {
-    routes: chosen([...found.revisited, ...missing.locations], (location: SweepLocation): string | undefined =>
-      scope === undefined ? '' : routeReason(scope, declared, location.location),
-    ),
-    stories: chosen(found.stories, (story: DiscoveredStory): string | undefined =>
-      scope === undefined ? '' : storyReason(scope, storyFile(story)),
-    ),
-    everyRoute: found.revisited.length + missing.locations.length,
-    everyStory: found.stories.length,
-  }
-  const discovery: Discovery = await discoveryOf(page, finds, declared)
+  const finds: ScopedFinds = scopedFinds(scope, declared, {
+    routes: [...found.revisited, ...missing.locations],
+    stories: found.stories,
+  })
+  const read: StoryFinds = await storyLocations(
+    page,
+    finds.stories.map((story: Chosen<DiscoveredStory>): DiscoveredStory => story.item),
+  )
+  const discovery: Discovery = discoveryOf(finds, read, declared)
   const report: DiscoveryReport = {
     visitedRoutes: found.reachable.map((location: SweepLocation): string => location.location),
     answeredRoutes: [...crawled.credited],
     fragmentRoutes: [...crawled.fragments],
     seededRoutes: seededRoutesOf(crawled.seeded),
-    findings: visitedAs([...crawled.findings, ...titleFindings(page, crawled), ...missing.findings], visitor),
+    findings: visitedAs(
+      [...crawled.findings, ...titleFindings(page, crawled), ...missing.findings, ...read.findings],
+      visitor,
+    ),
+    notes: read.notes,
     problems: [
       ...missing.problems,
       ...problemsOf(crawled),
+      ...read.problems,
       ...(problem === undefined ? [] : [problem]),
       ...visitProblems(visitor, found),
       ...(await unprivilegedVisitProblems(visitor, crawled, info)),
     ],
-    places: crawled.answered.size + discovery.stories.length,
+    places: crawled.answered.size + read.loaded,
     locations: discovery.locations.map((location: SweepLocation): string => location.location),
     elapsedMs: Math.round(performance.now() - budget.startedAt),
     scope: scopeRecordOf(scope, finds),

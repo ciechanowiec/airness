@@ -3,8 +3,8 @@
 // A visit can wait on a browser that never answers - an axe run that never returns in one engine - and
 // nothing below it bounds that wait, so the part waited out its whole budget and then failed without
 // naming the page. A step given a limit hands its caller nothing once the limit passes, and the caller
-// reports the page and moves on. The step itself is left to end on its own: the next visit navigates
-// the page away, which ends whatever was still waiting on it.
+// reports the page and moves on. The step itself is left to end on its own: the caller
+// navigates the page away, which ends whatever was still waiting on it.
 import { setTimeout as sleep } from 'node:timers/promises'
 
 // Resolves once the limit passes, or quietly when the wait is called off because the work finished.

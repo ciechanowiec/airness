@@ -1,12 +1,19 @@
 // The contracts use the exact container launcher and browser protocol the Maven e2e gate uses.
 import { type Browser, type BrowserType, chromium, firefox, webkit } from '@playwright/test'
-import { isStartFailure, type PinnedBrowsers, startPinnedBrowsers } from '#harness/browser/pinned-browsers'
+import {
+  isStartFailure,
+  type PinnedBrowsers,
+  pinnedBrowsersEnvironment,
+  startPinnedBrowsers,
+} from '#harness/browser/pinned-browsers'
 import type { GateResult } from '#harness/gate-result'
 import { type Member, membersOf } from '#harness/project'
 
 export type { Browser, Page } from '@playwright/test'
 /** A started server shared by the contracts of one run. */
 export interface PinnedServer {
+  /** The variables that have a browser suite run in the server's browsers, as the e2e gate sets them. */
+  readonly suiteEnvironment: Readonly<Record<string, string | undefined>>
   readonly connect: (engine: string) => Promise<Browser>
   readonly stop: () => void
 }
@@ -26,6 +33,7 @@ export const startPinnedServer = async (_purpose: string): Promise<PinnedServer>
     throw new Error(`${started.summary}: ${started.findings.join('; ')}`)
   }
   return {
+    suiteEnvironment: pinnedBrowsersEnvironment(started),
     stop: started.stop,
     connect: async (engine: string): Promise<Browser> => {
       const browser: BrowserType | undefined = ENGINES[engine]
