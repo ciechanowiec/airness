@@ -82,4 +82,62 @@ class WorkflowFileTest {
         String yaml = "# image: mongo:7\nsteps:\n  - uses: docker://${{ matrix.image }}\n";
         assertEquals(List.of("${{ matrix.image }}"), WorkflowFile.images(yaml).stream().map(Located::value).toList());
     }
+
+    @Test
+    void readsEverySpellingOfTheKeyAndItsValue() {
+        String yaml = """
+            steps:
+              - "uses": a/quoted@v1
+              - uses : a/spaced@v1
+              - [{ uses: a/first@v1 }, { 'uses': a/second@v1 }]
+              - uses:
+                  a/below@v1
+              - ? uses
+                : a/explicit@v1
+              - uses: &anchor a/anchored@v1
+              - uses: >-
+                  a/folded@v1
+            """;
+        assertEquals(
+            List.of(
+                "a/quoted@v1", "a/spaced@v1", "a/first@v1", "a/second@v1", "a/below@v1", "a/explicit@v1",
+                "a/anchored@v1", "a/folded@v1"
+            ),
+            WorkflowFile.actions(yaml).stream().map(Located::value).toList()
+        );
+    }
+
+    @Test
+    void readsAKeyAfterALoneCarriageReturnAtItsLine() {
+        assertEquals(
+            List.of(new Located<>(3, "a/hidden@v1")),
+            WorkflowFile.actions("steps:\n  - # comment\r    uses: a/hidden@v1\n")
+        );
+    }
+
+    @Test
+    void readsNoActionOutOfAScript() {
+        assertEquals(List.of(), WorkflowFile.actions("steps:\n  - run: |\n      uses: a/text@v1\n"));
+    }
+
+    @Test
+    void readsATextThatDoesNotParseLineByLine() {
+        assertEquals(
+            List.of(new Located<>(2, "a/b@v1")), WorkflowFile.actions("steps: [\n  - uses: a/b@v1\n  key: 'open\n")
+        );
+    }
+
+    @Test
+    void passesOverAKeyOrAValueThatNamesNoAction() {
+        String yaml = """
+            steps:
+              - uses:
+              - uses: ''
+              - uses: [a/listed@v1]
+              - ? [uses]
+                : a/keyed@v1
+              - uses: a/named@v1
+            """;
+        assertEquals(List.of(new Located<>(7, "a/named@v1")), WorkflowFile.actions(yaml));
+    }
 }
