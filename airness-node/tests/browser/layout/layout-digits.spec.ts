@@ -37,7 +37,8 @@ const PRICES: readonly DigitCell[] = column(['111', '88.50', '1,204'])
 
 const FINDING: string =
   'the digits of column 2 differ in width, so its numbers do not line up; set ' +
-  'font-variant-numeric: tabular-nums, in a typeface that has such figures: table.prices'
+  'font-variant-numeric: tabular-nums, in a typeface that has such figures, or, where they widen its separators too, ' +
+  'draw the digits alone from an @font-face with unicode-range: U+30-39 and font-feature-settings: "tnum": table.prices'
 
 describe('the digits of a column of numbers', () => {
   it('are reported once when they differ in width', () => {

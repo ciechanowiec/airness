@@ -7,6 +7,9 @@
 // widest it is drawn in the column, because a typeface such as Arial, whose digits share one width, still sets two
 // ones closer together than any other pair.
 //
+// The figures of one width that some typefaces hold widen the comma, the point and the space as well, which tears an
+// amount apart, so the finding names both remedies: the figures for the whole table, or for its digits alone.
+//
 // A column is judged when at least three of its cells hold a number of two digits or more and nothing but a sign, a
 // currency, a unit or separators around it, so a column of names with a number in them, of dates that spell the month
 // or of single digits is not. Digits are compared as shares of their font size, so a total set larger than its rows
@@ -145,7 +148,9 @@ export const findMisalignedDigits = (snapshot: LayoutSnapshot): readonly Candida
               subjects: [node],
               message:
                 `the digits of column ${String(first.column)} differ in width, so its numbers do not line up; set ` +
-                `font-variant-numeric: tabular-nums, in a typeface that has such figures: ${node.label}`,
+                'font-variant-numeric: tabular-nums, in a typeface that has such figures, or, where they widen its ' +
+                'separators too, draw the digits alone from an @font-face with unicode-range: U+30-39 and ' +
+                `font-feature-settings: "tnum": ${node.label}`,
             },
           ]
     })
