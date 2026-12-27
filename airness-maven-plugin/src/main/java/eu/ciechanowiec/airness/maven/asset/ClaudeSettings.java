@@ -14,13 +14,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.StreamSupport;
 import lombok.experimental.UtilityClass;
 
 /**
- * Reads the permission rules of an agent runtime settings file.
+ * Reads and writes the permission rules of an agent runtime settings file.
  *
  * <p>The runtime accepts comments and trailing commas in its settings, so they are accepted here too. A
  * file that is absent, or that the runtime could not read either, carries no rule, which is what the
@@ -88,6 +89,25 @@ final class ClaudeSettings {
         }
         ArrayNode target = held.path(list).isArray() ? (ArrayNode) held.path(list) : held.putArray(list);
         missing.forEach(target::add);
+        write(file, settings);
+        return true;
+    }
+
+    /**
+     * Removes the given rules from a permission list, keeping every other rule and key the file holds.
+     *
+     * @param file  the settings file
+     * @param list  the list under {@code permissions}, such as {@code deny}
+     * @param rules the rules the list must not hold
+     * @return whether the file was written, which it is not when it holds none of the rules
+     */
+    static boolean remove(Path file, String list, Collection<String> rules) {
+        if (permissions(file, list).stream().noneMatch(rules::contains)) {
+            return false;
+        }
+        ObjectNode settings = settings(file);
+        ArrayNode held = (ArrayNode) settings.path(PERMISSIONS).path(list);
+        held.removeIf(rule -> rule.isTextual() && rules.contains(rule.asText()));
         write(file, settings);
         return true;
     }

@@ -81,11 +81,16 @@ public final class AssetSync {
      * @return the repository-relative paths, in site order, without those this project has taken over
      */
     public List<String> pinned() {
-        return this.plan.placements(AssetPolicy.PINNED)
-            .map(AssetPlan.Placement::file)
-            .filter(file -> !this.unmanaged.contains(file))
-            .distinct()
-            .toList();
+        return this.placed(AssetPolicy.PINNED);
+    }
+
+    /**
+     * Every file the harness forbids here, whether or not the tree holds it.
+     *
+     * @return the repository-relative paths, in site order, without those this project has taken over
+     */
+    public List<String> forbidden() {
+        return this.placed(AssetPolicy.FORBIDDEN);
     }
 
     /**
@@ -98,6 +103,14 @@ public final class AssetSync {
             .filter(placement -> !this.unmanaged.contains(placement.file()))
             .filter(this::needsWriting)
             .map(this::materialize)
+            .toList();
+    }
+
+    private List<String> placed(AssetPolicy policy) {
+        return this.plan.placements(policy)
+            .map(AssetPlan.Placement::file)
+            .filter(file -> !this.unmanaged.contains(file))
+            .distinct()
             .toList();
     }
 

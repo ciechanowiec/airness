@@ -118,7 +118,7 @@ class StackConfinementTest {
         new Entry(
             ".claude/settings.json", Set.of(NODE_MODULE),
             "the deny rules assets-sync wrote for the managed files of the stack's node project; removing the stack"
-                + " deletes them by hand, because assets-sync never removes a rule"
+                + " deletes them by hand, because assets-sync removes only the rules of forbidden files"
         ),
         new Entry(
             GOVERNANCE + "asset/Layer.java", Set.of(LAYER, PARENT),
