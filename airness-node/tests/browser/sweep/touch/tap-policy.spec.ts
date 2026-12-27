@@ -7,7 +7,7 @@ import {
   type TapResponse,
   tapIgnoredMessage,
   tapSignal,
-} from '@/browser/sweep/interaction/tap-policy'
+} from '@/browser/sweep/touch/tap-policy'
 
 const element = (fields: Partial<TapFacts>): TapFacts => ({
   tag: 'div',

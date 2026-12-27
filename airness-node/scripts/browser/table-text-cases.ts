@@ -1,12 +1,7 @@
 // The table cells the two rules over a table's text and controls are proved on in every pinned engine: each case that
 // holds a defect beside the look-alikes that must stay silent. The names are invented.
 
-/** One table, and the rules it must be reported under; none for a look-alike that holds no defect. */
-export interface TableCase {
-  readonly name: string
-  readonly body: string
-  readonly rules: readonly string[]
-}
+import type { PlantedCase } from '#browser/planted-cases'
 
 const WORD_BROKEN: readonly string[] = ['word-broken']
 
@@ -15,7 +10,7 @@ const narrow = (width: string, cell: string, style: string = 'overflow-wrap: any
   `<table class="fixed"><colgroup><col style="width: ${width}"><col></colgroup>` +
   `<tbody><tr><td style="${style}">${cell}</td><td>Paid</td></tr></tbody></table>`
 
-const BROKEN_WORDS: readonly TableCase[] = [
+const BROKEN_WORDS: readonly PlantedCase[] = [
   { name: 'a name two letters to a line', body: narrow('24px', 'Wierzbicki'), rules: WORD_BROKEN },
   { name: 'break-word', body: narrow('40px', 'Anna Lindqvist', 'overflow-wrap: break-word'), rules: WORD_BROKEN },
   { name: 'break-all', body: narrow('60px', 'Reservation confirmed', 'word-break: break-all'), rules: WORD_BROKEN },
@@ -46,7 +41,7 @@ const BROKEN_WORDS: readonly TableCase[] = [
   },
 ]
 
-const WHOLE_WORDS: readonly TableCase[] = [
+const WHOLE_WORDS: readonly PlantedCase[] = [
   { name: 'whole words over several lines', body: narrow('90px', 'Anna Maria Lindqvist') },
   { name: 'one line in a wide column', body: narrow('200px', 'Wierzbicki') },
   { name: 'a first letter set larger on one line', body: narrow('200px', '<p class="initial">Lindqvist</p>') },
@@ -90,7 +85,7 @@ const WHOLE_WORDS: readonly TableCase[] = [
     body: '<p style="width: 40px; overflow-wrap: anywhere">Reservation</p>',
   },
   { name: 'words a comment and a tag part', body: narrow('200px', 'Lind<!-- -->qvist, <i>Anna</i>') },
-].map((whole: Omit<TableCase, 'rules'>): TableCase => ({ ...whole, rules: [] }))
+].map((whole: Omit<PlantedCase, 'rules'>): PlantedCase => ({ ...whole, rules: [] }))
 
 const CELL_OVERFLOW: readonly string[] = ['cell-overflow']
 const TEXT_OVERLAP: readonly string[] = ['text-overlap']
@@ -107,7 +102,7 @@ const PHOTO: string =
   '<img alt="Parcel" style="width: 120px; height: 40px; max-width: none" src="data:image/png;base64,' +
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==">'
 
-const OVER_NEIGHBOURS: readonly TableCase[] = [
+const OVER_NEIGHBOURS: readonly PlantedCase[] = [
   { name: 'a button over text', body: beside(WIDE_BUTTON, 'Ready'), rules: CELL_OVERFLOW },
   {
     name: 'an opaque positioned button over text',
@@ -183,7 +178,7 @@ const OVER_NEIGHBOURS: readonly TableCase[] = [
   },
 ]
 
-const APART: readonly TableCase[] = [
+const APART: readonly PlantedCase[] = [
   { name: 'a button over an empty cell', body: beside(WIDE_BUTTON, '') },
   {
     name: 'a button over the empty side of a cell',
@@ -282,7 +277,7 @@ const APART: readonly TableCase[] = [
     name: 'a bar drawn behind the next cell',
     body: beside('<div style="width: 160px; height: 24px; background: #dbeafe"></div>', 'Ready'),
   },
-].map((apart: Omit<TableCase, 'rules'>): TableCase => ({ ...apart, rules: [] }))
+].map((apart: Omit<PlantedCase, 'rules'>): PlantedCase => ({ ...apart, rules: [] }))
 
 /** The styles every case is drawn with. */
 export const TABLE_STYLES: string = `
@@ -308,4 +303,4 @@ button { padding: 4px; border: 1px solid #111827; background: #e5e7eb; font: inh
 `
 
 /** Every case, the defects before the look-alikes of each rule. */
-export const TABLE_CASES: readonly TableCase[] = [...BROKEN_WORDS, ...WHOLE_WORDS, ...OVER_NEIGHBOURS, ...APART]
+export const TABLE_CASES: readonly PlantedCase[] = [...BROKEN_WORDS, ...WHOLE_WORDS, ...OVER_NEIGHBOURS, ...APART]

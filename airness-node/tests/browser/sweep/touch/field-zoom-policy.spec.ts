@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fieldZoomDefect } from '@/browser/sweep/interaction/field-zoom-policy'
+import { fieldZoomDefect } from '@/browser/sweep/touch/field-zoom-policy'
 
 describe('the text of a field on a phone', () => {
   it.each([

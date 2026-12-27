@@ -1,11 +1,12 @@
 // The pages of the visual contract that the rules on how a page sets text, numbers and fields judge: running text in
 // capitals beside a short label in them, filler nobody replaced, fields that do not say what they collect, a column
 // whose digits differ in width, a page whose html and body both clip what runs past its side, and fields whose text
-// makes Safari on iOS zoom the page, a field only its placeholder names, a placeholder too faint to read, a link to a
-// section that is not there, a dark page that does not say it is dark, a section that opens under a pinned bar, two
-// pages of one title, a main picture loaded lazily, a focus ring a contrast theme removes, an emoji used as an icon,
-// running text with its lines too close, a heading closer to the text above it than to its own, and a link that pushes
-// the one beside it away when it is pointed at.
+// makes Safari on iOS zoom the page, a select too narrow for the text a finger is shown, a field only its placeholder
+// names and one whose label stands in a box of one pixel, a placeholder too faint to read, a link to a section that is
+// not there, a dark page that does not say it is dark, a section that opens under a pinned bar, two pages of one title,
+// a main picture loaded lazily, a focus ring a contrast theme removes, an emoji used as an icon, running text with its
+// lines too close, a heading closer to the text above it than to its own, and a link that pushes the one beside it away
+// when it is pointed at.
 
 /** One page's body in both modes, whose defect lies in how it sets text, numbers or fields. */
 interface DesignVariant {
@@ -46,6 +47,14 @@ const chapter = (style: string): string =>
 
 const teams = (style: string): string =>
   `<p className="teams"><a href="/" className="${style}">Rovers</a><a href="/">United</a></p>`
+
+const progress = (style: string): string =>
+  '<form className="sign-in" aria-label="Order"><label htmlFor="progress">Progress</label>' +
+  `<select id="progress" className="${style}" defaultValue="waiting"><option value="new">New</option>` +
+  '<option value="waiting">Waiting for the travelling club</option></select></form>'
+
+const CLUB_LABEL: string = '<label htmlFor="club-home"><span>Club</span></label>'
+const CLUB_FIELD: string = '<input id="club-home" autoComplete="off" />'
 
 /** The pages, by their routes. */
 export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
@@ -125,6 +134,16 @@ export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
       labelled('Town', 'town', 'className="small-field raised-field"') +
       '</form>',
   },
+  // Both selects are wide enough for the text a mouse is shown; repaired, the select grows with it under a finger.
+  'select-clipped': {
+    defect: progress('progress'),
+    valid: progress('progress roomy-progress'),
+  },
+  // The label is there and as large as any, in a box that shows a pixel of it.
+  'field-label-hidden': {
+    defect: `<form className="sign-in" aria-label="Club"><div className="pixel-box">${CLUB_LABEL}</div>${CLUB_FIELD}</form>`,
+    valid: `<form className="sign-in" aria-label="Club"><div>${CLUB_LABEL}</div>${CLUB_FIELD}</form>`,
+  },
 }
 
 /** The styles of the pages. */
@@ -152,6 +171,9 @@ html:has(.tour.scrolls-behind) { overflow: visible; }
 .chapter.adrift h2 { margin: 4px 0 40px; }
 .teams { display: flex; gap: 16px; }
 @media (hover: hover) { .widens:hover { padding-inline: 24px; } .swells:hover { transform: scale(1.05); } }
+.progress { width: 220px; min-height: 44px; font-size: 13px; }
+@media (pointer: coarse) { .progress { font-size: 16px; } .roomy-progress { width: 300px; } }
+.pixel-box { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 .small-field { font-size: 0.875rem; }
 @media (pointer: coarse) { @supports (-webkit-touch-callout: none) { .raised-field:focus { font-size: 1rem; } } }
 `

@@ -38,6 +38,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void fieldTextPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("field-text");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void serverLifecyclePassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("server-lifecycle");
         assertEquals(0, run.status(), run::toString);

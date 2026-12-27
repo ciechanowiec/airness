@@ -1,5 +1,5 @@
-// The sweep's touch pass (rules `tap-ignored` and `field-zoom`): on a touch phone, the size of the text in every
-// field is read, and every element that presents as something to
+// The sweep's touch pass (rules `tap-ignored`, `field-zoom` and `select-clipped`): on a touch phone, the size of the
+// text in every field and the room of every select are read, and every element that presents as something to
 // operate is tapped, and the page is watched for any answer. One route per template and one story per
 // component are visited, still, at the phone's viewport, in a context that emulates touch, so a page that
 // asks whether the device can hover or which pointer pressed is answered as a phone answers. An element the
@@ -14,6 +14,9 @@ import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/
 import { PHONE } from '#src/browser/scan/browser-viewports'
 import { settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
+import { hitTargetInPage } from '#src/browser/sweep/interaction/sweep-hit-target'
+import { carried } from '#src/browser/sweep/interaction/sweep-interaction'
+import { revealInWindowInPage } from '#src/browser/sweep/interaction/sweep-pointer-only'
 import {
   armBudget,
   type Budget,
@@ -38,9 +41,7 @@ import {
   visitAll,
 } from '#src/browser/sweep/sweep-shared'
 import { type FieldReading, readFieldZoom } from './sweep-field-zoom.js'
-import { hitTargetInPage } from './sweep-hit-target.js'
-import { carried } from './sweep-interaction.js'
-import { revealInWindowInPage } from './sweep-pointer-only.js'
+import { readSelectText } from './sweep-select-text.js'
 import { hasOutwardAnswer, isAnsweredWithin, startTapWatch, type TapReading } from './sweep-tap-answer.js'
 import { type TapFacts, TOUCH_RULES, tapIgnoredMessage, tapSignal } from './tap-policy.js'
 
@@ -292,6 +293,7 @@ const touchVisit = async (pages: TouchPages, location: SweepLocation): Promise<V
   const unsettled: readonly BrowserFinding[] = await settleFindings(pages.touch, place)
   await scriptsRun(pages.touch)
   const fields: FieldReading = await readFieldZoom(pages.touch, place)
+  const selects: Visit = fields.hasFields ? await readSelectText(pages.touch, place) : EMPTY_VISIT
   const targets: readonly TapTarget[] = await targetsIn(pages.touch)
   const taps: Taps = await targets.reduce(
     async (earlier: Promise<Taps>, target: TapTarget): Promise<Taps> => {
@@ -311,6 +313,7 @@ const touchVisit = async (pages: TouchPages, location: SweepLocation): Promise<V
   return merged([
     { ...EMPTY_VISIT, findings: [...loaded, ...unsettled] },
     fields.visit,
+    selects,
     ...taps.visits,
     await healthOf(pages.touch, place),
   ])

@@ -9,9 +9,9 @@
 import type { Page } from '@playwright/test'
 import { type TargetFacts, targetFacts } from '#src/browser/layout/layout'
 import { type FindingPlace, findingAt } from '#src/browser/scan/browser-findings'
+import { carried } from '#src/browser/sweep/interaction/sweep-interaction'
 import { type DomDocument, merged, type Visit } from '#src/browser/sweep/sweep-shared'
 import { FIELD_ZOOM_RULE, fieldZoomDefect, type ZoomFacts } from './field-zoom-policy.js'
-import { carried } from './sweep-interaction.js'
 
 /** A stylesheet, or a rule that groups others. */
 interface RuleList {
