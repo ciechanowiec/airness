@@ -10,7 +10,8 @@ import eu.ciechanowiec.airness.maven.report.evidence.PackageUrl;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
-import java.nio.charset.StandardCharsets;
+import eu.ciechanowiec.airness.maven.shipped.CycloneDx;
+import eu.ciechanowiec.airness.maven.shipped.ReportLicenseChoice;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,9 +21,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
-import org.cyclonedx.Version;
-import org.cyclonedx.exception.ParseException;
-import org.cyclonedx.parsers.JsonParser;
 
 /**
  * The aggregate resolved-input inventory, separate from published production-scope module SBOMs.
@@ -34,10 +32,6 @@ import org.cyclonedx.parsers.JsonParser;
 @UtilityClass
 final class ReportSbom {
 
-    /**
-     * The key a CycloneDX component is referenced by.
-     */
-    static final String REFERENCE = "bom-ref";
     private static final int VERSION = 1;
     private static final String PACKAGE_URL = "pkg:";
 
@@ -70,24 +64,7 @@ final class ReportSbom {
     }
 
     static void validateAggregate(String json) {
-        validate(json, "aggregate CycloneDX inventory");
-    }
-
-    /**
-     * Refuses a document that is no valid CycloneDX 1.6 JSON.
-     *
-     * @param json     the document
-     * @param document what the document is, for the refusal
-     * @throws IllegalStateException naming every schema error the document has
-     */
-    @SneakyThrows
-    static void validate(String json, String document) {
-        List<ParseException> errors = new JsonParser().validate(
-            json.getBytes(StandardCharsets.UTF_8), Version.VERSION_16
-        );
-        if (!errors.isEmpty()) {
-            throw new IllegalStateException("Invalid " + document + ": " + errors);
-        }
+        CycloneDx.validate(json, "aggregate CycloneDX inventory");
     }
 
     static void validate(JsonNode sbom, Collection<ReportPackage> dependencies) {
@@ -141,7 +118,7 @@ final class ReportSbom {
     // The packages of one npm document, then the node project it describes, as the application it is.
     private static Stream<Map<String, Object>> npmComponents(JsonNode document) {
         JsonNode root = document.path("metadata").path("component");
-        Stream<JsonNode> project = root.path(REFERENCE).asText().isEmpty() ? Stream.empty() : Stream.of(root);
+        Stream<JsonNode> project = root.path(CycloneDx.REFERENCE).asText().isEmpty() ? Stream.empty() : Stream.of(root);
         return Stream.concat(document.path("components").valueStream(), project).map(ReportSbom::plain);
     }
 
@@ -174,7 +151,7 @@ final class ReportSbom {
     }
 
     private static String reference(Map<String, Object> component) {
-        return String.valueOf(component.get(REFERENCE));
+        return String.valueOf(component.get(CycloneDx.REFERENCE));
     }
 
     private static Map<String, Object> dependency(Map.Entry<String, List<String>> entry) {

@@ -26,7 +26,8 @@ class ShippedPackageTest {
             List.of(
                 new ShippedPackage(
                     "web", "left-pad", "1.3.0", "pkg:npm/left-pad@1.3.0", "SSPL-1.0",
-                    Map.of("LICENSE", "The left-pad license text.")
+                    Map.of("LICENSE", "The left-pad license text."),
+                    new ShippedPackage.Edges(true, List.of("pkg:npm/%40scope/kit@2.0.0"))
                 )
             ),
             ShippedPackage.of(NpmFixture.module(this.directory, true), false, new SystemStreamLog())

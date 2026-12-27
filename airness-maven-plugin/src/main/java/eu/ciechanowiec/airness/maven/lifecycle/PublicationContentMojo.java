@@ -3,9 +3,11 @@ package eu.ciechanowiec.airness.maven.lifecycle;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.artifact.PublicationContentCheck;
 import eu.ciechanowiec.airness.maven.JarPackaging;
+import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -13,7 +15,7 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Inspects the POM, SBOM, and archives required for Maven publication.
+ * Inspects the POM, the SBOM, the archives Maven Central requires and every other JAR the module attaches.
  */
 @Mojo(name = "publication-content", defaultPhase = LifecyclePhase.VERIFY, threadSafe = true)
 public final class PublicationContentMojo extends AbstractPublicationMojo {
@@ -38,8 +40,9 @@ public final class PublicationContentMojo extends AbstractPublicationMojo {
     @Override
     protected List<Findings> findings() {
         List<Path> files = Stream.concat(
-            Stream.of(this.project().getFile().toPath(), Path.of(this.sbom())), this.archives()
-        ).toList();
+            Stream.of(this.project().getFile().toPath(), Path.of(this.sbom())),
+            Stream.concat(this.archives(), this.attached())
+        ).distinct().toList();
         return new PublicationContentCheck(files, this.repositoryRoot()).findings();
     }
 
@@ -47,6 +50,13 @@ public final class PublicationContentMojo extends AbstractPublicationMojo {
         return JarPackaging.produced(this.project().getPackaging())
             ? Stream.of(Path.of(this.artifact()), Path.of(this.sources()), Path.of(this.javadocs()))
             : Stream.empty();
+    }
+
+    // Every other archive the module attaches is uploaded with the ones Maven Central requires.
+    private Stream<Path> attached() {
+        return this.project().getAttachedArtifacts().stream()
+            .flatMap(each -> Optional.ofNullable(each.getFile()).stream()).map(File::toPath)
+            .filter(file -> file.toString().endsWith(".jar"));
     }
 
     private String sbom() {

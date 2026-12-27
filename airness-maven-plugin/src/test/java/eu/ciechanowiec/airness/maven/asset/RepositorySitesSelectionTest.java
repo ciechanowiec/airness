@@ -11,7 +11,7 @@ import eu.ciechanowiec.airness.governance.asset.AssetLocation;
 import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.asset.Layer;
 import eu.ciechanowiec.airness.maven.FixtureGit;
-import eu.ciechanowiec.airness.maven.report.ReportMavenFixture;
+import eu.ciechanowiec.airness.maven.shipped.ReportMavenFixture;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;

@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.spring;
 
+import eu.ciechanowiec.airness.maven.shipped.BootLauncher;
 import java.util.Collection;
 import lombok.experimental.UtilityClass;
 import org.apache.maven.model.Plugin;
@@ -17,10 +18,6 @@ import org.apache.maven.model.PluginExecution;
 @UtilityClass
 final class BootRepackaging {
 
-    private static final String GROUP = "org.springframework.boot";
-    private static final String ARTIFACT = "spring-boot-maven-plugin";
-    private static final String GOAL = "repackage";
-
     /**
      * Whether the Boot plugin is bound to repackage this module.
      *
@@ -29,14 +26,10 @@ final class BootRepackaging {
      */
     static boolean applies(Collection<Plugin> plugins) {
         return plugins.stream()
-            .filter(BootRepackaging::boot)
+            .filter(plugin -> BootLauncher.PLUGIN.equals(plugin.getKey()))
             .flatMap(plugin -> plugin.getExecutions().stream())
             .map(PluginExecution::getGoals)
             .flatMap(Collection::stream)
-            .anyMatch(GOAL::equals);
-    }
-
-    private static boolean boot(Plugin plugin) {
-        return GROUP.equals(plugin.getGroupId()) && ARTIFACT.equals(plugin.getArtifactId());
+            .anyMatch(BootLauncher.GOAL::equals);
     }
 }

@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.lifecycle;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.artifact.PackagingCheck;
 import eu.ciechanowiec.airness.governance.artifact.ShadeFilterCheck;
 import eu.ciechanowiec.airness.governance.commit.FirstCommit;
 import eu.ciechanowiec.airness.governance.maven.BuildPracticesCheck;
@@ -9,6 +10,7 @@ import eu.ciechanowiec.airness.governance.maven.PomLayoutCheck;
 import eu.ciechanowiec.airness.governance.maven.PomPortabilityCheck;
 import eu.ciechanowiec.airness.governance.metadata.InheritedMetadataCheck;
 import eu.ciechanowiec.airness.governance.metadata.MetadataBounds;
+import eu.ciechanowiec.airness.governance.metadata.ModuleMetadataCheck;
 import eu.ciechanowiec.airness.governance.metadata.RootMetadataCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
@@ -32,6 +34,9 @@ import org.apache.maven.plugins.annotations.Mojo;
  * <p>The root project states the project's own metadata, and a module below it inherits none from Airness. A module
  * of Airness's own tree is exempt from the second rule, since there the Airness poms are the project's own.
  *
+ * <p>Every module publishes the addresses the project declares, unchanged by its own name, names the owner of
+ * proprietary code, and builds an archive the checks of a finished product can read.
+ *
  * <p>The parents Airness publishes are left alone: they are the harness rather than a project under it.
  */
 @Mojo(name = "build-practices", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
@@ -54,7 +59,11 @@ public final class BuildPracticesMojo extends AbstractGovernanceMojo {
             new PomPortabilityCheck(pom, repository).findings(),
             new ModuleIdentityCheck(ProjectFacts.identity(this.project(), root)).findings(),
             new ShadeFilterCheck(ShadeFilters.of(this.project())).findings(),
-            root ? this.rootMetadata(repository) : this.inheritedMetadata(repository)
+            root ? this.rootMetadata(repository) : this.inheritedMetadata(repository),
+            new ModuleMetadataCheck(
+                ProjectFacts.addresses(this.project()), ProjectFacts.metadata(this.project().getModel()).ownership()
+            ).findings(),
+            new PackagingCheck(this.project().getPackaging()).findings()
         ).flatMap(List::stream).toList();
     }
 

@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.it.spring;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,26 @@ class SpringArchiveTest {
     @Test
     void contextEvidenceStaysOutOfTheApplicationArchive() {
         assertFalse(Run.LISTING.matches("airness-spring-evidence"), Run.LISTING::toString);
+    }
+
+    @Test
+    void theRepackagedArchiveLeavesOutWhatTheModuleNeedsOnlyToCompile() {
+        assertFalse(Run.LISTING.matches("lombok|airness-annotations"), Run.LISTING::toString);
+    }
+
+    @Test
+    void theNoticesAndTheSbomNameWhatTheSpringBootPluginAdds() {
+        Consumer application = Run.CONSUMER;
+        assertAll(
+            Stream.of("spring-boot-loader", "spring-boot-jarmode-tools").map(
+                added -> () -> assertTrue(
+                    application.fileMatches(
+                        "target/airness/notices/THIRD-PARTY-NOTICES.txt", "org[.]springframework[.]boot:" + added
+                    ) && application.fileMatches("target/bom.json", "pkg:maven/org[.]springframework[.]boot/" + added),
+                    added
+                )
+            )
+        );
     }
 
     @Test

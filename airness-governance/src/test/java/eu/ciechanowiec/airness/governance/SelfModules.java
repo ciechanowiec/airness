@@ -41,6 +41,16 @@ public final class SelfModules {
     }
 
     /**
+     * Every declared module directory, whatever it holds.
+     *
+     * @return the module directories, in the order the root project file declares them
+     */
+    public static List<Path> directories() {
+        Path root = repository();
+        return declared().stream().map(root::resolve).toList();
+    }
+
+    /**
      * Every declared module directory that holds production Java.
      *
      * @return the module directories, in the order the root project file declares them

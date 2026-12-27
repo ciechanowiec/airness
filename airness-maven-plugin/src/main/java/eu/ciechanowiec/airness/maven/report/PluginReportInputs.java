@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
+import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Collection;

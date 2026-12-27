@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.report;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import eu.ciechanowiec.airness.maven.shipped.ReportLicenseChoice;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

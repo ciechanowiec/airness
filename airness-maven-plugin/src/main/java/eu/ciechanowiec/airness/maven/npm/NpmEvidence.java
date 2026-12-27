@@ -46,7 +46,8 @@ public record NpmEvidence(String module, String key, Path directory, Path result
     static final String SBOM = "bom.cdx.json";
     private static final String WIRING = "wiring.json";
     private static final String PACKAGES = "packages";
-    private static final int CONTRACT = 2;
+    private static final String LOCKFILE = "lockfile";
+    private static final int CONTRACT = 3;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     /**
@@ -80,6 +81,28 @@ public record NpmEvidence(String module, String key, Path directory, Path result
     }
 
     /**
+     * Why the inventories of a module's node projects do not say what the product ships now, which only a build that
+     * skips the gate writing them leaves: one is absent, or was written from another lockfile. A project whose packages
+     * are all development dependencies ships none, so nothing is missing without its inventory.
+     *
+     * @param project the module
+     * @return one reason per such node project
+     */
+    public static List<String> unusable(MavenProject project) {
+        return of(project).stream().flatMap(evidence -> evidence.unusable().stream()).toList();
+    }
+
+    private Optional<String> unusable() {
+        NpmLockfile lockfile = new NpmLockfile(this.directory.resolve(NpmLockfile.NAME));
+        Optional<String> reason = Files.isRegularFile(this.results.resolve(INVENTORY))
+            ? Optional.of(this.read(INVENTORY).path(LOCKFILE).asText())
+                .filter(recorded -> !recorded.equals(lockfile.digest()))
+                .map(_ -> this.subject() + " has an npm inventory of another " + NpmLockfile.NAME)
+            : Optional.of(this.subject() + " has no npm inventory");
+        return reason.filter(_ -> lockfile.ships());
+    }
+
+    /**
      * The packages {@code dependencies.json} lists.
      *
      * @return the packages
@@ -94,8 +117,8 @@ public record NpmEvidence(String module, String key, Path directory, Path result
         ) {
             throw new IllegalStateException(
                 this.subject() + ": " + INVENTORY + " is not the contract " + CONTRACT + " inventory, whose every"
-                    + " package names a name, a version, a license, whether it is direct, installed and shipped, and"
-                    + " the license files it carries"
+                    + " package names a name, a version, a license, whether it is direct, installed and shipped,"
+                    + " the license files it carries and what it requires"
             );
         }
         return packages.valueStream().map(NpmPackage::of).toList();
@@ -156,10 +179,11 @@ public record NpmEvidence(String module, String key, Path directory, Path result
     // policies read a package as direct or installed when it said nothing.
     private static boolean complete(JsonNode entry) {
         boolean named = Stream.of("name", "version", "license").allMatch(field -> entry.path(field).isTextual());
-        boolean flagged = Stream.of("direct", "installed", "production")
+        boolean flagged = Stream.of(ShippedPackage.Edges.DIRECT, "installed", "production")
             .allMatch(field -> entry.path(field).isBoolean());
         JsonNode notices = entry.path("notices");
-        return named && flagged && notices.isObject()
+        boolean noticed = notices.isObject()
             && notices.properties().stream().allMatch(notice -> notice.getValue().isTextual());
+        return named && flagged && noticed && entry.path(ShippedPackage.Edges.REQUIRES).isArray();
     }
 }

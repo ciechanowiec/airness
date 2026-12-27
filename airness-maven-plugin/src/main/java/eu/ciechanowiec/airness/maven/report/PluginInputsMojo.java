@@ -5,6 +5,7 @@ import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.scanner.ScannerResources;
+import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

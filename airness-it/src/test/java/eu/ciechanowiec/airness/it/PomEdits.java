@@ -33,6 +33,7 @@ public final class PomEdits {
         String block = "\n    <name>" + name + "</name>\n"
             + "    <description>The " + name + " fixture of the Airness integration suite.</description>\n"
             + "    <url>" + address + "</url>\n    <inceptionYear>2026</inceptionYear>\n\n"
+            + "    <organization>\n        <name>Sample Organization</name>\n    </organization>\n\n"
             + "    <licenses>\n        <license>\n            <name>LicenseRef-Proprietary</name>\n"
             + "        </license>\n    </licenses>\n\n"
             + "    <developers>\n        <developer>\n            <name>Sample Organization</name>\n"

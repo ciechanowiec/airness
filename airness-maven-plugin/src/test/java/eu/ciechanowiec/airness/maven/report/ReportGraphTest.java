@@ -172,7 +172,7 @@ class ReportGraphTest {
     }
 
     private static DefaultDependencyNode node(String name) {
-        return ReportMavenFixture.node("example:" + name + ":1");
+        return PluginGraphs.node("example:" + name + ":1");
     }
 
     private static MavenProject project(String name) {

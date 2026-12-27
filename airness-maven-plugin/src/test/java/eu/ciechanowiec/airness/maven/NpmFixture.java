@@ -21,13 +21,15 @@ import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 public final class NpmFixture {
 
     public static final String INVENTORY = """
-        {"contract": 2, "packages": [
+        {"contract": 3,
+         "lockfile": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "packages": [
           {"name": "left-pad", "version": "1.3.0", "license": "SSPL-1.0", "direct": true, "installed": true,
-           "production": true, "notices": {"LICENSE": "The left-pad license text."}},
+           "production": true, "notices": {"LICENSE": "The left-pad license text."},
+           "requires": ["@scope/kit@2.0.0"]},
           {"name": "@scope/kit", "version": "2.0.0", "license": "(MIT OR Apache-2.0)", "direct": false,
-           "installed": true, "production": false, "notices": {}},
+           "installed": true, "production": false, "notices": {}, "requires": []},
           {"name": "@esbuild/linux-x64", "version": "0.25.0", "license": "", "direct": false, "installed": false,
-           "production": false, "notices": {}}
+           "production": false, "notices": {}, "requires": []}
         ]}
         """;
 

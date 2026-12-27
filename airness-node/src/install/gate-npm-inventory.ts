@@ -2,11 +2,12 @@
 // policies to read. It passes whenever the evidence could be written, because it judges nothing.
 import path from 'node:path'
 import { failed, type GateContext, type GateResult, passed } from '#src/gate-result'
-import { type Member, writeJson } from '#src/project'
+import { type Member, readText, writeJson } from '#src/project'
 import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { readResolvedSet } from './gate-install-scripts.js'
 import { installConfigOf } from './install-config-files.js'
 import { INVENTORY_FILE, type Inventory, inventoryOf } from './inventory.js'
+import { LOCKFILE } from './lockfile.js'
 import { missingFindings, type ResolvedSet } from './resolved-set.js'
 
 /** Write the inventory of every resolved package, once for the whole node project. */
@@ -21,7 +22,7 @@ export const npmInventory = (member: Member, context: GateContext): GateResult =
   if (read.missing.length > 0) {
     return failed('the npm dependency evidence cannot be produced', missingFindings(read.missing))
   }
-  const inventory: Inventory = inventoryOf(read)
+  const inventory: Inventory = inventoryOf(read, readText(path.join(member.projectRoot, LOCKFILE)) ?? '')
   if (context.evidenceDirectory === undefined) {
     return passed(`${String(inventory.packages.length)} resolved package(s), written nowhere without --result`)
   }

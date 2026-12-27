@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven.java;
 
-import eu.ciechanowiec.airness.maven.report.ShadeArtifacts;
+import eu.ciechanowiec.airness.maven.shipped.ShadeArtifacts;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
