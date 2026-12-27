@@ -27,7 +27,8 @@ import org.jspecify.annotations.Nullable;
  * a ramp turns into a permanent exemption.
  *
  * <p>{@code skipTests} is the public bypass for both tests and the harness. It returns before the check
- * gathers findings, so a skipped build cannot accidentally present an old or partial report.
+ * gathers findings, so a skipped build cannot accidentally present an old or partial report. A goal that
+ * {@link #records} what ships runs all the same.
  */
 public abstract class AbstractGovernanceMojo extends AbstractMojo {
 
@@ -66,6 +67,16 @@ public abstract class AbstractGovernanceMojo extends AbstractMojo {
     }
 
     /**
+     * Whether this goal writes what the module ships rather than judging it, which a build that skips the checks still
+     * has to say.
+     *
+     * @return whether to run under {@code skipTests} too, which is never unless a subclass says so
+     */
+    protected boolean records() {
+        return false;
+    }
+
+    /**
      * Whether a finding fails the build, as Maven resolved {@code airness.enforce} for this goal. A report
      * reads this value rather than the raw property, because the property also arrives as a system property
      * and in any letter case, and only Maven's own resolution agrees with the goals that withhold failures.
@@ -88,7 +99,7 @@ public abstract class AbstractGovernanceMojo extends AbstractMojo {
 
     @Override
     public final void execute() throws MojoFailureException {
-        if (this.skip) {
+        if (this.skip && !this.records()) {
             this.getLog().info("Skipping Airness because skipTests is true");
         } else if (this.applies()) {
             this.refuse(this.refusals());
@@ -253,16 +264,12 @@ public abstract class AbstractGovernanceMojo extends AbstractMojo {
     private void report(Collection<Findings> findings) throws MojoFailureException {
         List<Findings> broken = findings.stream().filter(verdict -> !verdict.clean()).toList();
         broken.forEach(verdict -> this.getLog().error(verdict.report()));
-        this.decide(broken.size());
-    }
-
-    private void decide(int broken) throws MojoFailureException {
-        if (broken > 0 && this.enforce) {
+        if (!broken.isEmpty() && this.enforce) {
             throw new MojoFailureException(
-                broken + " rule(s) reported findings, each printed above with the offences it found"
+                broken.size() + " rule(s) reported findings, each printed above with the offences it found"
             );
         }
-        if (broken > 0) {
+        if (!broken.isEmpty()) {
             this.getLog().warn(
                 "airness.enforce is false, so the findings above do not fail this build"
             );

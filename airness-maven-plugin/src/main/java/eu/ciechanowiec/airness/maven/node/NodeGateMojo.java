@@ -17,6 +17,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.apache.maven.model.Plugin;
 import org.apache.maven.model.Resource;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -40,6 +42,9 @@ import org.jspecify.annotations.Nullable;
  * command runs inside each node project as {@code pnpm exec <command> --result <file>} on the harness's Node
  * and pnpm, and the result file, under {@code target/airness/node/<project>/<gate>.json}, is the only
  * contract between Maven and the gate. The rule logic stays in the gate.
+ *
+ * <p>A build that skips the checks runs no gate, apart from {@code npm-inventory} in a module that builds its frontend
+ * with {@code airness:node-run}: it writes which npm packages the product ships, which the notices and the SBOM name.
  *
  * <p>The {@code e2e} gate of a module that serves HTML itself is also handed what sweeping that interface takes,
  * prepared by {@link WebSweepLaunch}: the artifact this invocation packaged, the build's Java runtime and the
@@ -72,6 +77,7 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
 
     private static final String BROWSER_GATE = "e2e";
     private static final String IMAGE_GATE = "image";
+    private static final String INVENTORY_GATE = "npm-inventory";
     // The image gate lists the packages of every image it builds with the scanner image the installed harness pins,
     // which a project cannot replace.
     private static final String TRIVY_VARIABLE = "AIRNESS_TRIVY_IMAGE";
@@ -107,6 +113,23 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
     @Override
     protected boolean applies() {
         return !RepositoryProjects.harnessParent(this.project()) && !this.projects().none();
+    }
+
+    @Override
+    protected boolean records() {
+        return records(this.gate, this.project().getBuildPlugins());
+    }
+
+    /**
+     * Whether a gate writes what the module ships. The notices and the SBOM name the npm packages the inventory lists,
+     * so a module whose packages every build installs writes it in every build.
+     *
+     * @param gate    the gate id
+     * @param plugins the module's build plugins
+     * @return whether the gate is the inventory of a module that builds its frontend with {@code node-run}
+     */
+    static boolean records(@Nullable String gate, Collection<Plugin> plugins) {
+        return INVENTORY_GATE.equals(gate) && NodeProjects.buildsWithNodeRun(plugins);
     }
 
     @Override
