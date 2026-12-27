@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * A package URL that names a report package outside Maven: an npm package, or a pinned build tool.
+ * A package URL that names a package outside Maven, an npm package or a pinned build tool, in the report or in a
+ * module's SBOM.
  *
  * <p>The report names a Maven artifact by its coordinate and anything else by its package URL, so one
  * inventory can hold both. A {@code checksum} qualifier, which the pinned toolchain carries, becomes the

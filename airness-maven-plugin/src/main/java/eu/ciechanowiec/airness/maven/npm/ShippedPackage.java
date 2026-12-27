@@ -17,9 +17,10 @@ import org.apache.maven.project.MavenProject;
  * @param purl    the package URL
  * @param license the declared license expression
  * @param notices the license, notice and copying files the package carries, by file name
+ * @param edges   where the package stands in the dependency graph
  */
 public record ShippedPackage(
-    String project, String name, String version, String purl, String license, Map<String, String> notices
+    String project, String name, String version, String purl, String license, Map<String, String> notices, Edges edges
 ) {
 
     /**
@@ -31,6 +32,7 @@ public record ShippedPackage(
      * @param purl    the package URL
      * @param license the declared license expression
      * @param notices the package's own license files
+     * @param edges   the package's place in the dependency graph
      */
     public ShippedPackage {
         notices = Map.copyOf(notices);
@@ -61,8 +63,38 @@ public record ShippedPackage(
         }
         return evidence.packages().stream().filter(entry -> entry.production() && entry.installed()).map(
             entry -> new ShippedPackage(
-                evidence.key(), entry.name(), entry.version(), entry.purl(), entry.license(), entry.notices()
+                evidence.key(), entry.name(), entry.version(), entry.purl(), entry.license(), entry.notices(),
+                entry.edges()
             )
         );
+    }
+
+    /**
+     * Where a package stands in the dependency graph of its node project.
+     *
+     * @param direct   whether a member declares the package
+     * @param requires the package URLs of the packages it depends on, shipped here or not
+     */
+    public record Edges(boolean direct, List<String> requires) {
+
+        /**
+         * The field that says whether a member declares a package.
+         */
+        public static final String DIRECT = "direct";
+
+        /**
+         * The field that lists what a package depends on.
+         */
+        public static final String REQUIRES = "requires";
+
+        /**
+         * Copies the package URLs, so the edges cannot change after they were read.
+         *
+         * @param direct   whether a member declares the package
+         * @param requires the package URLs of the packages it depends on
+         */
+        public Edges {
+            requires = List.copyOf(requires);
+        }
     }
 }

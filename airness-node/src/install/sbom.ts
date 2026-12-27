@@ -3,7 +3,7 @@
 // written from the same resolved set as the inventory, offline and deterministically, so the same lockfile
 // and installation always give the same document. Its package URLs are what an advisory scan matches.
 import { createHash } from 'node:crypto'
-import { type Inventory, inventoryOf } from './inventory.js'
+import { inventoriedPackages } from './inventory.js'
 import { isLink, type Lockfile, splitPackageKey } from './lockfile.js'
 import type { ResolvedSet } from './resolved-set.js'
 
@@ -119,9 +119,8 @@ const serialNumberOf = (text: string): string => {
  * @returns the document.
  */
 export const sbomOf = (set: ResolvedSet, subject: SbomSubject): Readonly<Record<string, unknown>> => {
-  const inventory: Inventory = inventoryOf(set)
   const rootReference: string = npmPackageUrl(subject.name, subject.version)
-  const components: readonly Readonly<Record<string, unknown>>[] = inventory.packages
+  const components: readonly Readonly<Record<string, unknown>>[] = inventoriedPackages(set)
     .toSorted((left, right): number =>
       npmPackageUrl(left.name, left.version).localeCompare(npmPackageUrl(right.name, right.version), 'en'),
     )

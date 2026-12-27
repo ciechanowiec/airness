@@ -18,6 +18,10 @@
     <url>https://git.example.invalid/payload-site</url>
     <inceptionYear>2026</inceptionYear>
 
+    <organization>
+        <name>Sample Organization</name>
+    </organization>
+
     <licenses>
         <license>
             <name>LicenseRef-Proprietary</name>

@@ -39,6 +39,25 @@ class NpmEvidenceTest {
     private Path directory;
 
     @Test
+    @SneakyThrows
+    void tellsAnAbsentInventoryAndOneOfAnotherLockfileFromACurrentOne() {
+        MavenProject missing = NpmFixture.module(this.directory.resolve("missing"), false);
+        assertEquals(
+            List.of("com.example:shop:pom:1 node project web has no npm inventory"), NpmEvidence.unusable(missing)
+        );
+        Path module = this.directory.resolve("shop");
+        MavenProject project = NpmFixture.module(module, true);
+        assertEquals(
+            List.of(), NpmEvidence.unusable(project), "a project without a lockfile has the digest of no text"
+        );
+        Files.writeString(module.resolve("web/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+        assertEquals(
+            List.of("com.example:shop:pom:1 node project web has an npm inventory of another pnpm-lock.yaml"),
+            NpmEvidence.unusable(project)
+        );
+    }
+
+    @Test
     void readsTheInventoryAndTheSbomOfEveryDeclaredNodeProject() {
         MavenProject project = NpmFixture.module(this.directory, true);
         List<NpmEvidence> evidence = NpmEvidence.of(project);
@@ -166,7 +185,9 @@ class NpmEvidenceTest {
 
     @Test
     void namesAnUnscopedAndAnUnversionedPackageAndOneDeclaringNoLicense() {
-        NpmPackage app = new NpmPackage("app", "", "", true, true, false, Map.of());
+        NpmPackage app = new NpmPackage(
+            "app", "", "", new ShippedPackage.Edges(true, List.of()), true, false, Map.of()
+        );
         assertEquals("pkg:npm/app", app.purl());
         NpmEvidence web = NpmEvidence.of(NpmFixture.module(this.directory, true)).getFirst();
         NpmEvidence bare = new NpmEvidence(web.module(), web.key(), web.directory(), this.directory.resolve("bare"));
@@ -179,10 +200,12 @@ class NpmEvidenceTest {
         NpmEvidence web = NpmEvidence.of(NpmFixture.module(this.directory, true)).getFirst();
         Files.writeString(
             web.results().resolve(NpmEvidence.INVENTORY),
-            "{\"contract\": 2, \"packages\": [{\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \" \","
-                + " \"direct\": true, \"installed\": true, \"production\": true, \"notices\": {}},"
+            "{\"contract\": 3, \"packages\": [{\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \" \","
+                + " \"direct\": true, \"installed\": true, \"production\": true, \"notices\": {},"
+                + " \"requires\": []},"
                 + " {\"name\": \"puppeteer\", \"version\": \"24.0.0\", \"license\": \"Apache-2.0\","
-                + " \"direct\": false, \"installed\": false, \"production\": false, \"notices\": {}}]}"
+                + " \"direct\": false, \"installed\": false, \"production\": false, \"notices\": {},"
+                + " \"requires\": []}]}"
         );
         List<Findings> findings = new NpmLicenses(POLICY).findings(List.of(web));
         assertEquals(List.of(web.subject() + ": bare@1.0.0 declares no license"), findings.get(2).offences());
@@ -200,27 +223,33 @@ class NpmEvidenceTest {
         NpmEvidence web = NpmEvidence.of(NpmFixture.module(this.directory, true)).getFirst();
         Files.writeString(
             web.results().resolve(NpmEvidence.INVENTORY),
-            "{\"contract\": 2, \"packages\": [{\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \"MIT\"}]}"
+            "{\"contract\": 3, \"packages\": [{\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \"MIT\"}]}"
         );
         assertThrows(IllegalStateException.class, web::packages, "a missing field is refused, never defaulted");
         String whole = "\"name\": \"a\", \"version\": \"1\", \"license\": \"MIT\", \"direct\": true,"
-            + " \"installed\": true, \"production\": true, \"notices\": {\"LICENSE\": \"text\"}";
-        for (String field : List.of("name", "version", "license", "direct", "installed", "production", "notices")) {
+            + " \"installed\": true, \"production\": true, \"notices\": {\"LICENSE\": \"text\"},"
+            + " \"requires\": [\"b@2\"]";
+        for (
+            String field : List.of(
+                "name", "version", "license", "direct", "installed", "production", "notices", "requires"
+            )
+        ) {
             String entry = whole.replace("\"" + field + "\":", "\"other-" + field + "\":");
             Files.writeString(
-                web.results().resolve(NpmEvidence.INVENTORY), "{\"contract\": 2, \"packages\": [{" + entry + "}]}"
+                web.results().resolve(NpmEvidence.INVENTORY), "{\"contract\": 3, \"packages\": [{" + entry + "}]}"
             );
             assertThrows(IllegalStateException.class, web::packages, "an inventory without " + field);
         }
         Files.writeString(
             web.results().resolve(NpmEvidence.INVENTORY),
-            "{\"contract\": 2, \"packages\": [{" + whole.replace("\"text\"", "1") + "}]}"
+            "{\"contract\": 3, \"packages\": [{" + whole.replace("\"text\"", "1") + "}]}"
         );
         assertThrows(IllegalStateException.class, web::packages, "a license file that is no text is refused");
         Files.writeString(
-            web.results().resolve(NpmEvidence.INVENTORY), "{\"contract\": 2, \"packages\": [{" + whole + "}]}"
+            web.results().resolve(NpmEvidence.INVENTORY), "{\"contract\": 3, \"packages\": [{" + whole + "}]}"
         );
         assertEquals(Map.of("LICENSE", "text"), web.packages().getFirst().notices());
+        assertEquals(List.of("pkg:npm/b@2"), web.packages().getFirst().edges().requires());
         Files.writeString(web.results().resolve(NpmEvidence.INVENTORY), "{\"contract\": 1, \"packages\": []}");
         assertThrows(IllegalStateException.class, web::packages, "an unknown contract is refused");
     }

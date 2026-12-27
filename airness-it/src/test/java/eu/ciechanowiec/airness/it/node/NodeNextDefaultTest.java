@@ -1,9 +1,12 @@
 package eu.ciechanowiec.airness.it.node;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.ConsumerSteps;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -63,5 +66,25 @@ class NodeNextDefaultTest {
 
     private static String log() {
         return NodeNextFixtures.defaultBuild().toString();
+    }
+
+    @Test
+    void thePublishedSbomListsTheNpmPackagesTheApplicationShipsAndWhatTheyRequire() {
+        assertAll(
+            Stream.of(
+                "\"purl\" : \"pkg:npm/next@16[.]5[.]3\"", "\"purl\" : \"pkg:npm/react@19[.]3[.]1\"",
+                "\"ref\" : \"pkg:npm/next@16[.]5[.]3\""
+            ).map(
+                entry -> () -> assertTrue(NodeNextFixtures.defaultFiles().fileMatches("target/bom.json", entry), entry)
+            )
+        );
+    }
+
+    @Test
+    void thePublishedSbomLeavesOutThePackagesOnlyTheBuildUses() {
+        assertFalse(
+            NodeNextFixtures.defaultFiles().fileMatches("target/bom.json", "pkg:npm/%40airness/node@"),
+            "a development dependency is in the published SBOM"
+        );
     }
 }

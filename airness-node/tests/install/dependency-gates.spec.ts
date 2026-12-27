@@ -1,5 +1,6 @@
 // The dependency gates against real projects in temporary working trees: the lockfile, the virtual store
 // and the workspace file they read, and a registry on a local port for the release-age floor.
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -212,6 +213,7 @@ const DEVELOPMENT: Readonly<Record<string, unknown>> = {
   installed: true,
   production: false,
   notices: {},
+  requires: [],
 }
 
 describe('npm-inventory', PROCESS_TIME, () => {
@@ -221,7 +223,8 @@ describe('npm-inventory', PROCESS_TIME, () => {
       const result: GateResult = npmInventory(memberAt(root), { evidenceDirectory: root })
       expect(result.evidence).toEqual(['dependencies.json'])
       expect(JSON.parse(readFileSync(path.join(root, 'dependencies.json'), 'utf8'))).toEqual({
-        contract: 2,
+        contract: 3,
+        lockfile: createHash('sha256').update(LOCKFILE).digest('hex'),
         packages: [
           { name: '@airness/node', version: '2.0.0', license: 'MIT-0', ...DEVELOPMENT },
           { name: 'aged', version: '1.0.0', license: 'MIT', ...DEVELOPMENT },

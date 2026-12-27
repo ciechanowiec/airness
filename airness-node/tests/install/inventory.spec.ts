@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { InstalledPackage } from '@/install/installed-packages.js'
 import { inventoryOf } from '@/install/inventory.js'
@@ -29,6 +30,7 @@ const entry = (name: string, license: string, isDirect: boolean, isInstalled: bo
   installed: isInstalled,
   production: false,
   notices: {},
+  requires: [],
 })
 
 describe('the npm inventory', () => {
@@ -50,8 +52,9 @@ describe('the npm inventory', () => {
       installed('none', {}),
       installed('stale', { license: 'MIT' }),
     ])
-    expect(inventoryOf(set)).toEqual({
-      contract: 2,
+    expect(inventoryOf(set, 'locked\n')).toEqual({
+      contract: 3,
+      lockfile: createHash('sha256').update('locked\n').digest('hex'),
       packages: [
         entry('spdx', 'MIT OR Apache-2.0', true, true),
         entry('object', 'ISC', false, true),
@@ -101,7 +104,7 @@ describe('the npm inventory', () => {
         { ...installed('tool', { license: 'MIT' }), directory: tool },
       ])
       expect(
-        inventoryOf(set).packages.map((written) => ({
+        inventoryOf(set, '').packages.map((written) => ({
           name: written.name,
           production: written.production,
           notices: written.notices,
@@ -143,7 +146,7 @@ describe('the npm inventory', () => {
       const set: ResolvedSet = resolvedSetOf(lockfile, [
         { ...installed('string-width', { license: 'MIT' }), directory: shipped },
       ])
-      expect(inventoryOf(set).packages).toEqual([
+      expect(inventoryOf(set, '').packages).toEqual([
         {
           ...entry('string-width', 'MIT', true, true),
           production: true,
@@ -152,6 +155,43 @@ describe('the npm inventory', () => {
       ])
     } finally {
       removeProject(shipped)
+    }
+  })
+
+  it('names what a shipped package requires once per package, whatever peers it was resolved with, and no member', () => {
+    const lockfile: Lockfile = {
+      importers: new Map(),
+      packages: [resolved('ui'), resolved('kit'), resolved('@scope/icons'), resolved('tool')],
+      roots: ['ui@1.0.0(kit@1.0.0)', 'ui@1.0.0', 'tool@1.0.0'],
+      productionRoots: ['ui@1.0.0(kit@1.0.0)', 'ui@1.0.0'],
+      edges: new Map([
+        ['ui@1.0.0(kit@1.0.0)', ['kit@1.0.0(tool@1.0.0)', '@scope/icons@1.0.0']],
+        ['ui@1.0.0', ['kit@1.0.0', 'member@link:../member']],
+        ['tool@1.0.0', ['kit@1.0.0']],
+      ]),
+      rewrites: [],
+    }
+    const directory: string = temporaryProject({ 'package.json': '{}\n' })
+    try {
+      const set: ResolvedSet = resolvedSetOf(
+        lockfile,
+        ['ui', 'kit', '@scope/icons', 'tool'].map(
+          (name: string): InstalledPackage => ({
+            ...installed(name, {}),
+            directory,
+          }),
+        ),
+      )
+      expect(
+        Object.fromEntries(
+          inventoryOf(set, '').packages.map((written): readonly [string, readonly string[]] => [
+            written.name,
+            written.requires,
+          ]),
+        ),
+      ).toEqual({ ui: ['@scope/icons@1.0.0', 'kit@1.0.0'], kit: [], '@scope/icons': [], tool: [] })
+    } finally {
+      removeProject(directory)
     }
   })
 })

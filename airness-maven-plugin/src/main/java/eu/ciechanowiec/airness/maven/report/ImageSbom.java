@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageInventory;
 import eu.ciechanowiec.airness.maven.image.ImagePackage;
+import eu.ciechanowiec.airness.maven.shipped.CycloneDx;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,7 @@ final class ImageSbom {
         String root = module + " image " + evidence.dockerfile();
         Stream<Map<String, Object>> system = inventory.distribution().isEmpty() ? Stream.empty() : Stream.of(
             Map.of(
-                TYPE, "operating-system", ReportSbom.REFERENCE, "os:" + inventory.distribution() + '@' + inventory
+                TYPE, "operating-system", CycloneDx.REFERENCE, "os:" + inventory.distribution() + '@' + inventory
                     .release(), NAME,
                 inventory.distribution(), VERSION, inventory.release()
             )
@@ -49,11 +50,11 @@ final class ImageSbom {
         Map<String, Map<String, Object>> components = new LinkedHashMap<>();
         Stream.concat(system, inventory.packages().stream().map(entry -> component(entry, use)))
             .forEach(
-                component -> components.putIfAbsent(String.valueOf(component.get(ReportSbom.REFERENCE)), component)
+                component -> components.putIfAbsent(String.valueOf(component.get(CycloneDx.REFERENCE)), component)
             );
         Map<String, Object> document = Map.of(
             "metadata", Map.of(
-                "component", Map.of(TYPE, "container", ReportSbom.REFERENCE, root, NAME, evidence.dockerfile())
+                "component", Map.of(TYPE, "container", CycloneDx.REFERENCE, root, NAME, evidence.dockerfile())
             ),
             "components", List.copyOf(components.values()),
             "dependencies", List.of(
@@ -67,7 +68,7 @@ final class ImageSbom {
     private static Map<String, Object> component(ImagePackage entry, String use) {
         Map<String, Object> component = new LinkedHashMap<>();
         component.put(TYPE, "library");
-        component.put(ReportSbom.REFERENCE, entry.purl());
+        component.put(CycloneDx.REFERENCE, entry.purl());
         component.put(NAME, entry.name());
         component.put(VERSION, entry.version());
         component.put("purl", entry.purl());

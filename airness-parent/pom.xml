@@ -561,11 +561,13 @@
                         </goals>
                     </execution>
                     <!--
-                        The SBOM the CycloneDX plugin wrote at package, made to describe the archive that ships:
-                        in a module that repackages, a dependency the archive leaves out is marked excluded, and
-                        the gems and Maven-layout archives its dependencies carry inside it are listed. At verify,
-                        for the reason given at airness-artifact below, and under skipTests too, because it writes
-                        what is published rather than judging it.
+                        The SBOM the CycloneDX plugin wrote at package, made to describe what ships. Every module's
+                        gains the components its notices name and Maven's graph lacks: npm packages, declared files
+                        and what the Spring Boot plugin adds. In a module that repackages, a dependency the archive
+                        leaves out is marked excluded, and the gems and Maven-layout archives its dependencies carry
+                        inside it are listed. At verify, for the reason given at airness-artifact below, and under
+                        skipTests too, because it writes what is published rather than judging it. It fails when an
+                        npm inventory is absent or outdated, which such a build can leave.
                     -->
                     <execution>
                         <id>airness-shipped-sbom</id>

@@ -1,6 +1,7 @@
 ---
 name: payload
 description: Use when working with Payload CMS projects (payload.config.ts, collections, fields, hooks, access control, Payload API). Use when debugging validation errors, security issues, relationship queries, transactions, or hook behavior.
+license: MIT, complete terms in LICENSE.txt. Adapted by Airness from the payload skill of payloadcms/payload, tools/claude-plugin/skills/payload at v3.80.0. Changed are the links and heading levels, the sections a governed project does not use, now left out, and a note that the Airness gates come first.
 ---
 
 # Payload CMS Application Development

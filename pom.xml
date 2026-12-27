@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xmlns="http://maven.apache.org/POM/4.0.0"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>eu.ciechanowiec</groupId>
@@ -29,8 +30,14 @@
         </developer>
     </developers>
 
-    <!-- Required by Maven Central, alongside the name, description, url, licenses and developers above -->
-    <scm>
+    <!--
+        Required by Maven Central, alongside the name, description, url, licenses and developers above. Maven would
+        append the name of every module to the url and to each address here, which then lead nowhere, unless the
+        attributes here and on the project element say otherwise. A project that inherits the harness receives them
+        with it, so its own modules publish the addresses its root pom states.
+    -->
+    <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
         <connection>scm:git:https://github.com/ciechanowiec/airness.git</connection>
         <developerConnection>scm:git:git@github.com:ciechanowiec/airness.git</developerConnection>
         <url>https://github.com/ciechanowiec/airness</url>

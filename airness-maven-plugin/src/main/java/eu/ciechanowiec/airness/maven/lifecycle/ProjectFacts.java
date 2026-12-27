@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.lifecycle;
 
 import eu.ciechanowiec.airness.governance.maven.ModuleIdentity;
+import eu.ciechanowiec.airness.governance.metadata.InheritedAddress;
 import eu.ciechanowiec.airness.governance.metadata.MetadataSource;
 import eu.ciechanowiec.airness.governance.metadata.ProjectMetadata;
 import eu.ciechanowiec.airness.governance.metadata.ProjectOwnership;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
@@ -41,6 +43,13 @@ public final class ProjectFacts {
         "scm/url", metadata -> !metadata.scm().url().isBlank(),
         "scm/connection", metadata -> !metadata.scm().connection().isBlank(),
         "scm/developerConnection", metadata -> !metadata.scm().developerConnection().isBlank()
+    );
+
+    private static final Map<String, Function<ProjectMetadata, String>> ADDRESSES = Map.of(
+        "url", ProjectMetadata::url,
+        "scm/url", metadata -> metadata.scm().url(),
+        "scm/connection", metadata -> metadata.scm().connection(),
+        "scm/developerConnection", metadata -> metadata.scm().developerConnection()
     );
 
     /**
@@ -113,6 +122,27 @@ public final class ProjectFacts {
             .sorted(Map.Entry.comparingByKey())
             .flatMap(field -> source(field.getKey(), field.getValue(), chain).stream())
             .toList();
+    }
+
+    /**
+     * The addresses a module inherits, each beside the one the pom that declares it states. An address an Airness pom
+     * declares is left out, since a module may inherit none of those.
+     *
+     * @param project the module
+     * @return one entry per inherited address, ordered by field
+     */
+    static List<InheritedAddress> addresses(MavenProject project) {
+        ProjectMetadata effective = metadata(project.getModel());
+        return ADDRESSES.entrySet().stream().sorted(Map.Entry.comparingByKey()).flatMap(
+            field -> lineage(project).filter(ProjectFacts::modelled)
+                .filter(pom -> !field.getValue().apply(metadata(pom.getOriginalModel())).isBlank()).findFirst()
+                .filter(pom -> !pom.equals(project) && !airness(pom)).map(
+                    pom -> new InheritedAddress(
+                        field.getKey(), pom.getGroupId() + ':' + pom.getArtifactId(),
+                        field.getValue().apply(metadata(pom.getModel())), field.getValue().apply(effective)
+                    )
+                ).stream()
+        ).toList();
     }
 
     private static Optional<MetadataSource> source(

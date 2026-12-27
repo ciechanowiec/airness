@@ -85,6 +85,22 @@ class RootProjectMetadataTest {
     }
 
     @Test
+    void proprietaryCodeWithoutAnOwnerIsRefused() {
+        assertEquals(1, Run.UNOWNED.status(), Run.UNOWNED::toString);
+        assertTrue(
+            Run.UNOWNED.matches("<organization> is not declared beside LicenseRef-Proprietary"), Run.UNOWNED::toString
+        );
+    }
+
+    @Test
+    void aPackagingWhoseArchiveNoCheckReadsIsRefused() {
+        assertEquals(1, Run.WAR.status(), Run.WAR::toString);
+        assertTrue(
+            Run.WAR.matches("<packaging>war</packaging> builds an archive no check reads"), Run.WAR::toString
+        );
+    }
+
+    @Test
     void aVersionThatIsNotMajorMinorPatchIsRefused() {
         assertEquals(1, Run.VERSION.status(), Run.VERSION::toString);
     }
@@ -131,6 +147,13 @@ class RootProjectMetadataTest {
         );
         private static final Execution VERSION = refused(
             "metadata-version", "metadata_version", "<version>9[.]4[.]2</version>", "<version>9.4</version>"
+        );
+        private static final Execution UNOWNED = refused(
+            "metadata-unowned", "metadata_unowned", "(?s)\n    <organization>.*?</organization>\n", ""
+        );
+        private static final Execution WAR = refused(
+            "metadata-war", "metadata_war", "(<version>9[.]4[.]2</version>)", "<version>9.4.2</version>\n"
+                + "    <packaging>war</packaging>"
         );
 
         // Plants one change in a copy of the template consumer and validates it.

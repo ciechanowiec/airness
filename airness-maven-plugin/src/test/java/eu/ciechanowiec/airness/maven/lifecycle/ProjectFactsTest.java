@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.lifecycle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.ciechanowiec.airness.governance.maven.ModuleIdentity;
+import eu.ciechanowiec.airness.governance.metadata.InheritedAddress;
 import eu.ciechanowiec.airness.governance.metadata.MetadataSource;
 import eu.ciechanowiec.airness.governance.metadata.ProjectMetadata;
 import eu.ciechanowiec.airness.governance.metadata.ProjectOwnership;
@@ -26,13 +27,14 @@ class ProjectFactsTest {
     private static final String GROUP = "eu.ciechanowiec";
     private static final String SAMPLE = "org.sample";
     private static final String WEB = "web";
+    private static final String HOME = "https://git.sample.org/tracker";
 
     @Test
     void copiesEveryMetadataValueAModelStates() {
         Model model = new Model();
         model.setName(" Task Tracker ");
         model.setDescription("Tracks tasks.");
-        model.setUrl("https://git.sample.org/tracker");
+        model.setUrl(HOME);
         model.setInceptionYear("2025");
         model.addLicense(license("LicenseRef-Proprietary"));
         Developer developer = new Developer();
@@ -42,19 +44,19 @@ class ProjectFactsTest {
         organization.setName("Sample Organization");
         model.setOrganization(organization);
         Scm scm = new Scm();
-        scm.setUrl("https://git.sample.org/tracker");
+        scm.setUrl(HOME);
         scm.setConnection("scm:git:https://git.sample.org/tracker.git");
         scm.setDeveloperConnection("scm:git:https://git.sample.org/tracker.git");
         model.setScm(scm);
         assertEquals(
             new ProjectMetadata(
-                "Task Tracker", "Tracks tasks.", "https://git.sample.org/tracker", "2025",
+                "Task Tracker", "Tracks tasks.", HOME, "2025",
                 new ProjectOwnership(
                     List.of("LicenseRef-Proprietary"), List.of("Sample Organization"),
                     "Sample Organization"
                 ),
                 new ScmCoordinates(
-                    "https://git.sample.org/tracker", "scm:git:https://git.sample.org/tracker.git",
+                    HOME, "scm:git:https://git.sample.org/tracker.git",
                     "scm:git:https://git.sample.org/tracker.git"
                 )
             ),
@@ -151,10 +153,30 @@ class ProjectFactsTest {
     }
 
     @Test
+    void setsEachInheritedAddressBesideTheOneItsPomDeclares() {
+        Model declared = new Model();
+        declared.setUrl(HOME);
+        MavenProject aggregator = project(GROUP, "airness", new Model());
+        aggregator.getOriginalModel().setScm(new Scm());
+        aggregator.getOriginalModel().getScm().setUrl("https://github.com/ciechanowiec/airness");
+        MavenProject root = project(SAMPLE, "tracker", declared);
+        root.setUrl(HOME);
+        root.setParent(aggregator);
+        MavenProject module = project(SAMPLE, WEB, new Model());
+        module.setUrl(HOME + "/web");
+        module.setParent(root);
+        assertEquals(
+            List.of(new InheritedAddress("url", "org.sample:tracker", HOME, HOME + "/web")),
+            ProjectFacts.addresses(module), "an address Airness declares is another rule's to refuse"
+        );
+        assertEquals(List.of(), ProjectFacts.addresses(root), "a pom inherits nothing it declares");
+    }
+
+    @Test
     void passesOverAPomThatDeclaresNoFieldToTheOneThatDeclaresEach() {
         Model full = new Model();
         full.setDescription("Tracks tasks.");
-        full.setUrl("https://git.sample.org/tracker");
+        full.setUrl(HOME);
         full.setInceptionYear("2025");
         full.addLicense(license("LicenseRef-Proprietary"));
         Developer developer = new Developer();
@@ -164,7 +186,7 @@ class ProjectFactsTest {
         organization.setName("Sample Organization");
         full.setOrganization(organization);
         Scm scm = new Scm();
-        scm.setUrl("https://git.sample.org/tracker");
+        scm.setUrl(HOME);
         scm.setConnection("scm:git:https://git.sample.org/tracker.git");
         scm.setDeveloperConnection("scm:git:https://git.sample.org/tracker.git");
         full.setScm(scm);

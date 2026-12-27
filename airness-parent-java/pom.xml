@@ -106,12 +106,15 @@
             and write for itself is a rule that gets worked around rather than followed.
 
             provided scope, because the annotation has SOURCE retention and is gone by the time the class
-            file exists. Nothing needs it later, so nothing downstream should resolve it.
+            file exists. Nothing needs it later, so nothing downstream should resolve it. Optional too, like
+            every other provided dependency here, because the Spring Boot plugin nests a provided dependency in
+            the archive it repackages and leaves only an optional one out.
         -->
         <dependency>
             <groupId>eu.ciechanowiec</groupId>
             <artifactId>airness-annotations</artifactId>
             <scope>provided</scope>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>
@@ -123,6 +126,7 @@
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

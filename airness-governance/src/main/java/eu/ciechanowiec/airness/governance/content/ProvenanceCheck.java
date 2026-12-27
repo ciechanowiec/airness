@@ -117,16 +117,31 @@ public final class ProvenanceCheck {
     }
 
     /**
-     * The declarations of the binaries beneath one directory of the working tree.
+     * The files beneath one directory of the working tree that a declaration lies beside. A binary needs one, and any
+     * other file, such as an icon, can have one.
      *
      * @param root  the working tree root
      * @param under the directory, such as a module's base directory
-     * @return each declared binary, by its path relative to the working tree
+     * @return each declared file, by its path relative to the working tree
      */
     public static List<Declaration> declared(Path root, Path under) {
         Path directory = under.toAbsolutePath().normalize();
-        return binaries(root).filter(file -> file.toAbsolutePath().normalize().startsWith(directory))
+        return Repository.trackedFiles(root).stream()
+            .filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+            .filter(file -> file.toAbsolutePath().normalize().startsWith(directory))
             .flatMap(file -> declaration(file).stream().map(found -> found.relativeTo(root))).toList();
+    }
+
+    /**
+     * Whether a file is of a kind that needs a declaration, a binary the build copies as it is.
+     *
+     * @param file the file
+     * @return whether its suffix names such a kind
+     */
+    public static boolean binary(Path file) {
+        String name = String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT);
+        int dot = name.lastIndexOf('.');
+        return dot >= 0 && SUFFIXES.contains(name.substring(dot + 1));
     }
 
     /**
@@ -174,13 +189,7 @@ public final class ProvenanceCheck {
     private static Stream<Path> binaries(Path root) {
         return Repository.trackedFiles(root).stream()
             .filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
-            .filter(ProvenanceCheck::thirdPartyKind);
-    }
-
-    private static boolean thirdPartyKind(Path file) {
-        String name = String.valueOf(file.getFileName()).toLowerCase(Locale.ROOT);
-        int dot = name.lastIndexOf('.');
-        return dot >= 0 && SUFFIXES.contains(name.substring(dot + 1));
+            .filter(ProvenanceCheck::binary);
     }
 
     /**
@@ -196,8 +205,14 @@ public final class ProvenanceCheck {
             .flatMap(text -> declaration(file, text));
     }
 
-    // A declaration is complete with a copyright line and exactly one license line.
-    private static Optional<Declaration> declaration(Path file, String text) {
+    /**
+     * The complete declaration a sidecar's text makes.
+     *
+     * @param file the declared file, which need not exist
+     * @param text the sidecar's text
+     * @return the declaration, or empty when the text lacks a copyright line or holds other than one license line
+     */
+    public static Optional<Declaration> declaration(Path file, String text) {
         List<String> licenses = values(text, LICENSE);
         boolean copyrighted = values(text, COPYRIGHT).stream().findAny().isPresent();
         boolean licensed = licenses.size() == 1;

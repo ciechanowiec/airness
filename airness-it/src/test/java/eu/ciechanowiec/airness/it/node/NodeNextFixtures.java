@@ -103,6 +103,15 @@ final class NodeNextFixtures {
         return Report.BUILT;
     }
 
+    /**
+     * The SBOM and the components file of the application as the default build left them.
+     *
+     * @return the copy
+     */
+    static Consumer defaultFiles() {
+        return DefaultBuild.FILES;
+    }
+
     @SneakyThrows
     private static Consumer installed(String name) {
         Consumer application = Consumer.empty(name).copyFrom(Harness.fixture("node-next"), ".")
@@ -138,6 +147,9 @@ final class NodeNextFixtures {
         private static final Consumer CONSUMER = application();
         private static final Optional<String> PROXY = CONSUMER.read("src/proxy.ts");
         private static final Execution BUILT = CONSUMER.maven("node_next", "clean", "verify");
+        private static final Consumer FILES = NodeProjectSteps.copyAside(
+            CONSUMER, "node-next-default", List.of("target/bom.json", "target/airness/notices/components.json")
+        );
 
         private static Consumer application() {
             return installed("node-next").initialize()

@@ -23,7 +23,7 @@ class CoverageReportTest {
         <report name="example">
             <package name="com/example/cli">
                 <class name="com/example/cli/StartCommand" sourcefilename="StartCommand.java"/>
-                <class name="com/example/cli/Aroxy" sourcefilename="Aroxy.java"/>
+                <class name="com/example/cli/Tracker" sourcefilename="Tracker.java"/>
             </package>
             <package name="com/example/daemon">
                 <class name="com/example/daemon/Launcher" sourcefilename="Launcher.java"/>
