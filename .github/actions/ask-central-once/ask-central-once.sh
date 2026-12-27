@@ -28,8 +28,8 @@ rounds=3
 pause=60
 
 # Each module of the reactor is published under its directory name, and the reactor itself as airness, except the
-# modules the Central publishing plugin excludes, which npm alone publishes. Central answers 404 for those, which
-# fails the version check as any answer but 200 does.
+# modules the Central publishing plugin excludes: those npm alone publishes, and the consumer suite, which is published
+# nowhere. Central answers 404 for those, which fails the version check as any answer but 200 does.
 excluded="$(sed -n '/<excludeArtifacts>/,/<\/excludeArtifacts>/s:^ *<excludeArtifact>\(.*\)</excludeArtifact>.*:\1:p' \
     "${repository}/pom.xml")"
 modules="$(sed -n 's:^ *<module>\(.*\)</module>.*:\1:p' "${repository}/pom.xml")"

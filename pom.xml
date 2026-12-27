@@ -1863,14 +1863,15 @@
                             -->
                             <checksums>required</checksums>
                             <!--
-                                Each module listed here builds an npm package, such as @airness/node, governed by
+                                Each node module listed here builds an npm package, such as @airness/node, governed by
                                 this reactor. It attaches its packed tarball (type tgz) so mvn install puts it in the
                                 local repository, but npm is where it is published, so neither its pom nor the
-                                tarball is sent to Central.
+                                tarball is sent to Central. The consumer suite, airness-it, is published nowhere.
                             -->
                             <excludeArtifacts>
                                 <excludeArtifact>airness-node</excludeArtifact>
                                 <excludeArtifact>airness-payload-node</excludeArtifact>
+                                <excludeArtifact>airness-it</excludeArtifact>
                             </excludeArtifacts>
                         </configuration>
                     </plugin>

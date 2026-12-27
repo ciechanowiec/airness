@@ -311,14 +311,17 @@ jobs:
         if: steps.release_state.outputs.central_published != 'true' || steps.npm_state.outputs.npm_published != 'true'
         run: devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress clean install -Pextended -pl '!airness-it'
 
+      # The consumer suite is published nowhere, so it packs no sources and no Javadoc, which the inspection asks of
+      # every module it reads and Maven Central of every JAR. Neither this step nor the publishing one builds it.
       - name: 'Build and inspect publication artifacts'
         if: steps.release_state.outputs.central_published != 'true' || steps.npm_state.outputs.npm_published != 'true'
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           set -eu
-          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress package -Prelease -DskipTests
-          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress \
+          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress package -Prelease -DskipTests \
+            -pl '!airness-it'
+          devcontainer exec --workspace-folder . mvn --batch-mode --no-transfer-progress -pl '!airness-it' \
             "eu.ciechanowiec:airness-maven-plugin:$RELEASE_VERSION:publication-metadata" \
             "eu.ciechanowiec:airness-maven-plugin:$RELEASE_VERSION:publication-content"
 
@@ -370,7 +373,8 @@ jobs:
           set -eu
           docker exec --user airness --workdir "${GITHUB_WORKSPACE}" --env CI --env MAVEN_ARGS \
             --env MAVEN_CENTRAL_USERNAME --env MAVEN_CENTRAL_PASSWORD --env MAVEN_GPG_KEY --env MAVEN_GPG_PASSPHRASE \
-            "${AIRNESS_DEVCONTAINER}" bash -lc 'mvn --batch-mode --no-transfer-progress deploy -Prelease -DskipTests'
+            "${AIRNESS_DEVCONTAINER}" bash -lc \
+            'mvn --batch-mode --no-transfer-progress deploy -Prelease -DskipTests -pl "!airness-it"'
 
       - name: 'Wait for Maven Central availability'
         if: steps.publish.outcome == 'success'
