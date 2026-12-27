@@ -80,7 +80,12 @@ export const capacityLine = (report: string): string => `${SWEEP_PROGRESS_MARKER
  */
 export const noticeLine = (text: string): string => `${SWEEP_PROGRESS_MARKER} ${text}`
 
-const duration = (ms: number): string => {
+/**
+ * A stretch of time as the run log words it.
+ * @param ms the time in milliseconds.
+ * @returns whole seconds, or minutes and seconds.
+ */
+export const duration = (ms: number): string => {
   const seconds: number = Math.floor(ms / MS_PER_SECOND)
   const minutes: number = Math.floor(seconds / SECONDS_PER_MINUTE)
   return minutes === 0
@@ -126,7 +131,7 @@ export const passProgressLine = (progress: PassProgress): string => {
 }
 
 /**
- * The line a pass prints when its last item is done.
+ * The line a pass prints when its last item and every second visit is done.
  * @param engine the browser engine.
  * @param pass the pass.
  * @param total how many items it had.
@@ -135,6 +140,17 @@ export const passProgressLine = (progress: PassProgress): string => {
  */
 export const passFinishLine = (engine: string, pass: SweepPass, total: number, elapsedMs: number): string =>
   `${headingOf(engine, pass)}: finished ${String(total)} items in ${duration(elapsedMs)}`
+
+/**
+ * The line a pass prints before it loads again what it set aside, while the rest of the sweep holds.
+ * @param engine the browser engine.
+ * @param pass the pass.
+ * @param labels the items, as the pass names them.
+ * @returns the line.
+ */
+export const loadedAgainLine = (engine: string, pass: SweepPass, labels: readonly string[]): string =>
+  `${headingOf(engine, pass)}: loading again, with the rest of the sweep holding, ${String(labels.length)} ` +
+  `${labels.length === 1 ? 'item' : 'items'} whose story did not finish: ${labels.join(', ')}`
 
 /**
  * The lines a part prints when it ends with findings, so a reader learns what fails as soon as the part

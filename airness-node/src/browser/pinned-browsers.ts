@@ -18,6 +18,8 @@ import { type Member as Context, harnessDirectory, readJson } from '#src/project
 import { freePorts } from './browser-origin.js'
 import {
   availableMemoryOf,
+  BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE,
+  BROWSER_TUNNEL_ENVIRONMENT_VARIABLE,
   dockerCapacityArguments,
   dockerCapacityOf,
   isPinnedBrowserImage,
@@ -53,6 +55,16 @@ export interface PinnedBrowsers {
   /** The workers the sweep may use, given both the host and the machine the browsers run on, and why. */
   readonly workers: WorkerDecision
 }
+
+/**
+ * The variables that have a browser suite drive the pinned browsers.
+ * @param browsers the browsers.
+ * @returns the variables, one undefined where the run must not inherit it.
+ */
+export const pinnedBrowsersEnvironment = (browsers: PinnedBrowsers): Readonly<Record<string, string | undefined>> => ({
+  [BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE]: browsers.endpoints.join(' '),
+  [BROWSER_TUNNEL_ENVIRONMENT_VARIABLE]: browsers.isTunnelled ? '1' : undefined,
+})
 
 const isListening = async (port: number): Promise<boolean> =>
   await new Promise<boolean>((resolve): void => {

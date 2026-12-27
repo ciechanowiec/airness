@@ -136,6 +136,28 @@ export const axeRulesExcludedAt = (location: string): readonly string[] =>
 export const storyUrl = (story: Pick<DiscoveredStory, 'id' | 'server'>): string =>
   `${story.server}/iframe.html?id=${encodeURIComponent(story.id)}&viewMode=story`
 
+/** A story and what was read of it. */
+export interface ReadStory<Read> {
+  readonly story: DiscoveredStory
+  readonly read: Read
+}
+
+/**
+ * What was read of the stories, in the order their Storybook lists them, whatever order they were read in: the passes
+ * sample the first story of each component, which must not depend on how long one took.
+ * @param stories the stories, in index order.
+ * @param reads what was read of some of them.
+ * @returns the reads, in index order.
+ */
+export const inIndexOrder = <Read>(
+  stories: readonly DiscoveredStory[],
+  reads: readonly ReadStory<Read>[],
+): readonly ReadStory<Read>[] =>
+  reads.toSorted(
+    (first: ReadStory<Read>, second: ReadStory<Read>): number =>
+      stories.indexOf(first.story) - stories.indexOf(second.story),
+  )
+
 /**
  * The render phases at which a story has stopped: rendered, played, and its `afterEach` run, or failed.
  * Storybook exposes the phase as `__STORYBOOK_PREVIEW__.currentRender.phase`.

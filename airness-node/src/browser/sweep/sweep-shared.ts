@@ -9,7 +9,6 @@ import { LAYOUT_RULES } from '#src/browser/layout/layout-defects'
 import { adoptStyle } from '#src/browser/layout/page-style'
 import {
   type DiscoveredStory,
-  SETTLED_STORY_PHASES,
   storyLocation,
   storySamples,
   type TemplateSample,
@@ -25,6 +24,8 @@ import { RESTING_ELEMENT_RULES, RESTING_PAGE_RULES } from '#src/browser/scan/bro
 import { engineOf, type HealthReading, healthFindings, type PlaceScan } from '#src/browser/scan/scanner'
 import { sweepScreenshot } from '#src/browser/scan/sweep-screenshot'
 import { projectSettings } from '#src/project-settings'
+import { leaveStory, loadStory } from './story/story-load.js'
+import { storyTimeoutError } from './story/story-timeout.js'
 import { type Discovery, type DomDocument, EMPTY_VISIT, type SweepLocation, type Visit } from './sweep-records.js'
 
 export type { Shard } from '#src/browser/browser-run'
@@ -82,8 +83,6 @@ const STILL_STYLE: string =
 // Enough to show what each failing place looked like without turning a broken site into gigabytes.
 const MAX_SCREENSHOTS: number = 60
 
-const STORY_RENDER_MS: number = 30_000
-
 // ---------------------------------------------------------------------------------------------------
 // Pages
 
@@ -127,48 +126,70 @@ export const preparePage = async (page: Page): Promise<void> => {
   }
 }
 
-// Storybook defines `__STORYBOOK_PREVIEW__` on the preview window only once its preview has started,
-// so it is read as a property of the global rather than declared as a name that may not exist yet.
-const isStoryInPhaseInPage = (phases: readonly string[]): boolean => {
-  const preview: unknown = Reflect.get(globalThis, '__STORYBOOK_PREVIEW__')
-  const render: unknown =
-    typeof preview === 'object' && preview !== null ? Reflect.get(preview, 'currentRender') : undefined
-  const phase: unknown = typeof render === 'object' && render !== null ? Reflect.get(render, 'phase') : undefined
-  return phases.includes(typeof phase === 'string' ? phase : '')
+const hasStoryFailedInPage = (): boolean => document.querySelector('body.sb-show-errordisplay') !== null
+
+/**
+ * The page errors and failed requests of a location since its last navigation.
+ * @param page the test's page.
+ * @param place where the page is.
+ * @returns the visit carrying them.
+ */
+export const healthOf = async (page: Page, place: FindingPlace): Promise<Visit> => {
+  const reading: HealthReading = await healthFindings(page, { ...place, viewport: undefined }, ORIGINS)
+  return {
+    ...EMPTY_VISIT,
+    findings: reading.findings,
+    notes: reading.isRequestLogFull
+      ? [`${place.location}: the request log was full, so earlier requests went unread`]
+      : [],
+  }
 }
 
-const hasStoryFailedInPage = (): boolean => document.querySelector('body.sb-show-errordisplay') !== null
+/** Where findings about a load are made, and how the page is to move. */
+type LoadPlace = FindingPlace & {
+  /** The motion preference to emulate, `reduce` unless said. */
+  readonly motion?: 'reduce' | 'no-preference'
+  /** Whether reduced motion is also held still; only the reduced-motion check, which judges what moves, lets it run. */
+  readonly isStill?: boolean
+}
 
 /**
  * Load a location fresh at a viewport, still, with a story rendered and played.
  * @param page the test's page.
  * @param location the location.
  * @param viewport the viewport.
- * @param place where findings about the load are made, the motion preference to emulate, and whether reduced
- * motion is also held still; only the reduced-motion check, which judges what moves under it, lets it run.
+ * @param place where findings about the load are made, and how the page is to move.
  * @returns findings about the load itself.
+ * @throws {Error} the error `storyTimeoutOf` reads, when a story does not finish: the visit ends there, so that no
+ * page is judged unfinished, and the pass loads the item once more on its own.
  */
 export const loadLocation = async (
   page: Page,
   location: SweepLocation,
   viewport: Viewport,
-  place: FindingPlace & { readonly motion?: 'reduce' | 'no-preference'; readonly isStill?: boolean },
+  place: LoadPlace,
 ): Promise<readonly BrowserFinding[]> => {
   await page.emulateMedia({ reducedMotion: place.motion ?? 'reduce' })
   await page.setViewportSize(viewport)
-  await page.goto(location.url)
-  if (place.motion !== 'no-preference' && place.isStill !== false) {
-    await adoptStyle(page, STILL_STYLE)
+  const prepare = async (): Promise<void> => {
+    if (place.motion !== 'no-preference' && place.isStill !== false) {
+      await adoptStyle(page, STILL_STYLE)
+    }
   }
   if (!location.isStory) {
+    await page.goto(location.url)
+    await prepare()
     return []
   }
-  try {
-    await page.waitForFunction(isStoryInPhaseInPage, SETTLED_STORY_PHASES, {
-      timeout: STORY_RENDER_MS,
+  const details: string | undefined = await loadStory(page, { url: location.url, prepare })
+  if (details !== undefined) {
+    const loadedAt: FindingPlace = { location: place.location, state: place.state, engine: place.engine, viewport }
+    throw storyTimeoutError({
+      place: loadedAt,
+      details,
+      leave: async (): Promise<Visit> =>
+        (await leaveStory(page, async (): Promise<Visit> => await healthOf(page, loadedAt))) ?? EMPTY_VISIT,
     })
-  } catch {
-    return [findingAt({ ...place, viewport: undefined }, PAGE_ERROR_RULE, 'the story did not finish rendering')]
   }
   return (await page.evaluate(hasStoryFailedInPage))
     ? [findingAt({ ...place, viewport: undefined }, PAGE_ERROR_RULE, 'the story rendered its error display')]
@@ -194,23 +215,6 @@ export const placeAt = (
   engine: engineOf(page),
   viewport,
 })
-
-/**
- * The page errors and failed requests of a location since its last navigation.
- * @param page the test's page.
- * @param place where the page is.
- * @returns the visit carrying them.
- */
-export const healthOf = async (page: Page, place: FindingPlace): Promise<Visit> => {
-  const reading: HealthReading = await healthFindings(page, { ...place, viewport: undefined }, ORIGINS)
-  return {
-    ...EMPTY_VISIT,
-    findings: reading.findings,
-    notes: reading.isRequestLogFull
-      ? [`${place.location}: the request log was full, so earlier requests went unread`]
-      : [],
-  }
-}
 
 /**
  * Attach a screenshot of a failing place with its failing elements outlined, up to a cap per pass.

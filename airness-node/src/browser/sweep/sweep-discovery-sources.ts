@@ -1,5 +1,5 @@
-// Where discovery finds pages beside the links it follows: the sitemaps of the application, and the stories of
-// its auxiliary Storybook servers, each read on a page of its own.
+// Where discovery finds pages beside the links it follows: the sitemaps of the application, and the stories its
+// auxiliary Storybook servers list, which `story/story-reads` then loads.
 import type { APIResponse, Page } from '@playwright/test'
 import {
   type DiscoveredStory,
@@ -7,14 +7,9 @@ import {
   type SitemapEntries,
   sitemapEntries,
   storiesOfIndex,
-  storyLocation,
-  storyUrl,
 } from '#src/browser/scan/browser-discovery'
-import { breakpointEdges } from '#src/browser/scan/browser-viewports'
-import { settleForScan } from '#src/browser/settle'
 import { projectSettings } from '#src/project-settings'
-import { type PageFacts, readPageFacts } from './sweep-page-facts.js'
-import { DESKTOP, loadLocation, origin, placeAt, preparePage, type SweepLocation } from './sweep-shared.js'
+import { origin } from './sweep-shared.js'
 
 /**
  * An address read against the application's origin.
@@ -83,54 +78,4 @@ export const storiesOf = async (page: Page): Promise<readonly DiscoveredStory[]>
     }),
   )
   return lists.flat()
-}
-
-const readStoryLocation = async (page: Page, story: DiscoveredStory): Promise<SweepLocation> => {
-  const location: SweepLocation = {
-    location: storyLocation(story),
-    url: storyUrl(story),
-    isStory: true,
-    edges: [],
-    hasDarkMedia: false,
-    controls: 0,
-  }
-  await loadLocation(page, location, DESKTOP, placeAt(page, location, undefined, 'discovery'))
-  await settleForScan(page)
-  const facts: PageFacts = await readPageFacts(page)
-  return {
-    ...location,
-    edges: breakpointEdges(facts.mediaTexts),
-    hasDarkMedia: facts.hasDarkMedia,
-    controls: facts.controls,
-  }
-}
-
-// Each story is read on a page of its own, so a story's state cannot reach the next one.
-const storyLocationOf = async (page: Page, story: DiscoveredStory): Promise<SweepLocation> => {
-  const storyPage: Page = await page.context().newPage()
-  try {
-    await preparePage(storyPage)
-    return await readStoryLocation(storyPage, story)
-  } finally {
-    await storyPage.close()
-  }
-}
-
-// Stories are read this many at a time. Each read is one load, independent of the others; the route
-// crawl stays sequential, because the routes it visits next depend on the links it has read.
-const STORY_CONCURRENCY: number = 4
-
-export const storyLocations = async (
-  page: Page,
-  stories: readonly DiscoveredStory[],
-): Promise<readonly SweepLocation[]> => {
-  if (stories.length === 0) {
-    return []
-  }
-  const batch: readonly SweepLocation[] = await Promise.all(
-    stories
-      .slice(0, STORY_CONCURRENCY)
-      .map(async (story: DiscoveredStory): Promise<SweepLocation> => await storyLocationOf(page, story)),
-  )
-  return [...batch, ...(await storyLocations(page, stories.slice(STORY_CONCURRENCY)))]
 }

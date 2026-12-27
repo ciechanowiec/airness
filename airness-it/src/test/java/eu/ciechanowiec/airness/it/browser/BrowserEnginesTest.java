@@ -44,6 +44,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void storyLoadsPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("story-loads");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void serverLifecyclePassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("server-lifecycle");
         assertEquals(0, run.status(), run::toString);

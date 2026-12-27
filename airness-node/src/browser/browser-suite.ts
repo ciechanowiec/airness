@@ -11,12 +11,7 @@ import type { GateContext, GateResult } from '#src/gate-result'
 import { harnessDirectory, type Member, resolveTool } from '#src/project'
 import { streamApp } from '#src/run/app-process'
 import { originEnvironment, type ServedOrigins } from './browser-origin.js'
-import {
-  BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE,
-  BROWSER_TUNNEL_ENVIRONMENT_VARIABLE,
-  SUITE_NODE_OPTIONS,
-  SWEEP_WORKERS_ENVIRONMENT_VARIABLE,
-} from './browser-run.js'
+import { SUITE_NODE_OPTIONS, SWEEP_WORKERS_ENVIRONMENT_VARIABLE } from './browser-run.js'
 import { VERIFICATION_ENVIRONMENT_VARIABLE } from './browser-server-policy.js'
 import { judgeRun } from './browser-verdict.js'
 import {
@@ -33,7 +28,12 @@ import {
   watchCapacity,
 } from './capacity-report.js'
 import { clockedEnvironment } from './clock-environment.js'
-import { isStartFailure, type PinnedBrowsers, startPinnedBrowsers } from './pinned-browsers.js'
+import {
+  isStartFailure,
+  type PinnedBrowsers,
+  pinnedBrowsersEnvironment,
+  startPinnedBrowsers,
+} from './pinned-browsers.js'
 
 /**
  * Run the complete or delta sweep and retain its scope evidence beside the gate result.
@@ -160,10 +160,9 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
           NEXT_TELEMETRY_DISABLED: '1',
           ...clockedEnvironment(member, SUITE_NODE_OPTIONS),
           ...originEnvironment(member.settings, origins),
-          [BROWSER_ENDPOINT_ENVIRONMENT_VARIABLE]: browsers.endpoints.join(' '),
+          ...pinnedBrowsersEnvironment(browsers),
           [SWEEP_WORKERS_ENVIRONMENT_VARIABLE]: String(browsers.workers.workers),
           [SWEEP_SCOPE_ENVIRONMENT_VARIABLE]: scopeFile,
-          [BROWSER_TUNNEL_ENVIRONMENT_VARIABLE]: browsers.isTunnelled ? '1' : undefined,
         },
       }),
     )

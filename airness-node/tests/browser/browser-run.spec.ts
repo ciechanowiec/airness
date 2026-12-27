@@ -141,14 +141,14 @@ describe('the pinned browser server', () => {
 })
 
 describe('the time one item of a pass may take', () => {
-  it('is a minute at least, so a page that hangs costs a minute rather than the whole budget of its part', () => {
+  it('is a minute and a half at least, which holds both waits of a story and bounds a page that hangs', () => {
     expect([itemLimitMs('engine', 1), itemLimitMs('resting', 1), itemLimitMs('width-sweep', 0)]).toEqual([
-      60_000, 60_000, 60_000,
+      90_000, 90_000, 90_000,
     ])
   })
 
   it('gives a disclosure visit a second per control, so a heavy page is not cut short', () => {
-    expect([itemLimitMs('disclosures', 9), itemLimitMs('disclosures', 193)]).toEqual([60_000, 772_000])
+    expect([itemLimitMs('disclosures', 9), itemLimitMs('disclosures', 193)]).toEqual([90_000, 772_000])
   })
 
   it('grows with the work an item carries, so a page with many controls is not cut short', () => {

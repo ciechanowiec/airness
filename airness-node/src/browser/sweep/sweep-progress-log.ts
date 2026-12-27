@@ -1,5 +1,5 @@
 // How the parts of a sweep pass record and report their progress. Each part writes a line to the
-// engine's progress log per item it finishes, which is how the log, unlike any one part, knows the whole
+// engine's progress log per item it visits, sets aside or visits again, which is how the log, unlike any one part, knows the whole
 // pass; and the lines that speak for the whole pass are printed once between the parts, by whichever
 // claims them first, so the e2e gate can stream them into the run log while the suite runs.
 import { appendFileSync, readFileSync } from 'node:fs'
@@ -27,10 +27,10 @@ export interface PassLog {
 }
 
 /**
- * Record an item this part has finished. Seconds since the part started, because the runner's own clock
+ * Record an item this part has visited, set aside or visited again. Seconds since the part started, because the runner's own clock
  * is the shifted one; the parts of every pass in one engine append to one log, a line at a time.
  * @param log the part.
- * @param item what it finished.
+ * @param item the item, with what became of it unless it was visited.
  */
 export const recordProgress = (log: PassLog, item: string): void => {
   const seconds: string = ((performance.now() - log.startedAt) / MS_PER_SECOND).toFixed(1)
@@ -46,22 +46,24 @@ const doneCount = (log: PassLog): number => {
 }
 
 /**
- * Print where the whole pass stands, when this part is the first to reach the moment to say so: about
- * once a minute while it works, and once when its last item is done.
+ * Whether this part ends the pass: the one part that finds every item visited, or set aside for a second visit.
+ * @param log the part.
+ * @param total how many items the pass has.
+ * @returns true for that part, once.
+ */
+export const isPassEndedHere = (log: PassLog, total: number): boolean =>
+  doneCount(log) >= total && isClaimedFirst(log.claims, 'finished')
+
+/**
+ * Print where the whole pass stands while it works, when this part is the first to reach the moment to say so,
+ * about once a minute.
  * @param log the part.
  * @param total how many items the pass has.
  */
 export const reportPass = (log: PassLog, total: number): void => {
   const done: number = doneCount(log)
-  const elapsedMs: number = performance.now() - log.startedAt
-  if (done >= total) {
-    if (isClaimedFirst(log.claims, 'finished')) {
-      console.info(passFinishLine(log.engine, log.pass, total, elapsedMs))
-    }
-    return
-  }
   const slot: number = heartbeatSlot(performance.timeOrigin + performance.now())
-  if (!isClaimedFirst(log.claims, `beat-${String(slot)}`)) {
+  if (done >= total || !isClaimedFirst(log.claims, `beat-${String(slot)}`)) {
     return
   }
   const progress: PassProgress = {
@@ -70,9 +72,18 @@ export const reportPass = (log: PassLog, total: number): void => {
     total,
     done,
     waiting: untakenCount(log.queue, total),
-    elapsedMs,
+    elapsedMs: performance.now() - log.startedAt,
   }
   console.info(passProgressLine(progress))
+}
+
+/**
+ * Print that the pass has ended, once its last item and every second visit is done.
+ * @param log the part that ends it.
+ * @param total how many items the pass had.
+ */
+export const reportPassEnd = (log: PassLog, total: number): void => {
+  console.info(passFinishLine(log.engine, log.pass, total, performance.now() - log.startedAt))
 }
 
 /**

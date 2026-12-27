@@ -77,12 +77,18 @@ const restingAriaVisit = async (page: Page, item: PlaceItem, index: number): Pro
 // location, and the finding holds for the page whatever the engine.
 const watchedRestingVisit = async (page: Page, item: PlaceItem, index: number): Promise<Visit> => {
   const watch: ChangeWatch = watchUnrequestedChange(page)
-  const visit: Visit = await restingAriaVisit(page, item, index)
-  const changed: readonly BrowserFinding[] = unrequestedChangeFindings(
-    await watch.stop(item.location.url),
-    placeAt(page, item.location, item.viewport, 'resting'),
-  )
-  return merged([visit, { ...EMPTY_VISIT, findings: changed }])
+  try {
+    const visit: Visit = await restingAriaVisit(page, item, index)
+    const changed: readonly BrowserFinding[] = unrequestedChangeFindings(
+      await watch.stop(item.location.url),
+      placeAt(page, item.location, item.viewport, 'resting'),
+    )
+    return merged([visit, { ...EMPTY_VISIT, findings: changed }])
+  } catch (error: unknown) {
+    // A story that did not finish ends its visit early, and the watch must not run on over the next page.
+    await watch.stop(item.location.url)
+    throw error
+  }
 }
 
 const placeItems = (
