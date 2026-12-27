@@ -99,6 +99,25 @@ public final class GeneratedDenialMojo extends AbstractRepositoryMojo {
     }
 
     /**
+     * Every file the harness forbids that nothing else denies: a rule for one protects nothing, since the file
+     * must not exist.
+     *
+     * @param root      the repository root
+     * @param sites     the directories of the repository, with the layers present in each
+     * @param denied    the files the agent runtime is denied
+     * @param unmanaged the managed files the project has taken over
+     * @return the repository-relative paths
+     */
+    static List<String> retired(
+        Path root, Collection<AssetSite> sites, Collection<String> denied, Collection<String> unmanaged
+    ) {
+        ClassLoader classes = GeneratedDenialMojo.class.getClassLoader();
+        return new AssetSync(root, new AssetCatalogue(classes), unmanaged, sites).forbidden().stream()
+            .filter(path -> !denied.contains(path))
+            .toList();
+    }
+
+    /**
      * Every file a generator owns: those the stack layers declare, those the {@code airness.generated.files}
      * property names and those each node project lists under {@code airness.generatedArtefacts}.
      *

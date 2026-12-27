@@ -30,6 +30,10 @@ class ManagedFilesTest {
     private static final String FRONTEND_INSTRUCTIONS = "shop/src/main/frontend/AGENTS.md";
     private static final String TOOLS = ".tool-versions";
     private static final String NODE_VERSION = ".nvmrc";
+    private static final String SETTINGS = ".claude/settings.json";
+    private static final String STALE_SETTINGS = """
+        {"permissions": {"deny": ["Edit(rewrite.yml)", "Edit(notes.txt)"]}}
+        """;
     private static final String NODE_BLOCK = "^<!-- BEGIN AIRNESS MANAGED: node -->$";
 
     private static final String ROOT_POM = """
@@ -206,6 +210,16 @@ class ManagedFilesTest {
     }
 
     @Test
+    void theDenialOfAForbiddenFileIsRemoved() {
+        assertTrue(
+            Run.SYNCED_SETTINGS.filter(
+                settings -> !settings.contains("Edit(rewrite.yml)") && settings.contains("Edit(notes.txt)")
+                    && settings.contains("Edit(.editorconfig)")
+            ).isPresent(), Run.SYNCED_SETTINGS::toString
+        );
+    }
+
+    @Test
     void aDriftedVersionFileIsReported() {
         assertTrue(Run.MEMBER.matches("[.]nvmrc [(]run mvn airness:assets-sync to restore it"), Run.MEMBER::toString);
     }
@@ -263,11 +277,12 @@ class ManagedFilesTest {
             .edit("web/pom.xml", pom -> PomEdits.ownMetadata(pom, "web"))
             .write("shop/src/main/frontend/package.json", PACKAGE).write("web/package.json", PACKAGE)
             .write("infra/main.tf", "output \"ready\" {\n  value = true\n}\n")
-            .write(INSTRUCTIONS, PLATFORM_INSTRUCTIONS).initialize().commit(
+            .write(SETTINGS, STALE_SETTINGS).write(INSTRUCTIONS, PLATFORM_INSTRUCTIONS).initialize().commit(
                 "test(it): create a monorepo fixture",
                 "The fixture proves that managed files follow the layers of every module."
             );
         private static final Execution ROOT = PLATFORM.maven("managed_root", "airness:assets-sync", "validate");
+        private static final Optional<String> SYNCED_SETTINGS = PLATFORM.read(SETTINGS);
         private static final Optional<String> SYNCED_FRONTEND = PLATFORM.read(FRONTEND_INSTRUCTIONS);
         private static final Optional<String> SYNCED_NODE = PLATFORM.read(NODE_VERSION);
         private static final boolean SHOP_INSTRUCTIONS_WRITTEN = Files.exists(

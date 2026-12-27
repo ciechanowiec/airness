@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Writes the files the harness owns into this project when explicitly requested, and denies the agent runtime
- * every generated and pinned file in {@code .claude/settings.json}, keeping every rule the project wrote there.
+ * every generated and pinned file in {@code .claude/settings.json}, keeping every rule the project wrote there but
+ * the denial of a file the harness forbids.
  *
  * <p>The parent does not bind this goal to the lifecycle. An ordinary build checks the files without
  * changing them, so its verdict describes the tree that started the build. A project opts into repair
@@ -30,6 +31,8 @@ import org.jspecify.annotations.Nullable;
  */
 @Mojo(name = "assets-sync", threadSafe = true)
 public final class AssetsSyncMojo extends AbstractMojo {
+
+    private static final String DENY = "deny";
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private @Nullable MavenProject project;
@@ -103,10 +106,7 @@ public final class AssetsSyncMojo extends AbstractMojo {
             CommaList.entries(this.unmanaged),
             sites
         ).write();
-        List<String> denied = GeneratedDenialMojo.denied(
-            root, sites, CommaList.entries(this.generated), CommaList.entries(this.unmanaged)
-        ).stream().map(path -> "Edit(" + path + ')').toList();
-        boolean settings = ClaudeSettings.add(root.resolve(ClaudeSettings.SHARED), "deny", denied);
+        boolean settings = this.deny(root, sites);
         // After the managed files, so a skill just written gets its link in the same run.
         List<String> links = new SkillLinks(root).repair();
         List<String> written = Stream.of(
@@ -116,6 +116,22 @@ public final class AssetsSyncMojo extends AbstractMojo {
         if (written.isEmpty()) {
             this.getLog().info("Every file the harness owns was already in place");
         }
+    }
+
+    // Denies the agent runtime every generated and pinned file, and drops the denials of files the harness forbids.
+    private boolean deny(Path root, List<AssetSite> sites) {
+        Path settings = root.resolve(ClaudeSettings.SHARED);
+        List<String> taken = CommaList.entries(this.unmanaged);
+        List<String> denied = GeneratedDenialMojo.denied(root, sites, CommaList.entries(this.generated), taken);
+        boolean removed = ClaudeSettings.remove(
+            settings, DENY, edits(GeneratedDenialMojo.retired(root, sites, denied, taken))
+        );
+        boolean added = ClaudeSettings.add(settings, DENY, edits(denied));
+        return removed || added;
+    }
+
+    private static List<String> edits(List<String> paths) {
+        return paths.stream().map(path -> "Edit(" + path + ')').toList();
     }
 
     private MavenProject project() {

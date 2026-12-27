@@ -81,4 +81,31 @@ class ClaudeSettingsTest {
         Files.writeString(settings, "[");
         assertThrows(IllegalStateException.class, () -> ClaudeSettings.add(settings, DENY, List.of("Edit(a)")));
     }
+
+    @Test
+    @SneakyThrows
+    void removesOnlyTheRulesNamed(@TempDir Path directory) {
+        Path settings = directory.resolve("settings.json");
+        List<String> retired = List.of("Edit(rewrite.yml)", "Edit(gone.yaml)");
+        assertFalse(ClaudeSettings.remove(settings, DENY, retired), "an absent file holds no rule to remove");
+        assertTrue(Files.notExists(settings), "and is not created");
+        Files.writeString(
+            settings, """
+                {
+                  "model": "opus",
+                  "permissions": {
+                    "deny": ["Edit(rewrite.yml)", 7, "Bash(rm)", "Read(rewrite.yml)", "Edit(rewrite.yml)"],
+                    "allow": ["Edit(rewrite.yml)"]
+                  }
+                }
+                """
+        );
+        assertTrue(ClaudeSettings.remove(settings, DENY, retired));
+        assertEquals(List.of("Bash(rm)", "Read(rewrite.yml)"), ClaudeSettings.permissions(settings, DENY));
+        assertEquals(List.of("Edit(rewrite.yml)"), ClaudeSettings.permissions(settings, "allow"));
+        String written = Files.readString(settings);
+        assertTrue(written.contains("opus") && written.contains("7"), "whatever else the project wrote stays");
+        assertFalse(ClaudeSettings.remove(settings, DENY, retired), "nothing left to remove, no write");
+        assertEquals(written, Files.readString(settings));
+    }
 }
