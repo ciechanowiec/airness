@@ -10,8 +10,8 @@ import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 
 /**
- * The workflows, metadata and expected offences the tests of the Node runtime rule share, and a metadata source
- * that answers from a map and records every action it was asked for.
+ * The workflows the tests of the action rules share, and for the Node runtime rule the metadata, the expected offences
+ * and a metadata source that answers from a map and records every action it was asked for.
  */
 @UtilityClass
 final class ActionRuntimes {

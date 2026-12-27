@@ -93,6 +93,17 @@ public final class YamlText {
     }
 
     /**
+     * The comment at the end of the line.
+     *
+     * @param line the line as written
+     * @return the text after the {@code #} that opens the comment, stripped, or an empty text without one
+     */
+    public static String comment(String line) {
+        Matcher comment = COMMENT.matcher(blanked(line));
+        return comment.find() ? line.substring(comment.end()).strip() : "";
+    }
+
+    /**
      * Where the node of a line starts, past the sequence entries that open it.
      *
      * @param text the uncommented line
