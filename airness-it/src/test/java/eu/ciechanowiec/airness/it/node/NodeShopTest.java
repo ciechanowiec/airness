@@ -106,8 +106,13 @@ class NodeShopTest {
     }
 
     @Test
-    void skipModeRunsNoNodeGate() {
-        assertFalse(Run.SKIP.matches("Node gate "), Run.SKIP::toString);
+    void skipModeRunsNoNodeGateThatJudges() {
+        assertFalse(Run.SKIP.matches("Node gate (?!npm-inventory )"), Run.SKIP::toString);
+    }
+
+    @Test
+    void skipModeStillWritesWhichNpmPackagesTheModuleShips() {
+        assertTrue(Run.SKIP.matches("Node gate npm-inventory in [^ ]+ passed"), Run.SKIP::toString);
     }
 
     /**
