@@ -14,6 +14,16 @@ import org.junit.jupiter.api.Test;
 class YamlTextTest {
 
     @Test
+    void readsTheCommentOutsideTheQuotedSpans() {
+        assertAll(
+            () -> assertEquals("a comment", YamlText.comment("key: value   #  a comment ")),
+            () -> assertEquals("c", YamlText.comment("key: \"a # b\" # c")),
+            () -> assertEquals("", YamlText.comment("key: 'it''s # here'")),
+            () -> assertEquals("", YamlText.comment("color: a#b"))
+        );
+    }
+
+    @Test
     void cutsACommentOnlyWhereWhitespaceOrTheLineStartPrecedesIt() {
         assertAll(
             () -> assertEquals("key: value", YamlText.uncommented("key: value   # a comment")),

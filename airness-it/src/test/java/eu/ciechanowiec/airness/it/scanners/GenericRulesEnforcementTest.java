@@ -31,6 +31,22 @@ class GenericRulesEnforcementTest {
               - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         """;
 
+    // Checkout v5.0.0 declares node24, so only the action freshness bound refuses it.
+    private static final String OUTDATED_WORKFLOW = """
+        name: 'Build'
+        on: push
+        permissions:
+          contents: read
+        jobs:
+          build:
+            runs-on: ubuntu-26.04
+            steps:
+              - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        """;
+    private static final String OUTDATED
+        = "[.]github/workflows/ci[.]yml:9: actions/checkout@08c6903c[0-9a-f]+ # v5[.]0[.]0 - v[0-9.]+ has been out"
+            + " since [0-9-]+, more than 30 days; use actions/checkout@[0-9a-f]{40} # v[0-9.]+";
+
     @Test
     void theFindingsFailAnEnforcingDefaultBuild() {
         assertEquals(1, Run.ENFORCED.status(), Run.ENFORCED::toString);
@@ -56,10 +72,17 @@ class GenericRulesEnforcementTest {
         assertFalse(Run.RUNTIMES.matches("ci[.]yml:10: actions/checkout@3d3c42e5"), Run.RUNTIMES::toString);
     }
 
+    @Test
+    void anActionANewerReleaseReplacedLongAgoFailsADefaultBuild() {
+        assertEquals(1, Run.OUTDATED.status(), Run.OUTDATED::toString);
+        assertTrue(Run.OUTDATED.matches(OUTDATED), Run.OUTDATED::toString);
+    }
+
     /**
      * The enforcing build of the consumer that carries every planted defect, and the Default build of a consumer of
      * its own whose workflow pins an action on a deprecated Node runtime, since action runtimes are bound at package,
-     * after the batch of the other rules stops.
+     * after the batch of the other rules stops. A third consumer pins an outdated action on a current runtime, since
+     * action freshness is judged after the runtimes.
      */
     private static final class Run {
 
@@ -67,5 +90,8 @@ class GenericRulesEnforcementTest {
         private static final Consumer RUNTIMES_CONSUMER = Consumer.copy("action-runtimes")
             .write(".github/workflows/ci.yml", WORKFLOW);
         private static final Execution RUNTIMES = RUNTIMES_CONSUMER.maven("action_runtimes", "clean", "package");
+        private static final Consumer OUTDATED_CONSUMER = Consumer.copy("action-freshness")
+            .write(".github/workflows/ci.yml", OUTDATED_WORKFLOW);
+        private static final Execution OUTDATED = OUTDATED_CONSUMER.maven("action_freshness", "clean", "package");
     }
 }

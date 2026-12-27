@@ -269,6 +269,18 @@
                         </goals>
                     </execution>
                     <!--
+                        Every one of those actions is pinned to the commit of the release its comment names, and
+                        moves to a newer release within the action freshness bound. After the runtimes, so an action whose
+                        pin holds no metadata is reported as such first.
+                    -->
+                    <execution>
+                        <id>airness-action-freshness</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>action-freshness</goal>
+                        </goals>
+                    </execution>
+                    <!--
                         Bound at process-test-classes, the last phase before the tests run. Every goal here,
                         and every source check airness-parent-java adds at the same phase, reads sources,
                         resources, or the tracked tree, and none of them reads a class file. So the

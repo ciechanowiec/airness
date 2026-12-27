@@ -329,7 +329,8 @@ Full verification writes a compliance report on the xref:#dependency[dependencie
 === Freshness
 
 . Every xref:#direct-dependency[direct dependency] is less than two major versions behind its latest stable version. For example, version 71 isn't allowed when version 73 is available.
-. Every build reports the newer stable versions of xref:#direct-dependency[direct dependencies] and container images.
+. Every action that a GitHub Actions workflow uses is pinned to the full commit of a release, and a comment beside it names that release. A pin fails once a newer release has been available for more than 30 days.
+. Every build reports the newer stable versions of xref:#direct-dependency[direct dependencies], container images, and actions.
 
 [[testing]]
 == Testing

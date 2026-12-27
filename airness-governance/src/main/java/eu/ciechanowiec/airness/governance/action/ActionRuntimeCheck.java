@@ -23,7 +23,8 @@ import java.util.stream.Stream;
  *
  * <p>The files are the GitHub Actions workflows and composite actions {@link BlocklistFiles} finds. Each
  * {@code uses} value names an action in another repository at a ref, and the runtime is read from the metadata
- * that ref holds, never from the comment a workflow writes beside a pinned commit, which nothing keeps true. A
+ * that ref holds, never from the comment a workflow writes beside a pinned commit, whose truth
+ * {@link ActionFreshnessCheck} judges. A
  * {@code docker} action runs no Node and passes. A {@code composite} action runs its own steps, so each action
  * those steps use is judged the same way, as deep as GitHub nests composite actions, and a refusal found there is
  * reported at the line of the workflow that reached it, naming the action that declares the runtime. A local
