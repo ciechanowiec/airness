@@ -401,12 +401,14 @@ jobs:
           key: ${{ steps.maven-repository.outputs.cache-primary-key }}
 
   # The toolchain manifest names an archive for every platform, and only the platform itself can install it, so
-  # each one installs the toolchain natively here and holds the installed versions to the manifest. Nothing is
+  # each Linux installs the toolchain natively here and holds the installed versions to the manifest. Nothing is
   # built: a broken address or checksum fails this job rather than the first machine that needs the toolchain.
+  # The archives of macOS are held to the manifest by toolchain-archives instead, because GitHub often has no macOS
+  # runner to give, and a job without one fails the run a release requires.
   toolchain:
     strategy:
       matrix:
-        runner: [ubuntu-26.04, ubuntu-26.04-arm, macos-26]
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -455,6 +457,38 @@ jobs:
           done
           # Maven runs on the pinned JDK rather than on one the runner image provides.
           grep -F "runtime: ${HOME}/.airness/toolchain/" "${RUNNER_TEMP}/maven.txt"
+
+  # Downloads the archive of every tool for every platform, macOS included, and holds each to its checksum.
+  toolchain-archives:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      # A refusal with HTTP 429 starts the downloads again, for the reason the toolchain job gives, and the archives
+      # already downloaded are kept.
+      - name: 'Hold the archives of every platform to the manifest'
+        env:
+          AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
+        run: |
+          set -eu
+          archives="${RUNNER_TEMP}/archives"
+          attempt=1
+          until sh .airness/toolchain.sh mirror "${archives}" 2> "${RUNNER_TEMP}/mirror.txt"; do
+            cat "${RUNNER_TEMP}/mirror.txt" >&2
+            if [ "${attempt}" -ge 3 ] || ! grep -q -F 'returned error: 429' "${RUNNER_TEMP}/mirror.txt"; then
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo 'A server turned the runner away with HTTP 429, so the downloads start again in five minutes' >&2
+            sleep 300
+          done
+          cat "${RUNNER_TEMP}/mirror.txt" >&2
+          # The manifest pins the JDK for macOS, so an empty platform means the check read nothing of it.
+          test -n "$(find "${archives}" -type f -path '*/macos-arm64/*')"
 
   geometry:
     needs: devcontainer-image
