@@ -16,8 +16,10 @@ final class TemplateEvaluations {
     private static final int PAIR = 2;
     private static final char SUBSTITUTION = '|';
     private static final String QUOTES = "'\"";
+    // A doubled quote inside a literal is read as the end of one literal and the start of the next.
     private static final Pattern LITERALS = Pattern.compile(
-        "'(?:\\\\.|''|[^'\\\\])*'|\"(?:\\\\.|\"\"|[^\"\\\\])*\""
+        "'(?:\\\\.|[^'\\\\])*+'(?:'(?:\\\\.|[^'\\\\])*+')*+"
+            + "|\"(?:\\\\.|[^\"\\\\])*+\"(?:\"(?:\\\\.|[^\"\\\\])*+\")*+"
     );
 
     static List<String> regions(String written) {

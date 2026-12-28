@@ -36,12 +36,12 @@ class ConstantLocationTest {
     private static final int MINIMUM_LENGTH = 6;
 
     private static final Pattern JAVA_CONSTANT = Pattern.compile(
-        "\\bstatic\\s+final\\s+String\\s+(\\w+)\\s*=\\s*\"((?:[^\"\\\\\\n]|\\\\.)*)\"\\s*;"
+        "\\bstatic\\s+final\\s+String\\s+(\\w+)\\s*=\\s*\"((?:[^\"\\\\\\n]|\\\\.)*+)\"\\s*;"
     );
 
     private static final Pattern NPM_CONSTANT = Pattern.compile(
         "^(?:export\\s+)?const\\s+([A-Z][A-Z0-9_]*)(?:\\s*:\\s*[^=\\n]+)?\\s*=\\s*"
-            + "(['\"])((?:(?!\\2)[^\\\\\\n]|\\\\.)*)\\2(?:\\s+as\\s+const)?\\s*;?\\s*$",
+            + "(['\"])((?:(?!\\2)[^\\\\\\n]|\\\\.)*+)\\2(?:\\s+as\\s+const)?\\s*;?\\s*$",
         Pattern.MULTILINE
     );
 

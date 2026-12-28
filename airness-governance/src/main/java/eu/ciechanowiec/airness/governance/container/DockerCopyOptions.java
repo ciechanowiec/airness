@@ -16,10 +16,10 @@ final class DockerCopyOptions {
     private static final String FROM = "--from=";
     private static final Pattern OPTIONS = Pattern.compile(
         "\\G\\s*(--(?:[^\\s'\"\\\\]|\\\\."
-            + "|'(?:\\\\.|[^'\\\\])*'|\"(?:\\\\.|[^\"\\\\])*\")*)(?=\\s|$)"
+            + "|'(?:\\\\.|[^'\\\\])*+'|\"(?:\\\\.|[^\"\\\\])*+\")*+)(?=\\s|$)"
     );
     private static final Pattern PARTS = Pattern.compile(
-        "\\\\(.)|'((?:\\\\.|[^'\\\\])*)'|\"((?:\\\\.|[^\"\\\\])*)\""
+        "\\\\(.)|'((?:\\\\.|[^'\\\\])*+)'|\"((?:\\\\.|[^\"\\\\])*+)\""
     );
     private static final Pattern ESCAPED = Pattern.compile("\\\\(.)");
 

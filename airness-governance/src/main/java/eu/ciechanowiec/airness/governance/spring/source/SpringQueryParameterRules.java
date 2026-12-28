@@ -42,7 +42,8 @@ final class SpringQueryParameterRules {
     );
     private static final Pattern QUERY_BLOCK_COMMENT = Pattern.compile("(?s)/\\*.*?\\*/");
     private static final Pattern QUERY_LINE_COMMENT = Pattern.compile("--[^\\n]*");
-    private static final Pattern QUERY_LITERAL = Pattern.compile("'(?:''|[^']++)*'");
+    // A doubled quote inside a literal reads as two literals side by side, which are masked alike.
+    private static final Pattern QUERY_LITERAL = Pattern.compile("'[^']*+'");
     private static final Pattern NON_LINE_BREAK = Pattern.compile("[^\\n]");
     private static final Pattern INFRASTRUCTURE = Pattern.compile(
         "\\b(?:Pageable|Sort|Limit|ScrollPosition)\\b|\\bClass\\s*<"

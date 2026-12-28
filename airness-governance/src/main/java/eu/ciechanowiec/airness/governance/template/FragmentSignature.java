@@ -35,8 +35,12 @@ final class FragmentSignature {
     // The third form is the one a template reaches for whenever a value has to read as a sentence, and
     // a sentence is exactly where a comma turns up. Reading it as a separator splits one argument into
     // two and reports a call that hands over the number the declaration asks for.
+    //
+    // A doubled quote inside a literal is read as the end of one literal and the start of the next.
     private static final Pattern QUOTED = Pattern.compile(
-        "'(?:\\\\.|''|[^'\\\\])*'|\"(?:\\\\.|\"\"|[^\"\\\\])*\"|\\|[^|]*\\|"
+        "'(?:\\\\.|[^'\\\\])*+'(?:'(?:\\\\.|[^'\\\\])*+')*+"
+            + "|\"(?:\\\\.|[^\"\\\\])*+\"(?:\"(?:\\\\.|[^\"\\\\])*+\")*+"
+            + "|\\|[^|]*\\|"
     );
 
     // A group holding no further group. Taking every one of those out and asking again reduces a
@@ -47,7 +51,7 @@ final class FragmentSignature {
 
     private static final Pattern LITERAL_NAME = Pattern.compile("[\\w.\\[\\]:/-]+");
 
-    private static final Pattern LABEL_LITERAL = Pattern.compile("'(?:\\\\.|[^'\\\\])*'");
+    private static final Pattern LABEL_LITERAL = Pattern.compile("'(?:\\\\.|[^'\\\\])*+'");
 
     /**
      * How many arguments a fragment takes.

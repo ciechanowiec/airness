@@ -39,6 +39,7 @@ eu.ciechanowiec.airness.errorprone.AirnessPrimitiveIsNeverNull
 eu.ciechanowiec.airness.errorprone.AirnessProcessErrorIsKept
 eu.ciechanowiec.airness.errorprone.AirnessPropertyOverEnvironment
 eu.ciechanowiec.airness.errorprone.regex.AirnessRegexIsMinimal
+eu.ciechanowiec.airness.errorprone.regex.AirnessRegexRepeatsWithoutRecursion
 eu.ciechanowiec.airness.errorprone.AirnessResultIsNotAsync
 eu.ciechanowiec.airness.errorprone.AirnessSequencedAccess
 eu.ciechanowiec.airness.errorprone.AirnessSerialFieldIsAnnotated

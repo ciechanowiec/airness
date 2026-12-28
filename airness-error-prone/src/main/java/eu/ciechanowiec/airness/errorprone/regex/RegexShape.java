@@ -1,16 +1,12 @@
 package eu.ciechanowiec.airness.errorprone.regex;
 
 import eu.ciechanowiec.airness.errorprone.regex.RegexTokens.Kind;
-import eu.ciechanowiec.airness.errorprone.regex.RegexTokens.Token;
-import eu.ciechanowiec.airness.errorprone.regex.RegexTokens.UnreadableException;
+import eu.ciechanowiec.airness.errorprone.regex.RegexTree.Item;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * Finds the parts of a regular expression a plainer spelling says equally.
@@ -23,22 +19,12 @@ import java.util.regex.PatternSyntaxException;
  */
 final class RegexShape {
 
-    private static final int UNJUDGED_FLAGS = Pattern.COMMENTS | Pattern.LITERAL;
-
-    private static final Pattern INLINE_COMMENTS = Pattern.compile("\\(\\?[a-zA-Z-]*x");
-
     private static final Set<Kind> CHARACTERS = EnumSet.of(Kind.LITERAL, Kind.ESCAPE, Kind.CLASSABLE);
-
-    private final List<Token> tokens;
 
     private final List<String> findings;
 
-    private final AtomicInteger position;
-
-    private RegexShape(List<Token> tokens, List<String> findings) {
-        this.tokens = tokens;
+    private RegexShape(List<String> findings) {
         this.findings = findings;
-        this.position = new AtomicInteger();
     }
 
     /**
@@ -49,63 +35,17 @@ final class RegexShape {
      * @return the messages, in the order the expression reads
      */
     static List<String> findings(String regex, int flags) {
-        boolean judged = (flags & UNJUDGED_FLAGS) == 0 && !INLINE_COMMENTS.matcher(regex).find()
-            && compiles(regex, flags);
         List<String> findings = new ArrayList<>();
-        try {
-            Optional.of(regex).filter(_ -> judged).ifPresent(
-                read -> new RegexShape(RegexTokens.read(read, findings), findings).whole()
-            );
-        } catch (UnreadableException _) {
-            findings.clear();
-        }
+        RegexTree.branches(regex, flags, findings).ifPresentOrElse(
+            branches -> new RegexShape(findings).alternation(branches), findings::clear
+        );
         return List.copyOf(findings);
     }
 
-    private static boolean compiles(String regex, int flags) {
-        try {
-            return Pattern.compile(regex, flags).pattern().equals(regex);
-        } catch (PatternSyntaxException _) {
-            return false;
-        }
-    }
-
-    private void whole() {
-        this.alternation();
-        if (this.position.get() != this.tokens.size()) {
-            throw new UnreadableException();
-        }
-    }
-
-    private List<List<Item>> alternation() {
-        List<List<Item>> branches = new ArrayList<>();
-        branches.add(new ArrayList<>());
-        while (this.open()) {
-            this.place(this.tokens.get(this.position.getAndIncrement()), branches);
-        }
+    private void alternation(List<List<Item>> branches) {
+        branches.stream().flatMap(List::stream).map(Item::body).filter(body -> !body.isEmpty())
+            .forEach(this::alternation);
         this.judge(branches);
-        return branches;
-    }
-
-    private boolean open() {
-        int at = this.position.get();
-        return at < this.tokens.size() && this.tokens.get(at).kind() != Kind.CLOSE;
-    }
-
-    private void place(Token token, List<List<Item>> branches) {
-        List<Item> branch = branches.getLast();
-        switch (token.kind()) {
-            case BAR -> branches.add(new ArrayList<>());
-            case QUANTIFIER -> branch.add(branch.removeLast().quantified(token.text()));
-            case NON_CAPTURING, GROUP -> branch.add(this.group(token));
-            default -> branch.add(new Item(token, List.of(), ""));
-        }
-    }
-
-    private Item group(Token opening) {
-        List<List<Item>> body = this.alternation();
-        this.position.incrementAndGet();
-        return new Item(opening, body, "");
     }
 
     private void judge(List<List<Item>> branches) {
@@ -160,23 +100,5 @@ final class RegexShape {
             ? Optional.of("wraps a single element")
             : Optional.of("neither repeats nor bounds an alternation").filter(_ -> !repeated);
         return problem.filter(_ -> judged);
-    }
-
-    /**
-     * One element of a sequence: a token, or a group with the branches of its body, and what repeats it.
-     *
-     * @param token      the token, or the opening of a group
-     * @param body       the branches of a group, empty for a token
-     * @param quantifier what repeats the element, empty when nothing does
-     */
-    private record Item(Token token, List<List<Item>> body, String quantifier) {
-
-        Item quantified(String added) {
-            return new Item(this.token, this.body, this.quantifier + added);
-        }
-
-        boolean repeatable() {
-            return this.quantifier.isEmpty() && this.token.kind() != Kind.QUOTE;
-        }
     }
 }

@@ -22,7 +22,7 @@ record IgnoreFile(String path, String directory, List<IgnorePattern> patterns) {
     private static final String SEPARATOR = "/";
     // The pattern, then the spaces a tool drops: a backslash pairs with the character after it, so an escaped
     // space stays in the pattern, and a lone trailing backslash stays as written.
-    private static final Pattern TRAILING_SPACES = Pattern.compile("(?s)^((?:\\\\.|[^\\\\])*?\\\\?) *\\z");
+    private static final Pattern TRAILING_SPACES = Pattern.compile("(?s)^((?:[^\\\\ ]|\\\\.| ++(?!\\z))*+\\\\?) *\\z");
 
     /**
      * Makes a defensive copy so a reader cannot alter the patterns a verdict was reached on.

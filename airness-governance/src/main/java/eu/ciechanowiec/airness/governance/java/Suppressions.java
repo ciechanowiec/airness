@@ -39,7 +39,7 @@ public final class Suppressions {
         "@Suppress(?:FB)?Warnings\\s*\\(((?:\"(?:[^\"\\\\]++|\\\\.)*+\"|[^)\"]++)*+)\\)"
     );
     private static final Pattern JUSTIFICATION = Pattern.compile(
-        "justification\\s*=\\s*\"(?:[^\"\\\\]++|\\\\.)*+\"(?:\\s*\\+\\s*\"(?:[^\"\\\\]++|\\\\.)*+\")*"
+        "justification\\s*=\\s*\"(?:[^\"\\\\]++|\\\\.)*+\"(?:\\s*\\+\\s*\"(?:[^\"\\\\]++|\\\\.)*+\")*+"
     );
     private static final Pattern RULE = Pattern.compile("\"([^\"]*)\"");
     private static final String SPACE = " ";
