@@ -152,6 +152,7 @@
     "browser:settle-fonts": "node scripts/browser/settle-fonts.ts",
     "browser:fragment-requests": "node scripts/browser/fragment-requests.ts",
     "browser:table-text": "node scripts/browser/table-text.ts",
+    "browser:refused-forms": "node scripts/browser/refused-forms.ts",
     "browser:field-text": "node scripts/browser/field-text.ts",
     "browser:story-loads": "node scripts/browser/story-loads.ts",
     "browser:create-a11y-page": "node scripts/browser/create-a11y-page.ts",
@@ -235,6 +236,10 @@
       {
         "pattern": "src/browser/scan/a11y.ts",
         "reason": "the accessibility scans and the route walk the shipped sweep and a project's own specs call, which run only inside a Playwright worker during the e2e gate; the rules they apply are measured in their own modules"
+      },
+      {
+        "pattern": "src/browser/scan/{other-engines,refused-forms}.ts",
+        "reason": "the second look at a page a specification scanned, in the other engines and with its forms refused, which runs only inside a Playwright worker during the e2e gate; the browser contracts and the integration suite run it against real pages, and what it takes over from the run and which forms it sends are measured in reopening-options.ts and refused-forms-policy.ts"
       },
       {
         "pattern": "src/browser/layout/{layout,layout-design,layout-elements,layout-media,layout-sources,layout-transport}.ts",

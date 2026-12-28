@@ -32,6 +32,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void refusedFormsPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("refused-forms");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void tableTextPassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("table-text");
         assertEquals(0, run.status(), run::toString);
