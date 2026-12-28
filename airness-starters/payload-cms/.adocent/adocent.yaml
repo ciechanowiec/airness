@@ -1,4 +1,4 @@
-version: 0.0.1-SNAPSHOT
+version: 1.0.0
 
 guidelines: [en]
 
@@ -18,18 +18,21 @@ document:
     :iconfont-remote!:
     :linkcss:
     :sourcedir: {docdir}
-    :stylesdir: https://www.ciechanowiec.eu/linux_mantra/
+    :stylesdir: https://www.ciechanowiec.eu/adocent/
     :stylesheet: adoc-css-style.css
+    :favicon: https://www.ciechanowiec.eu/adocent/favicon.png
     :source-highlighter: rouge
     :rouge-css: style
     :!table-caption:
     :!figure-caption:
     :!example-caption:
+    :idprefix:
+    :idseparator: -
   htmlPreamble: |-
     ifdef::backend-html5[]
     ifndef::env-github[]
     ++++
-    <link href="https://www.ciechanowiec.eu/linux_mantra/adoc-docinfo.css" rel="stylesheet">
+    <link href="https://www.ciechanowiec.eu/adocent/adoc-docinfo.css" rel="stylesheet">
     <style>
         table.tableblock {
             table-layout: fixed;
@@ -81,7 +84,7 @@ document:
     ifdef::backend-html5[]
     ifndef::env-github[]
     ++++
-    <script src="https://www.ciechanowiec.eu/linux_mantra/adoc-docinfo-footer.js"></script>
+    <script src="https://www.ciechanowiec.eu/adocent/adoc-docinfo-footer.js"></script>
     ++++
     endif::[]
     endif::[]

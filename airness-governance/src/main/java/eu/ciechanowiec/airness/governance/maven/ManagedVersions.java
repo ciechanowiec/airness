@@ -26,7 +26,9 @@ import org.w3c.dom.Node;
  * only pins a version for is an extension: the child is the only one who can bind it to anything, so
  * forbidding the declaration would leave a pinned version nobody is allowed to use. A dependency the
  * parents only manage, such as a test library a project may or may not use, is allowed the same way: the
- * project declares it with no version, and the harness's version is the one it gets.
+ * project declares it with no version, and the harness's version is the one it gets. A plugin the parent
+ * binds is allowed too when a project has work of its own for it, as the enforcer and adocent are. Only the
+ * parent's {@code airness-*} executions of it stay out of the project's reach.
  *
  * <p>One declaration of a supplied plugin is the child's own: an execution of airness:node-run, which builds
  * the project's frontend and which only the project can bind, since only the project knows which directory
@@ -38,9 +40,9 @@ import org.w3c.dom.Node;
 @UtilityClass
 public final class ManagedVersions {
 
-    private static final String MAVEN_PLUGIN_GROUP = DeclaredCoordinates.MAVEN_PLUGIN_GROUP;
+    static final String AIRNESS_GROUP = "eu.ciechanowiec";
 
-    private static final String AIRNESS_GROUP = "eu.ciechanowiec";
+    private static final String MAVEN_PLUGIN_GROUP = DeclaredCoordinates.MAVEN_PLUGIN_GROUP;
 
     private static final String AIRNESS_VERSION = "airness.version";
 
@@ -84,6 +86,8 @@ public final class ManagedVersions {
         suppliedPlugin("org.owasp", "dependency-check-maven", "dependency-check-maven.version"),
         suppliedPlugin("org.cyclonedx", "cyclonedx-maven-plugin", "cyclonedx-maven-plugin.version"),
         suppliedPlugin(AIRNESS_GROUP, AIRNESS_PLUGIN, AIRNESS_VERSION),
+        // Bound by the parent for every README.adoc, and the project's to bind for its other documents.
+        allowedPlugin(AIRNESS_GROUP, DocumentLint.PLUGIN, DocumentLint.VERSION),
         suppliedPlugin(MAVEN_PLUGIN_GROUP, "maven-checkstyle-plugin", "maven-checkstyle-plugin.version"),
         suppliedPlugin(MAVEN_PLUGIN_GROUP, "maven-pmd-plugin", "maven-pmd-plugin.version"),
         suppliedPlugin(
@@ -181,7 +185,7 @@ public final class ManagedVersions {
     );
     private static final Set<String> PROTECTED_PROPERTIES = Stream.concat(
         Stream.concat(
-            COORDINATES.stream().map(Coordinate::property),
+            COORDINATES.stream().map(Coordinate::property).filter(property -> !DocumentLint.VERSION.equals(property)),
             IMAGE_PROPERTIES.stream()
         ),
         Stream.of("maven.compiler.release", "airness.dependency-check.fail-build-on-cvss")
@@ -361,7 +365,9 @@ public final class ManagedVersions {
 
         String versionProblem() {
             return "Remove child <version> from " + this.group + ':' + this.artifact
-                + "; Airness owns this version";
+                + (DocumentLint.PLUGIN.equals(this.artifact)
+                    ? "; raise it with the property " + DocumentLint.VERSION
+                    : "; Airness owns this version");
         }
     }
 

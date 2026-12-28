@@ -23,7 +23,8 @@ import org.w3c.dom.Element;
  * refuse the documented idiom. That is also why the names {@link ManagedVersions} owns are passed over
  * here: it refuses each of them already with a message that names the owner rather than a repair, and
  * the root pom of this harness declares one of them for the parent below it to read, which is a use no
- * rule reading one file can see.
+ * rule reading one file can see. The version {@link DocumentLint} lets a project raise is passed over too,
+ * because the parent's management reads it.
  *
  * <p>What counts as a use is taken off {@link PomPropertyOrder}, so the two rules cannot come to
  * disagree about it. They part in one place: a property read by another property counts here, because
@@ -57,7 +58,7 @@ final class VersionProperties {
 
     private static boolean governed(String property) {
         return property.endsWith(VERSION_SUFFIX)
-            && !ManagedVersions.protectedProperties().contains(property);
+            && !ManagedVersions.protectedProperties().contains(property) && !DocumentLint.VERSION.equals(property);
     }
 
     private static String problem(String property) {

@@ -88,6 +88,7 @@ public final class MavenModelPolicy {
             VersionProperties.problems(root),
             PomPropertyOrder.problems(root).stream(),
             executionProblems(root),
+            executionReferenceProblems(root),
             profileProblems(root),
             testPhaseProblems(root),
             pluginConfigurationProblems(root),
@@ -119,8 +120,22 @@ public final class MavenModelPolicy {
             .flatMap(MavenModelPolicy::executions)
             .map(Xml::idTextOrEmpty)
             .filter(id -> id.startsWith(HARNESS_PREFIX))
+            .filter(id -> !(DocumentLint.EXECUTION.equals(id) && DocumentLint.exempt(root)))
             .distinct()
             .map(id -> "Remove child execution " + id + "; Airness owns every airness-* execution");
+    }
+
+    /*
+     * Maven fills the properties of an id in before it merges executions, so an id that reads one can become the id
+     * of an inherited execution, which the rule above reads only as it is written.
+     */
+    private static Stream<String> executionReferenceProblems(Element root) {
+        return DeclaredCoordinates.plugins(root)
+            .flatMap(MavenModelPolicy::executions)
+            .map(Xml::idTextOrEmpty)
+            .filter(id -> id.contains("${"))
+            .distinct()
+            .map(id -> "Write the id of child execution " + id + " without a property; it can name an inherited one");
     }
 
     private static Stream<String> profileProblems(Element root) {

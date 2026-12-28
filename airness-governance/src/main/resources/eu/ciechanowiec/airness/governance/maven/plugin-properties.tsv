@@ -540,3 +540,5 @@ maven-dependency-plugin	outputXML	PROJECT
 maven-dependency-plugin	scriptableFlag	PROJECT
 maven-dependency-plugin	scriptableOutput	PROJECT
 maven-dependency-plugin	verbose	PROJECT
+
+adocent-maven-plugin	skipTests	RESERVED

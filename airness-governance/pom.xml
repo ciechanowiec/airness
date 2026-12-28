@@ -347,6 +347,11 @@
                                     <version>${maven-pmd-plugin.version}</version>
                                 </artifactItem>
                                 <artifactItem>
+                                    <groupId>eu.ciechanowiec</groupId>
+                                    <artifactId>adocent-maven-plugin</artifactId>
+                                    <version>${adocent-maven-plugin.version}</version>
+                                </artifactItem>
+                                <artifactItem>
                                     <groupId>com.github.spotbugs</groupId>
                                     <artifactId>spotbugs-maven-plugin</artifactId>
                                     <version>${spotbugs-maven-plugin.version}</version>
@@ -455,6 +460,30 @@
                         <goals>
                             <goal>check</goal>
                         </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                Airness answers to the lint of its documents that it binds for a consumer. The starters below
+                airness-starters are linted by the applications made from them, whose files are complete.
+            -->
+            <plugin>
+                <groupId>eu.ciechanowiec</groupId>
+                <artifactId>adocent-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>airness-self-documents</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>lint</goal>
+                        </goals>
+                        <configuration>
+                            <documents>
+                                <document>../README.adoc</document>
+                                <document>../README-guideline-software-project.adoc</document>
+                            </documents>
+                            <failOnError>${airness.enforce}</failOnError>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

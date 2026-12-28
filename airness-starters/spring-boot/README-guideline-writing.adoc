@@ -14,9 +14,9 @@
 :iconfont-remote!:
 :linkcss:
 :sourcedir: {docdir}
-:stylesdir: https://www.ciechanowiec.eu/linux_mantra/
+:stylesdir: https://www.ciechanowiec.eu/adocent/
 :stylesheet: adoc-css-style.css
-:favicon: https://www.ciechanowiec.eu/linux_mantra/favicon.png
+:favicon: https://www.ciechanowiec.eu/adocent/favicon.png
 :source-highlighter: rouge
 :rouge-css: style
 :!table-caption:
@@ -29,7 +29,7 @@
 ifdef::backend-html5[]
 ifndef::env-github[]
 ++++
-<link href="https://www.ciechanowiec.eu/linux_mantra/adoc-docinfo.css" rel="stylesheet">
+<link href="https://www.ciechanowiec.eu/adocent/adoc-docinfo.css" rel="stylesheet">
 <style>
     table.tableblock {
         table-layout: fixed;
@@ -224,7 +224,7 @@ The author of the 1923 town map is unknown.
 [[no-false-universals]]
 === Universal Wording Only for Claims That Always Hold
 
-A claim that reads as universal holds in every case it covers. If it holds only under certain conditions or has exceptions, those limits appear in the claim. An illustrative case isn't written as a universal claim. It carries an example label under the xref:#illustrative-case-labeling[rules for illustrative cases].
+A claim that reads as universal holds in every case it covers. If it holds only in some cases or has exceptions, the claim names those limits. An illustrative case isn't written as if it held everywhere. It carries an example label under the xref:#illustrative-case-labeling[rules for illustrative cases].
 
 [.bad-example]
 .{bad-icon} Bad example
@@ -1015,7 +1015,7 @@ Each item completes a sentence: "The service rejects a request when the token is
 ====
 
 . [[list-introductions]]The introduction immediately precedes the xref:#genuine-list[genuine list] and ends with a colon. It may contain _the following_. _The following_ may also introduce tables, figures, and code listings. In a table cell, a concise label may serve as the introduction. An item introducing a nested genuine list serves as that list's introduction and ends with a colon.
-. Genuine-list items begin with a lowercase letter and end with commas, except that the final item ends with a period. Proper names, acronyms, quoted labels, and xref:#technical-literal-formatting[technical literals] keep their required capitalization.
+. Genuine-list items begin with a lowercase letter and end with commas, except that the final item ends with a period. The last item of a nested genuine list ends with a comma instead when an enclosing genuine list continues after it, because one period closes the whole list. Proper names, acronyms, quoted labels, and xref:#technical-literal-formatting[technical literals] keep their required capitalization.
 . A xref:#genuine-list[genuine list] has at least two items at every level. A lone item's content is written in prose, following the xref:#no-lone-subsection[rule against lone subsections].
 . [[numbered-prose-introductions]]A [[numbered-explanation]]_numbered explanation_ is one of several separate statements, each written in complete sentences and numbered in sequence. An introduction to numbered explanations states their shared subject, purpose, or conditions and ends with a period. It doesn't announce them with _the following_.
 +
@@ -1115,7 +1115,7 @@ In running prose, a xref:#cross-reference[cross-reference] that displays a secti
 [[terminology-and-language]]
 == Terminology and Language
 
-Concepts have stable terms, and the wording expresses each point precisely.
+A concept keeps the same term throughout, and each sentence says exactly what it means.
 
 [[terms-and-names]]
 === Terms, Spelling, and Word Choice
@@ -1294,7 +1294,7 @@ The sign at the entrance reads "[.lang-pl]#Wstęp wolny#."
 [[concrete-vocabulary]]
 ==== Specific Descriptions Instead of Vague Labels
 
-The wording is specific enough to have one clear meaning in context. The wording describes what a concept does or what it provides, rather than using vague labels such as _flexible_, _robust_, _modern_, _seamless_, or _intelligent_ without explanation.
+The wording can be read in only one way in its context. The wording describes what a concept does or what it provides, rather than using vague labels such as _flexible_, _robust_, _modern_, _seamless_, or _intelligent_ without explanation.
 
 [.bad-example]
 .{bad-icon} Bad example
@@ -1313,7 +1313,7 @@ Members can use the swimming pool from 06:00 to 22:00 every day. The monthly fee
 [[plain-names-for-plain-things]]
 ==== Plain Terms Instead of Elaborate Synonyms
 
-. The document uses the established, plain term when it has the same meaning as a more elaborate term. A different term is justified only when it expresses a real difference in meaning.
+. The document uses the established, plain term when it has the same meaning as a more elaborate term. Another term appears only where it means something different.
 +
 [.bad-example]
 .{bad-icon} Bad example
@@ -1408,7 +1408,7 @@ The committee assesses the bids and decides which bidder receives the contract.
 [[affirmative-before-negative]]
 ==== Affirmative Statements Before Negative Statements
 
-A claim states what a concept is or does before stating what the concept isn't or doesn't do. The affirmative gives the reader the fact to hold. The negation then refines the fact by ruling out an alternative the reader might otherwise assume. A negation placed first forces the reader to carry a list of exclusions with nothing yet to attach them to.
+A claim says what something is or does before it says what that thing isn't or doesn't do. The affirmative gives the reader the fact to hold. The negation then refines the fact by ruling out an alternative the reader might otherwise assume. A negation placed first forces the reader to carry a list of exclusions with nothing yet to attach them to.
 
 [.bad-example]
 .{bad-icon} Bad example
@@ -1888,7 +1888,7 @@ The chair opens the meeting and reviews the staffing needed for the festival.
 [[literal-wording]]
 ==== Literal Wording Instead of Figurative Expressions
 
-Author-written prose uses literal wording. Metaphors, figurative idioms, and wordplay are omitted. Terms established in a subject area may be used in their precise technical sense, even if their origin is figurative.
+Author-written prose uses literal wording. Metaphors, idioms that say one thing and mean another, and wordplay are left out. A specialist term may be used in its precise technical sense, even if it began as a figure of speech.
 
 [.bad-example]
 .{bad-icon} Bad example
@@ -1977,7 +1977,7 @@ Harbor Printing will deliver 500 copies of the exhibition catalog to Riverside M
 [[mark-illustrative-cases]]
 === Examples Labeled Without Implying All Cases Are Covered
 
-[[illustrative-case-labeling]]An illustrative value, figure, or scenario carries an example label such as _for example_, _for instance_, or _one possible case_. The label shows that the case illustrates the concept and that other cases may exist. Giving several examples doesn't imply that they cover every possible case.
+[[illustrative-case-labeling]]An illustrative value, figure, or scenario carries an example label such as _for example_, _for instance_, or _one possible case_. The label shows that the case illustrates the concept and that other cases may exist. A list of several examples doesn't claim to cover every case.
 
 [.bad-example]
 .{bad-icon} Bad example
@@ -3209,7 +3209,7 @@ This review gathers the statements about each topic into the topic's xref:#topic
 . List the topics of the document. For each topic, find every statement about it, including statements in prose, headings, lists, tables, the xref:#abstract-content[abstract], examples, diagrams, captions, and code.
 . Choose a xref:#topic-place[place] for each topic, and move into it each statement about the topic that the place doesn't yet contain.
 . Apply the xref:#outside-place-rule[rule for statements outside their topic's place] to each statement repeated outside the xref:#topic-place[place] of its topic.
-.. Keep a statement repeated in the xref:#abstract-content[abstract] when the abstract summarizes it.
+.. Keep a statement that the xref:#abstract-content[abstract] repeats in order to summarize it.
 .. Remove any other repeated statement and read its passage without it.
 .. Leave the statement removed when the passage can still be understood and acted on. Otherwise, restore the statement and add a xref:#cross-reference[cross-reference] to it in the xref:#topic-place[place] of its topic if the passage lacks one.
 . Re-read each passage that gained or lost statements, and correct the defects that the changes introduced.
@@ -3302,7 +3302,7 @@ adocent watch "{docname}{docfilesuffix}"
 ifdef::backend-html5[]
 ifndef::env-github[]
 ++++
-<script src="https://www.ciechanowiec.eu/linux_mantra/adoc-docinfo-footer.js"></script>
+<script src="https://www.ciechanowiec.eu/adocent/adoc-docinfo-footer.js"></script>
 ++++
 endif::[]
 endif::[]

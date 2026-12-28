@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.lifecycle;
 
+import eu.ciechanowiec.airness.governance.maven.DocumentLint;
 import eu.ciechanowiec.airness.governance.maven.ManagedVersions;
 import eu.ciechanowiec.airness.governance.maven.MavenModelPolicy;
 import eu.ciechanowiec.airness.governance.maven.VersionReferences;
@@ -84,12 +85,26 @@ final class ConsumerModels {
         return Stream.concat(project.getBuildPlugins().stream(), managed);
     }
 
+    /*
+     * The harness's own version is read off the Airness parent, since the project's effective model already holds
+     * the one the project chose.
+     */
+    private static List<String> documentLint(Path pom, MavenProject project) {
+        return Stream.iterate(project, Objects::nonNull, MavenProject::getParent)
+            .filter(RepositoryProjects::harnessParent)
+            .findFirst()
+            .map(harness -> harness.getProperties().getProperty(DocumentLint.VERSION))
+            .map(pinned -> DocumentLint.problems(pom, pinned, SnapshotVersions.snapshot(project.getVersion())))
+            .orElse(List.of());
+    }
+
     private static Stream<String> pomProblems(List<Map.Entry<Path, MavenProject>> lineage) {
         Path pom = lineage.getFirst().getKey();
         return Stream.of(
             ManagedVersions.problems(pom, inherited(lineage.getFirst().getValue())),
             MavenModelPolicy.problems(pom),
-            VersionReferences.problems(pom, declared(lineage))
+            VersionReferences.problems(pom, declared(lineage)),
+            documentLint(pom, lineage.getFirst().getValue())
         ).flatMap(List::stream)
             .map(problem -> pom + ": " + problem);
     }

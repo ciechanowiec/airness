@@ -163,6 +163,31 @@ class ConsumerModelsTest {
         );
     }
 
+    // The pinned version is the Airness parent's, since the project's own model already holds the one it chose.
+    @Test
+    void holdsTheDocumentLintToTheVersionTheHarnessPins() {
+        MavenProject airness = this.project("airness-parent", "");
+        airness.setGroupId("eu.ciechanowiec");
+        airness.getModel().addProperty("adocent-maven-plugin.version", "1.2.0");
+        MavenProject raised = this.project("raised", documentLint("1.3.0"));
+        raised.setParent(airness);
+        MavenProject lowered = this.project("lowered", documentLint("1.1.0"));
+        lowered.setParent(airness);
+        assertEquals(List.of(), ConsumerModels.problems(raised, new DefaultSessionData(), this.repository()));
+        assertEquals(
+            List.of(
+                lowered.getFile().toPath() + ": Set adocent-maven-plugin.version to an exact version of at least "
+                    + "1.2.0 instead of 1.1.0"
+            ),
+            ConsumerModels.problems(lowered, new DefaultSessionData(), this.repository())
+        );
+    }
+
+    private static String documentLint(String version) {
+        return "<properties><adocent-maven-plugin.version>" + version
+            + "</adocent-maven-plugin.version></properties>";
+    }
+
     private LocalRepository repository() {
         return LocalRepository.at(this.directory);
     }

@@ -192,6 +192,8 @@
         <airness.plugin.jackson-annotations.version>2.23</airness.plugin.jackson-annotations.version>
         <!-- Literal by design: ${project.version} would resolve to a consuming project's version. -->
         <airness.version>1.0.21-SNAPSHOT</airness.version>
+        <!-- The lowest version a project may lint its documents with. DocumentLint lets a project raise it. -->
+        <adocent-maven-plugin.version>1.0.0</adocent-maven-plugin.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <airness.plugin.snappy.version>0.5</airness.plugin.snappy.version>
         <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
@@ -1267,6 +1269,11 @@
                     <groupId>eu.ciechanowiec</groupId>
                     <artifactId>airness-maven-plugin</artifactId>
                     <version>${airness.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>eu.ciechanowiec</groupId>
+                    <artifactId>adocent-maven-plugin</artifactId>
+                    <version>${adocent-maven-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>

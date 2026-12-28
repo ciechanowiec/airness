@@ -61,7 +61,7 @@ class ParentPlacementTest {
                     "coverage-evidence", "artifact-content", "shipped-sbom"
                 ).map(AIRNESS::concat),
                 Stream.of(
-                    "dependency-check-maven", "dependency-check-maven:check",
+                    "adocent-maven-plugin:lint", "dependency-check-maven", "dependency-check-maven:check",
                     "license-maven-plugin:add-third-party", "maven-enforcer-plugin:enforce"
                 )
             ).toList()
