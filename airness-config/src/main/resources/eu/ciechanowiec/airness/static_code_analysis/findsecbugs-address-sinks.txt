@@ -1,0 +1,13 @@
+- The HTTP clients of the JDK and of Spring, which FindSecBugs does not know, with the operand that holds the address,
+- counted from the last argument. The variables of a URI template are no operand, because the client encodes them.
+- A method stands on the type that declares it, since FindSecBugs looks through the parents of the type a call names.
+java/net/http/HttpRequest.newBuilder(Ljava/net/URI;)Ljava/net/http/HttpRequest$Builder;:0
+java/net/http/HttpRequest$Builder.uri(Ljava/net/URI;)Ljava/net/http/HttpRequest$Builder;:0
+org/springframework/web/client/RestClient$UriSpec.uri(Ljava/net/URI;)Lorg/springframework/web/client/RestClient$RequestHeadersSpec;:0
+org/springframework/web/client/RestClient$UriSpec.uri(Ljava/lang/String;[Ljava/lang/Object;)Lorg/springframework/web/client/RestClient$RequestHeadersSpec;:1
+org/springframework/web/client/RestClient$UriSpec.uri(Ljava/lang/String;Ljava/util/Map;)Lorg/springframework/web/client/RestClient$RequestHeadersSpec;:1
+org/springframework/web/client/RestClient$UriSpec.uri(Ljava/lang/String;Ljava/util/function/Function;)Lorg/springframework/web/client/RestClient$RequestHeadersSpec;:1
+org/springframework/web/reactive/function/client/WebClient$UriSpec.uri(Ljava/net/URI;)Lorg/springframework/web/reactive/function/client/WebClient$RequestHeadersSpec;:0
+org/springframework/web/reactive/function/client/WebClient$UriSpec.uri(Ljava/lang/String;[Ljava/lang/Object;)Lorg/springframework/web/reactive/function/client/WebClient$RequestHeadersSpec;:1
+org/springframework/web/reactive/function/client/WebClient$UriSpec.uri(Ljava/lang/String;Ljava/util/Map;)Lorg/springframework/web/reactive/function/client/WebClient$RequestHeadersSpec;:1
+org/springframework/web/reactive/function/client/WebClient$UriSpec.uri(Ljava/lang/String;Ljava/util/function/Function;)Lorg/springframework/web/reactive/function/client/WebClient$RequestHeadersSpec;:1

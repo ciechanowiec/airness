@@ -196,6 +196,8 @@
         <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
         <pmd.version>7.30.0</pmd.version>
         <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
+        <!-- Read by SpotBugs itself, so it moves with a release that supports the SpotBugs above. -->
+        <findsecbugs-plugin.version>1.14.0</findsecbugs-plugin.version>
         <!--
             The field annotations NullAway treats as initializing a field it would otherwise call
             uninitialized: a value Maven, JUnit, picocli, or an injector writes rather than a
@@ -1370,11 +1372,29 @@
                             <artifactId>snappy</artifactId>
                             <version>${airness.plugin.snappy.version}</version>
                         </dependency>
+                        <dependency>
+                            <groupId>com.h3xstream.findsecbugs</groupId>
+                            <artifactId>findsecbugs-plugin</artifactId>
+                            <version>${findsecbugs-plugin.version}</version>
+                        </dependency>
                     </dependencies>
                     <configuration>
-                        <excludeFilterFile>eu/ciechanowiec/airness/static_code_analysis/spotbugs-exclude.xml</excludeFilterFile>
+                        <!-- The Java parent names the first of these alone, since the second is Airness's own. -->
+                        <excludeFilterFile>eu/ciechanowiec/airness/static_code_analysis/spotbugs-exclude.xml,eu/ciechanowiec/airness/static_code_analysis/spotbugs-self-exclude.xml</excludeFilterFile>
                         <failOnError>true</failOnError>
                         <includeTests>true</includeTests>
+                        <!-- Without it no exclusion can tell src/test/java from src/main/java. -->
+                        <addSourceDirs>true</addSourceDirs>
+                        <!--
+                            FindSecBugs follows a value from a request to a dangerous call through the bytecode.
+                            Written here alone, because the Java parent inherits it. The options read concatenation
+                            as javac writes it since Java 9, and name the sources and sinks FindSecBugs lacks, from
+                            files airness-config carries: the jakarta servlet types, Path.of and Path.resolve, the
+                            HTTP clients of the JDK and of Spring, and the query methods of Spring and of Jakarta
+                            Persistence. An argument of a main method is no source, because it comes from whoever
+                            starts the program.
+                        -->
+                        <jvmArgs>-Dfindsecbugs.taint.workaroundvisitinvokedynamic=true -Dfindsecbugs.taint.taintedmainargument=false -Dfindsecbugs.taint.customconfigfile=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-taint.txt -Dfindsecbugs.injection.customconfigfile.PathTraversalDetector=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-path-sinks.txt|PATH_TRAVERSAL_IN -Dfindsecbugs.injection.customconfigfile.SSRFDetector=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-address-sinks.txt|URLCONNECTION_SSRF_FD -Dfindsecbugs.injection.customconfigfile.SqlInjectionDetector=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-sql-sinks.txt|SQL_INJECTION</jvmArgs>
                         <effort>Max</effort>
                         <threshold>Low</threshold>
                     </configuration>
@@ -1676,6 +1696,11 @@
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-annotations</artifactId>
                 <version>${spotbugs-annotations.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.h3xstream.findsecbugs</groupId>
+                <artifactId>findsecbugs-plugin</artifactId>
+                <version>${findsecbugs-plugin.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.google.errorprone</groupId>

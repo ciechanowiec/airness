@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    What SpotBugs leaves out in Airness's own modules, beside spotbugs-exclude.xml. No parent passes this file to a
+    governed project.
+-->
+<FindBugsFilter
+        xmlns="https://github.com/spotbugs/filter/3.0.0"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://github.com/spotbugs/filter/3.0.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/etc/findbugsfilter.xsd">
+    <Match>
+        <!--  Each of these starts git, docker, Maven or a tool of the toolchain with a list of arguments the
+              harness composes, and no shell reads that list. The goals run on the machine of whoever builds, with
+              the rights that person has already. A value followed from a request is still reported:  -->
+        <Bug pattern="COMMAND_INJECTION"/>
+        <Confidence value="2"/>
+        <Class name="~eu\.ciechanowiec\.airness\.(governance\.GitPlumbing|maven\.node\.LocalHarnessRegistry|maven\.npm\.NodeTools|maven\.scanner\.(AbstractDockerCheckMojo|HostRoots|ScannerCommand)|maven\.starter\.(NewMojo|StarterPreflight)|maven\.toolchain\.CommandOutput)"/>
+    </Match>
+    <Match>
+        <!--  Asks whether anything listens on a port of this machine, and sends nothing:  -->
+        <Bug pattern="UNENCRYPTED_SOCKET"/>
+        <Class name="eu.ciechanowiec.airness.maven.node.project.StaleHarnessRoutes"/>
+    </Match>
+    <Match>
+        <!--  Digests of published images and of archives anyone can read, so timing gives nothing away:  -->
+        <Bug pattern="UNSAFE_HASH_EQUALS"/>
+        <Class name="~eu\.ciechanowiec\.airness\.governance\.(artifact\.ArtifactOverlaps|container\.ContainerFreshnessCheck)"/>
+    </Match>
+    <Match>
+        <!--  The signature every PNG file opens with, which is no key:  -->
+        <Bug pattern="HARD_CODE_KEY"/>
+        <Class name="eu.ciechanowiec.airness.governance.content.PngBytes"/>
+    </Match>
+    <Match>
+        <!--  Every text here is escaped by ReportMarkup before it is joined:  -->
+        <Bug pattern="POTENTIAL_XML_INJECTION"/>
+        <Class name="eu.ciechanowiec.airness.governance.report.ReportNoticeText"/>
+    </Match>
+</FindBugsFilter>
