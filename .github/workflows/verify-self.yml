@@ -41,6 +41,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       # The image is public, so the registry answers without a login. A registry that cannot answer counts the
       # image as missing, which publishes it again rather than leaving every job to build it.
@@ -114,6 +115,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       # The check images, the consumer fixtures and their node packages need more than a runner short of space has.
       - name: 'Free disk space when the runner is short of it'
@@ -281,6 +283,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       # The application installs @airness/node from npm when the harness is released, so a release commit pushed
       # before the release workflow publishes has nothing to make the application from. The SNAPSHOT commit before
@@ -416,6 +419,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       # Maven Central can turn one runner away with HTTP 429 for longer than the installer waits, while it serves the
       # same archive to the others. That says nothing about the address or the checksum this job holds to the manifest,
@@ -467,6 +471,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       # A refusal with HTTP 429 starts the downloads again, for the reason the toolchain job gives, and the archives
       # already downloaded are kept.
@@ -505,6 +510,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       # This job packages two modules and finishes long before the verify jobs, so under the key of every pom it
       # would save the first cache, which lacks what install and the full build need. Its own key, from the poms it
@@ -587,6 +593,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       # This job packages two modules and finishes long before the verify jobs, so under the key of every pom it
       # would save the first cache, which lacks what install and the full build need. Its own key, from the poms it
