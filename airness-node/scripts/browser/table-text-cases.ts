@@ -102,6 +102,12 @@ const PHOTO: string =
   '<img alt="Parcel" style="width: 120px; height: 40px; max-width: none" src="data:image/png;base64,' +
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==">'
 
+// A board whose first row is too low for its two bookings, so the second is painted beneath the booking of the next row.
+const BOARD: string =
+  '<table class="fixed board"><tbody><tr><td><div class="low-row"><div class="booking">Lindqvist</div>' +
+  '<div class="booking">Wierzbicki</div></div></td></tr>' +
+  '<tr><td><div class="booking">Kowalska</div></td></tr></tbody></table>'
+
 const OVER_NEIGHBOURS: readonly PlantedCase[] = [
   { name: 'a button over text', body: beside(WIDE_BUTTON, 'Ready'), rules: CELL_OVERFLOW },
   {
@@ -176,9 +182,16 @@ const OVER_NEIGHBOURS: readonly PlantedCase[] = [
     body: beside('<button type="button">Cancel the whole order</button>', 'Ready'),
     rules: TEXT_OVERLAP,
   },
+  { name: 'a booking hidden beneath the next row', body: BOARD, rules: TEXT_OVERLAP },
 ]
 
 const APART: readonly PlantedCase[] = [
+  {
+    name: 'a card laid over the one before it on purpose',
+    body:
+      '<div class="booking">Lindqvist</div>' +
+      '<div class="booking" style="position: relative; z-index: 1; margin-top: -24px">Kowalska</div>',
+  },
   { name: 'a button over an empty cell', body: beside(WIDE_BUTTON, '') },
   {
     name: 'a button over the empty side of a cell',
@@ -299,6 +312,9 @@ button { padding: 4px; border: 1px solid #111827; background: #e5e7eb; font: inh
 .menu { position: absolute; left: 0; width: 200px; background: #ffffff; border: 1px solid #111827; }
 .menu[hidden] { display: none; }
 .pinned { position: sticky; left: 0; background: #ffffff; }
+.board td { position: relative; padding: 0; border: 0; }
+.low-row { height: 24px; }
+.booking { height: 24px; line-height: 24px; background: #dbeafe; }
 .vertical { display: block; height: 40px; writing-mode: vertical-rl; overflow-wrap: anywhere; }
 `
 

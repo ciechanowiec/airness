@@ -135,6 +135,27 @@ const wordmark = (taglineTop: number): readonly LayoutNode[] => [
   }),
 ]
 
+// Two cells of one table, the later one painted over the text of the earlier.
+const lowRow = (over: Partial<LayoutNode>, under: Partial<LayoutNode> = {}): readonly LayoutNode[] =>
+  openMenu({ position: 'relative', ...over }, { position: 'relative', ...under })
+
+describe('text beneath a box of the same flow', () => {
+  it('reports text that a neighbour laid out beside it hides', () => {
+    expect(defectsOf(lowRow({}))).toEqual([COVERED_OVERLAP])
+  })
+
+  it('ignores a neighbour raised or moved over it on purpose', () => {
+    expect(defectsOf(lowRow({ zIndex: '1' }))).toEqual([])
+    expect(defectsOf(lowRow({ transform: 'matrix(1, 0, 0, 1, 0, -20)' }))).toEqual([])
+    expect(defectsOf(lowRow({ insets: { top: -20, right: 0, bottom: 20, left: 0 } }))).toEqual([])
+  })
+
+  it('ignores text in a layer of its own', () => {
+    expect(defectsOf(lowRow({}, { position: 'absolute' }))).toEqual([])
+    expect(defectsOf(lowRow({}, { position: 'sticky' }))).toEqual([])
+  })
+})
+
 describe('text under a line height tighter than its font', () => {
   it('accepts lines whose content areas overhang each other while their line boxes only meet', () => {
     expect(defectsOf(wordmark(26))).toEqual([])
