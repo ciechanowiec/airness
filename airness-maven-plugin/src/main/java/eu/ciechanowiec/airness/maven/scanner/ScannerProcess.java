@@ -73,7 +73,7 @@ public record ScannerProcess(String image, ScannerTree tree) {
         String tool = "python".equals(executable) ? "checkov" : executable;
         boolean probe = "/bin/sh".equals(executable);
         List<String> allowed = probe
-            ? Stream.of("shellcheck", "checkov", "actionlint", OpentofuCommands.EXECUTABLE)
+            ? Stream.of("shellcheck", "checkov", "actionlint", "zizmor", OpentofuCommands.EXECUTABLE)
                 .map(ScannerTools::image).toList()
             : List.of(ScannerTools.image(tool));
         if (!allowed.contains(this.image)) {

@@ -57,6 +57,22 @@ class ScannerInventoryTest {
     }
 
     @Test
+    void rejectsAZizmorIgnoreCommentWhereverItStandsOnALine() {
+        Path root = new GitFixture("scanner-zizmor-bypasses")
+            .write("zizmor.yml", "rules: {}\n")
+            .write(".github/workflows/ci.yml", "on: pull_request_target # zizmor: ignore[dangerous-triggers]\n")
+            .write(".github/workflows/own-line.yaml", "# zizmor:ignore[artipacked, bot-conditions] trusted\non: push\n")
+            .write(".github/workflows/zizmor.yml", "# zizmor reads this workflow, and we ignore nothing\non: push\n")
+            .root();
+        List<String> problems = new ScannerInventory(root).problems();
+        assertEquals(
+            List.of(".github/workflows/ci.yml", ".github/workflows/own-line.yaml", "zizmor.yml"),
+            problems.stream().map(problem -> problem.substring(0, problem.indexOf(':'))).toList(),
+            "a comment that only names zizmor silences nothing"
+        );
+    }
+
+    @Test
     void acceptsAWorkflowNamedLikeTheActionlintConfiguration() {
         Path root = new GitFixture("scanner-actionlint-workflow")
             .write(".github/workflows/actionlint.yml", "on: push\njobs: {}\n")

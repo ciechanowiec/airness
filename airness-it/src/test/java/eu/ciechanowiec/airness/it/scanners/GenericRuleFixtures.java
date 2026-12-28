@@ -75,6 +75,40 @@ final class GenericRuleFixtures {
               - run: echo "${{ github.no_such_property }}"
         """;
 
+    private static final String INSECURE_WORKFLOW = """
+        name: 'Label'
+        on: pull_request_target
+        jobs:
+          label:
+            if: github.actor == 'dependabot[bot]'
+            runs-on: ubuntu-26.04
+            steps:
+              - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          greet:
+            uses: ./.github/workflows/ci.yml
+            secrets: inherit
+        """;
+
+    private static final String BROAD_WORKFLOW = """
+        name: 'Read'
+        on: push
+        permissions: read-all
+        jobs:
+          read:
+            runs-on: ubuntu-26.04
+            steps:
+              - run: echo read
+        """;
+
+    private static final String CHECKOUT_ACTION = """
+        name: 'Checkout'
+        description: 'Checks the sources out.'
+        runs:
+          using: composite
+          steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        """;
+
     /**
      * The report-only build up to the Extended scanners, run on first use, before the enforcing one.
      *
@@ -102,7 +136,10 @@ final class GenericRuleFixtures {
             .write(".agents/skills/Release_Notes/SKILL.md", SKILL)
             .write("docs/guide.md", GUIDE)
             .write("Dockerfile", DOCKERFILE)
-            .write(".github/workflows/ci.yml", WORKFLOW);
+            .write(".github/workflows/ci.yml", WORKFLOW)
+            .write(".github/workflows/label.yml", INSECURE_WORKFLOW)
+            .write(".github/workflows/read.yml", BROAD_WORKFLOW)
+            .write(".github/actions/checkout/action.yml", CHECKOUT_ACTION);
         private static final Execution BATCH = discarded(
             CONSUMER.maven("generic_batch", "clean", "prepare-package", "-Pextended", "-Dairness.enforce=false")
         );
