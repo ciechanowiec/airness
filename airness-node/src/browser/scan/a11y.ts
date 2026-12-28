@@ -61,6 +61,9 @@ import {
   observedFragments,
   type PageRequest,
 } from './htmx-fragments.js'
+import { scanInOtherEngines } from './other-engines.js'
+import { silentRefusals } from './refused-forms.js'
+import { contextOptionsOf } from './reopening-options.js'
 import { recordCompletedScan } from './scan-evidence.js'
 import { lastNavigationIndex, locationOf, scanPageInPlace } from './scanner.js'
 
@@ -109,7 +112,8 @@ export const expectNoAxeDefects = (scan: AxeResults, label: string): void => {
  *
  * The one call a project's own specification needs for a page the crawl cannot reach. The route
  * coverage check reads it as evidence of both scans. The page is resized in place rather than reloaded,
- * so the state the specification drove it into is what is judged.
+ * so the state the specification drove it into is what is judged. Its address is then opened again beside it: to send
+ * each form htmx posts and have it refused, and, where the run covers every engine, to judge its layout in the others.
  * @param page the page, already on the route and in the state to judge.
  * @returns nothing; it fails the test with one line per defect.
  */
@@ -117,7 +121,11 @@ export const expectSweptPage = async (page: Page): Promise<void> => {
   const url: string = page.url()
   // Read before the scan too: the page keeps only its latest requests, and one that polls would push out the first.
   const loaded: readonly FragmentAnswer[] = await loadedFragments(page)
-  const scanned: readonly BrowserFinding[] = await scanPageInPlace(page, true)
+  const scanned: readonly BrowserFinding[] = [
+    ...(await scanPageInPlace(page, true)),
+    ...(await silentRefusals(page, contextOptionsOf(test.info().project.use))),
+    ...(await scanInOtherEngines(page)),
+  ]
   const findings: readonly string[] = scanned.map((finding: BrowserFinding): string => findingLine(finding))
   expect(findings, `defects on ${locationOf(page)}`).toEqual([])
   expect(page.url(), 'the page changed address during its scan').toBe(url)
