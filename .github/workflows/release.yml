@@ -49,6 +49,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: 'Validate release request'
         env:
@@ -575,6 +576,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # The release job kept what its build downloaded, which covers what this job installs. This job keeps none.
       - name: 'Restore the Maven repository'
@@ -687,6 +689,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # The check images, the consumer fixtures and their node packages need more than a runner short of space has.
       - name: 'Free disk space when the runner is short of it'
@@ -836,6 +839,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The next step pushes the tag with the credential this checkout keeps.
+          persist-credentials: true
 
       - name: 'Create and push release tag'
         env:
