@@ -35,7 +35,7 @@ final class SecretScanValue {
      * that only an escape lets it spell. An escaped letter or digit other than {@code n} is a class such as
      * {@code \d}, which widens the match.
      */
-    private static final Pattern EXACT_BODY = Pattern.compile("(?:[^.*+?|()\\[\\]{}^$\\\\]|\\\\[^A-Za-z0-9]|\\\\n)*");
+    private static final Pattern EXACT_BODY = Pattern.compile("(?:[^.*+?|()\\[\\]{}^$\\\\]|\\\\[^A-Za-mo-z0-9])*+");
     // One character of an exact body, an escape counting as the single character it spells.
     private static final Pattern EXACT_CHARACTER = Pattern.compile("\\\\.|.", Pattern.DOTALL);
     private static final String ANCHOR_START = "^";

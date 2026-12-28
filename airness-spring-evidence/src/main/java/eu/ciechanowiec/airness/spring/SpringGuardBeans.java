@@ -61,7 +61,8 @@ final class SpringGuardBeans {
 
     // A bean reference, and the member it calls where it calls one. The member is optional because an
     // expression may hand the bean itself to something else, which names no method to look for.
-    private static final String QUOTED = "'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"";
+    // A doubled quote inside a string is read as the end of one string and the start of the next.
+    private static final String QUOTED = "(?:'[^']*+')++|(?:\"[^\"]*+\")++";
     // Consuming literal strings as whole tokens keeps their at signs out of the bean-reference branch.
     private static final Pattern REFERENCE = Pattern.compile(
         "@(\\w+|" + QUOTED + ")(?:\\s*\\.\\s*(\\w+)\\s*\\()?|" + QUOTED

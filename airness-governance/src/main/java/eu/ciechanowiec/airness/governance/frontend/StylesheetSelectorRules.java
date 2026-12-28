@@ -32,7 +32,7 @@ final class StylesheetSelectorRules {
      * it, which is as deep as the published stylesheets of this fleet write one.
      */
     private static final Pattern BROKEN = Pattern.compile(
-        ":not\\((?:[^()]|\\([^()]*\\))*\\)\\s+:not\\("
+        ":not\\((?:[^()]|\\([^()]*\\))*+\\)\\s+:not\\("
     );
 
     /**

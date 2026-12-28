@@ -44,6 +44,19 @@ class IgnorePatternCheckTest {
     }
 
     @Test
+    void tellsAnEscapedSpaceAtTheEndFromABackslashAlone() {
+        assertEquals(List.of(), rootOffences("ignore-escaped-space-alone", "notes\\ \nnotes\\\n"));
+    }
+
+    @Test
+    void dropsTheSpacesAfterAnEscapedOne() {
+        assertEquals(
+            List.of(".gitignore:2: notes\\  - repeats .gitignore:1" + SAME_FILE),
+            rootOffences("ignore-escaped-space-followed", "notes\\ \nnotes\\    \n")
+        );
+    }
+
+    @Test
     void keepsARepeatANegationBetweenThemCouldReverse() {
         assertEquals(List.of(), rootOffences("ignore-negation-between", "*.log\n!keep.log\n*.log\n"));
     }
