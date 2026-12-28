@@ -113,6 +113,44 @@ describe('a button level with the field beside it', () => {
     ])
   })
 
+  // A long form whose save bar keeps to the foot of the window, a field of the form scrolled to the line of its button.
+  const saveBar = (position: string, isFieldInBar: boolean): LayoutSnapshot =>
+    snapshotOf([
+      BODY,
+      nodeOf({ index: 1, parent: 0, tag: 'form', rects: [rect(0, 0, 390, 900)] }),
+      nodeOf({ index: 2, parent: 1, tag: 'div', position, rects: [rect(0, 0, 390, 70)], backgroundColor: WHITE }),
+      nodeOf({
+        index: 3,
+        parent: isFieldInBar ? 2 : 1,
+        tag: 'input',
+        label: 'input#ends',
+        control: 'field',
+        rects: [rect(0, 20, 250, 60)],
+        ...FRAMED,
+      }),
+      nodeOf({
+        index: 4,
+        parent: 2,
+        tag: 'button',
+        label: 'button.btn "Save"',
+        control: 'button',
+        rects: [rect(266, 9, 340, 49)],
+        ...FILLED,
+      }),
+    ])
+
+  it.each(['sticky', 'fixed'])('passes a button of a %s bar beside a field beneath it', (position: string) => {
+    expect(shown(saveBar(position, false))).toEqual([])
+  })
+
+  it('reports a button not level with a field of the same pinned bar, or of one that scrolls along', () => {
+    const finding: string =
+      'button not level with the field beside it (top 11px higher, bottom 11px higher): ' +
+      'button.btn "Save"  <->  input#ends'
+    expect(shown(saveBar('sticky', true))).toEqual([finding])
+    expect(shown(saveBar('static', false))).toEqual([finding])
+  })
+
   // A toolbar with a month select above a long table that scrolls in a box of its own: a row scrolled up past the
   // top of the box keeps its add button at the line of the select, out of sight behind the toolbar.
   const scrolledTable = (button: LayoutRect): LayoutSnapshot =>

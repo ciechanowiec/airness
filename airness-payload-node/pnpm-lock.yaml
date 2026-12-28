@@ -44,7 +44,7 @@ importers:
 packages:
 
   '@airness/node@1.0.21-SNAPSHOT':
-    resolution: {integrity: sha512-Kzk5ArbopUKY8C+3khJ88WupXRwaZF40VM/b+8ANwOX6bUIIS0l8anRFvh60V9ez5LOGi0efTB5ngy+m/JEO0w==}
+    resolution: {integrity: sha512-HE4pDPKG7kiF5Ia9jLLdXU+c2ZY6GDIZ0o9bxoZuKenp9fU4cglLPsw7/9WZTsYVnTIJ8eKfVoVjqk0Cuse3Gw==}
     engines: {node: '>=26'}
     hasBin: true
 

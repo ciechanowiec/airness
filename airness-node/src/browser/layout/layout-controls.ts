@@ -12,9 +12,10 @@
 // button with the nearest field box on each side of it in the same line: beside it, apart from it, at most 48 CSS
 // pixels away, and overlapping it from top to bottom. A field taller than any button, such as a text area with its
 // button at its foot, passes where their bottoms level. Only controls of one layer are compared: an open dialog stands
-// over the page, so a button in it and a field of the page beneath only happen to share a line of the screen. Only
-// controls a reader can see are compared: a button a scroll container holds past its edge, as a row scrolled up out
-// of a long table, lies at the measured line of a field outside the container but stands beside nothing.
+// over the page, and a sticky or fixed box stays while the page scrolls beneath it, so a button in either and a field
+// of the page only happen to share a line of the screen. Only controls a reader can see are compared: a button a scroll
+// container holds past its edge, as a row scrolled up out of a long table, lies at the measured line of a field outside
+// the container but stands beside nothing.
 import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
 import { visibleRectsOf } from './layout-clip.js'
 import type { PageElement } from './layout-page.js'
@@ -39,6 +40,9 @@ const NEIGHBOUR_GAP: number = 48
 
 /** A middle is the sum of a box's two edges halved, so two middles are compared as twice the tolerance apart. */
 const EDGES_OF_A_MIDDLE: number = 2
+
+/** The positions that keep a box in place while the page scrolls beneath it. */
+const PINNED_POSITIONS: ReadonlySet<string> = new Set<string>(['sticky', 'fixed'])
 
 /** How many ancestors of a field are looked through for the box that draws it. */
 const BOX_ANCESTORS: number = 2
@@ -78,13 +82,16 @@ export const controlOf = (element: PageElement): LayoutControl | undefined => {
 interface Placed {
   readonly node: LayoutNode
   readonly rect: LayoutRect
-  /** The dialog the control lies in, or undefined for a control of the page itself. */
-  readonly dialog: LayoutNode | undefined
+  /** The dialog or the pinned box the control lies in, or undefined for a control of the page itself. */
+  readonly layer: LayoutNode | undefined
 }
 
-// The nearest dialog an element lies in, which is the layer it is seen in, or undefined on the page itself.
-const dialogOf = (snapshot: LayoutSnapshot, node: LayoutNode): LayoutNode | undefined =>
-  ancestorsOf(snapshot, node).find((ancestor: LayoutNode): boolean => ancestor.tag === 'dialog')
+// The nearest dialog, sticky or fixed box an element is or lies in, which is the layer it is seen in, or undefined on
+// the page itself.
+const layerOf = (snapshot: LayoutSnapshot, node: LayoutNode): LayoutNode | undefined =>
+  [node, ...ancestorsOf(snapshot, node)].find(
+    (candidate: LayoutNode): boolean => candidate.tag === 'dialog' || PINNED_POSITIONS.has(candidate.position),
+  )
 
 // The one rect of an element laid out in one piece, or undefined for one that wraps or draws nothing.
 const rectOf = (node: LayoutNode): LayoutRect | undefined => (node.rects.length === 1 ? node.rects[0] : undefined)
@@ -112,9 +119,9 @@ const boxOf = (snapshot: LayoutSnapshot, field: LayoutNode): LayoutNode => {
 }
 
 // A control is placed where it lies in one piece and some of it shows past every ancestor that clips it.
-const placed = (snapshot: LayoutSnapshot, node: LayoutNode, dialog: LayoutNode | undefined): readonly Placed[] => {
+const placed = (snapshot: LayoutSnapshot, node: LayoutNode, layer: LayoutNode | undefined): readonly Placed[] => {
   const rect: LayoutRect | undefined = rectOf(node)
-  return rect === undefined || visibleRectsOf(snapshot, node, [rect]).length === 0 ? [] : [{ node, rect, dialog }]
+  return rect === undefined || visibleRectsOf(snapshot, node, [rect]).length === 0 ? [] : [{ node, rect, layer }]
 }
 
 const isVerticalOverlap = (first: LayoutRect, second: LayoutRect): boolean =>
@@ -137,7 +144,7 @@ const nearestOnSide = (button: Placed, fields: readonly Placed[], isLeft: boolea
       const gap: number | undefined = gapBetween(button.rect, field.rect)
       const isOnLeft: boolean = field.rect.right <= button.rect.left + LEVEL_TOLERANCE
       return (
-        field.dialog === button.dialog &&
+        field.layer === button.layer &&
         gap !== undefined &&
         gap <= NEIGHBOUR_GAP &&
         isOnLeft === isLeft &&
@@ -180,10 +187,10 @@ export const findUnlevelControls = (snapshot: LayoutSnapshot): readonly Candidat
   )
   const fields: readonly Placed[] = rendered
     .filter((node: LayoutNode): boolean => node.control === 'field')
-    .flatMap((node: LayoutNode): readonly Placed[] => placed(snapshot, boxOf(snapshot, node), dialogOf(snapshot, node)))
+    .flatMap((node: LayoutNode): readonly Placed[] => placed(snapshot, boxOf(snapshot, node), layerOf(snapshot, node)))
   return rendered
     .filter((node: LayoutNode): boolean => isButton(snapshot, node))
-    .flatMap((node: LayoutNode): readonly Placed[] => placed(snapshot, node, dialogOf(snapshot, node)))
+    .flatMap((node: LayoutNode): readonly Placed[] => placed(snapshot, node, layerOf(snapshot, node)))
     .flatMap((button: Placed): readonly CandidateFinding[] =>
       [nearestOnSide(button, fields, true), nearestOnSide(button, fields, false)]
         .filter((field: Placed | undefined): field is Placed => field !== undefined)
