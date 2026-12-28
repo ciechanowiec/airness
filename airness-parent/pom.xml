@@ -802,6 +802,7 @@
                                     <goal>opentofu</goal>
                                     <goal>docker</goal>
                                     <goal>actions</goal>
+                                    <goal>zizmor</goal>
                                     <goal>azure-pipelines</goal>
                                 </goals>
                             </execution>

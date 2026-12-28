@@ -75,6 +75,13 @@ class ToolConfigurationFilesTest {
             () -> assertTrue(ToolConfigurationFiles.scannerConfiguration(Path.of("a", "b", ".shellcheckrc"))),
             () -> assertTrue(ToolConfigurationFiles.scannerConfiguration(Path.of(".github", "actionlint.yaml"))),
             () -> assertFalse(ToolConfigurationFiles.scannerConfiguration(Path.of("docs", "actionlint.yaml"))),
+            () -> assertTrue(ToolConfigurationFiles.scannerConfiguration(Path.of(".github", "zizmor.yml"))),
+            () -> assertTrue(ToolConfigurationFiles.scannerConfiguration(Path.of(".github", "zizmor.yaml"))),
+            () -> assertTrue(ToolConfigurationFiles.scannerConfiguration(Path.of("zizmor.yml"))),
+            () -> assertTrue(ToolConfigurationFiles.scannerConfiguration(Path.of("zizmor.yaml"))),
+            () -> assertFalse(
+                ToolConfigurationFiles.scannerConfiguration(Path.of(".github", "workflows", "zizmor.yml"))
+            ),
             () -> assertFalse(
                 ToolConfigurationFiles.scannerConfiguration(Path.of("").toAbsolutePath().getRoot()),
                 "a root has no name to read"

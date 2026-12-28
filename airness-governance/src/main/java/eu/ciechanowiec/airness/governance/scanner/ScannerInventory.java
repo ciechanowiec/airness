@@ -33,6 +33,7 @@ public record ScannerInventory(Path root) {
     private static final Pattern DISABLE = Pattern.compile(
         "(?m)^\\s*#\\s*(?:shellcheck\\s+.*(?:disable|external-sources|extended-analysis|source-path)\\s*=|"
             + "(?:checkov|bridgecrew)\\s*:\\s*skip|hadolint\\s+(?:global\\s+)?ignore\\s*=)|checkov\\.io/skip"
+            + "|#\\s*zizmor\\s*:\\s*ignore\\["
     );
 
     /**

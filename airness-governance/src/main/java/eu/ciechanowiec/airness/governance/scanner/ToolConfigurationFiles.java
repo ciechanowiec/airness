@@ -36,9 +36,11 @@ public record ToolConfigurationFiles(Path root) {
         ".shellcheckrc", "shellcheckrc", ".checkov.yml", ".checkov.yaml", ".checkov.baseline", ".hadolint.yaml",
         ".hadolint.yml"
     );
-    // actionlint reads its configuration from this one place only, and a workflow may be named actionlint.yml.
+    // actionlint and zizmor read their configuration from these places only, and a workflow may be named after either.
     private static final Set<Path> PLACED_SCANNER_CONFIGURATIONS = Set.of(
-        Path.of(".github", "actionlint.yaml"), Path.of(".github", "actionlint.yml")
+        Path.of(".github", "actionlint.yaml"), Path.of(".github", "actionlint.yml"),
+        Path.of(".github", "zizmor.yaml"), Path.of(".github", "zizmor.yml"), Path.of("zizmor.yaml"),
+        Path.of("zizmor.yml")
     );
     private static final Path SECRET_SCAN_IGNORE = Path.of(".gitleaksignore");
     private static final String JUNIT_PROPERTIES = "junit-platform.properties";

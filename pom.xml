@@ -125,6 +125,7 @@
         -->
         <spring-cloud.version>2026.0.1</spring-cloud.version>
         <trivy.image>aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36</trivy.image>
+        <zizmor.image>ghcr.io/zizmorcore/zizmor:1.32.0@sha256:3014cc8f68f663935f69b3c3e0e41f5ce102b268d97db13db0f62208747f860d</zizmor.image>
 
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
         <airness.plugin.plexus.version>4.3.0</airness.plugin.plexus.version>
