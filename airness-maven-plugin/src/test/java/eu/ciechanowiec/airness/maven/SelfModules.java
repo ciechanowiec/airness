@@ -1,14 +1,11 @@
 package eu.ciechanowiec.airness.maven;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
+import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilderFactory;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 import org.w3c.dom.NodeList;
@@ -84,13 +81,7 @@ public final class SelfModules {
 
     @SneakyThrows
     private static List<String> declared() {
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-        factory.setExpandEntityReferences(false);
-        byte[] content = Files.readString(repository().resolve("pom.xml")).getBytes(StandardCharsets.UTF_8);
-        NodeList modules = factory.newDocumentBuilder()
-            .parse(new ByteArrayInputStream(content))
+        NodeList modules = Xml.parse(Files.readString(repository().resolve("pom.xml")))
             .getElementsByTagName("module");
         List<String> names = IntStream.range(0, modules.getLength())
             .mapToObj(modules::item)

@@ -130,6 +130,9 @@ public final class ManagedVersions {
             "spotbugs-annotations",
             "spotbugs-annotations.version"
         ),
+        suppliedDependency(
+            "com.h3xstream.findsecbugs", "findsecbugs-plugin", "findsecbugs-plugin.version"
+        ),
         suppliedDependency("com.google.errorprone", "error_prone_core", "error-prone.version"),
         suppliedDependency("com.uber.nullaway", "nullaway", "nullaway.version"),
         suppliedDependency("com.puppycrawl.tools", "checkstyle", "checkstyle.version"),

@@ -1,0 +1,8 @@
+- The query methods of Spring and of Jakarta Persistence, which FindSecBugs does not know, with the operand that holds
+- the statement, counted from the last argument.
+org/springframework/jdbc/core/simple/JdbcClient.sql(Ljava/lang/String;)Lorg/springframework/jdbc/core/simple/JdbcClient$StatementSpec;:0
+jakarta/persistence/EntityManager.createQuery(Ljava/lang/String;)Ljakarta/persistence/Query;:0
+jakarta/persistence/EntityManager.createQuery(Ljava/lang/String;Ljava/lang/Class;)Ljakarta/persistence/TypedQuery;:1
+jakarta/persistence/EntityManager.createNativeQuery(Ljava/lang/String;)Ljakarta/persistence/Query;:0
+jakarta/persistence/EntityManager.createNativeQuery(Ljava/lang/String;Ljava/lang/Class;)Ljakarta/persistence/Query;:1
+jakarta/persistence/EntityManager.createNativeQuery(Ljava/lang/String;Ljava/lang/String;)Ljakarta/persistence/Query;:1
