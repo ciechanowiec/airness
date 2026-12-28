@@ -26,6 +26,8 @@ import {
  */
 const TEXT_OVERLAP_TOLERANCE: number = 1
 
+const RELATIVE_POSITION: string = 'relative'
+
 const HIDDEN_VISIBILITY: ReadonlySet<string> = new Set<string>(['hidden', 'collapse'])
 
 // Form controls keep their value in a text node or render it themselves; neither is page text a
@@ -178,6 +180,25 @@ export const isCoveredBy = (
       isOpaqueOver(snapshot, cover, under, region) && isPaintedAfter(snapshot, cover, under),
   )
 
+// Whether nothing takes the element out of the flow the other lies in: no layer of its own, no shift and no `z-index`.
+const isInFlowBeside = (snapshot: LayoutSnapshot, node: LayoutNode, other: LayoutNode): boolean =>
+  [node, ...ancestorsOf(snapshot, node)]
+    .filter((candidate: LayoutNode): boolean => !isSelfOrAncestorOf(snapshot, candidate, other))
+    .every(
+      (candidate: LayoutNode): boolean =>
+        candidate.position === STATIC_POSITION ||
+        (candidate.position === RELATIVE_POSITION &&
+          candidate.zIndex === 'auto' &&
+          candidate.transform === 'none' &&
+          Object.values(candidate.insets).every((inset: number | undefined): boolean => (inset ?? 0) === 0)),
+    )
+
+// A menu or a dialog lies over the page on purpose, and says so by leaving the flow. Two boxes of one flow were laid out
+// beside each other, so one that hides the text of the other is a layout that failed, such as a row too low for it.
+const isLaidOver = (snapshot: LayoutSnapshot, under: LayoutNode, over: LayoutNode, region: LayoutRect): boolean =>
+  isCoveredBy(snapshot, under, over, region) &&
+  !(isInFlowBeside(snapshot, under, over) && isInFlowBeside(snapshot, over, under))
+
 /** A readable element with the line boxes of its text a reader can see, worked out once per judgement. */
 interface VisibleText {
   readonly node: LayoutNode
@@ -190,8 +211,8 @@ const hasCollidingText = (snapshot: LayoutSnapshot, first: VisibleText, second: 
       const region: LayoutRect = intersectionOf(left, right)
       return (
         isIntersecting(left, right) &&
-        !isCoveredBy(snapshot, first.node, second.node, region) &&
-        !isCoveredBy(snapshot, second.node, first.node, region)
+        !isLaidOver(snapshot, first.node, second.node, region) &&
+        !isLaidOver(snapshot, second.node, first.node, region)
       )
     }),
   )
