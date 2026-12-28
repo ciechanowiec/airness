@@ -3550,7 +3550,7 @@
                 the exemption with ignoringRequestMatchers is not matched.
             -->
             <property name="id" value="AirnessSpringSecurityCsrfIsNotDisabled"/>
-            <property name="format" value="csrf\s*\(\s*[A-Za-z]*\s*-&gt;\s*[A-Za-z]+\.disable\(|csrf\(\)\s*\.disable\(|csrf\(AbstractHttpConfigurer::disable\)"/>
+            <property name="format" value="csrf\s*\(\s*(?:\w+|\([^()]*\))\s*-&gt;\s*(?:\{[^}]*?)?\b\w+\s*\.\s*disable\s*\(|csrf\s*\(\s*\)\s*\.\s*disable\s*\(|csrf\s*\(\s*[\w.]+\s*::\s*disable\s*\)"/>
             <property name="ignoreComments" value="true"/>
             <property name="message"
                       value="Disabling CSRF for the whole chain is right only when no cookie authenticates a request. Scope the exemption with ignoringRequestMatchers instead."/>
