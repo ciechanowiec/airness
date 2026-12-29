@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { leakFindings, type Read } from '@/run/image-leaks.js'
+import { defectFindings, type Read } from '@/run/image-defects.js'
 
 type Reading = Awaited<ReturnType<Read>>
 type ReadingRequest = Parameters<Read>[1]
@@ -10,9 +10,9 @@ const page = (body: string, status: number = 200): Reading => ({ status, locatio
 
 const NOTHING: Reading = page('Not found', 404)
 
-// What an application gives away at `/`, by the address asked and, for a request with a body, its method.
-const leaks = async (answers: Readonly<Record<string, Reading>>): Promise<readonly string[]> =>
-  await leakFindings(
+// What an application gets wrong at `/`, by the address asked and, for a request with a body, its method.
+const defects = async (answers: Readonly<Record<string, Reading>>): Promise<readonly string[]> =>
+  await defectFindings(
     async (url: string, request?: ReadingRequest): Promise<Reading> => {
       await Promise.resolve()
       const asked: string = url.replace(ORIGIN, '')
@@ -44,7 +44,7 @@ describe('a stack trace', () => {
     ],
     ['Python inside HTML', '<pre>x\n  File &quot;/app/shop.py&quot;, line 3, in open</pre>'],
   ])('of %s is recognized', async (_what: string, body: string) => {
-    expect(await leaks({ '/%25%25': page(body, 500) })).toHaveLength(1)
+    expect(await defects({ '/%25%25': page(body, 400) })).toEqual([expect.stringContaining('with a stack trace')])
   })
 
   it.each([
@@ -53,29 +53,35 @@ describe('a stack trace', () => {
     ['a file name alone', 'The file Shop.java:12 is missing'],
     ['an error without a trace', '{"errors":[{"message":"Something went wrong."}]}'],
   ])('is not read into %s', async (_what: string, body: string) => {
-    expect(await leaks({ '/%25%25': page(body, 500) })).toEqual([])
+    expect(await defects({ '/%25%25': page(body, 400) })).toEqual([])
   })
 })
 
-describe('what an application gives away', () => {
-  it('is nothing when a failure answers with a message, whatever its status', async () => {
-    expect(await leaks({ 'POST /': page('Internal Server Error', 500), '/%25%25': page('Bad Request', 400) })).toEqual(
-      [],
-    )
+describe('what an application gets wrong', () => {
+  it('is nothing when a malformed request is refused with a message', async () => {
+    expect(await defects({ 'POST /': page('Unsupported', 415), '/%25%25': page('Bad Request', 400) })).toEqual([])
+  })
+
+  it.each([500, 502, 503])('is a failure of its own where a malformed request is answered %d', async (code: number) => {
+    expect(await defects({ 'PUT /': page('Internal Server Error', code), '/%25%25': page('', 499) })).toEqual([
+      expect.stringContaining(
+        `/: a PUT of a form with a broken escape is answered ${String(code)}, as a failure of the application`,
+      ),
+    ])
   })
 
   it.each([
     ['/%25%25', 'GET with an address that names nothing'],
     ['PUT /', 'PUT of a form with a broken escape'],
   ])('is a stack trace answered to %s', async (request: string, what: string) => {
-    const findings: readonly string[] = await leaks({
+    const findings: readonly string[] = await defects({
       [request]: page('x\n\tat org.sample.Shop.open(Shop.java:12)', 500),
     })
     expect(findings).toEqual([expect.stringContaining(`/: a ${what} is answered 500 with a stack trace`)])
   })
 
   it('is the source map a script of the page names, found past a redirect', async () => {
-    const findings: readonly string[] = await leaks({
+    const findings: readonly string[] = await defects({
       '/': { status: 307, location: '/en', body: '' },
       '/en': page('<script async src="/_next/a.js?v=1&amp;w=2"></script><script src="/_next/b.js"></script>'),
       '/_next/a.js?v=1&w=2': page('run()\n//# sourceMappingURL=a.js.map'),
@@ -89,17 +95,17 @@ describe('what an application gives away', () => {
   it('is no source map that is not served, or is a page of the application', async () => {
     const script: Reading = page('run()\n//# sourceMappingURL=a.js.map')
     const html: Reading = page('<script src="/a.js"></script>')
-    expect(await leaks({ '/': html, '/a.js': script })).toEqual([])
-    expect(await leaks({ '/': html, '/a.js': script, '/a.js.map': page('<html></html>') })).toEqual([])
+    expect(await defects({ '/': html, '/a.js': script })).toEqual([])
+    expect(await defects({ '/': html, '/a.js': script, '/a.js.map': page('<html></html>') })).toEqual([])
   })
 
   it('leaves the scripts and the redirects of another origin alone', async () => {
-    expect(await leaks({ '/': page('<script src="https://cdn.example/a.js"></script>') })).toEqual([])
-    expect(await leaks({ '/': { status: 302, location: 'https://login.example/', body: '' } })).toEqual([])
+    expect(await defects({ '/': page('<script src="https://cdn.example/a.js"></script>') })).toEqual([])
+    expect(await defects({ '/': { status: 302, location: 'https://login.example/', body: '' } })).toEqual([])
   })
 
   it('ends at a redirect that leads back to itself', async () => {
-    expect(await leaks({ '/': { status: 302, location: '/', body: '' } })).toEqual([])
+    expect(await defects({ '/': { status: 302, location: '/', body: '' } })).toEqual([])
   })
 
   it.each([
@@ -111,16 +117,16 @@ describe('what an application gives away', () => {
       '/': page('<script src="/a.js"></script>'),
       '/a.js': page(`run()\n//# sourceMappingURL=${prefix}${inline}`),
     }
-    expect(await leaks(answers)).toEqual([expect.stringContaining('such as /a.js,')])
+    expect(await defects(answers)).toEqual([expect.stringContaining('such as /a.js,')])
     const empty: Reading = page(`run("sourceMappingURL=${prefix}")`)
-    expect(await leaks({ ...answers, '/a.js': empty })).toEqual([])
+    expect(await defects({ ...answers, '/a.js': empty })).toEqual([])
   })
 
   it.each(['<script src=/a.js></script>', '<script src=/a.js defer></script>'])(
     'is the source map of a script named without quotes, as in %s',
     async (html: string) => {
       const script: Reading = page('run()\n//# sourceMappingURL=a.js.map')
-      expect(await leaks({ '/': page(html), '/a.js': script, '/a.js.map': MAP })).toHaveLength(1)
+      expect(await defects({ '/': page(html), '/a.js': script, '/a.js.map': MAP })).toHaveLength(1)
     },
   )
 
@@ -128,12 +134,12 @@ describe('what an application gives away', () => {
     const silent: Reading = { problem: 'ECONNRESET' }
     const html: Reading = page('<script src="/a.js"></script>')
     const script: Reading = page('run()\n//# sourceMappingURL=a.js.map')
-    expect(await leaks({ '/': silent })).toEqual(['/: / got no answer: ECONNRESET'])
-    expect(await leaks({ '/': html, '/a.js': silent })).toEqual(['/: /a.js got no answer: ECONNRESET'])
-    expect(await leaks({ '/': html, '/a.js': script, '/a.js.map': silent })).toEqual([
+    expect(await defects({ '/': silent })).toEqual(['/: / got no answer: ECONNRESET'])
+    expect(await defects({ '/': html, '/a.js': silent })).toEqual(['/: /a.js got no answer: ECONNRESET'])
+    expect(await defects({ '/': html, '/a.js': script, '/a.js.map': silent })).toEqual([
       '/: /a.js.map got no answer: ECONNRESET',
     ])
-    expect(await leaks({ 'POST /': silent })).toEqual([
+    expect(await defects({ 'POST /': silent })).toEqual([
       expect.stringMatching(/^\/: a POST of a multipart body without a boundary got no answer: ECONNRESET; /u),
       expect.stringMatching(/^\/: a POST of a truncated JSON body got no answer: ECONNRESET; /u),
     ])

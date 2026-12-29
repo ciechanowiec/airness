@@ -1,7 +1,7 @@
-// What a booted application gives away that no scanner of known mistakes asks for: the source maps of its own scripts,
-// which hand every visitor the sources the build minified, and the stack trace of a failure, which names the code and
-// the libraries behind it. A failure is provoked with requests every application meets, malformed ones, and the
-// status it is answered with is not judged: a framework answers some of them 500 of its own accord.
+// What a booted application gets wrong that no scanner of known mistakes asks for: it serves the source maps of its own
+// scripts, which hand every visitor the sources the build minified, or it answers a malformed request, which every
+// application meets, as a failure of its own. Such an answer may show a stack trace, which names the code and the
+// libraries behind it, and any status from 500 up lets every visitor raise the alarms a real failure should.
 
 import type { SentRequest } from './image-request.js'
 
@@ -51,20 +51,30 @@ const FRAMES: readonly RegExp[] = [
   ),
 ]
 
+const FIRST_SERVER_ERROR: number = 500
+
 // Whether a body shows a frame of a stack trace.
 const containsStackTrace = (body: string): boolean => FRAMES.some((frame: RegExp): boolean => frame.test(body))
 
-const traceFindings = async (read: Read, origin: string, path: string): Promise<readonly string[]> => {
+const malformedFindings = async (read: Read, origin: string, path: string): Promise<readonly string[]> => {
   const findings: readonly (readonly string[])[] = await Promise.all(
     MALFORMED.map(async (malformed: Malformed): Promise<readonly string[]> => {
       const reading: Reading = await read(`${origin}${path}${malformed.suffix}`, malformed.request)
       if (!('body' in reading)) {
         return [`${path}: a ${malformed.what} got no answer: ${reading.problem}; answer it with a client error`]
       }
-      return containsStackTrace(reading.body)
+      const answered: string = `${path}: a ${malformed.what} is answered ${String(reading.status)}`
+      if (containsStackTrace(reading.body)) {
+        return [
+          `${answered} with a stack trace; answer it with a client error and a message of its own, and leave the ` +
+            'trace to the log',
+        ]
+      }
+      return reading.status >= FIRST_SERVER_ERROR
         ? [
-            `${path}: a ${malformed.what} is answered ${String(reading.status)} with a stack trace; answer a failure ` +
-              'with a message of its own, and leave the trace to the log',
+            `${answered}, as a failure of the application, although the request is at fault; answer it with a client ` +
+              'error such as 400. Where the framework answers so before a handler of the project runs, refuse the ' +
+              'request in front of it, as the Airness guides describe',
           ]
         : []
     }),
@@ -178,13 +188,13 @@ const sourceMapFindings = async (read: Read, origin: string, path: string): Prom
 }
 
 /**
- * What the application gives away at each path.
+ * What the application gets wrong at each path.
  * @param read asks the application one address.
  * @param origin the origin it is served on.
  * @param paths the paths.
  * @returns the findings.
  */
-export const leakFindings = async (
+export const defectFindings = async (
   read: Read,
   origin: string,
   paths: readonly string[],
@@ -192,7 +202,7 @@ export const leakFindings = async (
   const findings: readonly (readonly string[])[] = await Promise.all(
     paths.flatMap((path: string): readonly Promise<readonly string[]>[] => [
       sourceMapFindings(read, origin, path),
-      traceFindings(read, origin, path),
+      malformedFindings(read, origin, path),
     ]),
   )
   return findings.flat()

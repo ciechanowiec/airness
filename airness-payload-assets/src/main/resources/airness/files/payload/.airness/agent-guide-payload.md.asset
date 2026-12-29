@@ -27,6 +27,7 @@ An image of a Payload application passes that gate when:
 - every directory it copies exists in the build, so a `public` directory is copied only where the project has one;
 - the configuration applies the committed migrations as the server starts, with `prodMigrations` set to the `migrations` export of `src/migrations`, because the runtime stage holds the built server alone;
 - the origin is read at runtime from a variable `serverUrlVariables` names, which the gate sets in the running container, rather than set only in the stage that builds;
+- `src/proxy.ts` also runs for `/api` and `/admin`, because Payload answers a multipart request that names no boundary 500, as Next.js does, and the gate fails such an answer;
 - every answer under `/api` declares its caching, because Payload's REST handlers answer without `Cache-Control` and Next.js adds none to a route handler's answer, so `headers()` in `next.config` sends `Cache-Control: no-store` for `/api/:path*`; Next.js keeps that value over any a handler returns.
 
 ## Settings

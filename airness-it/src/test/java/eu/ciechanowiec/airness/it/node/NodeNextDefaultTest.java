@@ -55,6 +55,12 @@ class NodeNextDefaultTest {
     }
 
     @Test
+    void theSeededProxyRefusesAMultipartRequestThatNamesNoBoundary() {
+        // The suite holds a specification that sends the seeded proxy such a request.
+        assertTrue(NodeNextFixtures.defaultBuild().matches("Node gate tests in [.] passed"), NodeNextDefaultTest::log);
+    }
+
+    @Test
     void theSuiteLeavesTheAppRouterEntryPointsAndTheProxyToEndToEnd() {
         assertTrue(NodeNextFixtures.defaultBuild().matches("Node gate tests in [.] passed"), NodeNextDefaultTest::log);
     }

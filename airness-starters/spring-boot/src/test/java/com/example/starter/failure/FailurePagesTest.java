@@ -17,6 +17,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import org.apache.catalina.core.ContainerBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,9 +62,17 @@ class FailurePagesTest {
         assertEquals(HttpStatus.NOT_FOUND.value(), new Caller(port).get("/error").statusCode());
     }
 
+    // A test fails on any error the application logs, so this holds the request to be refused without one.
+    @ParameterizedTest
+    @ValueSource(strings = {"PUT", "PATCH", "DELETE"})
+    void refusesAFormWithABrokenEscapeRatherThanFailing(String method, @LocalServerPort int port) {
+        HttpResponse<String> answer = new Caller(port).forged(method, "/", "a=% x");
+        assertEquals(HttpStatus.FORBIDDEN.value(), answer.statusCode());
+    }
+
     @Test
     void answersAPostWithoutATokenAsForbidden(@LocalServerPort int port) {
-        HttpResponse<String> answer = new Caller(port).forged("/language", "language=POLISH&back=/");
+        HttpResponse<String> answer = new Caller(port).forged("POST", "/language", "language=POLISH&back=/");
         assertAll(
             () -> assertEquals(HttpStatus.FORBIDDEN.value(), answer.statusCode()),
             () -> assertTrue(answer.body().contains("This is not yours to open."))

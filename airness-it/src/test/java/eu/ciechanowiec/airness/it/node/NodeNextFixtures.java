@@ -144,6 +144,32 @@ final class NodeNextFixtures {
 
     private static final class DefaultBuild {
 
+        private static final String PROXY_SPEC_FILE = "tests/proxy.spec.ts";
+
+        // Asks the seeded proxy itself, which the suite of the build below runs.
+        private static final String PROXY_SPEC
+            = """
+                import { NextRequest } from 'next/server'
+                import { describe, expect, it } from 'vitest'
+                import proxy from '@/proxy.js'
+
+                const statusOf = (type: string): number =>
+                  proxy(
+                    new NextRequest('http://localhost:3000/', {
+                      method: 'POST',
+                      headers: { 'content-type': type },
+                      body: 'x',
+                    }),
+                  ).status
+
+                describe('a multipart request', () => {
+                  it('is refused when it names no boundary, and passed on when it does', () => {
+                    expect(statusOf('multipart/form-data')).toBe(400)
+                    expect(statusOf('multipart/form-data; boundary=x')).toBe(200)
+                  })
+                })
+                """;
+
         private static final Consumer CONSUMER = application();
         private static final Optional<String> PROXY = CONSUMER.read("src/proxy.ts");
         private static final Execution BUILT = CONSUMER.maven("node_next", "clean", "verify");
@@ -153,7 +179,8 @@ final class NodeNextFixtures {
 
         private static Consumer application() {
             return installed("node-next").initialize()
-                .prepare("node_next_assets", "--quiet", "airness:assets-sync").commit(
+                .prepare("node_next_assets", "--quiet", "airness:assets-sync").write(PROXY_SPEC_FILE, PROXY_SPEC)
+                .commit(
                     "test(it): create a Next.js application fixture",
                     "The fixture proves the facet gates are bound in the installed node parent."
                 );

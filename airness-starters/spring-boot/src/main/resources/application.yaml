@@ -67,6 +67,12 @@ spring:
       # migrations disagree, which is the whole of what it is allowed to do to the database.
       ddl-auto: validate
     open-in-view: false
+  # No page sends a form with PUT, PATCH or DELETE. The filter that reads such a form runs before everything else and
+  # answers a malformed one as a fault of the application, so anybody could raise its alarms.
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
   # The encoding is stated because the Polish bundle needs more than ASCII. Falling back to the locale
   # of the machine is turned off, so a server running under another language never decides the answer.
   servlet:
