@@ -8,7 +8,7 @@
 // included, as the guideline counts a line, and passes over a group body alone.
 
 import type { Rule } from 'eslint'
-import { calleeNames, isList, isSyntaxNode } from './eslint-spec-syntax.js'
+import { calleeNames, isList, isSyntaxNode } from './eslint-syntax.js'
 
 // The calls whose callback is a group of tests rather than a test: Vitest's `describe` and its `suite` alias,
 // with every modifier and table form, such as `describe.each(rows)(title, body)`, and Playwright's

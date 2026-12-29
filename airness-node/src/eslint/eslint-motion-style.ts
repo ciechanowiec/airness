@@ -22,7 +22,7 @@
 // - A style held in a variable, returned by a call or spread in from one cannot be read here and is passed
 //   over, and so is any element not made by Motion.
 import type { AST, Rule } from 'eslint'
-import { isList } from './eslint-spec-syntax.js'
+import { isList } from './eslint-syntax.js'
 import type { ESLintPlugin } from './eslint-test-rules.js'
 import type { FlatConfigBlock } from './eslint-types.js'
 
