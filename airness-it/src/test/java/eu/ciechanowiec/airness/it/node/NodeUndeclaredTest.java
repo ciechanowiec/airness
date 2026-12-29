@@ -82,9 +82,9 @@ class NodeUndeclaredTest {
     }
 
     @Test
-    void aRegistryIsReachedWithItsCertificateChecked() {
+    void anNpmrcOfAProjectNamesOnlyRegistries() {
         assertTrue(
-            Run.UNDECLARED.matches("web/[.]npmrc: strict-ssl false turns the registry's certificate check off"),
+            Run.UNDECLARED.matches("web/[.]npmrc: line 1 is neither a comment nor registry=<url>"),
             Run.UNDECLARED::toString
         );
     }

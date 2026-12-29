@@ -14,6 +14,7 @@
   { "written": "\"not json \\q\"", "read": "\"not json \\q\"" },
   { "written": "\"line\\nbreak\"", "read": "line\nbreak" },
   { "written": "'5'", "read": "5" },
+  { "written": "'\"a\"'", "read": "\"a\"" },
   { "written": "  plain  ", "read": "plain" },
   { "written": "\"quoted\" # and commented", "read": "\"quoted\" # and commented" },
   { "written": "\"https://npm.corp/\" # the \"new\"", "read": "\"https://npm.corp/\" # the \"new\"" },

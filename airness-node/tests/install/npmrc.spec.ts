@@ -19,6 +19,18 @@ const values = (): readonly (readonly [string, string])[] => {
   ])
 }
 
+// How pnpm 12 splits a whole file into settings, held to the same way.
+const FILES: URL = new URL('../../../airness-maven-plugin/src/test/resources/npmrc-files.json', import.meta.url)
+
+const files = (): readonly (readonly [string, string, Record<string, unknown>])[] => {
+  const cases: unknown = JSON.parse(readFileSync(FILES, 'utf8'))
+  return (isArray(cases) ? cases : []).map((entry: unknown): readonly [string, string, Record<string, unknown>] => [
+    asText(asRecord(entry)['case']),
+    asText(asRecord(entry)['text']),
+    asRecord(asRecord(entry)['settings']),
+  ])
+}
+
 // Whether a tarball below a registry's address is one the configuration names for the package.
 const isServedBy = (config: NpmConfig, name: string, registry: string): boolean =>
   isFromItsRegistry(config, { name, version: '1.0.0', source: 'tarball', tarball: `${registry}${name}-1.0.0.tgz` })
@@ -26,6 +38,10 @@ const isServedBy = (config: NpmConfig, name: string, registry: string): boolean 
 describe('the npm configuration', PROCESS_TIME, () => {
   it.each(values())('reads the value %j as pnpm does', (written: string, read: string) => {
     expect(projectNpmConfig(`registry=${written}\n`).get('registry')).toBe(read)
+  })
+
+  it.each(files())('reads %s as pnpm does', (_name: string, text: string, settings: Record<string, unknown>) => {
+    expect(Object.fromEntries(projectNpmConfig(text))).toEqual(settings)
   })
 
   it('reads keys and values, unquotes a key, and skips comments and a line that names no key', () => {
