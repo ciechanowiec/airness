@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.node.project;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import java.nio.file.Files;
@@ -18,7 +19,6 @@ class NodeInstallFilesTest {
     private static final String NPMRC = NodeInstallFiles.NPMRC;
     private static final String WORKSPACE = PnpmWorkspace.FILE;
     private static final String CERTIFICATE = " turns the registry's certificate check off";
-    private static final String PLAIN = " is reached over plain http";
     private static final String ELSEWHERE
         = " names registries in place of .npmrc; name each there, as registry=<url> or"
             + " @scope:registry=<url>";
@@ -40,43 +40,38 @@ class NodeInstallFilesTest {
         assertEquals(List.of(), this.offences("pnpm-lock.yaml", "lockfileVersion: '9.0'"));
     }
 
+    @Test
+    void refusesAnNpmrcThatHoldsMoreThanRegistries() {
+        List<String> offences = this.offences("web/.npmrc", "registry=https://npm.corp/\nstrict-ssl=false\n");
+        assertEquals(1, offences.size());
+        assertTrue(offences.getFirst().startsWith("web/.npmrc: line 2 "));
+    }
+
     @ParameterizedTest
     @CsvSource(
         delimiter = '|',
-        value = {"strict-ssl=false|false", "strict-ssl = false|false", "strict-ssl=\"false\"|false",
-            "strict-ssl='FALSE'|FALSE", "strict-ssl=false ; trusted proxy|false ; trusted proxy",
-            "strict-ssl=false#note|false#note", "strict-ssl=true # checked|true # checked", "strict-ssl=0|0",
-            "strict-ssl=no|no"}
+        value = {"web/.Npmrc|.npmrc", "Pnpm-Workspace.yaml|pnpm-workspace.yaml", "PNPM-LOCK.YAML|pnpm-lock.yaml",
+            "Package.json|package.json", "pnpm-workſpace.yaml|pnpm-workspace.yaml"}
     )
-    void refusesAnNpmrcThatTurnsTheCertificateCheckOffInEverySpelling(String line, String value) {
-        assertEquals(List.of(NPMRC + ": strict-ssl " + value + CERTIFICATE), this.offences(NPMRC, line + "\n"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {
-            "registry=http://registry.example.invalid/", "@scope:registry=http://registry.example.invalid/",
-            "registry=HTTP://registry.example.invalid/", "registry=http://localhost:4873;@registry.example.invalid/"
-        }
-    )
-    void refusesARegistryOverPlainHttp(String line) {
-        String key = line.substring(0, line.indexOf('='));
+    void refusesAFilePnpmReadsOnlyWhereNamesFoldLetters(String written, String name) {
         assertEquals(
-            List.of(NPMRC + ": " + key + " " + line.substring(line.indexOf('=') + 1) + PLAIN),
-            this.offences(NPMRC, line + "\n")
+            List.of(written + " is opened as " + name + " on some systems; rename it to that"),
+            new NodeInstallFiles(this.module, List.of(this.module.resolve(written))).findings().stream()
+                .map(Findings::offences).flatMap(List::stream).toList()
         );
     }
 
+    @Test
+    void acceptsAnNpmrcOfRegistriesAlone() {
+        assertEquals(List.of(), this.offences(NPMRC, "@airness:registry=http://127.0.0.1:4873/\n"));
+    }
+
     @ParameterizedTest
-    @ValueSource(
-        strings = {
-            "registry=https://registry.npmjs.org/", "registry=http://localhost:4873/", "registry=http://127.0.0.1:4873",
-            "@airness:registry=http://[::1]:4873/", "strict-ssl=true", "# strict-ssl=false", "; registry=http://x/",
-            "always-auth", "proxy=http://proxy.example.invalid:3128/", "strict-ssl=TRUE"
-        }
-    )
-    void acceptsVerifiedHttpsALoopbackRegistryCommentsAndOtherSettings(String line) {
-        assertEquals(List.of(), this.offences(NPMRC, line + "\n"));
+    @ValueSource(strings = {"false", "0", "no", "\"false\""})
+    void refusesAWorkspaceThatTurnsTheCertificateCheckOff(String value) {
+        List<String> offences = this.offences(WORKSPACE, "strictSsl: " + value + "\n");
+        assertEquals(1, offences.size());
+        assertTrue(offences.getFirst().endsWith(CERTIFICATE));
     }
 
     @Test
@@ -87,6 +82,17 @@ class NodeInstallFilesTest {
                 WORKSPACE + ": registry" + ELSEWHERE
             ),
             this.offences(WORKSPACE, "strictSsl: false\nregistry: http://registry.example.invalid/\n")
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"httpProxy", "httpsProxy", "proxy", "noProxy", "noproxy"})
+    void refusesAProxyTheWorkspaceFileNamesWithoutQuotingIt(String key) {
+        assertEquals(
+            List.of(
+                WORKSPACE + ": " + key + " routes the requests to a registry through a proxy; name it in the user's"
+                    + " .npmrc instead"
+            ), this.offences(WORKSPACE, key + ": http://proxy.corp:3128/\n")
         );
     }
 
@@ -137,7 +143,6 @@ class NodeInstallFilesTest {
     @Test
     void readsTheWorkspaceSettingsFromTheWorkspaceFileAlone() {
         assertEquals(List.of(), this.offences(WORKSPACE, "packages: [web]\nstrictSsl: true\n"));
-        assertEquals(List.of(), this.offences(NPMRC, "trustLockfile=true\n"), "pnpm reads it from no .npmrc");
     }
 
     @Test

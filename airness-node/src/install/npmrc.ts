@@ -5,7 +5,7 @@
 //
 // A value is read as pnpm 12 reads it, which is not as npm does: quotation marks around a whole value are no part of it,
 // and a hash or a semicolon after one starts no comment. The Java reader is held to the same cases,
-// `npmrc-values.json`.
+// `npmrc-values.json` and `npmrc-files.json`.
 //
 // `${NAME}` is expanded in the user's file alone. pnpm refuses a registry address of a project's file that holds one,
 // because the file is committed, so a variable in it stays as written and matches no address.
@@ -26,7 +26,10 @@ const DEFAULT_REGISTRY: string = 'https://registry.npmjs.org/'
 const PNPM_PREFIX: string = 'pnpm_config_'
 const NPM_PREFIX: string = 'npm_config_'
 const SCOPE_PREFIX: string = '@'
-const COMMENT: RegExp = /^\s*[#;]/u
+const COMMENT: RegExp = /^[#;]/u
+const BYTE_ORDER_MARK: RegExp = /^\u{FEFF}/u
+const INK: RegExp = /\P{White_Space}+/gu
+const QUOTED_KEY: RegExp = /^"(?:[^"\\]|\\.)*"/su
 const QUOTED: RegExp = /^(?:"[\s\S]*"|'[\s\S]*')$/u
 const VARIABLE: RegExp = /\$\{([^}]+)\}/gu
 
@@ -48,14 +51,32 @@ const decoded = (written: string): string => {
   }
 }
 
+// A text without the Unicode white space around it, which is not the set `trim` removes. It is found by what
+// is no white space, since an expression for a run of it at the end reads each run inside a line over and over.
+const trimmed = (text: string): string => {
+  const runs: readonly RegExpExecArray[] = [...text.matchAll(INK)]
+  const first: RegExpExecArray | undefined = runs[0]
+  const last: RegExpExecArray | undefined = runs.at(-1)
+  return first === undefined || last === undefined ? '' : text.slice(first.index, last.index + last[0].length)
+}
+
 // A setting's name or value without the quotation marks around the whole of it: a text in double marks is a JSON string,
 // which is how npm writes a value holding an equals sign, and one in single marks stands between them.
 const unquoted = (written: string): string => {
-  const text: string = written.trim()
+  const text: string = trimmed(written)
   if (!QUOTED.test(text)) {
     return text
   }
-  return decoded(text.startsWith("'") ? text.slice(1, -1) : text)
+  return text.startsWith("'") ? text.slice(1, -1) : decoded(text)
+}
+
+// The key and the value of a line, split at the first equals sign, or at the first after a key that is a JSON string.
+const settingOf = (line: string): readonly (readonly [string, string])[] => {
+  const end: number = QUOTED_KEY.exec(line)?.[0].length ?? 0
+  const at: number = line.indexOf('=', end)
+  return at > 0 && (end === 0 || trimmed(line.slice(end, at)) === '')
+    ? [[unquoted(line.slice(0, at)), unquoted(line.slice(at + 1))]]
+    : []
 }
 
 /**
@@ -67,12 +88,12 @@ const unquoted = (written: string): string => {
 const parseNpmrc = (text: string, expand: (value: string) => string = (value: string): string => value): NpmConfig =>
   new Map(
     text
-      .split(/\r?\n/u)
-      .filter((line: string): boolean => !COMMENT.test(line) && line.indexOf('=') > 0)
-      .map((line: string): readonly [string, string] => {
-        const at: number = line.indexOf('=')
-        return [unquoted(line.slice(0, at)), expand(unquoted(line.slice(at + 1)))]
-      }),
+      .replace(BYTE_ORDER_MARK, '')
+      .split('\n')
+      .map((line: string): string => trimmed(line))
+      .filter((line: string): boolean => !COMMENT.test(line))
+      .flatMap((line: string): readonly (readonly [string, string])[] => settingOf(line))
+      .map(([key, value]: readonly [string, string]): readonly [string, string] => [key, expand(value)]),
   )
 
 // Every variable whose name starts with a prefix, in any case, with the prefix removed.

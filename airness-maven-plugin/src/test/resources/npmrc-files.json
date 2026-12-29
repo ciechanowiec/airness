@@ -1,0 +1,14 @@
+[
+  {"case": "comments and lines without a setting", "text": "# registry=a\n ; registry=b\n\nstrict-ssl\n=no key\nregistry=c\n", "settings": {"registry": "c"}},
+  {"case": "a byte order mark before the first line", "text": "\ufeffcafile=ca.pem\n", "settings": {"cafile": "ca.pem"}},
+  {"case": "a byte order mark anywhere else", "text": "registry=a\n\ufeffcafile=ca.pem\n", "settings": {"registry": "a", "\ufeffcafile": "ca.pem"}},
+  {"case": "white space no editor shows", "text": "\u00a0cafile\u0085=\u2007ca.pem\u202f\n\u2028ca\u000b=x\u3000\n", "settings": {"cafile": "ca.pem", "ca": "x"}},
+  {"case": "invisible characters that are no white space", "text": "\u001cca=x\nca\u200b=y\n", "settings": {"\u001cca": "x", "ca\u200b": "y"}},
+  {"case": "line ends of Windows", "text": "registry=a\r\nca=x\r\n", "settings": {"registry": "a", "ca": "x"}},
+  {"case": "a carriage return that ends no line", "text": "# registry=a\rca=x\n", "settings": {}},
+  {"case": "an equals sign in a quoted key", "text": "\"//npm.corp/a=b/:cafile\" = ca.pem\n", "settings": {"//npm.corp/a=b/:cafile": "ca.pem"}},
+  {"case": "an equals sign in any other key", "text": "//npm.corp/a=b/:cafile=ca.pem\n", "settings": {"//npm.corp/a": "b/:cafile=ca.pem"}},
+  {"case": "an escaped mark in a quoted key", "text": "\"a\\\"=b\"=c\n", "settings": {"a\"=b": "c"}},
+  {"case": "a quoted key with more behind it", "text": "\"registry\"x=a\n", "settings": {}},
+  {"case": "a mark that is never closed", "text": "\"registry=a\n", "settings": {"\"registry": "a"}}
+]

@@ -33,6 +33,28 @@ class NpmrcLinesTest {
         assertEquals(read, NpmrcLines.value(written));
     }
 
+    @SneakyThrows
+    static Stream<Arguments> files() {
+        return new ObjectMapper().readTree(Path.of("src/test/resources/npmrc-files.json").toFile()).valueStream()
+            .map(
+                entry -> Arguments.of(
+                    entry.path("case").asText(), entry.path("text").asText(),
+                    entry.path("settings").propertyStream()
+                        .map(setting -> Map.entry(setting.getKey(), setting.getValue().asText())).toList()
+                )
+            );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("files")
+    @SneakyThrows
+    void readsTheLinesOfAFileAsPnpmReadsThem(
+        String name, String text, List<Map.Entry<String, String>> settings, @TempDir Path directory
+    ) {
+        Path npmrc = Files.writeString(directory.resolve(".npmrc"), text);
+        assertEquals(settings, NpmrcLines.settings(npmrc).toList(), name);
+    }
+
     @Test
     @SneakyThrows
     void readsEverySettingAndNoComment(@TempDir Path directory) {
