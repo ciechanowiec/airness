@@ -1,9 +1,11 @@
 package eu.ciechanowiec.airness.governance.spring.source;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class SpringFileRulesTest {
@@ -123,12 +125,52 @@ class SpringFileRulesTest {
 
                 void configure(CorsConfiguration configuration) {
                     configuration.setAllowedOriginPatterns(List.of("*"));
-                    configuration.allowCredentials(true);
+                    configuration.setAllowCredentials(true);
                 }
             }
             """;
 
         assertEquals(1, SpringFileRules.unscopedCorsCredentials(source).size(), "the browser refuses this pairing");
+    }
+
+    @Test
+    void reportsEverySpellingOfCredentialsBesideAWildcard() {
+        assertAll(
+            Stream.of(
+                "registry.addMapping(\"/**\").allowedOriginPatterns(\"*\").allowCredentials(true);",
+                "registry.addMapping(\"/**\").allowedOrigins(NAMED, \"*\").allowCredentials(true);",
+                "cors.addAllowedOriginPattern(\"*\"); cors.setAllowCredentials(true);",
+                "cors.addAllowedOriginPattern(CorsConfiguration.ALL); cors.setAllowCredentials(Boolean.TRUE);",
+                "cors.setAllowedOriginPatterns(List.of(named(), \"*\")); cors.setAllowCredentials(true);",
+                "cors.setAllowedOriginPatterns(List.of(\"https://*\")); cors.setAllowCredentials(true);",
+                "cors.setAllowedOriginPatterns(List.of(\"*://*:[*]\")); cors.setAllowCredentials(true);"
+            ).map(
+                settings -> () -> assertEquals(
+                    1, SpringFileRules.unscopedCorsCredentials("class Cors { void set() { " + settings + " } }").size()
+                )
+            )
+        );
+    }
+
+    @Test
+    void acceptsAScopedOriginAndAWildcardThatIsNoOrigin() {
+        assertAll(
+            Stream.of(
+                "cors.setAllowedOriginPatterns(List.of(\"https://*.example.invalid\"));"
+                    + " cors.setAllowCredentials(true);",
+                "cors.setAllowedOrigins(NAMED); cors.setAllowedMethods(List.of(\"*\"));"
+                    + " cors.setAllowCredentials(true);",
+                "registry.addMapping(\"/**\").allowedOrigins(\"https://shop.example\").allowedMethods(\"*\")"
+                    + ".allowedHeaders(\"*\").allowCredentials(true);",
+                "registry.addMapping(\"/**\").allowedOriginPatterns(origins(\"a\")).allowedHeaders(\"*\")"
+                    + ".allowCredentials(true);",
+                "cors.setAllowedOriginPatterns(List.of(\"*\")); cors.setAllowCredentials(false);"
+            ).map(
+                settings -> () -> assertEquals(
+                    List.of(), SpringFileRules.unscopedCorsCredentials("class Cors { void set() { " + settings + " } }")
+                )
+            )
+        );
     }
 
     @Test
@@ -140,7 +182,7 @@ class SpringFileRulesTest {
 
                 void configure(CorsConfiguration configuration) {
                     configuration.setAllowedOrigins(List.of("https://example.invalid"));
-                    configuration.allowCredentials(true);
+                    configuration.setAllowCredentials(true);
                 }
             }
             """;

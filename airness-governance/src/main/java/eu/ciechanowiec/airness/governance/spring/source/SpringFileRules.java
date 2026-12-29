@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.governance.spring.source;
 
 import eu.ciechanowiec.airness.governance.java.JavaCode;
+import eu.ciechanowiec.airness.governance.spring.SpringMembers;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -30,13 +31,17 @@ final class SpringFileRules {
     );
     private static final Pattern AUTHORIZE = Pattern.compile("\\bauthorizeHttpRequests\\s*\\(");
     private static final Pattern TERMINAL = Pattern.compile("\\banyRequest\\s*\\(");
-    private static final Pattern CREDENTIALS = Pattern.compile("\\ballowCredentials\\s*\\(\\s*true\\s*\\)");
+    private static final Pattern CREDENTIALS = Pattern.compile(
+        "(?i)allowcredentials\\s*\\(\\s*(?:true|Boolean\\.TRUE)\\s*\\)"
+    );
     /*
-     * The setter form spells the name inside a longer identifier, where a word boundary before it does not
-     * exist: setAllowedOriginPatterns has no break between the t and the A.
+     * Both settings are spelled inside a longer identifier in the setter form, where a word boundary before the
+     * name does not exist: setAllowedOriginPatterns has no break between the t and the A. A pattern whose host is
+     * a wildcard whole admits every origin of its scheme, whatever port it names.
      */
-    private static final Pattern WILDCARD_ORIGIN = Pattern.compile(
-        "(?i)allowedorigin(?:pattern)?s?\\s*\\([^)]*\"\\*\""
+    private static final Pattern ORIGINS = Pattern.compile("(?i)allowedorigin(?:pattern)?s?\\s*\\(");
+    private static final Pattern WILDCARD = Pattern.compile(
+        "(?i)\"(?:(?:https?|\\*)://)?\\*(?::[^\"]*)?\"|\\bCorsConfiguration\\s*\\.\\s*ALL\\b"
     );
     private static final Pattern DATA_JPA_TEST = Pattern.compile("@DataJpaTest\\b");
     private static final Pattern REPLACE_NONE = Pattern.compile(
@@ -96,7 +101,7 @@ final class SpringFileRules {
         // the rule reading an origin list it can no longer see the contents of.
         String code = JavaCode.withoutComments(source);
         return found(code, CREDENTIALS)
-            .filter(_ -> found(code, WILDCARD_ORIGIN).isPresent())
+            .filter(_ -> admitsEveryOrigin(JavaCode.blanked(source), code))
             .map(
                 at -> offence(
                     source, at,
@@ -107,6 +112,12 @@ final class SpringFileRules {
                 )
             ).stream()
             .toList();
+    }
+
+    private static boolean admitsEveryOrigin(String code, String read) {
+        return ORIGINS.matcher(code).results()
+            .map(call -> read.substring(call.end(), SpringMembers.closing(code, call.end() - 1)))
+            .anyMatch(origins -> WILDCARD.matcher(origins).find());
     }
 
     private static List<String> unless(

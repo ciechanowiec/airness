@@ -48,6 +48,7 @@ eu.ciechanowiec.airness.errorprone.correctness.AirnessSignatureTypeIsVisible
 eu.ciechanowiec.airness.errorprone.spring.AirnessSpringDataQueryIsBounded
 eu.ciechanowiec.airness.errorprone.spring.AirnessSpringHasNoAsync
 eu.ciechanowiec.airness.errorprone.spring.AirnessSpringSignInIsDelegated
+eu.ciechanowiec.airness.errorprone.spring.AirnessSpringTextIsEscaped
 eu.ciechanowiec.airness.errorprone.redundancy.AirnessStreamIsDirect
 eu.ciechanowiec.airness.errorprone.text.AirnessTextEmptinessUsesIsEmpty
 eu.ciechanowiec.airness.errorprone.AirnessThreadIsVirtual

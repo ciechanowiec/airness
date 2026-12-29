@@ -30,8 +30,20 @@
 // own assertions where it holds some, and is an outcome of its own where it returns a boolean, which cannot be
 // read either.
 
-import type { Rule, Scope, SourceCode } from 'eslint'
-import { calleeNames, isList, isSyntaxNode, type SyntaxNode } from './eslint-spec-syntax.js'
+import type { Rule, SourceCode } from 'eslint'
+import {
+  argumentsOf,
+  calledName,
+  calleeNames,
+  constantsOf,
+  field,
+  isList,
+  isSyntaxNode,
+  keyName,
+  propertyName,
+  type Resolve,
+  type SyntaxNode,
+} from './eslint-syntax.js'
 
 type Verdict = 'existence' | 'outcome'
 
@@ -87,27 +99,8 @@ const PICKS: ReadonlySet<string> = new Set<string>(['first', 'last', 'nth'])
 // How many stored queries are followed to the one that made the element, so a chain of constants ends.
 const STORED_DEPTH: number = 4
 
-/** The expression a `const` named by an identifier holds, if the identifier names such a constant. */
-type Resolve = (identifier: SyntaxNode) => unknown
-
-const field = (node: unknown, key: string): unknown => (isSyntaxNode(node) ? Reflect.get(node, key) : undefined)
-
 const isNamed = (node: unknown, name: string): boolean =>
   isSyntaxNode(node) && node.type === 'Identifier' && node.name === name
-
-const argumentsOf = (node: unknown): readonly unknown[] => {
-  const values: unknown = field(node, 'arguments')
-  return isList(values) ? values : []
-}
-
-const propertyName = (member: SyntaxNode): string | undefined => {
-  const property: unknown = member.property
-  if (field(member, 'computed') !== true) {
-    return isSyntaxNode(property) && typeof property.name === 'string' ? property.name : undefined
-  }
-  const value: unknown = field(property, 'value')
-  return typeof value === 'string' ? value : undefined
-}
 
 const memberOf = (node: unknown, owner: string): string | undefined =>
   isSyntaxNode(node) && node.type === 'MemberExpression' && isNamed(node.object, owner) ? propertyName(node) : undefined
@@ -151,41 +144,6 @@ const isAbsenceTest = (node: unknown): boolean =>
   (isNegation(node) && !isNegation(field(node, 'argument'))) ||
   (['===', '=='].includes(String(field(node, 'operator'))) && isComparisonWithNothing(node))
 
-/** A node of the tree the parser built, as the scope manager takes it. */
-type ScopedNode = Parameters<SourceCode['getScope']>[0]
-
-const isScopedNode = (value: SyntaxNode): value is SyntaxNode & ScopedNode => isSyntaxNode(value)
-
-// What a variable holds when it is a constant declared once with a value, which no later write can change.
-const constantInit = (variable: Scope.Variable | undefined): unknown => {
-  const [definition, ...others]: readonly Scope.Definition[] = variable?.defs ?? []
-  if (definition?.type !== 'Variable' || others.length > 0) {
-    return undefined
-  }
-  return definition.parent.kind === 'const' ? (definition.node.init ?? undefined) : undefined
-}
-
-const variableIn = (scope: Scope.Scope | null, name: string): Scope.Variable | undefined =>
-  scope === null ? undefined : (scope.set.get(name) ?? variableIn(scope.upper, name))
-
-/**
- * Reads constants through the scope a rule sees, so a query stored in a `const` is judged as the query.
- * @param sourceCode the source code of the file the rule reads.
- * @returns the expression each identifier's constant holds, or undefined where it names no constant.
- */
-const constantsOf =
-  (sourceCode: SourceCode): Resolve =>
-  (identifier: SyntaxNode): unknown =>
-    isScopedNode(identifier) && typeof identifier.name === 'string'
-      ? constantInit(variableIn(sourceCode.getScope(identifier), identifier.name))
-      : undefined
-
-// The name of an object's property, written as a name or a string key.
-const keyName = (property: unknown): string => {
-  const key: unknown = field(property, 'key')
-  return String(field(key, 'name') ?? field(key, 'value'))
-}
-
 const propertiesOf = (options: unknown): readonly unknown[] => {
   const properties: unknown = field(options, 'properties')
   return field(options, 'type') === 'ObjectExpression' && isList(properties) ? properties : []
@@ -200,15 +158,6 @@ const isContentFilter = (call: unknown): boolean => {
   )
 }
 
-const calledName = (call: unknown): string | undefined => {
-  const callee: unknown = field(call, 'callee')
-  if (isSyntaxNode(callee) && callee.type === 'MemberExpression') {
-    return propertyName(callee)
-  }
-  const name: unknown = field(callee, 'name')
-  return typeof name === 'string' ? name : undefined
-}
-
 const calledOn = (call: unknown): unknown => field(field(call, 'callee'), 'object')
 
 // The object an index reads from, as in `getAllByTestId('price')[0]`.
@@ -217,7 +166,7 @@ const indexedObject = (subject: SyntaxNode): unknown =>
 
 // A query by a test id or a selector, or a pick or a visibility filter over one.
 const isContentFreeCall = (call: SyntaxNode, resolve: Resolve, depth: number): boolean => {
-  const name: string = calledName(call) ?? ''
+  const name: string = calledName(call)
   if (CONTENT_FREE_QUERIES.has(name)) {
     return true
   }

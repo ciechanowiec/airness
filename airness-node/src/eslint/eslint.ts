@@ -30,6 +30,7 @@ import {
 } from './eslint-core.js'
 import { motionStyleBlock } from './eslint-motion-style.js'
 import { componentTestBlocks, END_TO_END_FILES, endToEndBlocks, nextBlocks } from './eslint-next.js'
+import { requestAddressBlock } from './eslint-request-address.js'
 import { cloudFrontBlock } from './eslint-runtime.js'
 
 // The allowlisted files whose entry declares the CloudFront runtime.
@@ -110,6 +111,8 @@ const config: ReturnType<typeof compose> = compose(
   // A Motion element's style keeps its keys across renders in every JSX file, Next.js or not: the rule fires only
   // on elements Motion makes, so a project without Motion meets nothing it judges.
   motionStyleBlock,
+  // An address of the answer that the request chose, in the sources of every project that serves anything.
+  requestAddressBlock,
   ...(isNextProject ? nextBlocks : []),
   ...(isBrowserProject ? endToEndBlocks : []),
   ...(isBrowserProject ? componentTestBlocks : []),
