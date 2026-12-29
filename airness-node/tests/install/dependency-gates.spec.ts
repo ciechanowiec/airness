@@ -1,26 +1,20 @@
 // The dependency gates against real projects in temporary working trees: the lockfile, the virtual store
-// and the workspace file they read, and a registry on a local port for the release-age floor.
+// and the workspace file they read.
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { major } from 'semver'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { GateResult } from '@/gate-result.js'
 import { installScripts } from '@/install/gate-install-scripts.js'
 import { npmInventory } from '@/install/gate-npm-inventory.js'
 import { npmSbom } from '@/install/gate-npm-sbom.js'
-import { releaseAge } from '@/install/gate-release-age.js'
 import { wiring } from '@/install/gate-wiring.js'
 import { shippedResolutions } from '@/install/harness-resolutions.js'
 import { harnessDirectory, type Member } from '@/project.js'
 import { installIntoStore, type StoredPackage } from '../helpers/package-store.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
 import { memberAt, removeProject, temporaryProject } from '../helpers/temporary-project.js'
-
-const NOW: number = Date.parse('2026-10-24T12:00:00Z')
-const HOUR_MS: number = 3_600_000
 
 /**
  * A lockfile whose root importer declares the harness and resolves it with the given packages.
@@ -94,6 +88,33 @@ describe('wiring', PROCESS_TIME, () => {
       )
       delete process.env['AIRNESS_HARNESS_VERSIONS']
     })
+  })
+
+  it('refuses a package from git or from a tarball its registry does not serve, read through the .npmrc', () => {
+    const files: Readonly<Record<string, string>> = {
+      'pnpm-lock.yaml': lockfileWith([
+        '  forked@1.0.0:\n    resolution: {commit: abc, repo: https://example.invalid/forked.git, type: git}',
+        "  '@corp/ui@1.0.0':\n    resolution: {integrity: sha512-mno, tarball: https://npm.corp/ui-1.0.0.tgz}",
+      ]),
+      'pnpm-workspace.yaml': WORKSPACE,
+    }
+    const wiringOf = (npmrc: string): string => {
+      const root: string = temporaryProject({ 'package.json': '{"name":"shop"}\n', ...files, '.npmrc': npmrc })
+      try {
+        process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.0'
+        return findingsOf(wiring(memberAt(root)))
+      } finally {
+        delete process.env['AIRNESS_HARNESS_VERSIONS']
+        removeProject(root)
+      }
+    }
+    const served: string = wiringOf('@corp:registry="https://npm.corp/" \n')
+    expect(served).toContain('resolves forked@1.0.0 from a git rather than from the registry')
+    expect(served).not.toContain('@corp/ui')
+    expect(wiringOf('@corp:registry=https://npm.corp/ ; mirror\n')).toContain('resolves @corp/ui@1.0.0')
+    expect(wiringOf('')).toContain(
+      'resolves @corp/ui@1.0.0 from a tarball (https://npm.corp/ui-1.0.0.tgz) rather than from the registry',
+    )
   })
 
   it('fails a project without a lockfile', async () => {
@@ -271,118 +292,6 @@ describe('npm-sbom', PROCESS_TIME, () => {
       expect(findingsOf(npmSbom(memberAt(root), { evidenceDirectory: root }))).toContain(
         '@airness/node@2.0.0 is resolved for this system but not installed',
       )
-    })
-  })
-})
-
-// The registry answers for `aged`, published a year before NOW, and for `fresh`, published an hour before.
-const DOCUMENTS: Readonly<Record<string, unknown>> = {
-  '/aged': { time: { '1.0.0': new Date(NOW - 365 * 24 * HOUR_MS).toISOString() } },
-  '/fresh': { time: { '1.0.0': new Date(NOW - HOUR_MS).toISOString() } },
-  '/@corp%2fui': { time: { '1.0.0': new Date(NOW - 365 * 24 * HOUR_MS).toISOString() } },
-}
-
-const NOT_FOUND: number = 404
-
-const server: Server = createServer((request: IncomingMessage, response: ServerResponse): void => {
-  const document: unknown = DOCUMENTS[request.url ?? '']
-  response.writeHead(document === undefined ? NOT_FOUND : 200)
-  response.end(JSON.stringify(document ?? {}))
-})
-
-const registry = (): string => `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/`
-
-// The npm configuration a run reads: the local registry for everything, and no user file.
-const environment = (): NodeJS.ProcessEnv => ({
-  pnpm_config_registry: registry(),
-  npm_config_userconfig: '/nonexistent',
-})
-
-beforeAll(async (): Promise<void> => {
-  await new Promise<void>((resolve: () => void): void => {
-    server.listen(0, '127.0.0.1', resolve)
-  })
-})
-
-afterAll(async (): Promise<void> => {
-  await new Promise<void>((resolve: () => void): void => {
-    server.close((): void => {
-      resolve()
-    })
-  })
-})
-
-// The lockfile with the harness resolved some other way than from the registry.
-const harnessFrom = (resolution: string): string =>
-  lockfileWith([AGED]).replace('    resolution: {integrity: sha512-abc}', (): string => `    resolution: ${resolution}`)
-
-describe('release-age', PROCESS_TIME, () => {
-  it('passes releases older than the floor, read from the registry, and leaves the harness out', async () => {
-    await withProject({ 'pnpm-lock.yaml': LOCKFILE, 'pnpm-workspace.yaml': WORKSPACE }, async (root: string) => {
-      const result: GateResult = await releaseAge(memberAt(root), undefined, environment(), NOW)
-      expect(result.findings).toEqual([])
-      expect(result.summary).toContain('1 resolved release(s)')
-      const delegated: GateResult = await releaseAge(nested(root), undefined, environment(), NOW)
-      expect(delegated.ok).toBe(true)
-    })
-  })
-
-  it('reads a scoped package from its scope registry, never from the default one', async () => {
-    const scoped: string = "  '@corp/ui@1.0.0':\n    resolution: {integrity: sha512-mno}"
-    // A scope's registry comes from an .npmrc, since pnpm reads none from the environment.
-    const files: Readonly<Record<string, string>> = {
-      'pnpm-lock.yaml': lockfileWith([scoped]),
-      'pnpm-workspace.yaml': WORKSPACE,
-      '.npmrc': `@corp:registry=${registry()}\n`,
-    }
-    await withProject(files, async (root: string) => {
-      const defaultOnly: NodeJS.ProcessEnv = {
-        pnpm_config_registry: 'http://127.0.0.1:9/',
-        npm_config_userconfig: '/nonexistent',
-      }
-      const result: GateResult = await releaseAge(memberAt(root), undefined, defaultOnly, NOW)
-      expect(result.findings).toEqual([])
-    })
-  })
-
-  it('fails a young release, an undated resolution, and a release the registry cannot place, naming each', async () => {
-    const lockfile: string = lockfileWith([
-      '  fresh@1.0.0:\n    resolution: {integrity: sha512-ghi}',
-      '  gone@1.0.0:\n    resolution: {integrity: sha512-jkl}',
-      '  other@1.0.0:\n    resolution: {integrity: sha512-pqr}',
-      '  forked@1.0.0:\n    resolution: {commit: abc, repo: https://example.invalid/forked.git, type: git}',
-      '  remote@1.0.0:\n    resolution: {integrity: sha512-stu, tarball: https://example.invalid/remote-1.0.0.tgz}',
-    ])
-    await withProject({ 'pnpm-lock.yaml': lockfile, 'pnpm-workspace.yaml': WORKSPACE }, async (root: string) => {
-      const findings: string = findingsOf(await releaseAge(memberAt(root), undefined, environment(), NOW))
-      expect(findings).toContain('fresh@1.0.0 was published 1 hour(s) ago')
-      expect(findings).toContain('could not read when 2 release(s) were published, gone@1.0.0 first')
-      expect(findings).toContain('forked@1.0.0 resolves from a git, which no registry dates')
-      expect(findings).toContain('remote@1.0.0 resolves from a tarball (https://example.invalid/remote-1.0.0.tgz)')
-    })
-  })
-
-  it('exempts a harness package from the age floor only, never from coming from a registry', async () => {
-    for (const resolution of [
-      '{commit: abc, repo: https://example.invalid/node.git, type: git}',
-      '{integrity: sha512-abc, tarball: https://example.invalid/node-2.0.0.tgz}',
-    ]) {
-      await withProject(
-        { 'pnpm-lock.yaml': harnessFrom(resolution), 'pnpm-workspace.yaml': WORKSPACE },
-        async (root) => {
-          const findings: string = findingsOf(await releaseAge(memberAt(root), undefined, environment(), NOW))
-          expect(findings).toContain('@airness/node@2.0.0 resolves from a ')
-          expect(findings).toContain('which no registry dates')
-        },
-      )
-    }
-  })
-
-  it('fails without a lockfile', async () => {
-    await withProject({}, async (root: string) => {
-      const result: GateResult = await releaseAge(memberAt(root), undefined, environment(), NOW)
-      expect(result.ok).toBe(false)
-      expect(findingsOf(result)).toContain('pnpm-lock.yaml is missing; run pnpm install to write it')
     })
   })
 })

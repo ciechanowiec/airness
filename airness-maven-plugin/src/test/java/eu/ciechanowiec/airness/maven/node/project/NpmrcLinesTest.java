@@ -2,31 +2,34 @@ package eu.ciechanowiec.airness.maven.node.project;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * An {@code .npmrc} value is read as npm's {@code ini} parser reads it, in every spelling npm and a person write.
+ * An {@code .npmrc} value is read as pnpm 12 reads it, in every spelling npm and a person write.
  */
 class NpmrcLinesTest {
 
+    // The node gates read an .npmrc too, and are held to the same file, so the two never read one configuration as two.
+    @SneakyThrows
+    static Stream<Arguments> values() {
+        return new ObjectMapper().readTree(Path.of("src/test/resources/npmrc-values.json").toFile()).valueStream()
+            .map(entry -> Arguments.of(entry.path("written").asText(), entry.path("read").asText()));
+    }
+
     @ParameterizedTest
-    @CsvSource(
-        delimiter = '|', quoteCharacter = '`', value = {
-            "\"abc==\"|abc==", "'single # kept'|single # kept", "https://npm.corp/ # mirror|https://npm.corp/",
-            "https://npm.corp/;mirror|https://npm.corp/", "a\\#b|a#b", "a\\;b|a;b", "a\\\\b|a\\b", "a\\xb|a\\xb",
-            "a\\|a\\", "\"broken|\"broken", "\"not json \\q\"|\"not json \\q\"", "\"line\\nbreak\"|`line\nbreak`",
-            "  plain  |plain", "\"quoted\" # and commented|\"quoted\""
-        }
-    )
-    void readsAValueAsNpmIniReadsIt(String written, String read) {
+    @MethodSource("values")
+    void readsAValueAsPnpmReadsIt(String written, String read) {
         assertEquals(read, NpmrcLines.value(written));
     }
 
@@ -38,7 +41,7 @@ class NpmrcLinesTest {
             """
                 # registry=https://commented.example/
                 ; strict-ssl=false
-                registry = "https://npm.corp/"
+                "registry" = "https://npm.corp/"
                 @scope:registry=https://scope.corp/ # mirror
                 //npm.corp/:_authToken="abc=="
 
@@ -47,7 +50,9 @@ class NpmrcLinesTest {
         );
         assertEquals(
             List.of(
-                Map.entry("registry", "https://npm.corp/"), Map.entry("@scope:registry", "https://scope.corp/"),
+                Map.entry("registry", "https://npm.corp/"), Map.entry(
+                    "@scope:registry", "https://scope.corp/ # mirror"
+                ),
                 Map.entry("//npm.corp/:_authToken", "abc==")
             ),
             NpmrcLines.settings(npmrc).toList()

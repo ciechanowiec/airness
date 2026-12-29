@@ -7,7 +7,6 @@ import { type GateContext, type GateResult, notApplicable } from '#src/gate-resu
 import { installScripts } from '#src/install/gate-install-scripts'
 import { npmInventory } from '#src/install/gate-npm-inventory'
 import { npmSbom } from '#src/install/gate-npm-sbom'
-import { releaseAge } from '#src/install/gate-release-age'
 import { wiring } from '#src/install/gate-wiring'
 import { architecture } from '#src/lint/gate-architecture'
 import { biome } from '#src/lint/gate-biome'
@@ -55,7 +54,7 @@ const browserImage = (member: Member): GateResult =>
 
 /** Every gate this package ships, in the order the parent binds them. */
 export const GATES: readonly Gate[] = [
-  { id: 'wiring', title: 'harness wiring', run: wiring },
+  { id: 'wiring', title: 'package registries and harness versions', run: wiring },
   { id: 'types', title: 'strict type check', run: forScripts(types) },
   { id: 'biome', title: 'formatting and fast lint', run: biome },
   { id: 'oxlint', title: 'native JavaScript and TypeScript rules', run: oxlint },
@@ -75,7 +74,6 @@ export const GATES: readonly Gate[] = [
   { id: 'generated', title: 'generated files', run: generated },
   { id: 'tests', title: 'suite and coverage', run: tests },
   { id: 'install-scripts', title: 'install-script decisions', run: installScripts },
-  { id: 'release-age', title: 'release-age floor', run: releaseAge },
   { id: 'npm-inventory', title: 'npm dependency evidence', run: npmInventory },
   { id: 'browser-image', title: 'pinned browser image', run: browserImage },
   { id: 'npm-sbom', title: 'npm software bill of materials', run: npmSbom },

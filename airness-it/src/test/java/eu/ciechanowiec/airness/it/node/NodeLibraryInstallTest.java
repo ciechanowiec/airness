@@ -95,6 +95,16 @@ class NodeLibraryInstallTest {
     }
 
     @Test
+    void theReleaseAgeFloorReadsTheInventory() {
+        assertTrue(
+            NodeLibraryFixtures.clean().matches(
+                "Release-age checking asked npm registries about [1-9][0-9]* release[(]s[)]"
+            ),
+            NodeLibraryFixtures.clean()::toString
+        );
+    }
+
+    @Test
     void theToolchainOnlyAirnessCanMoveIsNotHeldToTheFreshnessBound() {
         assertFalse(
             NodeLibraryFixtures.clean().matches(

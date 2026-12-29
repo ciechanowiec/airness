@@ -1,7 +1,7 @@
-// Whether a node project installs the harness the way its Maven parents decide: the resolved harness
-// packages at the versions of the parents in the module's chain, from a registry rather than a local path,
-// the libraries the harness decides at exactly the harness's versions, and, once a member declares them,
-// Storybook at the harness's release and Next.js and Tailwind CSS at the majors the harness is written for.
+// Whether a node project installs what its lockfile and its Maven parents decide: every resolved package from the
+// registry configured for it, the harness packages at the versions of the parents in the module's chain, the
+// libraries the harness decides at exactly the harness's versions, and, once a member declares them, Storybook at the
+// harness's release and Next.js and Tailwind CSS at the majors the harness is written for.
 import {
   HARNESS_MODULES,
   HARNESS_PACKAGE,
@@ -16,7 +16,7 @@ import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { isStorybookPackage, type MajorPin, majorOf, majorPins, STORYBOOK_VERSION } from './consumer-pins.js'
 import { type HarnessResolutions, RESOLUTIONS_FILE, staleHarnessFindings } from './harness-resolutions.js'
 import type { InstalledPackage } from './installed-packages.js'
-import { type DirectDependency, LOCKFILE, type Lockfile, type ResolvedPackage } from './lockfile.js'
+import { type DirectDependency, LOCKFILE, type Lockfile, printedCoordinate, type ResolvedPackage } from './lockfile.js'
 
 /**
  * The libraries whose version decides a verdict and which a member declares itself, because its own specs
@@ -83,18 +83,25 @@ export interface WiringInputs {
   readonly harnessComparison?: HarnessComparison
 }
 
-// A harness package fetched from git, a directory or a stray tarball is not the release the parents name, even
-// at the same version: no registry vouches for its content.
-const harnessSourceFindings = (
-  harness: readonly ResolvedPackage[],
+// Where a tarball stands, without the user information, the query and the fragment, which can hold a credential.
+const addressOf = ({ tarball }: ResolvedPackage): string => {
+  const url: URL | undefined = URL.canParse(tarball) ? new URL(tarball) : undefined
+  return url === undefined || url.host === '' ? '' : ` (${url.protocol}//${url.host}${url.pathname})`
+}
+
+// A package fetched from git, a directory or a stray tarball is no release a registry vouches for or dates, so the
+// release-age floor cannot measure it, and a harness package fetched so is not the release the parents name, even at
+// the same version.
+const sourceFindings = (
+  packages: readonly ResolvedPackage[],
   isFromItsRegistry: (resolved: ResolvedPackage) => boolean,
 ): readonly string[] =>
-  harness
+  packages
     .filter((resolved: ResolvedPackage): boolean => !isFromItsRegistry(resolved))
     .map(
       (resolved: ResolvedPackage): string =>
-        `${LOCKFILE} resolves ${resolved.name}@${resolved.version} from a ${resolved.source} rather than from the ` +
-        'registry configured for it; install the released package from its registry',
+        `${LOCKFILE} resolves ${printedCoordinate(resolved)} from a ${resolved.source}${addressOf(resolved)} ` +
+        'rather than from the registry configured for it; install the released package from its registry',
     )
 
 // A harness package's own repository installs that package through its link to itself, as the npm
@@ -183,8 +190,8 @@ const projectFindings = (inputs: WiringInputs, lockfile: Lockfile): readonly str
     ...harness.flatMap((resolved: ResolvedPackage): readonly string[] =>
       versionFinding(resolved.name, resolved.version, expected),
     ),
-    ...harnessSourceFindings(
-      harness,
+    ...sourceFindings(
+      lockfile.packages,
       inputs.isFromItsRegistry ?? ((resolved: ResolvedPackage): boolean => resolved.source === 'registry'),
     ),
     // The harness's own repository resolves what the harness installs in the very lockfile the versions come from.
@@ -285,7 +292,7 @@ const suiteFindings = (
   )
 
 /**
- * Every way one member departs from the harness wiring.
+ * Every way one member departs from what its lockfile and its Maven parents decide.
  * @param inputs what the member declares and the lockfile resolves.
  * @returns one finding per defect.
  */

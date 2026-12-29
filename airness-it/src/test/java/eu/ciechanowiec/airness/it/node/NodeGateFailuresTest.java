@@ -76,11 +76,6 @@ class NodeGateFailuresTest {
     }
 
     @Test
-    void releaseAgeFailsOnItsPlantedDefect() {
-        assertTrue(reported("Node gate release-age in [.] failed"), NodeGateFailuresTest::log);
-    }
-
-    @Test
     void cssFailsOnItsPlantedDefect() {
         assertTrue(reported("Node gate css in [.] failed"), NodeGateFailuresTest::log);
     }

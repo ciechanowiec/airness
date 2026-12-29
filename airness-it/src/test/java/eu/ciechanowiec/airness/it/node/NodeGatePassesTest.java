@@ -76,11 +76,6 @@ class NodeGatePassesTest {
     }
 
     @Test
-    void releaseAgeRunsThroughNodeGateAndPasses() {
-        assertTrue(reported("Node gate release-age in [.] passed"), NodeGatePassesTest::log);
-    }
-
-    @Test
     void npmInventoryRunsThroughNodeGateAndPasses() {
         assertTrue(reported("Node gate npm-inventory in [.] passed"), NodeGatePassesTest::log);
     }

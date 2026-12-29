@@ -94,14 +94,27 @@ export interface Coordinate {
  */
 export const coordinateText = (coordinate: Coordinate): string => `${coordinate.name}@${coordinate.version}`
 
+// A release's version, as opposed to the URL that stands for one in the key of a package declared by its address.
+const PLAIN_VERSION: RegExp = /^[\w.+-]+$/u
+
 /**
- * Split a `name@version` key on its last `@`, since a scoped name starts with one.
+ * How a finding names a package: with its version, or by its name alone when a URL, which can hold a credential, stands
+ * for the version.
+ * @param coordinate the package's name and version.
+ * @returns the text.
+ */
+export const printedCoordinate = (coordinate: Coordinate): string =>
+  PLAIN_VERSION.test(coordinate.version) ? coordinateText(coordinate) : coordinate.name
+
+/**
+ * Split a `name@version` key on the first `@` after its first character, since a scoped name starts with one, and the
+ * version of a package declared by a URL is that URL, which can hold another.
  * @param key the key, such as `@airness/node@1.0.8`.
  * @returns the name and the version; the version is empty when the key has none.
  */
 export const splitPackageKey = (key: string): Coordinate => {
   const plain: string = withoutPeers(key)
-  const at: number = plain.lastIndexOf('@')
+  const at: number = plain.indexOf('@', 1)
   return at > 0 ? { name: plain.slice(0, at), version: plain.slice(at + 1) } : { name: plain, version: '' }
 }
 

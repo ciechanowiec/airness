@@ -81,6 +81,26 @@ class TransientRetryTest {
         assertEquals(List.of(FIRST_PAUSE, Duration.ofSeconds(1)), this.waited, "the rate limit sets its own wait");
     }
 
+    // An attempt may hold a permit that bounds the requests under way, which a wait of minutes must not keep.
+    @Test
+    @SneakyThrows
+    void waitsOnlyBetweenAttempts() {
+        URI uri = this.server(_ -> new Answer(UNAVAILABLE, ""));
+        List<String> steps = new ArrayList<>();
+        TransientRetry retry = new TransientRetry(
+            List.of(FIRST_PAUSE, SECOND_PAUSE), CAP, BUDGET, _ -> steps.add("wait")
+        );
+        TransientRetry.Attempt<Void> attempt = () -> {
+            steps.add("start");
+            HttpResponse<Void> answer = client().send(get(uri), HttpResponse.BodyHandlers.discarding());
+            steps.add("end");
+            return answer;
+        };
+        HttpResponse<Void> response = retry.send(attempt);
+        assertEquals(UNAVAILABLE, response.statusCode());
+        assertEquals(List.of("start", "end", "wait", "start", "end", "wait", "start", "end"), steps);
+    }
+
     @Test
     @SneakyThrows
     void waitsNoLongerThanTheCapWhateverARateLimitAsks() {

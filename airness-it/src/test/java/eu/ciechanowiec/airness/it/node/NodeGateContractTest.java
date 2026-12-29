@@ -79,11 +79,6 @@ class NodeGateContractTest {
     }
 
     @Test
-    void releaseAgeWritesItsResultInTheContract() {
-        assertTrue(result("release-age", "\"gate\": \"release-age\""), MISMATCH);
-    }
-
-    @Test
     void npmInventoryWritesItsResultInTheContract() {
         assertTrue(result("npm-inventory", "\"gate\": \"npm-inventory\""), MISMATCH);
     }

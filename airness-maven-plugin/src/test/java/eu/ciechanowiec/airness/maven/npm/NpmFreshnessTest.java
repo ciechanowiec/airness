@@ -140,17 +140,17 @@ class NpmFreshnessTest {
 
     @Test
     @SneakyThrows
-    void readsAQuotedOrCommentedRegistryAndTokenAsPnpmReadsThem(@TempDir Path directory) {
+    void readsAQuotedRegistryAndTokenAsPnpmReadsThem(@TempDir Path directory) {
         Path user = Files.writeString(
             directory.resolve("user.npmrc"),
             """
-                registry=https://npm.corp/npm/ # the mirror
+                registry='https://npm.corp/npm/'
                 //npm.corp/npm/:_authToken="abc=="
                 @corp:registry="https://npm.corp/scoped/"
                 """
         );
         NpmRegistries registries = NpmRegistries.of(directory, Map.of("npm_config_userconfig", user.toString()));
-        assertEquals("https://npm.corp/npm/", registries.registry("vitest"), "the comment is no part of the address");
+        assertEquals("https://npm.corp/npm/", registries.registry("vitest"), "nor are single ones");
         assertEquals("https://npm.corp/scoped/", registries.registry("@corp/kit"), "the quotation marks are none");
         assertEquals(Optional.of("abc=="), registries.token("https://npm.corp/npm/"), "the token npm config set wrote");
     }

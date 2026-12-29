@@ -1,9 +1,6 @@
 package eu.ciechanowiec.airness.maven.node.project;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.TransientRetry;
 import java.io.IOException;
@@ -27,24 +24,25 @@ import java.util.stream.Stream;
 import org.apache.maven.artifact.versioning.ComparableVersion;
 
 /**
- * Where an npm package's releases are listed, and the releases listed there, read as pnpm reads them.
+ * Where an npm package's releases are listed, the releases listed there, and when each was published, read as pnpm
+ * reads them.
  *
- * <p>The configuration is the one {@code release-age} reads: the user's {@code .npmrc}
- * ({@code pnpm_config_userconfig}, else {@code npm_config_userconfig}, else {@code ~/.npmrc}), then the
- * project's, then the environment, a later source winning, with {@code ${NAME}} expanded from the environment.
- * The environment is read as pnpm 12 reads it, not as npm does: a setting comes from a {@code pnpm_config_}
- * variable, an underscore in its name read as a dash, and no longer from an {@code npm_config_} one. A
- * registry credential ({@code //host/:_authToken}) comes from either prefix, and a scope's registry from
- * neither. Redirects are followed by this class, never by the client, so a token reaches no other origin. A
- * package is asked of its scope's registry, else the configured one, else the public one, with the token of the
- * {@code //host[:port]/path/:_authToken} whose host and port equal the registry's exactly and whose path is the
- * longest run of the registry's leading segments. No token is sent over plain HTTP. A registry that refuses the
- * request is named in the finding, never a crash and never a pass.
+ * <p>The configuration is the one the {@code wiring} gate reads, with the registry credentials that gate leaves
+ * out: the user's {@code .npmrc} ({@code pnpm_config_userconfig}, else {@code npm_config_userconfig}, else
+ * {@code ~/.npmrc}), then the project's, then the environment, a later source winning, with {@code ${NAME}}
+ * expanded from the environment. The environment is read as pnpm 12 reads it, not as npm does: a setting comes from
+ * a {@code pnpm_config_} variable, an underscore in its name read as a dash, and no longer from an
+ * {@code npm_config_} one. A registry credential ({@code //host/:_authToken}) comes from either prefix, and a
+ * scope's registry from neither. Redirects are followed by this class, never by the client, so a token reaches no
+ * other origin. A package is asked of its scope's registry, else the configured one, else the public one, with the
+ * token of the {@code //host[:port]/path/:_authToken} whose host and port equal the registry's exactly and whose
+ * path is the longest run of the registry's leading segments. No token is sent over plain HTTP. A registry that
+ * refuses the request is named in the finding, never a crash and never a pass.
  *
- * @param config the merged configuration, every key as an {@code .npmrc} writes it
- * @param client the HTTP client every request of one build shares
+ * @param config   the merged configuration, every key as an {@code .npmrc} writes it
+ * @param exchange what sends every request
  */
-public record NpmRegistries(Map<String, String> config, HttpClient client) {
+public record NpmRegistries(Map<String, String> config, RegistryExchange exchange) {
 
     /**
      * The public registry, which answers when the configuration names none.
@@ -62,25 +60,38 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
     private static final String TOKEN = ":_authToken";
     private static final String SLASH = "/";
     private static final String HTTPS = "https";
+    // A registry that can be reached at all is reached well within this, and one that cannot costs every package it.
+    private static final Duration CONNECTION = Duration.ofSeconds(10);
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
-    private static final int OK = 200;
-    private static final int UNAUTHORIZED = 401;
-    private static final int FORBIDDEN = 403;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Duration DEADLINE = Duration.ofMinutes(1);
     // Redirects are followed by fetch itself, never by the client: Java's client sends every header it was given
     // to wherever a redirect points, so a registry, or anyone who can make it redirect, would receive the token
     // on another host.
     private static final HttpClient SHARED = clientBuilder().build();
     private static final int MOST_REDIRECTS = 5;
+    // The form of a package's document that lists its versions, far smaller than the whole one where a registry has it.
+    private static final String LISTING = "application/vnd.npm.install-v1+json, application/json";
+    // The whole document, the only form that says when each version was published.
+    private static final String DOCUMENT = "application/json";
 
     /**
      * Copies the configuration, so the answer cannot change after it was read.
      *
-     * @param config the configuration
-     * @param client the HTTP client
+     * @param config   the configuration
+     * @param exchange what sends every request
      */
     public NpmRegistries {
         config = Map.copyOf(config);
+    }
+
+    /**
+     * Registries asked through a client, which have been asked nothing yet.
+     *
+     * @param config the configuration
+     * @param client the HTTP client
+     */
+    public NpmRegistries(Map<String, String> config, HttpClient client) {
+        this(config, new RegistryExchange(client, DEADLINE));
     }
 
     /**
@@ -89,7 +100,7 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
      * @return a builder with those settings
      */
     static HttpClient.Builder clientBuilder() {
-        return HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER);
+        return HttpClient.newBuilder().connectTimeout(CONNECTION).followRedirects(HttpClient.Redirect.NEVER);
     }
 
     /**
@@ -192,7 +203,7 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
      */
     public List<String> versions(String name) {
         String registry = this.registry(name);
-        JsonNode listing = this.fetch(registry + name.replace(SLASH, "%2f"), this.token(registry));
+        JsonNode listing = this.fetch(registry, name, LISTING).tree();
         JsonNode versions = listing.path("versions");
         if (!versions.isObject()) {
             throw new IllegalStateException(redacted(registry) + " lists no versions of " + name);
@@ -215,8 +226,33 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
         if (this.token(registry).isPresent()) {
             return this.versions(name);
         }
-        return answers.answer(registry + name.replace(SLASH, "%2f"), () -> String.join("\n", this.versions(name)))
+        return answers.answer(address(registry, name), () -> String.join("\n", this.versions(name)))
             .lines().toList();
+    }
+
+    /**
+     * When each version of a package was published, asked of the package's registry on every call, because no answer
+     * stands in for one a registry withdrew or changed. A registry that fails for one package mostly fails for all, so
+     * the failure names the registry rather than the package, and the failures of one registry read alike.
+     *
+     * @param name the package name, scoped or not
+     * @return the instant the registry states for each version, as it writes it
+     * @throws IllegalStateException when the document cannot be read, naming the registry
+     */
+    public Map<String, String> publicationTimes(String name) {
+        String registry = this.registry(name);
+        String address = address(registry, name);
+        try {
+            return this.fetch(registry, name, DOCUMENT).publicationTimes();
+        } catch (IllegalStateException exception) {
+            throw new IllegalStateException(
+                String.valueOf(exception.getMessage()).replace(redacted(address), redacted(registry)), exception
+            );
+        }
+    }
+
+    private static String address(String registry, String name) {
+        return registry + name.replace(SLASH, "%2f");
     }
 
     /**
@@ -265,31 +301,17 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
         return NpmrcLines.settings(file).map(setting -> Map.entry(setting.getKey(), expand.apply(setting.getValue())));
     }
 
-    // A refusal names the credential the registry wants, and any other answer but a success names its status.
-    private static void accepted(String address, int status) {
-        if (status == OK) {
-            return;
-        }
-        String answered = redacted(address) + " answered " + status;
-        throw new IllegalStateException(
-            status == UNAUTHORIZED || status == FORBIDDEN
-                ? answered + ": the registry needs a credential the npm configuration does not supply for it (a"
-                    + " //host/path/:_authToken line in .npmrc)"
-                : answered
-        );
-    }
-
     // Follows at most a few redirects itself, each hop by follow.
-    private JsonNode fetch(String address, Optional<String> token) {
-        Hop hop = new Hop(RegistryAddress.parse(address), token);
+    private RegistryDocument fetch(String registry, String name, String form) {
+        String address = address(registry, name);
+        Hop hop = new Hop(RegistryAddress.parse(address), this.token(registry));
         for (int count = 0; count <= MOST_REDIRECTS; count++) {
-            HttpResponse<String> response = this.send(hop.address(), hop.token());
+            HttpResponse<byte[]> response = this.send(hop, form);
             Optional<URI> next = RegistryRedirects.target(
                 hop.address(), response.statusCode(), response.headers().firstValue("Location")
             );
             if (next.isEmpty()) {
-                accepted(hop.address().toString(), response.statusCode());
-                return parsed(hop.address(), response.body());
+                return RegistryDocument.of(hop.address(), response);
             }
             hop = this.follow(hop, next.orElseThrow());
         }
@@ -313,29 +335,35 @@ public record NpmRegistries(Map<String, String> config, HttpClient client) {
         return new Hop(next, keeps ? hop.token() : this.token(next.toString()));
     }
 
-    private HttpResponse<String> send(URI address, Optional<String> token) {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(address).timeout(TIMEOUT)
-            .header("Accept", "application/vnd.npm.install-v1+json, application/json");
-        token.ifPresent(value -> builder.header("Authorization", "Bearer " + value));
+    private HttpResponse<byte[]> send(Hop hop, String form) {
+        String address = hop.address().toString();
+        HttpRequest request = request(hop, form).orElseThrow(
+            () -> new IllegalStateException(
+                redacted(address) + " cannot be asked, because no request can carry its address or the token the npm"
+                    + " configuration names for it, as one that holds a line break"
+            )
+        );
         try {
-            return TransientRetry.REGISTRIES.send(this.client, builder.GET().build());
+            return TransientRetry.REGISTRIES.send(() -> this.exchange.send(request));
         } catch (IOException exception) {
             throw new IllegalStateException(
-                redacted(address.toString()) + " could not be read: " + exception.getMessage(), exception
+                redacted(address) + " could not be read: " + exception.getMessage(), exception
             );
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while reading " + redacted(address.toString()), exception);
+            throw new IllegalStateException("Interrupted while reading " + redacted(address), exception);
         }
     }
 
-    private static JsonNode parsed(URI address, String body) {
+    // The exception a request that cannot be built raises quotes the address and the token whole, so it is dropped.
+    private static Optional<HttpRequest> request(Hop hop, String form) {
         try {
-            return JSON.readTree(body);
-        } catch (JsonMappingException exception) {
-            throw new IllegalStateException(redacted(address.toString()) + " returned an invalid JSON tree", exception);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException(redacted(address.toString()) + " could not be read", exception);
+            HttpRequest.Builder builder = HttpRequest.newBuilder(hop.address()).timeout(TIMEOUT)
+                .header("Accept", form).header("Accept-Encoding", RegistryDocument.GZIP);
+            hop.token().ifPresent(value -> builder.header("Authorization", "Bearer " + value));
+            return Optional.of(builder.GET().build());
+        } catch (IllegalArgumentException _) {
+            return Optional.empty();
         }
     }
 

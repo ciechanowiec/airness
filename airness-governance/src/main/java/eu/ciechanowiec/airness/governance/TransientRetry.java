@@ -76,21 +76,36 @@ public final class TransientRetry {
      * @throws InterruptedException when interrupted while sending or waiting
      */
     public HttpResponse<String> send(HttpClient client, HttpRequest request) throws IOException, InterruptedException {
+        return this.send(() -> client.send(request, HttpResponse.BodyHandlers.ofString()));
+    }
+
+    /**
+     * Makes an attempt, again after a transient failure, as {@link #send(HttpClient, HttpRequest)} does. The waits lie
+     * outside the attempts, so an attempt that holds a permit while it is under way holds none while it waits.
+     *
+     * @param <T>     what the answer's body is read as
+     * @param attempt one attempt to send a request
+     * @return the first answer that is neither a rate limit nor a server error, or the last answer
+     * @throws IOException          when the last attempt failed to connect or timed out, the message naming the
+     *                              attempts
+     * @throws InterruptedException when interrupted while sending or waiting
+     */
+    public <T> HttpResponse<T> send(Attempt<T> attempt) throws IOException, InterruptedException {
         Tally tally = Tally.START;
-        Sent sent = Sent.of(client, request);
+        Sent<T> sent = Sent.of(attempt);
         Optional<Tally> next = this.next(sent, tally);
         while (next.isPresent()) {
             tally = next.orElseThrow();
             this.pause.pause(tally.before());
-            sent = Sent.of(client, request);
+            sent = Sent.of(attempt);
             next = this.next(sent, tally);
         }
         return sent.result(tally.attempts());
     }
 
     // What the request has spent once it waits for another attempt, empty when the answer stands.
-    private Optional<Tally> next(Sent sent, Tally tally) {
-        Optional<HttpResponse<String>> rateLimit = sent.response()
+    private <T> Optional<Tally> next(Sent<T> sent, Tally tally) {
+        Optional<HttpResponse<T>> rateLimit = sent.response()
             .filter(response -> response.statusCode() == TOO_MANY_REQUESTS);
         if (rateLimit.isPresent()) {
             return this.afterRateLimit(rateLimit.orElseThrow(), tally);
@@ -104,7 +119,7 @@ public final class TransientRetry {
         return index < this.pauses.size() ? Optional.of(tally.failed(this.pauses.get(index))) : Optional.empty();
     }
 
-    private Optional<Tally> afterRateLimit(HttpResponse<String> response, Tally tally) {
+    private Optional<Tally> afterRateLimit(HttpResponse<?> response, Tally tally) {
         if (tally.rateLimitedFor().compareTo(this.rateLimitBudget) >= 0) {
             return Optional.empty();
         }
@@ -114,7 +129,7 @@ public final class TransientRetry {
     }
 
     // The wait a rate limit's Retry-After asks for in seconds, held between the floor and the cap.
-    private Optional<Duration> asked(HttpResponse<String> response) {
+    private Optional<Duration> asked(HttpResponse<?> response) {
         return response.headers().firstValue("Retry-After")
             .map(String::strip)
             .filter(value -> SECONDS.matcher(value).matches())
@@ -143,23 +158,41 @@ public final class TransientRetry {
     }
 
     /**
+     * One attempt to send a request.
+     *
+     * @param <T> what the answer's body is read as
+     */
+    @FunctionalInterface
+    public interface Attempt<T> {
+
+        /**
+         * Sends the request once.
+         *
+         * @return the answer
+         * @throws IOException          when no answer came
+         * @throws InterruptedException when interrupted while sending
+         */
+        HttpResponse<T> send() throws IOException, InterruptedException;
+    }
+
+    /**
      * One attempt: the answer, or the failure to connect or to be answered in time.
      *
+     * @param <T>      what the answer's body is read as
      * @param response the answer, empty when the attempt failed
      * @param failure  the failure, empty when the attempt was answered
      */
-    private record Sent(Optional<HttpResponse<String>> response, Optional<IOException> failure) {
+    private record Sent<T>(Optional<HttpResponse<T>> response, Optional<IOException> failure) {
 
-        static Sent of(HttpClient client, HttpRequest request) throws InterruptedException {
+        static <T> Sent<T> of(Attempt<T> attempt) throws InterruptedException {
             try {
-                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-                return new Sent(Optional.of(response), Optional.empty());
+                return new Sent<>(Optional.of(attempt.send()), Optional.empty());
             } catch (IOException exception) {
-                return new Sent(Optional.empty(), Optional.of(exception));
+                return new Sent<>(Optional.empty(), Optional.of(exception));
             }
         }
 
-        HttpResponse<String> result(int attempts) throws IOException {
+        HttpResponse<T> result(int attempts) throws IOException {
             if (this.failure.isPresent()) {
                 IOException exception = this.failure.orElseThrow();
                 throw new IOException(

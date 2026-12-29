@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Peer dependencies state what a library accepts from its user, which is a range by design. A specifier that
  * names a protocol or a path, such as {@code workspace:}, {@code link:} or a git address, is no registry version,
- * and where it resolves from is the {@code release-age} gate's to judge. An alias through {@code npm:} is judged by
+ * and where it resolves from is the {@code wiring} gate's to judge. An alias through {@code npm:} is judged by
  * the version after its package name.
  */
 public final class DependencySpecifiers {

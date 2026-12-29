@@ -25,4 +25,16 @@ class NpmEvidenceReportTest {
             NodeLibraryFixtures.report()::toString
         );
     }
+
+    @Test
+    void theReleaseAgeFloorReportsALenientSetting() {
+        assertTrue(
+            NodeLibraryFixtures.report().matches("pnpm settings that hold the release-age floor at install time"),
+            NodeLibraryFixtures.report()::toString
+        );
+        assertTrue(
+            NodeLibraryFixtures.report().matches("minimumReleaseAgeStrict: must be true"),
+            NodeLibraryFixtures.report()::toString
+        );
+    }
 }

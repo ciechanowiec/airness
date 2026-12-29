@@ -80,12 +80,12 @@ public record NpmFreshness(int scanned, List<VersionUpdate> updates, List<String
     }
 
     /**
-     * A declaration of an npm package, owned by the node project that declares it.
+     * A resolved release of an npm package, with the node project that resolves it.
      *
      * @param owner   the node project, as the report names it
      * @param name    the package name
      * @param version the resolved version
-     * @return the declaration
+     * @return the release
      */
     static OwnedCoordinate npm(String owner, String name, String version) {
         return new OwnedCoordinate(owner, new DeclaredCoordinate("npm", name, version));

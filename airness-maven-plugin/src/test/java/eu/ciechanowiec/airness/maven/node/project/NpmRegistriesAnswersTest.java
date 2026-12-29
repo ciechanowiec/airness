@@ -11,6 +11,7 @@ import java.net.http.HttpClient;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -60,6 +61,20 @@ class NpmRegistriesAnswersTest {
             assertEquals(List.of("1.0.0", "1.1.0"), registries.versions("kit", answers));
             server.redirect(PACKAGE, REFUSED);
             assertThrows(IllegalStateException.class, () -> registries.versions("kit", answers));
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void readsAListingItMayKeepWithNoCredentialOfADeeperPath() {
+        try (TlsServers tls = TlsServers.of(this.directory)) {
+            RecordingServer server = tls.server();
+            server.answer(PACKAGE, LISTING);
+            NpmRegistries registries = registries(
+                tls, Map.of("registry", server.uri("/npm/"), "//" + server.authority() + "/npm/kit/:_authToken", "word")
+            );
+            registries.versions("kit", PublisherAnswers.in(this.directory.resolve("answers")));
+            assertEquals(List.of(Optional.empty()), server.credentials(), "a token belongs to the registry's address");
         }
     }
 

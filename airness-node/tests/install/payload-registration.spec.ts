@@ -1,5 +1,5 @@
 // The Payload stack's registration in the node layer: the one place its package and module are named as data, the
-// ESLint relaxations the harness grants it, and the wiring and release-age rules it is held to. Kept apart from the
+// ESLint relaxations the harness grants it, and the wiring rules it is held to. Kept apart from the
 // generic specs, which hold no stack name and inject the layer names they read, so that removing the stack removes
 // this file and leaves their coverage whole.
 import path from 'node:path'
@@ -8,7 +8,6 @@ import { gateById } from '@/cli/gates.js'
 import type { GateResult } from '@/gate-result.js'
 import { HARNESS_MODULES, HARNESS_PACKAGES, isHarnessPackage } from '@/harness-packages.js'
 import type { DirectDependency, Lockfile, ResolvedPackage } from '@/install/lockfile.js'
-import { releaseAgeSettingFindings } from '@/install/release-age.js'
 import { type WiringInputs, wiringFindings } from '@/install/wiring-policy.js'
 import { LAYER_NAMES, LAYER_PACKAGES, layerDefaultsOf } from '@/layer.js'
 import { composeLayered } from '@/layer-lint-policy.js'
@@ -72,16 +71,6 @@ describe('the Payload registration', () => {
 
   it('leaves the Payload gates to the Payload package', () => {
     expect(gateById('payload-defaults')).toBeUndefined()
-  })
-
-  it('lets a Payload project exclude the Payload package from the release-age floor', () => {
-    expect(
-      releaseAgeSettingFindings({
-        minimumReleaseAge: 1440,
-        minimumReleaseAgeStrict: true,
-        minimumReleaseAgeExclude: ['@airness/node', `${LAYER}@1.4.0`],
-      }),
-    ).toEqual([])
   })
 
   it('admits the relaxations the harness lists for the Payload layer, for exactly the files it lists', () => {
