@@ -94,8 +94,15 @@ export interface Coordinate {
  */
 export const coordinateText = (coordinate: Coordinate): string => `${coordinate.name}@${coordinate.version}`
 
-// A release's version, as opposed to the URL that stands for one in the key of a package declared by its address.
-const PLAIN_VERSION: RegExp = /^[\w.+-]+$/u
+const PLAIN_VERSION: RegExp = /^\d[\w.+-]*$/u
+
+/**
+ * Whether a package's key names a release's version, as opposed to the URL that stands for one in the key of a package
+ * declared by its address, or a version behind the name of a registry, such as `corp:1.0.0`.
+ * @param version what stands for the version in the key.
+ * @returns true for a version alone.
+ */
+export const isPlainVersion = (version: string): boolean => PLAIN_VERSION.test(version)
 
 /**
  * How a finding names a package: with its version, or by its name alone when a URL, which can hold a credential, stands
@@ -104,7 +111,7 @@ const PLAIN_VERSION: RegExp = /^[\w.+-]+$/u
  * @returns the text.
  */
 export const printedCoordinate = (coordinate: Coordinate): string =>
-  PLAIN_VERSION.test(coordinate.version) ? coordinateText(coordinate) : coordinate.name
+  isPlainVersion(coordinate.version) ? coordinateText(coordinate) : coordinate.name
 
 /**
  * How a finding names what a package resolves to: a version, one of another package such as `next-fork@16.4.6`, or the

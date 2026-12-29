@@ -83,6 +83,22 @@ describe('wiring: where a package comes from', PROCESS_TIME, () => {
     }
   })
 
+  it('refuses a package locked by anything but its version, even below its registry', () => {
+    // pnpm compares a tarball with the one the registry publishes only for a package locked by its version, so either
+    // key would install another package under the name of this one.
+    const other: string = 'http://127.0.0.1:4873/other/-/other-2.0.0.tgz'
+    const packages: readonly ResolvedPackage[] =
+      readLockfile(
+        `importers: {}\npackages:\n  '@airness/node@2.0.0':\n    resolution: {integrity: sha512-x}\n` +
+          `  '@airness/forked@${other}':\n    resolution: {tarball: '${other}'}\n` +
+          `  '@airness/named@corp:1.0.0':\n    resolution: {integrity: sha512-x}\n`,
+      )?.packages ?? []
+    expect(wiringFindings(inputsFor(...packages))).toEqual([
+      sourceFinding('@airness/forked', `a tarball (${other})`),
+      sourceFinding('@airness/named', 'a registry'),
+    ])
+  })
+
   it('names where a tarball stands without anything that can hold a credential', () => {
     // Assembled, so no literal reads as an address with a credential in it.
     const userinfo: string = ['reader', 'hidden'].join(':')

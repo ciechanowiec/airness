@@ -21,33 +21,48 @@ const values = (): readonly (readonly [string, string])[] => {
 
 // Whether a tarball below a registry's address is one the configuration names for the package.
 const isServedBy = (config: NpmConfig, name: string, registry: string): boolean =>
-  isFromItsRegistry(config, { name, source: 'tarball', tarball: `${registry}${name}-1.0.0.tgz` })
+  isFromItsRegistry(config, { name, version: '1.0.0', source: 'tarball', tarball: `${registry}${name}-1.0.0.tgz` })
 
 describe('the npm configuration', PROCESS_TIME, () => {
   it.each(values())('reads the value %j as pnpm does', (written: string, read: string) => {
     expect(projectNpmConfig(`registry=${written}\n`).get('registry')).toBe(read)
   })
 
-  it('expands a variable once the value is read, unquotes a key, and passes over a line that names none', () => {
-    expect(projectNpmConfig('"registry"="$' + '{HOST}" \n=no key\n', { HOST: 'https://npm.corp/#x' })).toEqual(
-      new Map([['registry', 'https://npm.corp/#x']]),
+  it('reads keys and values, unquotes a key, and skips comments and a line that names no key', () => {
+    expect(projectNpmConfig(['# comment', '; other', '"registry" = https://npm.corp', '=no key'].join('\n'))).toEqual(
+      new Map([['registry', 'https://npm.corp']]),
     )
   })
 
-  it('reads keys and values, skips comments, and expands variables', () => {
-    expect(
-      projectNpmConfig(
-        ['# comment', '; other', 'registry = https://npm.corp', '//npm.corp/:_authToken=$' + '{TOKEN}'].join('\n'),
-        {
-          TOKEN: 'x',
-        },
-      ),
-    ).toEqual(
-      new Map([
-        ['registry', 'https://npm.corp'],
-        ['//npm.corp/:_authToken', 'x'],
-      ]),
-    )
+  it('expands a variable in the user file once its value is read, and none in the file the repository holds', () => {
+    const line: string = 'registry="https://$' + '{HOST}/"\n'
+    const root: string = temporaryProject({ '.npmrc': `@corp:${line}`, 'user.npmrc': line })
+    try {
+      const config: NpmConfig = npmConfigOf(root, {
+        npm_config_userconfig: path.join(root, 'user.npmrc'),
+        HOST: 'npm.corp',
+      })
+      expect(config.get('registry')).toBe('https://npm.corp/')
+      expect(config.get('@corp:registry')).toBe('https://$' + '{HOST}/')
+      expect(isServedBy(config, '@corp/ui', 'https://npm.corp/')).toBe(false)
+    } finally {
+      removeProject(root)
+    }
+  })
+
+  it('takes a tarball only below the address of the registry, however either address is spelled', () => {
+    const config: NpmConfig = projectNpmConfig('registry=https://NPM.corp:443/private\n')
+    expect(isServedBy(config, 'left-pad', 'https://npm.corp/private/left-pad/-/')).toBe(true)
+    for (const elsewhere of [
+      'https://npm.corp/private-too/',
+      'https://npm.corp.invalid/private/',
+      // Assembled, so no literal reads as an address in clear text.
+      ['http', '//npm.corp/private/'].join(':'),
+      'private/',
+    ]) {
+      expect(isServedBy(config, 'left-pad', elsewhere), elsewhere).toBe(false)
+    }
+    expect(isServedBy(projectNpmConfig('registry=npm.corp\n'), 'left-pad', 'npm.corp/')).toBe(false)
   })
 
   it('lets the project file override the user file, and the environment override both', () => {

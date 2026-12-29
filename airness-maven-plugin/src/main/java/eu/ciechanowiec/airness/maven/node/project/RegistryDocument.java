@@ -108,7 +108,8 @@ record RegistryDocument(URI address, InputStream body, boolean compressed) {
         throw new IllegalStateException(
             status == UNAUTHORIZED || status == FORBIDDEN
                 ? answered + ": the registry needs a credential the npm configuration does not supply for it (a"
-                    + " //host/path/:_authToken line in .npmrc)"
+                    + " //host/path/:_authToken line in the user's .npmrc, since a variable in a project's"
+                    + " is not expanded)"
                 : answered
         );
     }
