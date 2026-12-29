@@ -2,15 +2,15 @@
 import { hostname } from 'node:os'
 import { describe, expect, it } from 'vitest'
 import {
-  type ContainerOwner,
   claimOwnership,
   isOwnershipFailure,
   type OwnershipFailure,
   ownerLabelArguments,
-} from '@/browser/owned-containers.js'
+  type RunOwner,
+} from '@/browser/run-ownership.js'
 import { type RunResult, run } from '@/exec.js'
 
-const OWNER: ContainerOwner = {
+const OWNER: RunOwner = {
   pid: 4321,
   started: 'Mon Oct 26 09:52:44 2026',
   host: 'builder',
@@ -53,6 +53,7 @@ const machine =
     }
     const answers: Readonly<Record<string, RunResult>> = {
       ps: listing,
+      network: answerIf(commandArguments[1] === 'ls', ''),
       rm: answerIf(removable.includes(last), ''),
       container: answerIf(present.includes(last), '[]'),
     }
@@ -76,7 +77,7 @@ const machineStart = (command: string, commandArguments: readonly string[]): Run
 
 /** A claim on a machine, the containers it removed, and the `docker` calls it made. */
 interface Claimed {
-  readonly claim: ContainerOwner | OwnershipFailure
+  readonly claim: RunOwner | OwnershipFailure
   readonly removed: readonly string[]
   readonly docker: readonly (readonly string[])[]
 }
@@ -84,7 +85,7 @@ interface Claimed {
 const claimed = (listing: RunResult, removable: readonly string[]): Claimed => {
   const removed: string[] = []
   const docker: (readonly string[])[] = []
-  const claim: ContainerOwner | OwnershipFailure = claimOwnership(
+  const claim: RunOwner | OwnershipFailure = claimOwnership(
     '.',
     (command: string, commandArguments: readonly string[]): RunResult => {
       if (command === 'docker') {
@@ -97,6 +98,41 @@ const claimed = (listing: RunResult, removable: readonly string[]): Claimed => {
     },
   )
   return { claim, removed, docker }
+}
+
+/** A claim on a machine that holds networks too, and the removals it asked for, in order. */
+interface Networked {
+  readonly claim: RunOwner | OwnershipFailure
+  readonly calls: readonly string[]
+}
+
+// A claim on the machine of LISTING, on which a run that is gone and one that lives left a network each, and Docker
+// answers the removal of a network as given.
+const claimedNetworks = (removal: RunResult): Networked => {
+  const calls: string[] = []
+  const networks: Readonly<Record<string, RunResult>> = {
+    ls: answered(
+      [
+        `teron-ab-inner|200|Mon Oct 26 09:52:44 2026|${host}`,
+        `airness-ab-inner|100|Mon Oct 26 09:52:44 2026|${host}`,
+      ].join('\n'),
+    ),
+    rm: removal,
+    inspect: answered('[]'),
+  }
+  const claim: RunOwner | OwnershipFailure = claimOwnership(
+    '.',
+    (command: string, commandArguments: readonly string[]): RunResult => {
+      const [first = '', second = ''] = commandArguments
+      if (first === 'rm' || second === 'rm') {
+        calls.push(commandArguments.join(' '))
+      }
+      return first === 'network'
+        ? (networks[second] ?? answered('', 1))
+        : machine(['teron-ab-db', 'dam-cd-objects'], LISTING)(command, commandArguments)
+    },
+  )
+  return { claim, calls }
 }
 
 describe('a run claiming the containers it starts', () => {
@@ -131,14 +167,14 @@ describe('a run claiming the containers it starts', () => {
   })
 
   it('counts a removal another run made at the same moment as done', () => {
-    const claim: ContainerOwner | OwnershipFailure = claimOwnership('.', machine([], LISTING))
+    const claim: RunOwner | OwnershipFailure = claimOwnership('.', machine([], LISTING))
     expect(isOwnershipFailure(claim)).toBe(false)
   })
 
   it('counts a removal another run has under way as done, although the container is still listed', () => {
     const removing: RunResult = answered('Error: removal of container teron-ab-db is already in progress', 1)
     const present: readonly string[] = ['teron-ab-db', 'dam-cd-objects']
-    const claim: ContainerOwner | OwnershipFailure = claimOwnership(
+    const claim: RunOwner | OwnershipFailure = claimOwnership(
       '.',
       (command: string, commandArguments: readonly string[]): RunResult =>
         commandArguments[0] === 'rm' ? removing : machine([], LISTING, present)(command, commandArguments),
@@ -147,16 +183,46 @@ describe('a run claiming the containers it starts', () => {
   })
 
   it('fails naming a container it could not remove that is still there', () => {
-    const claim: ContainerOwner | OwnershipFailure = claimOwnership('.', machine([], LISTING, ['dam-cd-objects']))
-    expect(isOwnershipFailure(claim) && claim.details).toEqual(['remove it with docker rm --force: dam-cd-objects'])
+    const claim: RunOwner | OwnershipFailure = claimOwnership('.', machine([], LISTING, ['dam-cd-objects']))
+    expect(isOwnershipFailure(claim) && claim.details).toEqual([
+      'remove it with docker rm --force --volumes: dam-cd-objects',
+    ])
+  })
+
+  it('removes the networks of runs that are gone, once their containers are', () => {
+    const { claim, calls }: Networked = claimedNetworks(answered(''))
+    expect(isOwnershipFailure(claim)).toBe(false)
+    expect(calls).toEqual([
+      'rm --force --volumes teron-ab-db',
+      'rm --force --volumes dam-cd-objects',
+      'network rm teron-ab-inner',
+    ])
+  })
+
+  it('leaves a network whose container another run is still removing to a later run', () => {
+    const { claim }: Networked = claimedNetworks(
+      answered(
+        'Error response from daemon: error while removing network: network teron-ab-inner has active endpoints',
+        1,
+      ),
+    )
+    expect(isOwnershipFailure(claim)).toBe(false)
+  })
+
+  it('fails naming a network it could not remove that is still there', () => {
+    const { claim }: Networked = claimedNetworks(answered('permission denied', 1))
+    expect(isOwnershipFailure(claim) && [claim.problem, ...claim.details]).toEqual([
+      'a network left by a run that no longer exists could not be removed',
+      'remove it with docker network rm: teron-ab-inner',
+    ])
   })
 
   it('fails when the containers cannot be listed, or its own start time cannot be read', () => {
-    const unlisted: ContainerOwner | OwnershipFailure = claimOwnership('.', machine([], answered('no docker', 1)))
+    const unlisted: RunOwner | OwnershipFailure = claimOwnership('.', machine([], answered('no docker', 1)))
     expect(isOwnershipFailure(unlisted) && unlisted.problem).toBe(
-      'the containers earlier runs started could not be listed',
+      'the containers earlier runs created could not be listed',
     )
-    const unstarted: ContainerOwner | OwnershipFailure = claimOwnership('.', () => answered('', 1))
+    const unstarted: RunOwner | OwnershipFailure = claimOwnership('.', () => answered('', 1))
     expect(isOwnershipFailure(unstarted) && unstarted.problem).toContain('could not read its own start time')
   })
 
@@ -175,7 +241,7 @@ describe('a run claiming the containers it starts', () => {
   })
 
   it('records the same start for a live run whatever zone the run that reads it is in', () => {
-    const startIn = (zone: string): ContainerOwner | OwnershipFailure => {
+    const startIn = (zone: string): RunOwner | OwnershipFailure => {
       const previous: string | undefined = process.env['TZ']
       process.env['TZ'] = zone
       try {
@@ -188,7 +254,7 @@ describe('a run claiming the containers it starts', () => {
         }
       }
     }
-    const inUtc: ContainerOwner | OwnershipFailure = startIn('UTC')
+    const inUtc: RunOwner | OwnershipFailure = startIn('UTC')
     expect(isOwnershipFailure(inUtc)).toBe(false)
     expect(startIn('America/St_Johns')).toEqual(inUtc)
   })

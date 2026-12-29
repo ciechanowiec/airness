@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ContainerOwner, OwnershipFailure } from '@/browser/owned-containers.js'
+import { type OwnershipFailure, ownerLabelArguments, type RunOwner } from '@/browser/run-ownership.js'
 import type { RunResult } from '@/exec.js'
 import {
   type CommandLaunch,
@@ -16,7 +16,7 @@ import {
 import { parseServicesDescription, type ServicesDescription } from '@/run/services-description.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
 
-const OWNER: ContainerOwner = {
+const OWNER: RunOwner = {
   pid: 4321,
   started: 'Mon Oct 26 09:52:44 2026',
   host: 'builder',
@@ -46,7 +46,7 @@ interface Fake {
 interface FakeOptions {
   readonly answer?: (commandArguments: readonly string[], recorded: Recorded) => RunResult | undefined
   readonly exit?: Promise<number>
-  readonly claim?: ContainerOwner | OwnershipFailure
+  readonly claim?: RunOwner | OwnershipFailure
   readonly environment?: NodeJS.ProcessEnv
 }
 
@@ -99,7 +99,7 @@ const fake = (options: FakeOptions = {}): Fake => {
       recorded.launches.push(launch)
       return await (options.exit ?? Promise.resolve(0))
     },
-    claim: (): ContainerOwner | OwnershipFailure => options.claim ?? OWNER,
+    claim: (): RunOwner | OwnershipFailure => options.claim ?? OWNER,
     pause: async (): Promise<void> => {
       await Promise.resolve()
     },
@@ -245,9 +245,9 @@ describe('a run against disposable services', () => {
     expect(launch?.commandArguments).toEqual(['verify'])
     expect(launch?.environment['DATABASE_PORT']).toBe('49153')
     const [removal] = removals(recorded)
-    expect(removal?.slice(0, 2)).toEqual(['rm', '--force'])
-    expect(removal).toHaveLength(4)
-    expect(removal?.slice(2).every((name: string): boolean => name.startsWith('teron-'))).toBe(true)
+    expect(removal?.slice(0, 3)).toEqual(['rm', '--force', '--volumes'])
+    expect(removal).toHaveLength(5)
+    expect(removal?.slice(3).every((name: string): boolean => name.startsWith('teron-'))).toBe(true)
     expect(recorded.unsubscribed).toEqual([true])
   })
 
@@ -286,7 +286,7 @@ describe('a run against disposable services', () => {
     expect(await withServices({ ...PLAN, readyTimeoutMs: 0 }, ARGV, runtime)).toBe(1)
     expect(recorded.launches).toEqual([])
     expect(recorded.docker.some((call: readonly string[]): boolean => call[0] === 'logs')).toBe(true)
-    expect(removals(recorded)[0]).toHaveLength(4)
+    expect(removals(recorded)[0]).toHaveLength(5)
   })
 
   it('removes the containers started before one that could not start', async () => {
@@ -296,7 +296,7 @@ describe('a run against disposable services', () => {
     })
     expect(await withServices(PLAN, ARGV, runtime)).toBe(1)
     const [removal] = removals(recorded)
-    expect(removal?.slice(0, 2)).toEqual(['rm', '--force'])
+    expect(removal?.slice(0, 3)).toEqual(['rm', '--force', '--volumes'])
     expect(removal?.some((name: string): boolean => /^teron-[0-9a-f]{12}-db$/u.test(name))).toBe(true)
   })
 
@@ -388,6 +388,7 @@ describe('a run against disposable services', () => {
     expect(description).toEqual({
       prefix: network,
       network,
+      labels: ownerLabelArguments(OWNER),
       variables: ['DATABASE_PORT'],
       published: [
         { port: 49_153, host: `${network}-db`, containerPort: 5432 },
@@ -419,6 +420,7 @@ describe('a run against disposable services', () => {
     const complete: ServicesDescription = {
       prefix: 'run-1',
       network: 'run-1',
+      labels: ['--label=airness.owner.pid=7'],
       variables: ['DATABASE_URL'],
       published: [{ port: 50_000, host: 'run-1-db', containerPort: 5432 }],
     }
@@ -427,6 +429,7 @@ describe('a run against disposable services', () => {
     expect(parseServicesDescription('{not json')).toBeUndefined()
     expect(parseServicesDescription(JSON.stringify({ ...complete, network: '' }))).toBeUndefined()
     expect(parseServicesDescription(JSON.stringify({ ...complete, variables: [1] }))).toBeUndefined()
+    expect(parseServicesDescription(JSON.stringify({ ...complete, labels: undefined }))).toBeUndefined()
     expect(parseServicesDescription(JSON.stringify({ ...complete, published: 'none' }))).toBeUndefined()
     expect(
       parseServicesDescription(JSON.stringify({ ...complete, published: [{ port: 0, host: 'x', containerPort: 1 }] })),

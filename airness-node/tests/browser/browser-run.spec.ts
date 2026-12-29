@@ -18,7 +18,7 @@ import {
   type WorkerDecision,
 } from '@/browser/browser-run'
 import { isPinnedBrowserImage } from '@/browser/browser-run.js'
-import type { ContainerOwner } from '@/browser/owned-containers.js'
+import type { RunOwner } from '@/browser/run-ownership.js'
 import { readSettings } from '@/settings'
 
 // The instant a run starts its clocks at unless the project names another.
@@ -75,7 +75,7 @@ describe('the budget of one part of a pass', () => {
   })
 })
 
-const OWNER: ContainerOwner = {
+const OWNER: RunOwner = {
   pid: 4321,
   started: 'Mon Oct 26 09:52:44 2026',
   host: 'builder',

@@ -1,6 +1,6 @@
 // How a browser verification run is made reproducible and bounded: the clock it runs at, the pinned
 // browsers it connects to, the engines it measures in, and the time each pass may take.
-import { type ContainerOwner, ownerLabelArguments } from './owned-containers.js'
+import { ownerLabelArguments, type RunOwner } from './run-ownership.js'
 
 /** The variable naming the instant the application's clock starts at, or absent for the real clock. */
 export const CLOCK_ENVIRONMENT_VARIABLE: string = 'AIRNESS_CLOCK'
@@ -382,7 +382,7 @@ export interface PinnedBrowserServer {
   readonly image: string
   readonly name: string
   readonly port: number
-  readonly owner: ContainerOwner
+  readonly owner: RunOwner
   /** The host's resolved `playwright-core` directory, which the container runs. */
   readonly playwrightCore: string
   /**

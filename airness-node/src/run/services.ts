@@ -6,9 +6,9 @@
 // A run that is asked to stop, by SIGINT, SIGTERM or SIGHUP, passes the signal on to the command and removes its
 // containers once the command has exited. A wrapper ended outright, or ended with the process group a package manager
 // runs it in, cannot, so before it starts anything each run also starts a guard of its own, outside the wrapper's
-// process tree and deaf to the stop signals, which removes them once the wrapper is gone. Each container also records
-// the run that owns it, as the pinned browser server does, so a machine that went down with both leaves containers the
-// next run removes. Everything a run creates carries the run's own random prefix, and every removal finds it by that
+// process tree and deaf to the stop signals, which removes them once the wrapper is gone. Each container and
+// network also records the run that owns it, as the pinned browser server does, so what a machine that went down with
+// both leaves, the next run removes. Everything a run creates carries the run's own random prefix, and every removal finds it by that
 // prefix, so a step that failed halfway leaves nothing a removal misses.
 //
 // The image gate asks for the services as a fresh deployment finds them, through a variable of the harness's own in the
@@ -20,12 +20,12 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
-  type ContainerOwner,
   claimOwnership,
   isOwnershipFailure,
   type OwnershipFailure,
   ownerLabelArguments,
-} from '#src/browser/owned-containers'
+  type RunOwner,
+} from '#src/browser/run-ownership'
 import { type RunResult, run } from '#src/exec'
 import { pause, subscribeToStops } from '#src/process-tree'
 import {
@@ -117,7 +117,7 @@ export interface ServicesRuntime {
   readonly docker: (commandArguments: readonly string[]) => RunResult
   /** Start the command; the promise is its exit code, or 128 plus the signal number when a signal ended it. */
   readonly start: (launch: CommandLaunch) => Promise<number>
-  readonly claim: () => ContainerOwner | OwnershipFailure
+  readonly claim: () => RunOwner | OwnershipFailure
   readonly pause: (milliseconds: number) => Promise<void>
   /** Subscribe to the stop signals; the returned function unsubscribes. */
   readonly onSignal: (handler: (signal: NodeJS.Signals) => void) => () => void
@@ -167,7 +167,7 @@ export const SYSTEM_RUNTIME: ServicesRuntime = {
   environment: process.env,
   docker: (commandArguments: readonly string[]): RunResult => run('docker', commandArguments, { cwd: process.cwd() }),
   start: startCommand,
-  claim: (): ContainerOwner | OwnershipFailure => claimOwnership(process.cwd()),
+  claim: (): RunOwner | OwnershipFailure => claimOwnership(process.cwd()),
   pause,
   onSignal: subscribeToStops,
   guard: (prefix: string): void => {
@@ -216,7 +216,7 @@ const environmentArguments = (environment: Readonly<Record<string, string>>): re
 /** Where a run's containers are started: its prefix, its owner and its network. */
 export interface RunPlacement {
   readonly prefix: string
-  readonly owner: ContainerOwner
+  readonly owner: RunOwner
   readonly network: string | undefined
 }
 
@@ -362,20 +362,22 @@ const containerPortOf = (port: string): number => Number(port.split('/', 1)[0])
 
 /**
  * What a run started and handed over, for the image gate's container.
- * @param plan the plan.
+ * @param started the run.
  * @param services the running services.
  * @param environment the variables the plan handed over.
  * @returns the description, naming the run's network, which a run for the image gate always has.
  */
 const describeRun = (
-  plan: ServicesPlan,
+  started: Started,
   services: Services,
   environment: Readonly<Record<string, string>>,
 ): ServicesDescription => {
-  const prefix: string = services.network ?? ''
+  const { plan, placement } = started
+  const { prefix } = placement
   return {
     prefix,
     network: prefix,
+    labels: ownerLabelArguments(placement.owner),
     variables: Object.keys(environment),
     published: plan.containers.flatMap((container: ServiceContainer): readonly PublishedPort[] =>
       container.ports.map(
@@ -402,7 +404,7 @@ const handedOver = (
   }
   return {
     ...environment,
-    [SERVICES_DESCRIPTION_VARIABLE]: JSON.stringify(describeRun(started.plan, services, environment)),
+    [SERVICES_DESCRIPTION_VARIABLE]: JSON.stringify(describeRun(started, services, environment)),
   }
 }
 
@@ -446,7 +448,7 @@ export const withServices = async (
   runtime: ServicesRuntime = SYSTEM_RUNTIME,
 ): Promise<number> => {
   const command: readonly [string, readonly string[]] = commandAfterSeparator(argv)
-  const claim: ContainerOwner | OwnershipFailure = runtime.claim()
+  const claim: RunOwner | OwnershipFailure = runtime.claim()
   if (isOwnershipFailure(claim)) {
     console.error(`${PREFIX} ${claim.problem}\n${claim.details.join('\n')}`)
     return 1

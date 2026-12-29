@@ -29,7 +29,7 @@ import {
   sweepWorkersAcross,
   type WorkerDecision,
 } from './browser-run.js'
-import { type ContainerOwner, claimOwnership, isOwnershipFailure, type OwnershipFailure } from './owned-containers.js'
+import { claimOwnership, isOwnershipFailure, type OwnershipFailure, type RunOwner } from './run-ownership.js'
 
 const START_TIMEOUT_MS: number = 60_000
 
@@ -114,9 +114,9 @@ const resolvePlaywrightCore = (context: Context): ResolvedPlaywright | undefined
   }
 }
 
-// This run, recorded on the server it starts, once the containers of runs that are gone have been removed.
-const ownerAfterRemovingOrphans = (context: Context): ContainerOwner | GateResult => {
-  const claim: ContainerOwner | OwnershipFailure = claimOwnership(context.root)
+// This run, recorded on the server it starts, once what runs that are gone left has been removed.
+const ownerAfterRemovingOrphans = (context: Context): RunOwner | GateResult => {
+  const claim: RunOwner | OwnershipFailure = claimOwnership(context.root)
   return isOwnershipFailure(claim) ? failed(claim.problem, claim.details) : claim
 }
 
@@ -210,7 +210,7 @@ export const startPinnedBrowsers = async (
     return ready
   }
   const { image, playwright } = ready
-  const owner: ContainerOwner | GateResult = ownerAfterRemovingOrphans(context)
+  const owner: RunOwner | GateResult = ownerAfterRemovingOrphans(context)
   if (!('pid' in owner)) {
     return owner
   }
@@ -293,7 +293,7 @@ interface ServerPlan {
   readonly image: string
   readonly playwrightCore: string
   readonly isHostNetwork: boolean
-  readonly owner: ContainerOwner
+  readonly owner: RunOwner
   /** The free port this run chose for the server, apart from every port of its own. */
   readonly port: number
 }
