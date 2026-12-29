@@ -7,16 +7,19 @@ import com.sun.tools.javac.code.Flags;
 import com.sun.tools.javac.code.Symbol;
 import com.sun.tools.javac.code.Type;
 import java.util.Optional;
+import java.util.Set;
+import javax.lang.model.element.Name;
 import lombok.experimental.UtilityClass;
 
 /**
- * What the checks of this package ask about a member: whether a tool wrote it and whether it is one of the
- * methods that order two values.
+ * What the checks of this package ask about a member: whether a tool wrote it, whether it is one of the
+ * methods that order two values, and whether the name it is reached through is the object's own.
  */
 @UtilityClass
 final class Members {
 
     private static final String COMPARATOR = "java.util.Comparator";
+    private static final Set<String> SELVES = Set.of("this", "super");
 
     /**
      * Whether the compiler or Lombok wrote the member rather than its author.
@@ -63,6 +66,16 @@ final class Members {
             .map(Type::asElement)
             .filter(element -> element.getQualifiedName().contentEquals(COMPARATOR))
             .isPresent();
+    }
+
+    /**
+     * Whether a name is one an object uses for itself.
+     *
+     * @param name the name
+     * @return whether it is {@code this} or {@code super}
+     */
+    static boolean namesItself(Name name) {
+        return SELVES.contains(name.toString());
     }
 
     private static boolean overrides(Symbol.MethodSymbol method, String owner, String name, VisitorState state) {
