@@ -23,9 +23,8 @@ import lombok.experimental.UtilityClass;
  *
  * <p>One case after another rewrites the fixture's Dockerfile, server or settings and commits them, so every build of
  * it is run once and in that order, each seeing what the cases before it left. Beside each build a case reads, the
- * holder
- * keeps what the case read right after it: the gate's log and evidence, which a later build overwrites, and the
- * images the gate tagged that were left once that build was over.
+ * holder keeps what the case read right after it: the gate's log and evidence, which a later build overwrites, and
+ * the images the gate tagged that were left once that build was over.
  */
 @UtilityClass
 final class ImageFixtures {
@@ -80,7 +79,6 @@ final class ImageFixtures {
         """;
 
     private static final String REPOSITORY_SERVED = """
-        createServer((request: IncomingMessage, response: ServerResponse): void => {
           if (request.headers.host !== new URL(origin).host) {
             response.writeHead(421, { 'cache-control': 'no-store' })
             response.end()
@@ -89,6 +87,34 @@ final class ImageFixtures {
           if (request.url === '/.git/config') {
             response.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' })
             response.end('[core]\\n\\trepositoryformatversion = 0\\n\\tfilemode = true\\n\\tbare = false\\n')
+            return
+          }
+        """;
+
+    // Serves the source map of its script, answers one malformed request with a stack trace and another as a fault.
+    private static final String LEAKING = """
+          const answered = (status: number, type: string, body: string): void => {
+            response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })
+            response.end(body)
+          }
+          if (request.method === 'POST') {
+            answered(500, 'text/plain', String(new Error('the body cannot be read').stack))
+            return
+          }
+          if (request.method === 'PUT') {
+            answered(500, 'text/plain', 'Internal Server Error')
+            return
+          }
+          if (request.url === '/') {
+            answered(200, 'text/html', '<!doctype html><title>Greetings</title><script src="/app.js"></script>')
+            return
+          }
+          if (request.url === '/app.js') {
+            answered(200, 'text/javascript', 'greet()\\n//# sourceMappingURL=app.js.map')
+            return
+          }
+          if (request.url === '/app.js.map') {
+            answered(200, 'application/json', '{"version":3,"sources":["greet.ts"],"mappings":"AAAA"}')
             return
           }
         """;
@@ -189,12 +215,12 @@ final class ImageFixtures {
             "an image that writes to the volume it declares"
         ).maven("image_volume", EXTENDED, GATE);
         private static final List<String> VOLUME_LEFT = ContainerSteps.imagesLeft();
+        private static final String HANDLER
+            = "createServer((request: IncomingMessage, response: ServerResponse): void => {\n";
         // The image boots and answers as it should, and only the scan asks for an address nobody meant to serve.
         private static final Execution SCANNED = recorded(
             restored("an image that declares no volume again").edit(
-                SERVER, replacing(
-                    "createServer((request: IncomingMessage, response: ServerResponse): void => {\n", REPOSITORY_SERVED
-                )
+                SERVER, replacing(HANDLER, HANDLER + REPOSITORY_SERVED)
             ),
             "an image that serves its Git repository"
         ).maven("image_scanned", EXTENDED, GATE);
@@ -208,6 +234,10 @@ final class ImageFixtures {
             ),
             "an image whose match of the scan is exempted"
         ).maven("image_exempted", EXTENDED, GATE);
+        private static final Execution LEAKED = recorded(
+            restored("an image that exempts nothing again").edit(SERVER, replacing(HANDLER, HANDLER + LEAKING)),
+            "an image that gives away its sources and its failures"
+        ).maven("image_leaked", EXTENDED, GATE);
         // Without Cache-Control a CDN in front of the image applies its own default lifetime, so the gate fails the
         // image whose answers declare none, wherever it answers.
         private static final Execution UNCACHED = recorded(
@@ -246,8 +276,8 @@ final class ImageFixtures {
         private static final Optional<String> MEMBER_LOG = ContainerSteps.firstFile(CONSUMER, LOGS, GATE_LOG);
         private static final List<String> MEMBER_LEFT = ContainerSteps.imagesLeft();
         private static final Map<String, Execution> BY_ID = Stream.of(
-            BOOTS, REPORT, UPGRADE, ROOT, READONLY, VOLUME, SCANNED, EXEMPTED, UNCACHED, UNMIGRATED, UNBUILT, ABSENT,
-            MEMBER
+            BOOTS, REPORT, UPGRADE, ROOT, READONLY, VOLUME, SCANNED, EXEMPTED, LEAKED, UNCACHED, UNMIGRATED, UNBUILT,
+            ABSENT, MEMBER
         ).collect(Collectors.toUnmodifiableMap(Execution::id, Function.identity()));
         private static final Map<String, List<String>> LEFT = Map.of(
             BOOTS.id(), BOOTS_LEFT, REPORT.id(), REPORT_LEFT, ROOT.id(), ROOT_LEFT, VOLUME.id(), VOLUME_LEFT,

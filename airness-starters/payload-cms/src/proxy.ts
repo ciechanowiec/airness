@@ -29,6 +29,13 @@ const identityProviderOrigins = (): readonly string[] =>
     .filter((address: string | undefined): address is string => address !== undefined && URL.canParse(address))
     .map((address: string): string => new URL(address).origin)
 
+// A multipart body is split at the boundary its content type names. Next.js and Payload both answer one that names none
+// as a failure of their own, so it is refused here, before either reads it.
+const isUnreadableForm = (request: NextRequest): boolean => {
+  const type: string = request.headers.get('content-type') ?? ''
+  return /^\s*multipart\//iu.test(type) && !/;\s*boundary=\s*"?[^\s";]/iu.test(type)
+}
+
 /**
  * Answer a request with the security headers the application has decided on.
  * @param request - the incoming request, whose headers carry the nonce through to the renderer.
@@ -47,7 +54,9 @@ export const proxy = (request: NextRequest): NextResponse => {
   forwarded.set('x-nonce', nonce)
   forwarded.set('content-security-policy', policy)
 
-  const response: NextResponse = NextResponse.next({ request: { headers: forwarded } })
+  const response: NextResponse = isUnreadableForm(request)
+    ? new NextResponse('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } })
+    : NextResponse.next({ request: { headers: forwarded } })
   response.headers.set('content-security-policy', policy)
   for (const [name, value] of Object.entries(headers)) {
     response.headers.set(name, value)

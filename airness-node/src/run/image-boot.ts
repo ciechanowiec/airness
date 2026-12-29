@@ -17,7 +17,7 @@ import { cachingProblems } from '#src/browser/caching-headers'
 import { disclosureProblems } from '#src/browser/security-headers'
 import type { RunResult } from '#src/exec'
 import { asRecord, isArray, parseJsonc } from '#src/json-shapes'
-import { leakFindings, type Read, type Reading } from './image-leaks.js'
+import { defectFindings, type Read, type Reading } from './image-defects.js'
 import { type BootNetworks, joinNetworks, networksOf } from './image-networks.js'
 import type { SentRequest } from './image-request.js'
 import { type ScanRequest, type ScanVerdict, scanRunning } from './image-scan.js'
@@ -381,7 +381,7 @@ const judgedBoot = async (runtime: BootRuntime, plan: Plan): Promise<BootVerdict
     return end.verdict
   }
   const read: Read = async (url, asked) => await runtime.read(url, port, asked)
-  const given: readonly string[] = [...end.verdict.findings, ...(await leakFindings(read, origin, request.probes))]
+  const given: readonly string[] = [...end.verdict.findings, ...(await defectFindings(read, origin, request.probes))]
   const findings: readonly string[] =
     request.scan === undefined ? given : [...given, ...scanned(runtime, plan, request.scan)]
   return { ok: findings.length === 0, findings }

@@ -2,7 +2,8 @@
 // it stands after the build as the context, so a member of a pnpm workspace reaches the lockfile it installs by, with
 // no build argument and no service, and, for a member that serves an application, the image starts against services as
 // a fresh deployment finds them and answers every probed path below 500. An application that answers is then asked for
-// what no visitor may see and scanned for known mistakes, as `image-leaks.ts` and `image-scan.ts` describe.
+// what no visitor may see, sent malformed requests, which it must refuse, and scanned for known mistakes, as
+// `image-defects.ts` and `image-scan.ts` describe.
 //
 // Linting a Dockerfile proves nothing about the image it makes. A `COPY` of a directory that does not exist, a build
 // that reads a secret it is never given, a configuration that leaves an empty production database without a schema, an

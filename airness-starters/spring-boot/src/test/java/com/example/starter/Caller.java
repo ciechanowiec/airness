@@ -157,17 +157,18 @@ public final class Caller {
     }
 
     /**
-     * Posts the given form with no token at all, which the chain refuses.
+     * Sends the given form with no token at all, which the chain refuses.
      *
-     * @param path the address to post to
-     * @param form the encoded body
+     * @param method the method of the request
+     * @param path   the address to send it to
+     * @param form   the encoded body
      * @return what the application answered
      */
-    public HttpResponse<String> forged(String path, String form) {
+    public HttpResponse<String> forged(String method, String path, String form) {
         return this.read(
             this.request(path)
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-                .POST(HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8))
+                .method(method, HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8))
                 .build()
         );
     }

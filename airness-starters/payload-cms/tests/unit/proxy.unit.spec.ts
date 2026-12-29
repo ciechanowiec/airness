@@ -52,6 +52,38 @@ describe('the one page a frame may show', () => {
   })
 })
 
+// A request with a body of the given type, whose form Next.js or Payload would read.
+const respondTo = (type: string): NextResponse =>
+  proxy(
+    new NextRequest(
+      new Request('http://localhost:3000/api/users', {
+        method: 'POST',
+        headers: { 'content-type': type },
+        body: 'x',
+      }),
+    ),
+  )
+
+// Next.js and Payload answer such a body 500, so a visitor could raise an alarm at will.
+describe('a multipart body', () => {
+  it.each(['multipart/form-data', 'Multipart/Form-Data; charset=utf-8', 'multipart/form-data; boundary=""'])(
+    'is refused with the security headers when it names no boundary, as in %s',
+    (type: string) => {
+      const response: NextResponse = respondTo(type)
+      expect(response.status).toBe(400)
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    },
+  )
+
+  it.each([
+    'multipart/form-data; boundary=x',
+    'multipart/form-data; charset=utf-8; Boundary="x y"',
+    'application/json',
+  ])('and any other body are passed on when they can be read, as in %s', (type: string) => {
+    expect(respondTo(type).headers.get('x-middleware-next')).toBe('1')
+  })
+})
+
 describe('where the proxy runs', () => {
   it('skips the static assets, which carry no markup for a policy to govern', () => {
     const [matcher] = config.matcher
