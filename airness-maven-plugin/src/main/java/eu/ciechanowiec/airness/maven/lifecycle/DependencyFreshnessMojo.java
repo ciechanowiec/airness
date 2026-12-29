@@ -11,6 +11,7 @@ import eu.ciechanowiec.airness.governance.dependency.DependencyFreshnessCheck;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.OncePerSession;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
+import eu.ciechanowiec.airness.maven.scanner.NucleiTemplates;
 import eu.ciechanowiec.airness.maven.toolchain.ReleaseSources;
 import eu.ciechanowiec.airness.maven.toolchain.ToolchainFreshness;
 import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
@@ -49,7 +50,8 @@ import org.apache.maven.plugins.annotations.Mojo;
  *
  * <p>The build of Airness itself also holds the toolchain {@code .airness/toolchain.properties} pins to the
  * releases each tool's publisher lists, Temurin, Node and Ubuntu Base by their long-term-support releases alone. No
- * other repository can move those pins, so none is held to them. See {@link ToolchainFreshness} for the bound.
+ * other repository can move those pins, so none is held to them. See {@link ToolchainFreshness} for the bound. The
+ * same build reports a newer release of the templates the {@code image} gate scans with, without a threshold.
  */
 @Mojo(name = "dependency-freshness", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
@@ -86,16 +88,32 @@ public final class DependencyFreshnessMojo extends AbstractGovernanceMojo {
         );
         this.reportProjectImages(images);
         List<Findings> toolchain = RepositoryProjects.selfTree(this.project(), this.repositoryRoot())
-            ? this.pinnedToolchain(answers) : List.of();
+            ? this.ownPins(ReleaseSources.published(answers)) : List.of();
         answers.standIns().forEach(this.getLog()::warn);
         return Stream.of(dependencies.findings(), toolchain).flatMap(List::stream).toList();
     }
 
-    // The toolchain the manifest pins, against the releases each tool's publisher lists.
-    private List<Findings> pinnedToolchain(PublisherAnswers answers) {
-        ToolchainFreshness check = ToolchainFreshness.of(
-            ToolchainManifest.shipped(), ReleaseSources.published(answers)::releases
+    // What Airness alone pins, and so alone can move.
+    private List<Findings> ownPins(ReleaseSources sources) {
+        this.reportTemplates(sources);
+        return this.pinnedToolchain(sources);
+    }
+
+    private void reportTemplates(ReleaseSources sources) {
+        NucleiTemplates templates = NucleiTemplates.pinned();
+        this.getLog().info("Version checking asked GitHub about the releases of the Nuclei templates");
+        templates.update(sources.releases(NucleiTemplates.NAME, templates.release())).ifPresentOrElse(
+            update -> {
+                this.getLog().info("The following newer release of the Nuclei templates is available:");
+                this.getLog().info(INDENT + update);
+            },
+            () -> this.getLog().info("The pinned release of the Nuclei templates is current")
         );
+    }
+
+    // The toolchain the manifest pins, against the releases each tool's publisher lists.
+    private List<Findings> pinnedToolchain(ReleaseSources sources) {
+        ToolchainFreshness check = ToolchainFreshness.of(ToolchainManifest.shipped(), sources::releases);
         this.getLog().info("Version checking asked the publishers of the pinned toolchain about its releases");
         if (check.updates().isEmpty()) {
             this.getLog().info("Every tool of the pinned toolchain is current");

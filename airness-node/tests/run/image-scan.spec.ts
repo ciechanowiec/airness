@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RunResult } from '@/exec.js'
 import { type ScanVerdict, scanRunning } from '@/run/image-scan.js'
-import { CONTROL_TEMPLATE, type ScannerBuild, scannerBuild } from '@/run/image-scanner.js'
+import { CONTROL_TEMPLATE, pinsOf, type ScannerBuild, type ScannerPins, scannerBuild } from '@/run/image-scanner.js'
 
 const TARGET: string = 'http://localhost:3000'
 
@@ -182,16 +182,28 @@ describe('a scan of a booted application', () => {
 })
 
 describe('the scanner image', () => {
-  const build: ScannerBuild = scannerBuild('projectdiscovery/nuclei:v3.11.1@sha256:ab12')
+  const pins: ScannerPins = { engine: 'projectdiscovery/nuclei:v3.11.1@sha256:ab12', templates: 'e'.repeat(40) }
+  const build: ScannerBuild = scannerBuild(pins)
 
   it('takes the engine it is given and the templates at one commit', () => {
     expect(build.files['Dockerfile']).toContain('FROM projectdiscovery/nuclei:v3.11.1@sha256:ab12\n')
-    expect(build.files['Dockerfile']).toMatch(/nuclei-templates\.git#[0-9a-f]{40} /u)
+    expect(build.files['Dockerfile']).toContain(`nuclei-templates.git#${pins.templates} /`)
     expect(build.files['control.yaml']).toContain(`id: ${CONTROL_TEMPLATE}`)
   })
 
   it('is tagged by what it is built from', () => {
     expect(build.tag).toMatch(/^airness-nuclei:[0-9a-f]{12}$/u)
-    expect(scannerBuild('projectdiscovery/nuclei:v3.12.0@sha256:cd34').tag).not.toBe(build.tag)
+    expect(scannerBuild({ ...pins, engine: 'projectdiscovery/nuclei:v3.12.0@sha256:cd34' }).tag).not.toBe(build.tag)
+    expect(scannerBuild({ ...pins, templates: 'f'.repeat(40) }).tag).not.toBe(build.tag)
+  })
+
+  it('is pinned by the engine and the templates together, as the harness hands them over', () => {
+    const handed: Readonly<Record<string, string>> = {
+      AIRNESS_NUCLEI_IMAGE: pins.engine,
+      AIRNESS_NUCLEI_TEMPLATES: pins.templates,
+    }
+    expect(pinsOf(handed)).toEqual(pins)
+    expect(pinsOf({ ...handed, AIRNESS_NUCLEI_TEMPLATES: undefined })).toBeUndefined()
+    expect(pinsOf({ ...handed, AIRNESS_NUCLEI_IMAGE: '' })).toBeUndefined()
   })
 })

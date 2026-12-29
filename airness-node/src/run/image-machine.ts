@@ -15,7 +15,7 @@ import type { Member } from '#src/project'
 import { streamApp } from './app-process.js'
 import type { BootRequest, BootRuntime, BootVerdict } from './image-boot.js'
 import { askOnce } from './image-request.js'
-import { NUCLEI_IMAGE_VARIABLE, type ScannerBuild } from './image-scanner.js'
+import { pinsOf, type ScannerBuild, type ScannerPins } from './image-scanner.js'
 import { IMAGE_VERIFICATION_ON, IMAGE_VERIFICATION_VARIABLE } from './services-description.js'
 
 /** What one boot under the wrapper came back with. */
@@ -38,8 +38,8 @@ export interface ImageMachine {
   readonly trivyImage: () => string | undefined
   /** Trivy's CycloneDX list of the packages the image holds, printed on standard output. */
   readonly catalogue: (tag: string, scanner: string) => RunResult
-  /** The Nuclei image the installed harness pins, undefined when the gate runs outside `mvn verify`. */
-  readonly nucleiImage: () => string | undefined
+  /** The scanner the installed harness pins, undefined when the gate runs outside `mvn verify`. */
+  readonly scannerPins: () => ScannerPins | undefined
   /** Build the image a booted application is scanned with, from Docker's cache where it can, and print its ID. */
   readonly buildScanner: (build: ScannerBuild) => Promise<RunResult>
   /** Boot the image inside the member's wrapper, or inside an empty services run of the harness's own. */
@@ -136,7 +136,7 @@ export const SYSTEM_IMAGE_MACHINE: ImageMachine = {
       rmSync(directory, { recursive: true, force: true })
     }
   },
-  nucleiImage: (): string | undefined => process.env[NUCLEI_IMAGE_VARIABLE],
+  scannerPins: (): ScannerPins | undefined => pinsOf(process.env),
   buildScanner: async (build: ScannerBuild): Promise<RunResult> => {
     const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-nuclei-'))
     try {

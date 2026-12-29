@@ -241,7 +241,9 @@ describe('the image gate', PROCESS_TIME, () => {
     await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
       const { machine, recorded }: Machine = stand({ nuclei: undefined })
       const verified: GateResult = await image(memberAt(root, SERVED), { evidenceDirectory: root }, machine)
-      expect(verified.findings).toEqual([expect.stringContaining('AIRNESS_NUCLEI_IMAGE names no scanner image')])
+      expect(verified.findings).toEqual([
+        expect.stringContaining('AIRNESS_NUCLEI_IMAGE and AIRNESS_NUCLEI_TEMPLATES name no scanner'),
+      ])
       const alone: GateResult = await image(memberAt(root, SERVED), undefined, machine)
       expect(alone.ok).toBe(true)
       expect(recorded.boots.map((request: BootRequest) => request.scan)).toEqual([undefined])

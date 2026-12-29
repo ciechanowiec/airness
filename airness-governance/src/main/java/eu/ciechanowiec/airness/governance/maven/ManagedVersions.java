@@ -189,7 +189,7 @@ public final class ManagedVersions {
             COORDINATES.stream().map(Coordinate::property).filter(property -> !DocumentLint.VERSION.equals(property)),
             IMAGE_PROPERTIES.stream()
         ),
-        Stream.of("maven.compiler.release", "airness.dependency-check.fail-build-on-cvss")
+        Stream.of("maven.compiler.release", "airness.dependency-check.fail-build-on-cvss", "nuclei.templates")
     ).collect(Collectors.toUnmodifiableSet());
 
     /**

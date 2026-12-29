@@ -131,7 +131,7 @@ class ReleaseSourcesTest {
     }
 
     @Test
-    void readsMavenDockerComposeBuildxAndOpenTofuFromTheirListings() {
+    void readsMavenDockerComposeBuildxOpenTofuAndTheNucleiTemplatesFromTheirListings() {
         this.serve(
             "/central/org/apache/maven/apache-maven/maven-metadata.xml",
             "<versions><version>3.10.2</version><version>3.10.3</version><version>4.0.0-rc-7</version></versions>"
@@ -150,7 +150,11 @@ class ReleaseSourcesTest {
             "/github/opentofu/opentofu/releases.atom",
             "<link href=\"https://x/releases/tag/v1.14.0-beta1\"/><link href=\"https://x/releases/tag/v1.13.12\"/>"
         );
+        this.serve(
+            "/github/projectdiscovery/nuclei-templates/releases.atom", "<link href=\"https://x/releases/tag/v10.5.5\"/>"
+        );
         assertAll(
+            () -> assertEquals(List.of("10.5.5"), this.sources.releases("nuclei-templates", "10.5.4")),
             () -> assertEquals(List.of("1.13.12"), this.sources.releases("opentofu", "1.13.11")),
             () -> assertEquals(List.of("3.10.2", "3.10.3", "4.0.0-rc-7"), this.sources.releases("maven", "3.10.2")),
             () -> assertEquals(List.of("29.10.2", "29.11.0"), this.sources.releases("docker", "29.10.2")),

@@ -20,6 +20,6 @@ class ScannerToolsTest {
         assertThrows(IllegalArgumentException.class, () -> ScannerTools.image("unknown"));
         Properties pins = new Properties();
         pins.setProperty("checkov", "${checkov.image}");
-        assertThrows(IllegalArgumentException.class, () -> ScannerTools.image(pins, "checkov"));
+        assertThrows(IllegalArgumentException.class, () -> ScannerTools.pin(pins, "checkov"));
     }
 }

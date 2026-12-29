@@ -30,7 +30,13 @@ import { doesInstallPackages, memberDockerfiles } from './dockerfiles.js'
 import { type CatalogueOutcome, catalogue, type ImageRun } from './image-catalogue.js'
 import { type BootOutcome, type ImageMachine, SYSTEM_IMAGE_MACHINE } from './image-machine.js'
 import type { ScanRequest } from './image-scan.js'
-import { NUCLEI_IMAGE_VARIABLE, type ScannerBuild, scannerBuild } from './image-scanner.js'
+import {
+  NUCLEI_IMAGE_VARIABLE,
+  NUCLEI_TEMPLATES_VARIABLE,
+  type ScannerBuild,
+  type ScannerPins,
+  scannerBuild,
+} from './image-scanner.js'
 import {
   hasNotices,
   imageNoticesFindings,
@@ -272,24 +278,26 @@ const noticesFindings = (member: Member, context: GateContext, dockerfiles: read
 /** The image booted applications are scanned with, or why there is none. */
 type Scanner = { readonly id: string | undefined } | { readonly problem: readonly string[] }
 
-// The scanner image, built in every run: an image already on the machine under its tag could be anybody's. A gate run outside airness:node-gate knows no pinned engine and scans
-// nothing, as it lists no packages; one run by it that is handed none is broken.
+// The scanner image, built in every run: an image already on the machine under its tag could be anybody's. A gate run
+// outside airness:node-gate knows no pinned scanner and scans nothing, as it lists no packages; one run by it that is
+// handed none is broken.
 const scannerOf = async (machine: ImageMachine, member: Member, context: GateContext): Promise<Scanner> => {
   if (!isBrowserApp(member)) {
     return { id: undefined }
   }
-  const engine: string = machine.nucleiImage() ?? ''
-  if (engine.length === 0) {
+  const pins: ScannerPins | undefined = machine.scannerPins()
+  if (pins === undefined) {
     return context.evidenceDirectory === undefined
       ? { id: undefined }
       : {
           problem: [
-            `the running application cannot be scanned, because ${NUCLEI_IMAGE_VARIABLE} names no scanner image; ` +
-              'run the gate through `mvn verify -Pextended`, which passes the image Airness pins',
+            `the running application cannot be scanned, because ${NUCLEI_IMAGE_VARIABLE} and ` +
+              `${NUCLEI_TEMPLATES_VARIABLE} name no scanner; run the gate through \`mvn verify -Pextended\`, which ` +
+              'passes what Airness pins',
           ],
         }
   }
-  const build: ScannerBuild = scannerBuild(engine)
+  const build: ScannerBuild = scannerBuild(pins)
   const built: RunResult = await machine.buildScanner(build)
   return built.code === 0
     ? { id: built.stdout.trim() }
