@@ -19,16 +19,16 @@ import {
   unprivilegedSession,
 } from '@airness/node/unprivileged-session'
 import { type APIRequestContext, type APIResponse, expect, request as requests, test } from '@playwright/test'
-import { datalessFields, declaredAccess } from './access.js'
+import { configuredFields, declaredAccess } from './access.js'
 import {
   type AccessReport,
   accessReportOf,
-  type DatalessFields,
   isSignedIn,
   staleDeclarations,
   undeclaredGrants,
   withoutBookkeeping,
 } from './access-boundary.js'
+import type { ConfiguredFields } from './configured-fields.js'
 import type { DeclaredAccess } from './payload-settings.js'
 
 // Payload's own endpoint for what the caller making this request may do; it exists in every Payload application.
@@ -64,6 +64,12 @@ const reportForUnprivileged = async (outputDirectory: string, origin: string): P
   }
 }
 
+const builtFields = async (): Promise<ConfiguredFields> => {
+  const configured: ConfiguredFields = await configuredFields()
+  expect(Object.keys(configured), 'the Payload configuration of the project holds no collection').not.toEqual([])
+  return configured
+}
+
 test.describe('Access boundary', () => {
   test('an unauthenticated caller receives only the access the project declared', async ({
     request,
@@ -75,19 +81,19 @@ test.describe('Access boundary', () => {
     // Anonymous by construction: the request fixture carries no credential, and the harness's configuration
     // sets no storage state a project could extend.
     const report: AccessReport = await reportFor(request, origin)
-    const dataless: DatalessFields = await datalessFields()
+    const configured: ConfiguredFields = await builtFields()
     const declared: readonly DeclaredAccess[] = declaredAccess('publicAccess')
 
     expect(report.canAccessAdmin ?? false, 'the admin panel must not admit an unauthenticated caller').toBe(false)
     expect(
-      undeclaredGrants(report, declared, dataless),
+      undeclaredGrants(report, declared, configured),
       'the running application grants these to anyone, and the project has not said it meant to. Close the ' +
         'access rule, or record the grant under airnessPayload.publicAccess with the reason it is intended',
     ).toEqual([])
     // An entry the application does not bear out records a decision with no effect, and covers the field the
     // day it is exposed again.
     expect(
-      staleDeclarations(report, declared, dataless),
+      staleDeclarations(report, declared, configured),
       'the project declares these under airnessPayload.publicAccess, and the running application grants none of ' +
         'them to anyone. Correct the path, or remove the entry',
     ).toEqual([])
@@ -110,17 +116,17 @@ if (hasUnprivilegedVisitor(process.cwd(), existsSync)) {
           'saveSweepSession(page, { authorization }), when the application signs a request in by that header',
       ).toBe(true)
       const report: AccessReport = withoutBookkeeping(answered)
-      const dataless: DatalessFields = await datalessFields()
+      const configured: ConfiguredFields = await builtFields()
       const signedIn: readonly DeclaredAccess[] = declaredAccess('signedInAccess')
 
       expect(
-        undeclaredGrants(report, [...declaredAccess('publicAccess'), ...signedIn], dataless),
+        undeclaredGrants(report, [...declaredAccess('publicAccess'), ...signedIn], configured),
         `the running application grants these to the account ${UNPRIVILEGED_SETUP} signs in, and so to every ` +
           'signed-in account, and the project has not said it meant to. Close the access rule, or record the grant ' +
           'under airnessPayload.signedInAccess with the reason it is intended',
       ).toEqual([])
       expect(
-        staleDeclarations(report, signedIn, dataless, 'signedInAccess'),
+        staleDeclarations(report, signedIn, configured, 'signedInAccess'),
         'the project declares these under airnessPayload.signedInAccess, and the running application does not grant ' +
           'them to the account that may do least. Correct the path, or remove the entry',
       ).toEqual([])

@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  type AccessReport,
-  accessReportOf,
-  type DatalessFields,
-  datalessFieldsIn,
-  staleDeclarations,
-  undeclaredGrants,
-} from '@/access-boundary.js'
+import { type AccessReport, accessReportOf, staleDeclarations, undeclaredGrants } from '@/access-boundary.js'
+import { type ConfiguredField, type ConfiguredFields, configuredFieldsIn } from '@/configured-fields.js'
 import type { DeclaredAccess } from '@/payload-settings.js'
 import { declaring, declaringFields, NOTHING_DECLARED, OPEN } from './helpers/access-reports.js'
 
@@ -100,12 +94,23 @@ describe('staleDeclarations', () => {
 // A `type: 'ui'` field is a panel control with nothing stored behind it, and Payload reports it exactly
 // as it reports a real column. Only the built configuration can tell them apart, and the walk over it
 // has to compose a path the way the response composes one - a named field adds a segment, an unnamed
-// container hoists its children, and a block set is a map of its own the sweep never descends.
+// container hoists its children, and a block adds its slug beneath the field that holds it.
 const withFields = (fields: readonly unknown[]): unknown => ({
   collections: [{ slug: 'media', fields }],
 })
 
-describe('datalessFieldsIn', () => {
+// The paths of each entity that have nothing stored behind them.
+const datalessFieldsIn = (config: unknown): Readonly<Record<string, readonly string[]>> =>
+  Object.fromEntries(
+    Object.entries(configuredFieldsIn(config)).flatMap(
+      ([slug, fields]: readonly [string, readonly ConfiguredField[]]): readonly (readonly [string, string[]])[] => {
+        const paths: string[] = fields.filter((field) => field.isDataless).map((field) => field.path)
+        return paths.length === 0 ? [] : [[slug, paths]]
+      },
+    ),
+  )
+
+describe('configuredFieldsIn', () => {
   const Banner: unknown = { name: 'banner', type: 'ui' }
 
   it('namesAUiFieldDeclaredAtTheTopLevel', () => {
@@ -137,11 +142,22 @@ describe('datalessFieldsIn', () => {
     expect(datalessFieldsIn(config)).toEqual({ media: ['banner'] })
   })
 
-  it('neverDescendsIntoABlockSetTheReportKeepsAsAMapOfItsOwn', () => {
+  it('addsTheSlugOfTheBlockAUiFieldSitsIn', () => {
     const config: unknown = withFields([
       { name: 'layout', type: 'blocks', blocks: [{ slug: 'hero', fields: [Banner] }] },
     ])
-    expect(datalessFieldsIn(config)).toEqual({})
+    expect(datalessFieldsIn(config)).toEqual({ media: ['layout.hero.banner'] })
+  })
+
+  it('followsABlockNamedBySlugAndWalksOneThatContainsItselfOnce', () => {
+    const inner: unknown = { name: 'inner', type: 'blocks', blocks: [], blockReferences: ['section', 'unknown'] }
+    const config: unknown = {
+      blocks: [{ slug: 'section', fields: [Banner, inner] }],
+      collections: [
+        { slug: 'media', fields: [{ name: 'layout', type: 'blocks', blocks: [], blockReferences: ['section'] }] },
+      ],
+    }
+    expect(datalessFieldsIn(config)).toEqual({ media: ['layout.section.banner'] })
   })
 
   it('ignoresAUiFieldWithNoNameBecauseNothingReportsOne', () => {
@@ -150,6 +166,14 @@ describe('datalessFieldsIn', () => {
 
   it('namesNoEntityThatStoresSomethingBehindEveryFieldItReports', () => {
     expect(datalessFieldsIn(withFields([{ name: 'alt', type: 'text' }]))).toEqual({})
+  })
+
+  it('joinsTheFieldsOfACollectionAndAGlobalThatShareASlug', () => {
+    const shared: ConfiguredFields = configuredFieldsIn({
+      collections: [{ slug: 'media', fields: [{ name: 'alt', type: 'text' }] }],
+      globals: [{ slug: 'media', fields: [Banner] }],
+    })
+    expect(shared['media']?.map((field: ConfiguredField): string => field.path)).toEqual(['alt', 'banner'])
   })
 
   it('readsGlobalsExactlyAsItReadsCollections', () => {
@@ -178,7 +202,7 @@ describe('the grants a field storing nothing makes', () => {
       },
     },
   }
-  const Dataless: DatalessFields = { media: ['banner'] }
+  const Dataless: ConfiguredFields = { media: [{ path: 'banner', isDataless: true }] }
 
   it('dropsThePathTheConfigurationStoresNothingBehind', () => {
     expect(undeclaredGrants(Media, declaring('media', 'read'), Dataless)).not.toContain('media.read.banner')
@@ -192,8 +216,18 @@ describe('the grants a field storing nothing makes', () => {
     ])
   })
 
-  it('judgesEveryReportedPathWhenNoDatalessPathsAreKnown', () => {
+  it('judgesEveryReportedPathWhenNoConfigurationIsKnown', () => {
     expect(undeclaredGrants(Media, declaring('media', 'read'))).toContain('media.read.banner')
+  })
+
+  it('keepsADataFieldThatSharesItsPathWithTheControlThatShowsIt', () => {
+    const shown: ConfiguredFields = {
+      media: [
+        { path: 'banner', isDataless: false },
+        { path: 'banner', isDataless: true },
+      ],
+    }
+    expect(undeclaredGrants(Media, declaring('media', 'read'), shown)).toContain('media.read.banner')
   })
 
   it('leavesTheEntityLevelGrantAlone', () => {
@@ -213,7 +247,7 @@ describe('the grants a field storing nothing makes', () => {
     const report: AccessReport = {
       collections: { media: { read: OPEN, fields: { sizes: { read: OPEN } } } },
     }
-    const dataless: DatalessFields = { media: ['sizes'] }
+    const dataless: ConfiguredFields = { media: [{ path: 'sizes', isDataless: true }] }
     expect(staleDeclarations(report, declaringFields('media', 'read', ['sizes.**']), dataless)).toHaveLength(1)
   })
 })

@@ -27,8 +27,9 @@ export interface DeclaredAccess {
   readonly reason: string
   /**
    * The fields of that entity the caller reaches through this operation, each named by the path that
-   * reaches it (`sessions.id`), and `*` for the map Payload collapsed because every field was open. A path
-   * ending in `.**` declares that group and every field beneath it.
+   * reaches it (`sessions.id`, or `layout.priceTable.price` inside a block). `*` stands for the fields of a
+   * map Payload collapsed because every one was open. A path ending in `.**` declares that field and every
+   * one beneath it.
    */
   readonly fields?: readonly string[]
 }
