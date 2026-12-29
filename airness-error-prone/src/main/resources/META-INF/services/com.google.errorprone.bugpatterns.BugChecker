@@ -18,6 +18,7 @@ eu.ciechanowiec.airness.errorprone.AirnessEmptyCollectionIsTyped
 eu.ciechanowiec.airness.errorprone.AirnessEnumGuardIsALabel
 eu.ciechanowiec.airness.errorprone.correctness.AirnessEqualityReadsFinalFields
 eu.ciechanowiec.airness.errorprone.AirnessExternalizableHasNoArgConstructor
+eu.ciechanowiec.airness.errorprone.correctness.AirnessFieldStaysInItsClass
 eu.ciechanowiec.airness.errorprone.AirnessFileStreamTakesThePath
 eu.ciechanowiec.airness.errorprone.AirnessFormatNewlineIsPortable
 eu.ciechanowiec.airness.errorprone.correctness.AirnessFormatStringIsNotConcatenated

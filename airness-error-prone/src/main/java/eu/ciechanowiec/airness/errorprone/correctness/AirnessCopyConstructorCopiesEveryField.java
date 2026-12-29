@@ -50,8 +50,6 @@ public final class AirnessCopyConstructorCopiesEveryField extends BugChecker imp
     @Serial
     private static final long serialVersionUID = 1L;
 
-    private static final Set<String> SELVES = Set.of("this", "super");
-
     @Override
     public Description matchMethod(MethodTree constructor, VisitorState state) {
         Symbol.MethodSymbol symbol = ASTHelpers.getSymbol(constructor);
@@ -70,10 +68,10 @@ public final class AirnessCopyConstructorCopiesEveryField extends BugChecker imp
             .map(VariableTree.class::cast)
             .filter(AirnessCopyConstructorCopiesEveryField::copyable)
             .map(ASTHelpers::getSymbol)
-            .filter(field -> !copied.fields.contains(field))
+            .filter(field -> !copied.copies(field))
             .map(field -> field.getSimpleName().toString())
             .toList();
-        boolean incomplete = copied.opaque.isEmpty() && !missed.isEmpty();
+        boolean incomplete = !copied.opaque() && !missed.isEmpty();
         return incomplete ? this.buildDescription(constructor)
             .setMessage("The copy constructor does not copy %s".formatted(String.join(", ", missed)))
             .build() : Description.NO_MATCH;
@@ -108,6 +106,14 @@ public final class AirnessCopyConstructorCopiesEveryField extends BugChecker imp
             this.source = source;
             this.fields = new HashSet<>();
             this.opaque = new ArrayList<>();
+        }
+
+        boolean copies(Symbol field) {
+            return this.fields.contains(field);
+        }
+
+        boolean opaque() {
+            return !this.opaque.isEmpty();
         }
 
         @Override
@@ -157,7 +163,7 @@ public final class AirnessCopyConstructorCopiesEveryField extends BugChecker imp
 
         private static boolean itself(ExpressionTree qualifier) {
             return ASTHelpers.stripParentheses(qualifier) instanceof IdentifierTree identifier
-                && SELVES.contains(identifier.getName().toString());
+                && Members.namesItself(identifier.getName());
         }
 
         private void assign(ExpressionTree variable) {

@@ -51,11 +51,11 @@ final class JsonSyntax {
         try (JsonParser parser = (commented ? COMMENTED : STRICT).createParser(text)) {
             tokens.read(parser);
         } catch (JsonProcessingException exception) {
-            tokens.problems.add(new Located<>(line(exception.getLocation()), message(exception.getOriginalMessage())));
+            tokens.report(line(exception.getLocation()), message(exception.getOriginalMessage()));
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read JSON text", exception);
         }
-        return List.copyOf(tokens.problems);
+        return tokens.reported();
     }
 
     private static int line(JsonLocation location) {
@@ -97,13 +97,10 @@ final class JsonSyntax {
             }
             parser.nextToken();
             if (empty) {
-                this.problems.add(new Located<>(FIRST_LINE, "holds no JSON value"));
+                this.report(FIRST_LINE, "holds no JSON value");
             } else if (parser.hasCurrentToken()) {
-                this.problems.add(
-                    new Located<>(
-                        line(parser.currentTokenLocation()),
-                        "a second value follows the first, and a JSON text holds one"
-                    )
+                this.report(
+                    line(parser.currentTokenLocation()), "a second value follows the first, and a JSON text holds one"
                 );
             }
         }
@@ -130,10 +127,16 @@ final class JsonSyntax {
 
         private void key(String key, int line) {
             Optional.ofNullable(this.objects.element().putIfAbsent(key, line)).ifPresent(
-                first -> this.problems.add(
-                    new Located<>(line, "duplicate key \"" + key + "\", first given at line " + first)
-                )
+                first -> this.report(line, "duplicate key \"" + key + "\", first given at line " + first)
             );
+        }
+
+        private void report(int line, String problem) {
+            this.problems.add(new Located<>(line, problem));
+        }
+
+        private List<Located<String>> reported() {
+            return List.copyOf(this.problems);
         }
     }
 }

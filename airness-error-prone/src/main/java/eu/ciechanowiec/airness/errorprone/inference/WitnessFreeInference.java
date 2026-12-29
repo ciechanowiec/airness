@@ -152,6 +152,14 @@ final class WitnessFreeInference {
             return !this.declaresClass.get();
         }
 
+        boolean declaredWithoutType(JCTree.JCVariableDecl variable) {
+            return this.inferredVariables.contains(variable.pos);
+        }
+
+        boolean implicitlyTyped(JCTree.JCLambda lambda) {
+            return this.implicitLambdas.contains(lambda.pos);
+        }
+
         @Override
         public void visitClassDef(JCTree.JCClassDecl tree) {
             this.declaresClass.set(true);
@@ -237,7 +245,7 @@ final class WitnessFreeInference {
 
         @Override
         public void visitLambda(JCTree.JCLambda tree) {
-            if (this.survey.implicitLambdas.contains(tree.pos)) {
+            if (this.survey.implicitlyTyped(tree)) {
                 tree.params = tree.params.map(
                     parameter -> this.maker.at(parameter.pos).VarDef(parameter.mods, parameter.name, null, null)
                 );
@@ -255,7 +263,7 @@ final class WitnessFreeInference {
         }
 
         private JCTree.JCVariableDecl variable(JCTree.JCVariableDecl variable) {
-            return this.survey.inferredVariables.contains(variable.pos)
+            return this.survey.declaredWithoutType(variable)
                 ? this.maker.at(variable.pos).VarDef(variable.mods, variable.name, null, variable.init, true)
                 : variable;
         }
