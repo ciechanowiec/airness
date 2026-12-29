@@ -62,6 +62,32 @@ describe('payload-source-rules', PROCESS_TIME, () => {
     expect(result.findings.join('\n')).toContain('src/endpoints/posts.ts:2 [require-endpoint-access]')
   })
 
+  // The other rules skip a generated file, but a route added beside Payload's own answers to a stranger too.
+  it.each(['api/export/route.ts', 'api/export/route.js', 'layout.tsx'])(
+    'judges the access of a Local API call in the generated src/app/(payload)/%s',
+    (file: string) => {
+      const generated: string = `src/app/(payload)/${file}`
+      const findingsFor = (options: string): string => {
+        const root: string = projectForTest({
+          [generated]: `export const GET = () => payload.find({ collection: 'users', depth: 0, limit: 0${options} })`,
+        })
+        return payloadSourceRules(payloadMemberAt(root, PAYLOAD_MANIFEST)).findings.join('\n')
+      }
+      expect(findingsFor('')).toContain(`${generated}:1 [require-endpoint-access]`)
+      expect(findingsFor(', overrideAccess: true')).toContain(`${generated}:1 [require-endpoint-access]`)
+      expect(findingsFor(', overrideAccess: false')).toBe('')
+    },
+  )
+
+  it('names the generated route handler whose helper leaves the access decision to the default', () => {
+    const root: string = projectForTest({
+      'src/app/(payload)/api/export/route.ts': "import { read } from '@/lib/reads'\nexport const GET = () => read()",
+      'src/lib/reads.ts': "export const read = () => payload.find({ collection: 'users', depth: 0, limit: 10 })",
+    })
+    const result: GateResult = payloadSourceRules(payloadMemberAt(root, PAYLOAD_MANIFEST))
+    expect(result.findings.join('\n')).toContain('src/app/(payload)/api/export/route.ts:2 [require-endpoint-access]')
+  })
+
   it('requires a recorded migration when the configuration pushes no schema', () => {
     const root: string = projectForTest({
       'src/payload.config.ts': 'export default buildConfig({ db: postgresAdapter({ push: false }) })',

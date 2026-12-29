@@ -53,11 +53,26 @@ describe('require-endpoint-access, in a server action', () => {
     expect(endpointRulesOf('src/lib/media.ts', `const mode = 'x'\n'use server'\n${SERVER_ACTION_CALL}`)).toEqual([])
   })
 
-  // Payload generates its own admin and API glue, whose server functions hand the request to Payload.
-  it('leaves the generated Payload application glue alone', () => {
-    const source: string = `'use server'\n${SERVER_ACTION_CALL}`
-    expect(endpointRulesOf('src/app/(payload)/layout.tsx', source)).toEqual([])
-    expect(endpointRulesOf('src/app/(payload)/api/[...slug]/route.ts', SERVER_ACTION_CALL)).toEqual([])
+  // The admin and API glue Payload generates hands the request to Payload, which decides access itself.
+  it('accepts the generated Payload application glue and judges a call added to it', () => {
+    const layout: string = [
+      "import config from '@payload-config'",
+      "import { handleServerFunctions } from '@payloadcms/next/layouts'",
+      'const serverFunction: ServerFunctionClient = async function (args) {',
+      "  'use server'",
+      '  return handleServerFunctions({ ...args, config, importMap })',
+      '}',
+    ].join('\n')
+    const route: string = [
+      "import config from '@payload-config'",
+      "import { REST_GET } from '@payloadcms/next/routes'",
+      'export const GET = REST_GET(config)',
+    ].join('\n')
+    expect(endpointRulesOf('src/app/(payload)/layout.tsx', layout)).toEqual([])
+    expect(endpointRulesOf('src/app/(payload)/api/[...slug]/route.ts', route)).toEqual([])
+    expect(endpointRulesOf('src/app/(payload)/api/[...slug]/route.ts', `${route}\n${SERVER_ACTION_CALL}`)).toEqual([
+      'require-endpoint-access',
+    ])
   })
 
   it('judges a call through a name the action binds to getPayload', () => {
@@ -81,6 +96,8 @@ describe('require-endpoint-access, in a module the App Router renders', () => {
     'src/app/(frontend)/template.tsx',
     'src/app/(frontend)/@sidebar/default.tsx',
     'src/app/(frontend)/not-found.tsx',
+    'src/app/(payload)/admin/[[...segments]]/page.tsx',
+    'src/app/(payload)/layout.tsx',
   ])('judges every call of %s', (path: string) => {
     expect(endpointRulesOf(path, `export default async function View() {\n  ${RENDER_CALL}\n}`)).toEqual([
       'require-endpoint-access',
@@ -101,15 +118,12 @@ describe('require-endpoint-access, in a module the App Router renders', () => {
     expect(endpointRulesOf('src/app/(frontend)/page.tsx', source)).toEqual([])
   })
 
-  it.each([
-    'src/app/(payload)/admin/[[...segments]]/page.tsx',
-    'src/app/(payload)/layout.tsx',
-    'src/app/(frontend)/components/post-list.tsx',
-    'src/app/(frontend)/loading.tsx',
-    'src/components/page.tsx',
-  ])('leaves %s, which is no rendered App Router module of the project, to the other rules', (path: string) => {
-    expect(endpointRulesOf(path, RENDER_CALL)).toEqual([])
-  })
+  it.each(['src/app/(frontend)/components/post-list.tsx', 'src/app/(frontend)/loading.tsx', 'src/components/page.tsx'])(
+    'leaves %s, which is no rendered App Router module of the project, to the other rules',
+    (path: string) => {
+      expect(endpointRulesOf(path, RENDER_CALL)).toEqual([])
+    },
+  )
 })
 
 const HELPER: string = 'src/lib/posts.ts'

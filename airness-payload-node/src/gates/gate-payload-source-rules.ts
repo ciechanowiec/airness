@@ -20,7 +20,7 @@ import type { PayloadMember } from '#src/payload-member'
 import { findEndpointViolations, findPayloadViolations } from '#src/payload-policy'
 import { findReachedEndpointViolations } from '#src/payload-reached-endpoints'
 import type { PayloadViolation } from '#src/payload-source'
-import { payloadSourcesOf } from '#src/payload-sources'
+import { endpointSourcesOf, payloadSourcesOf } from '#src/payload-sources'
 import { findUnguardedRelationships, type LocatedViolation } from '#src/relationship-cleanup'
 
 const reported = (file: string, violation: PayloadViolation): string =>
@@ -58,13 +58,17 @@ export const payloadSourceRules = (target: PayloadMember): GateResult => {
     return notApplicable('this member is no Payload application')
   }
   const files: readonly SpecSource[] = payloadSourcesOf(target)
+  const endpoints: readonly SpecSource[] = endpointSourcesOf(target)
   const findings: readonly string[] = [
     ...files.flatMap((file: SpecSource): readonly string[] =>
-      [
-        ...findPayloadViolations(file.source),
-        ...findEndpointViolations(file.path, file.source),
-        ...findMisplacedEndpoints(file.path, file.source),
-      ].map((violation: PayloadViolation): string => reported(file.path, violation)),
+      [...findPayloadViolations(file.source), ...findMisplacedEndpoints(file.path, file.source)].map(
+        (violation: PayloadViolation): string => reported(file.path, violation),
+      ),
+    ),
+    ...endpoints.flatMap((file: SpecSource): readonly string[] =>
+      findEndpointViolations(file.path, file.source).map((violation: PayloadViolation): string =>
+        reported(file.path, violation),
+      ),
     ),
     // A required relationship names its target by slug, declared in another file, and a boot hook or a route
     // handler reaches a function in another file, so these read the whole set and report the file that holds
@@ -72,7 +76,7 @@ export const payloadSourceRules = (target: PayloadMember): GateResult => {
     ...[
       ...findUnguardedRelationships(files),
       ...findBootstrapWrites(files),
-      ...findReachedEndpointViolations(files),
+      ...findReachedEndpointViolations(endpoints),
     ].map((located: LocatedViolation): string => reported(located.path, located.violation)),
     ...findMissingMigrations(migrationEvidenceOf(target.member.root, files)),
   ]

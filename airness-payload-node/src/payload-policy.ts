@@ -282,10 +282,6 @@ const ENDPOINT_PATH: RegExp = /^src\/(?:endpoints\/|app\/(?:.*\/)?route\.[jt]s$)
 // same module, for the same visitor or for every visitor of a prerendered page, so the whole module is judged.
 const RENDER_MODULE_PATH: RegExp = /^src\/app\/(?:.*\/)?(?:page|layout|template|default|not-found)\.[jt]sx?$/u
 
-// Payload's own admin and API glue, which it generates and regenerates: its server functions hand the
-// request to Payload's handlers, which decide access themselves.
-const GENERATED_APP_PATH: string = 'src/app/(payload)/'
-
 // One statement of a directive prologue, the run of string statements that opens a module.
 const PROLOGUE_STATEMENT: RegExp = /^(?<quote>['"])(?<directive>[^'"\n]*)\k<quote>;?/u
 
@@ -322,12 +318,8 @@ const serverActionScopes = (code: string): readonly EndpointScope[] =>
 export const isEndpointModule = (filePath: string, code: string): boolean =>
   ENDPOINT_PATH.test(filePath) || RENDER_MODULE_PATH.test(filePath) || opensWithServerDirective(code)
 
-export const endpointScopesIn = (filePath: string, code: string): readonly EndpointScope[] => {
-  if (filePath.startsWith(GENERATED_APP_PATH)) {
-    return []
-  }
-  return isEndpointModule(filePath, code) ? [{ start: 0, end: code.length }] : serverActionScopes(code)
-}
+export const endpointScopesIn = (filePath: string, code: string): readonly EndpointScope[] =>
+  isEndpointModule(filePath, code) ? [{ start: 0, end: code.length }] : serverActionScopes(code)
 
 // Whether a call leaves the access decision to Payload's privileged default.
 const isAccessLeftToDefault = (source: string, call: string, found: number, receiver: RegExp): boolean => {
