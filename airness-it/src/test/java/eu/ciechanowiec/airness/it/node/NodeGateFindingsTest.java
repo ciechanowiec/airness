@@ -99,11 +99,6 @@ class NodeGateFindingsTest {
     }
 
     @Test
-    void releaseAgeReportsTheLenientFloor() {
-        assertTrue(reported("minimumReleaseAgeStrict: must be true"), NodeGateFindingsTest::log);
-    }
-
-    @Test
     void wiringReportsAWorkspaceThatLeavesCyclesToPnpm() {
         assertTrue(reported("disallowWorkspaceCycles: must be true"), NodeGateFindingsTest::log);
     }

@@ -1,12 +1,17 @@
 // The npm configuration pnpm reads for a node project: the user's `.npmrc`, the project's, and the
 // environment, later sources winning. The gates read it for the registry each package comes from and for the
-// settings that change what an install does.
+// settings that change what an install does. No gate asks a registry anything, so credentials are left out of account:
+// `airness:npm-dependencies` reads the same configuration in Java for the registries it asks.
+//
+// A value is read as pnpm 12 reads it, which is not as npm does: quotation marks around a whole value are no part of it,
+// and a hash or a semicolon after one starts no comment. The Java reader is held to the same cases,
+// `npmrc-values.json`.
 //
 // The environment is read as pnpm 12 reads it, which is not as npm does: a setting comes from a
 // `pnpm_config_` variable, an underscore in its name read as a dash, and no longer from an `npm_config_` one,
-// so `npm_config_registry` changes nothing pnpm does. A registry credential (`//host/:_authToken`) is read
-// from either prefix, a scope's registry from neither, and the user file is named by `pnpm_config_userconfig`,
-// else `npm_config_userconfig`. Reading what pnpm ignores would judge a registry pnpm never asked.
+// so `npm_config_registry` changes nothing pnpm does. A scope's registry is read from neither, and the user file is
+// named by `pnpm_config_userconfig`, else `npm_config_userconfig`. Reading what pnpm ignores would judge a registry
+// pnpm never asked.
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { readText } from '#src/project'
@@ -16,9 +21,9 @@ const DEFAULT_REGISTRY: string = 'https://registry.npmjs.org/'
 
 const PNPM_PREFIX: string = 'pnpm_config_'
 const NPM_PREFIX: string = 'npm_config_'
-const CREDENTIAL_PREFIX: string = '//'
 const SCOPE_PREFIX: string = '@'
 const COMMENT: RegExp = /^\s*[#;]/u
+const QUOTED: RegExp = /^(?:"[\s\S]*"|'[\s\S]*')$/u
 const VARIABLE: RegExp = /\$\{([^}]+)\}/gu
 
 /** The configuration, every key as written in an `.npmrc`. */
@@ -26,6 +31,26 @@ export type NpmConfig = ReadonlyMap<string, string>
 
 const expand = (value: string, environment: NodeJS.ProcessEnv): string =>
   value.replaceAll(VARIABLE, (_: string, name: string): string => environment[name] ?? '')
+
+// A JSON string is decoded, and any other text is kept as written.
+const decoded = (written: string): string => {
+  try {
+    const value: unknown = JSON.parse(written)
+    return typeof value === 'string' ? value : written
+  } catch {
+    return written
+  }
+}
+
+// A setting's name or value without the quotation marks around the whole of it: a text in double marks is a JSON string,
+// which is how npm writes a value holding an equals sign, and one in single marks stands between them.
+const unquoted = (written: string): string => {
+  const text: string = written.trim()
+  if (!QUOTED.test(text)) {
+    return text
+  }
+  return decoded(text.startsWith("'") ? text.slice(1, -1) : text)
+}
 
 /**
  * Read the lines of one `.npmrc`.
@@ -37,10 +62,10 @@ const parseNpmrc = (text: string, environment: NodeJS.ProcessEnv): NpmConfig =>
   new Map(
     text
       .split(/\r?\n/u)
-      .filter((line: string): boolean => !COMMENT.test(line) && line.includes('='))
+      .filter((line: string): boolean => !COMMENT.test(line) && line.indexOf('=') > 0)
       .map((line: string): readonly [string, string] => {
         const at: number = line.indexOf('=')
-        return [line.slice(0, at).trim(), expand(line.slice(at + 1).trim(), environment)]
+        return [unquoted(line.slice(0, at)), expand(unquoted(line.slice(at + 1)), environment)]
       }),
   )
 
@@ -63,20 +88,15 @@ const userConfigWith = (environment: NodeJS.ProcessEnv, prefix: string): string 
     ([name]: readonly [string, string]): boolean => name.toLowerCase() === USER_CONFIG,
   )?.[1]
 
-// A setting's name as an `.npmrc` writes it. A credential's key names a host and a path, which keep their case.
-const settingKey = (name: string): string =>
-  name.startsWith(CREDENTIAL_PREFIX) ? name : name.toLowerCase().replaceAll('_', '-')
-
-// The settings pnpm reads from the environment: every `pnpm_config_` setting but a scope's registry, and the
-// registry credentials of `npm_config_` variables, a `pnpm_config_` one winning.
-const environmentSettings = (environment: NodeJS.ProcessEnv): readonly (readonly [string, string])[] => [
-  ...variablesWith(environment, NPM_PREFIX).filter(([name]: readonly [string, string]): boolean =>
-    name.startsWith(CREDENTIAL_PREFIX),
-  ),
-  ...variablesWith(environment, PNPM_PREFIX)
+// The settings pnpm reads from the environment, each under the name an `.npmrc` gives it: every `pnpm_config_` setting
+// but a scope's registry.
+const environmentSettings = (environment: NodeJS.ProcessEnv): readonly (readonly [string, string])[] =>
+  variablesWith(environment, PNPM_PREFIX)
     .filter(([name]: readonly [string, string]): boolean => !name.startsWith(SCOPE_PREFIX))
-    .map(([name, value]: readonly [string, string]): readonly [string, string] => [settingKey(name), value]),
-]
+    .map(([name, value]: readonly [string, string]): readonly [string, string] => [
+      name.toLowerCase().replaceAll('_', '-'),
+      value,
+    ])
 
 /**
  * The configuration pnpm reads for a project: the user file, the project file, then the environment.
@@ -106,61 +126,10 @@ const withSlash = (url: string): string => (url.endsWith('/') ? url : `${url}/`)
  * @param name the package name.
  * @returns the registry URL, ending in a slash.
  */
-export const registryFor = (config: NpmConfig, name: string): string => {
+const registryFor = (config: NpmConfig, name: string): string => {
   const scope: string | undefined = name.startsWith('@') ? name.slice(0, name.indexOf('/')) : undefined
   const scoped: string | undefined = scope === undefined ? undefined : config.get(`${scope}:registry`)
   return withSlash(scoped ?? config.get('registry') ?? DEFAULT_REGISTRY)
-}
-
-const TOKEN_SUFFIX: string = ':_authToken'
-
-/** Where a credential applies: a host, with its port when it names one, and a path below it. */
-interface CredentialScope {
-  readonly host: string
-  readonly segments: readonly string[]
-}
-
-const segmentsOf = (pathname: string): readonly string[] =>
-  pathname.split('/').filter((segment: string): boolean => segment.length > 0)
-
-// A key is nerf-darted: `//host[:port]/path/:_authToken`, the scheme left out. Anything else names no scope.
-const scopeOfKey = (key: string): CredentialScope | undefined => {
-  if (!(key.startsWith('//') && key.endsWith(TOKEN_SUFFIX))) {
-    return undefined
-  }
-  const location: string = key.slice('//'.length, -TOKEN_SUFFIX.length)
-  const slash: number = location.indexOf('/')
-  const host: string = (slash === -1 ? location : location.slice(0, slash)).toLowerCase()
-  return host.length > 0 ? { host, segments: segmentsOf(slash === -1 ? '' : location.slice(slash)) } : undefined
-}
-
-const isCovered = (scope: CredentialScope, host: string, segments: readonly string[]): boolean =>
-  scope.host === host && scope.segments.every((segment: string, index: number): boolean => segments[index] === segment)
-
-/**
- * The token configured for a registry: the `//host/path/:_authToken` whose host and port equal the registry's
- * exactly and whose path is the longest run of whole leading segments of the registry's path. No token is
- * sent to a registry reached over plain HTTP, where anyone on the way could read it.
- * @param config the configuration.
- * @param registry the registry URL.
- * @returns the token, or undefined when none applies.
- */
-export const tokenFor = (config: NpmConfig, registry: string): string | undefined => {
-  const url: URL | undefined = URL.canParse(registry) ? new URL(registry) : undefined
-  if (url?.protocol !== 'https:') {
-    return undefined
-  }
-  const segments: readonly string[] = segmentsOf(url.pathname)
-  return [...config]
-    .flatMap(([key, value]: readonly [string, string]): readonly (readonly [CredentialScope, string])[] => {
-      const scope: CredentialScope | undefined = scopeOfKey(key)
-      return scope !== undefined && isCovered(scope, url.host, segments) ? [[scope, value]] : []
-    })
-    .toSorted(
-      (left: readonly [CredentialScope, string], right: readonly [CredentialScope, string]): number =>
-        right[0].segments.length - left[0].segments.length,
-    )
-    .map(([, value]: readonly [CredentialScope, string]): string => value)[0]
 }
 
 /** What the lockfile records of where a package comes from. */

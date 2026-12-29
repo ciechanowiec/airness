@@ -128,7 +128,6 @@ class ParentPlacementTest {
                 "node-gate-tailwind-tokens@prepare-package", "node-gate-arch@prepare-package",
                 "node-gate-type-coverage@prepare-package", "node-gate-knip@prepare-package",
                 "node-gate-generated@prepare-package", "node-gate-install-scripts@prepare-package",
-                "node-gate-release-age@prepare-package",
                 "node-gate-tests@prepare-package", "extended:node-gate-browser-image@process-classes",
                 "extended:node-gate-npm-sbom@prepare-package",
                 "extended:node-gate-build@post-integration-test", "extended:node-gate-bundle@post-integration-test",

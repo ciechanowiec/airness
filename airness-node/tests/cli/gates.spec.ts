@@ -40,7 +40,6 @@ describe('the gate registry', PROCESS_TIME, () => {
       'generated',
       'tests',
       'install-scripts',
-      'release-age',
       'npm-inventory',
       'browser-image',
       'npm-sbom',

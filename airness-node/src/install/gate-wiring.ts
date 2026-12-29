@@ -1,5 +1,6 @@
-// The harness installed as the module's parents decide: read from the project's lockfile, the harness's
-// own manifest, and the versions airness:node-gate supplies from the module's parent chain.
+// What a node project installs: every package from the registry configured for it, and the harness as the module's
+// parents decide, read from the project's lockfile, its npm configuration, the harness's own manifest, and the versions
+// airness:node-gate supplies from the module's parent chain.
 import path from 'node:path'
 import { isNextApp } from '#src/facets'
 import { failed, type GateResult, passed } from '#src/gate-result'
@@ -54,8 +55,9 @@ const statedFindings = (member: Member): readonly string[] =>
   })
 
 /**
- * The member resolves the harness at its parents' versions and the libraries the harness decides at its own, and its
- * manifest states what the toolchain and its workspace decide.
+ * The project resolves every package from the registry configured for it, the member resolves the harness at its
+ * parents' versions and the libraries the harness decides at its own, and its manifest states what the toolchain and
+ * its workspace decide.
  */
 export const wiring = (member: Member): GateResult => {
   const text: string | undefined = readText(path.join(member.projectRoot, LOCKFILE))
@@ -104,5 +106,5 @@ export const wiring = (member: Member): GateResult => {
   const findings: readonly string[] = [...statedFindings(member), ...installed]
   return findings.length > 0
     ? failed(`${String(findings.length)} wiring defect(s)`, findings)
-    : passed('the harness is installed at the versions the module and the harness decide')
+    : passed('every package comes from its registry, the harness at the versions the module and the harness decide')
 }

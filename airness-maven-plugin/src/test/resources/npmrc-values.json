@@ -1,0 +1,22 @@
+[
+  { "written": "\"abc==\"", "read": "abc==" },
+  { "written": "'single # kept'", "read": "single # kept" },
+  { "written": "https://npm.corp/ # mirror", "read": "https://npm.corp/ # mirror" },
+  { "written": "https://npm.corp/ ; mirror", "read": "https://npm.corp/ ; mirror" },
+  { "written": "https://npm.corp/;mirror", "read": "https://npm.corp/;mirror" },
+  { "written": "a\\#b", "read": "a\\#b" },
+  { "written": "a\\;b", "read": "a\\;b" },
+  { "written": "a\\\\b", "read": "a\\\\b" },
+  { "written": "a\\xb", "read": "a\\xb" },
+  { "written": "a\\", "read": "a\\" },
+  { "written": "\"", "read": "\"" },
+  { "written": "\"broken", "read": "\"broken" },
+  { "written": "\"not json \\q\"", "read": "\"not json \\q\"" },
+  { "written": "\"line\\nbreak\"", "read": "line\nbreak" },
+  { "written": "'5'", "read": "5" },
+  { "written": "  plain  ", "read": "plain" },
+  { "written": "\"quoted\" # and commented", "read": "\"quoted\" # and commented" },
+  { "written": "\"https://npm.corp/\" # the \"new\"", "read": "\"https://npm.corp/\" # the \"new\"" },
+  { "written": "'\"a\" b'", "read": "\"a\" b" },
+  { "written": "https://registry.npmjs.org;@npm.corp/", "read": "https://registry.npmjs.org;@npm.corp/" }
+]

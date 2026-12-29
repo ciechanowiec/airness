@@ -1,7 +1,7 @@
 // The resolved set of a node project, as the lockfile names it, matched to what pnpm installed on this
 // host. The lockfile decides which packages exist; the installed copies only supply their manifests.
 import type { InstalledPackage } from './installed-packages.js'
-import { coordinateText, type Lockfile, type ResolvedPackage, splitPackageKey } from './lockfile.js'
+import { coordinateText, type Lockfile, printedCoordinate, type ResolvedPackage, splitPackageKey } from './lockfile.js'
 
 /** The lockfile's packages, split by what this host holds of them. */
 export interface ResolvedSet {
@@ -83,6 +83,6 @@ export const resolvedSetOf = (lockfile: Lockfile, installed: readonly InstalledP
 export const missingFindings = (missing: readonly ResolvedPackage[]): readonly string[] =>
   missing.map(
     (resolved: ResolvedPackage): string =>
-      `${resolved.name}@${resolved.version} is resolved for this system but not installed; ` +
+      `${printedCoordinate(resolved)} is resolved for this system but not installed; ` +
       'airness:node-dependencies installs the locked dependencies before the gates',
   )

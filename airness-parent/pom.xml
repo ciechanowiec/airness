@@ -233,10 +233,11 @@
                         </goals>
                     </execution>
                     <!--
-                        The license allowlist above and the freshness bound below, over the npm packages of every
-                        declared node project, read from the inventory node-gate-npm-inventory wrote at
-                        prepare-package. A node project that left no inventory fails here rather than passing as
-                        empty. Per module rather than once, because each module writes its own inventory.
+                        The license allowlist above, the freshness bound below and the release-age floor, over the
+                        npm packages of every declared node project, read from the inventory
+                        node-gate-npm-inventory wrote at prepare-package. A node project that left no inventory
+                        fails here rather than passing as empty. Per module rather than once, because each module
+                        writes its own inventory.
                     -->
                     <execution>
                         <id>airness-npm-dependencies</id>
@@ -509,17 +510,6 @@
                         <configuration>
                             <gate>install-scripts</gate>
                             <command>airness-node gate install-scripts</command>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>node-gate-release-age</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>node-gate</goal>
-                        </goals>
-                        <configuration>
-                            <gate>release-age</gate>
-                            <command>airness-node gate release-age</command>
                         </configuration>
                     </execution>
                     <execution>

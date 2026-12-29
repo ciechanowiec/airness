@@ -3,7 +3,7 @@
 
 A released harness's npm packages install from the public registry, but a SNAPSHOT's are never published, and a
 node project must install a harness package by its version from a registry rather than from a path, because the
-wiring and release-age gates refuse a path. This answers the package-document and tarball requests for the
+wiring gate refuses a path. This answers the package-document and tarball requests for the
 tarballs it is given. Each tarball is read when it is requested, so a tarball packed after the registry started is
 served as it is now. The harness tarballs are dated now, as a fresh release is; the others are dated years back, so
 the release-age floor admits them.

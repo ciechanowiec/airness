@@ -68,7 +68,7 @@ class StaleHarnessRoutesTest {
             "@airness:registry=http://localhost:4873/", "@airness:registry=http://[::1]:4873/",
             "@airness:registry=http://127.0.0.2:4873/", "@airness:registry=http://LOCALHOST:4873/",
             "@airness:registry = http://127.0.0.1:4873", "@airness:registry=\"http://127.0.0.1:4873/\"",
-            "@airness:registry='http://127.0.0.1:4873/'", "  @airness:registry=http://127.0.0.1:4873/ # served"
+            "@airness:registry='http://127.0.0.1:4873/'", "  @airness:registry=http://127.0.0.1:4873/  "
         }
     )
     @SneakyThrows
