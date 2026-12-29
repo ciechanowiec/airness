@@ -306,16 +306,44 @@ export const unprivilegedProblems = (answers: readonly GuardedAnswer[], open: re
   ]
 }
 
+/** What a member holds for its unprivileged account to be asked with. */
+export interface UnprivilegedMeans {
+  /** Whether the member holds the sign-in setup. */
+  readonly hasSignedIn: boolean
+  /** Whether the unprivileged setup left its session. */
+  readonly hasSession: boolean
+  /** Whether that setup handed over an Authorization header. */
+  readonly hasAuthorization: boolean
+  /** The pages the member names as open to every signed-in account. */
+  readonly open: readonly string[]
+}
+
 /**
  * Why the unprivileged setup cannot be honoured: the sweep asks the pages the signed-in visit opened, which a member
- * without the sign-in setup has none of, and a setup that never saved its session left nothing to ask them with.
- * @param hasSignedIn whether the member holds the sign-in setup.
- * @param hasSession whether the unprivileged setup left its session.
+ * without the sign-in setup has none of, and a setup that never saved its session left nothing to ask them with. An
+ * application that signs its callers in by a header has no page a browser opens signed in, so it needs no sign-in
+ * setup unless it names pages every account opens, which only that visit judges.
+ * @param means what the member holds.
  * @returns the problems, ready to be shown as failures.
  */
-export const unprivilegedSetupProblems = (hasSignedIn: boolean, hasSession: boolean): readonly string[] => [
-  ...(hasSignedIn
+export const unprivilegedSetupProblems = (means: UnprivilegedMeans): readonly string[] => [
+  ...(means.hasSignedIn || (means.hasAuthorization && means.open.length === 0)
     ? []
     : [`${UNPRIVILEGED_SETUP} has no page to ask: the sweep asks the pages ${SIGN_IN_SETUP} opens, so add it`]),
-  ...(hasSession ? [] : [`${UNPRIVILEGED_SETUP} finished without calling saveSweepSession`]),
+  ...(means.hasSession ? [] : [`${UNPRIVILEGED_SETUP} finished without calling saveSweepSession`]),
 ]
+
+/**
+ * Why a setup may not hand over an Authorization header: only the unprivileged account is asked by requests alone,
+ * while the pages the sweep opens signed in carry the cookies and the local storage of the session and no header.
+ * @param setup the setup's file, relative to the member.
+ * @param authorization the header's value, or undefined when the setup hands none over.
+ * @returns the problems, ready to be shown as failures.
+ */
+export const authorizationProblems = (setup: string, authorization: string | undefined): readonly string[] =>
+  authorization === undefined || setup === UNPRIVILEGED_SETUP
+    ? []
+    : [
+        `saveSweepSession takes an authorization from ${UNPRIVILEGED_SETUP} alone, and ${setup} handed one over; the ` +
+          'pages the sweep opens signed in carry the cookies and the local storage of the session and no header',
+      ]

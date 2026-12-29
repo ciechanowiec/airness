@@ -1,29 +1,32 @@
 // The facts a Payload member may declare under the `airnessPayload` key of its package.json. The node layer's
 // settings live under `airness`; these exist only because Payload does, so they belong to this layer. Every
-// default is strict: a member that declares nothing grants no anonymous permission, keeps no upload on the local
-// disk, and the analysis placeholders are the two variables Payload itself requires.
+// default is strict: a member that declares nothing grants no permission to a stranger or to every account, keeps no
+// upload on the local disk, and the analysis placeholders are the two variables Payload itself requires.
 import { readFileSync } from 'node:fs'
 import { asRecord, asStringRecord, asText, isArray, readKey } from '@airness/node/json-shapes'
 
 /** The key of package.json a Payload member declares its Payload settings under. */
 const PAYLOAD_SETTINGS_KEY: string = 'airnessPayload'
 
+/** The two lists a project declares access in: what a stranger may do, and what every signed-in account may. */
+export type AccessList = 'publicAccess' | 'signedInAccess'
+
 /**
- * One anonymous permission a project grants on purpose, with the reason it does.
+ * One permission a project grants a stranger, or every signed-in account, on purpose, with the reason it does.
  *
- * The access-boundary sweep asks the running application what it grants an unauthenticated caller and fails
+ * The access-boundary sweep asks the running application what it grants each of the two callers and fails
  * on what it finds. Some grants are the point of the site, so a project records those here and the sweep
  * passes them. An entry missing any field is dropped, which restores the finding rather than widening the
  * sweep.
  */
-export interface PublicAccess {
-  /** The collection or global slug, as Payload itself reports it. */
+export interface DeclaredAccess {
+  /** The collection or global slug, as Payload itself reports it, or `admin` for the admin panel. */
   readonly entity: string
-  /** The operation granted: create, read, update, or delete. */
+  /** The operation granted: create, read, update, delete, readVersions or unlock, or `access` to the admin panel. */
   readonly operation: string
   readonly reason: string
   /**
-   * The fields of that entity a stranger reaches through this operation, each named by the path that
+   * The fields of that entity the caller reaches through this operation, each named by the path that
    * reaches it (`sessions.id`), and `*` for the map Payload collapsed because every field was open. A path
    * ending in `.**` declares that group and every field beneath it.
    */
@@ -55,7 +58,9 @@ export interface KeptMetadata {
 /** The Payload settings a gate reads, every field populated. */
 export interface PayloadSettings {
   /** The anonymous permissions the project grants on purpose. */
-  readonly publicAccess: readonly PublicAccess[]
+  readonly publicAccess: readonly DeclaredAccess[]
+  /** The permissions the project grants every signed-in account on purpose, beyond the anonymous ones. */
+  readonly signedInAccess: readonly DeclaredAccess[]
   /** The upload collections the project keeps on the local disk on purpose. */
   readonly localStorage: readonly LocalStorage[]
   /** The upload collections whose pictures the project keeps with their metadata on purpose. */
@@ -80,12 +85,12 @@ const DEFAULT_ANALYSIS_ENV: Readonly<Record<string, string>> = asStringRecord(
 const asTexts = (raw: unknown): readonly string[] =>
   isArray(raw) ? raw.filter((entry: unknown): entry is string => typeof entry === 'string') : []
 
-// Dropped on any missing field: a granted anonymous permission is a decision the project must record, and a
+// Dropped on any missing field: a granted permission is a decision the project must record, and a
 // typo must re-expose the finding rather than excuse a permission nobody chose. A malformed `fields` falls
 // back to declaring no field, since the entity-level grant beside it was stated correctly.
-const asPublicAccess = (raw: unknown): readonly PublicAccess[] =>
+const asDeclaredAccess = (raw: unknown): readonly DeclaredAccess[] =>
   isArray(raw)
-    ? raw.flatMap((entry: unknown): readonly PublicAccess[] => {
+    ? raw.flatMap((entry: unknown): readonly DeclaredAccess[] => {
         const record: Record<string, unknown> = asRecord(entry)
         const entity: string = asText(record['entity']).trim()
         const operation: string = asText(record['operation']).trim()
@@ -115,7 +120,8 @@ const asCollectionReasons = (raw: unknown): readonly (LocalStorage & KeptMetadat
 export const readPayloadSettings = (packageJson: unknown): PayloadSettings => {
   const block: unknown = readKey(packageJson, PAYLOAD_SETTINGS_KEY)
   return {
-    publicAccess: asPublicAccess(readKey(block, 'publicAccess')),
+    publicAccess: asDeclaredAccess(readKey(block, 'publicAccess')),
+    signedInAccess: asDeclaredAccess(readKey(block, 'signedInAccess')),
     localStorage: asCollectionReasons(readKey(block, 'localStorage')),
     keptMetadata: asCollectionReasons(readKey(block, 'keptMetadata')),
     analysisEnv: { ...DEFAULT_ANALYSIS_ENV, ...asStringRecord(readKey(block, 'analysisEnv')) },

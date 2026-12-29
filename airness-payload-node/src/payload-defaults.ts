@@ -4,9 +4,11 @@
 // the project wrote. Payload builds collections the project never writes: the folder tree behind
 // `folders`, the job queue behind `jobs`, the saved filters behind `queryPresets`, and whatever a plugin
 // adds. Each arrives with the access Payload gives an undeclared operation, `defaultAccess`, or, from Payload
-// 3.94 on, with `defaultAdminPanelUserAccess`, and either admits every signed-in user to every operation. The anonymous sweep cannot see that either, because a
-// signed-in stakeholder is not anonymous. So a probe imports the built configuration and reports, per
-// entity, which operations still carry that function; this module decides what the report means.
+// 3.94 on, with `defaultAdminPanelUserAccess`, and either admits every signed-in user to every operation. The
+// access-boundary specification sees such a grant only in Extended verification, only in a module that holds the
+// unprivileged sign-in setup, and only when the account it signs in holds the grant. So a probe imports the built
+// configuration and reports, per entity, which operations still carry that function; this module decides what the
+// report means.
 //
 // Payload's own bookkeeping keeps the default on purpose, and those entities are exempt by name here,
 // with the reason each. No project setting widens the list: a rule a project can edit is not a rule, and

@@ -79,11 +79,11 @@ import {
   sessionProblems,
   structureOf,
   unprivilegedProblems,
-  unprivilegedSessionFile,
   unprivilegedSetupProblems,
   type Visitor,
   visitorOfTags,
 } from './sweep-visitors.js'
+import { type UnprivilegedSession, unprivilegedSession } from './unprivileged-session.js'
 
 const SEED_ROUTE: string = '/'
 
@@ -409,13 +409,18 @@ const unprivilegedVisitProblems = async (
   if (!hasUnprivilegedVisitor(projectDirectory, existsSync)) {
     return []
   }
-  const session: string = unprivilegedSessionFile(info.project.outputDir)
+  const session: UnprivilegedSession | undefined = unprivilegedSession(info.project.outputDir)
   if (visitor === 'anonymous') {
-    return unprivilegedSetupProblems(hasSignedInVisitor(projectDirectory, existsSync), existsSync(session))
+    return unprivilegedSetupProblems({
+      hasSignedIn: hasSignedInVisitor(projectDirectory, existsSync),
+      hasSession: session !== undefined,
+      hasAuthorization: session?.extraHTTPHeaders['authorization'] !== undefined,
+      open: projectSettings.unprivilegedRoutes,
+    })
   }
-  return existsSync(session)
-    ? unprivilegedProblems(await guardedAnswers([...crawled.credited], session), projectSettings.unprivilegedRoutes)
-    : []
+  return session === undefined
+    ? []
+    : unprivilegedProblems(await guardedAnswers([...crawled.credited], session), projectSettings.unprivilegedRoutes)
 }
 
 /**

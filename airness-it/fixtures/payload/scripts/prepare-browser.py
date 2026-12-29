@@ -1,4 +1,5 @@
-"""Adds the custom admin view and the browser migrations to a copy of the site, and points it at a free port."""
+"""Adds the custom admin view and the browser migrations to a copy of the site, declares what its signed-in accounts may
+do, and points it at a free port."""
 
 import json
 import socket
@@ -21,4 +22,10 @@ document = json.loads(manifest.read_text())
 with socket.socket() as listener:
     listener.bind(('127.0.0.1', 0))
     document['airness']['serverUrl'] = f'http://127.0.0.1:{listener.getsockname()[1]}'
+document['airness']['unprivilegedRoutes'] = [{'pattern': '/account', 'reason': 'every account opens its own page'}]
+# Payload opens the document locks to every account of the admin collection, which the fixture's accounts belong to.
+document['airnessPayload']['signedInAccess'] = [
+    {'entity': 'payload-locked-documents', 'operation': operation, 'reason': 'every account edits', 'fields': fields}
+    for operation, fields in (('create', ['*']), ('read', ['*']), ('update', ['*']), ('delete', []))
+] + [{'entity': 'admin', 'operation': 'access', 'reason': 'every account of the fixture edits the site'}]
 manifest.write_text(json.dumps(document, indent=2) + '\n')

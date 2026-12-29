@@ -2,13 +2,12 @@
 //
 // The static rules read the access blocks a project wrote; this gate imports the configuration Payload actually
 // boots, so the collections the framework builds for the project (the folder tree, the job queue, a plugin's
-// own) are judged too. Each of those arrives with Payload's default, which admits every signed-in user, and the
-// anonymous sweep cannot see that because a signed-in user is not anonymous. The same import shows where every
-// upload collection stores its files once every storage adapter has run, which no source rule can read, whether
-// it keeps what a camera wrote into an uploaded picture, and what each auth collection resolves its session cookie
-// to in production, which a login the anonymous sweep never makes is the only other way to observe. It also shows
-// whether each entity that keeps drafts enables Live Preview, which the configuration enables at two levels, and
-// whether an upload collection, which has no page to show, enables one at either.
+// own) are judged too. Each of those arrives with Payload's default, which admits every signed-in user. The same
+// import shows where every upload collection stores its files once every storage adapter has run, which no source
+// rule can read, whether it keeps what a camera wrote into an uploaded picture, and what each auth collection
+// resolves its session cookie to in production, which a login the anonymous sweep never makes is the only other way
+// to observe. It also shows whether each entity that keeps drafts enables Live Preview, which the configuration
+// enables at two levels, and whether an upload collection, which has no page to show, enables one at either.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { RunResult } from '@airness/node/exec'

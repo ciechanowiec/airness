@@ -18,7 +18,11 @@ import lombok.experimental.UtilityClass;
 /**
  * The real admin view and access-boundary check. A copy of the conforming site runs against a PostgreSQL container
  * bound to a random loopback port, which is always removed. Payload generates the initial schema and applies it, seeds
- * a user, and the Extended browser gates then scan the planted custom view and run the access-boundary spec.
+ * its users, and the Extended browser gates then scan the planted custom view and run the access-boundary spec, as a
+ * stranger and as the account the fixture signs in by the Authorization header. A second build of the same copy, whose
+ * posts any signed-in account may update and whose account signs in by a cookie, must fail on that grant, and a third,
+ * without a page behind a sign-in and with an Authorization header that names no account, must fail on that sign-in
+ * alone instead of passing for an account without permissions.
  *
  * <p>A step that fails fails the check rather than the case that reaches it, so the cases after it still run, as the
  * check's own subshell kept its failure to itself.
@@ -27,6 +31,8 @@ import lombok.experimental.UtilityClass;
 final class PayloadBrowser {
 
     private static final String ID = "payload_browser";
+    private static final String UNDECLARED_ID = "payload_browser_undeclared_grant";
+    private static final String BROKEN_ID = "payload_browser_broken_sign_in";
     private static final String FIXTURE = "fixture";
     private static final String IMAGE
         = "postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5";
@@ -34,6 +40,7 @@ final class PayloadBrowser {
     private static final String READINESS_SECONDS = "60";
     private static final String READY = "until pg_isready --host=127.0.0.1 --username=fixture --dbname=fixture"
         + " > /dev/null 2>&1; do sleep 1; done";
+    private static final Pattern OPEN_ROUTES = Pattern.compile("(\"unprivilegedRoutes\": )\\[[^]]*]");
     private static final Pattern LOOPBACK = Pattern.compile("^127[.]0[.]0[.]1:(.*)$");
     // Copies the site but its installed dependencies, its build output and its history, keeping every link a link.
     private static final String COPY = "(cd \"$1\" && tar --exclude=node_modules --exclude=target --exclude=.git"
@@ -54,7 +61,27 @@ final class PayloadBrowser {
      * @return the finished check, which exits with 0 when it passes
      */
     static Execution result() {
-        return Check.RESULT;
+        return Check.RUNS.conforming();
+    }
+
+    /**
+     * The build of the browser gates over the copy whose posts any signed-in account may update, which no list
+     * declares.
+     *
+     * @return the finished build, or the step that failed before it
+     */
+    static Execution undeclaredGrant() {
+        return Check.RUNS.undeclaredGrant();
+    }
+
+    /**
+     * The build of the browser gates over the copy that signs in by an Authorization header alone, which names no
+     * account.
+     *
+     * @return the finished build, or the step that failed before it
+     */
+    static Execution brokenSignIn() {
+        return Check.RUNS.brokenSignIn();
     }
 
     /**
@@ -66,18 +93,22 @@ final class PayloadBrowser {
         return Check.SITE;
     }
 
+    private record Runs(Execution conforming, Execution undeclaredGrant, Execution brokenSignIn) {
+    }
+
     private static final class Check {
 
-        private static final Execution RESULT = checked(PayloadFixtures.site());
+        private static final Runs RUNS = checked(PayloadFixtures.site());
         private static final Consumer SITE = PayloadFixtures.site();
 
-        private static Execution checked(Consumer site) {
+        private static Runs checked(Consumer site) {
             String suffix = Harness.scratch().getFileName().toString();
             String container = "airness-it-payload-postgres-" + suffix.substring(suffix.lastIndexOf('-') + 1);
             try {
                 return browsed(site, container);
             } catch (IOException exception) {
-                return new Execution(ID, 1, exception.toString().lines().toList(), Findings.NONE);
+                Execution failed = new Execution(ID, 1, exception.toString().lines().toList(), Findings.NONE);
+                return new Runs(failed, failed, failed);
             } finally {
                 Execution.run(
                     "payload_browser_removal", Harness.scratch(), Map.of(),
@@ -86,7 +117,7 @@ final class PayloadBrowser {
             }
         }
 
-        private static Execution browsed(Consumer site, String container) throws IOException {
+        private static Runs browsed(Consumer site, String container) throws IOException {
             Map<String, String> environment = Map.of(
                 "PAYLOAD_SECRET", PayloadFixtures.placeholders().get("PAYLOAD_SECRET"),
                 "DATABASE_URL", database(container)
@@ -96,10 +127,26 @@ final class PayloadBrowser {
             browser.git("init", "--quiet", "--initial-branch=main").git("config", "user.name", "Fixture")
                 .git("config", "user.email", "fixture@example.invalid").commit(
                     "test(payload): prepare the real admin browser fixture",
-                    "The fixture runs custom view scans and anonymous access checks against Payload and PostgreSQL."
+                    "The fixture scans a custom view and checks the access of a stranger and of a signed-in account."
                 );
+            Execution conforming = gates(ID, browser, environment);
+            browser.copyFrom(Harness.fixture("payload/browser-defects"), ".").commit(
+                "test(payload): let any signed-in account update a post",
+                "The access-boundary check must refuse the grant, which no list of the fixture declares."
+            );
+            Execution undeclaredGrant = gates(UNDECLARED_ID, browser, environment);
+            browser.copyFrom(Harness.fixture("payload/browser-broken-sign-in"), ".")
+                .delete("tests/e2e/sign-in.setup.ts").delete("src/app/(site)/account")
+                .edit("package.json", manifest -> OPEN_ROUTES.matcher(manifest).replaceFirst("$1[]")).commit(
+                    "test(payload): sign the only account in by a header that names nobody",
+                    "The access-boundary check must refuse to judge a stranger in place of the account."
+                );
+            return new Runs(conforming, undeclaredGrant, gates(BROKEN_ID, browser, environment));
+        }
+
+        private static Execution gates(String id, Consumer browser, Map<String, String> environment) {
             return browser.maven(
-                ID, environment, "-Pextended", "airness:node-gate@node-gate-admin-views",
+                id, environment, "-Pextended", "airness:node-gate@node-gate-admin-views",
                 "airness:node-gate@node-gate-build", "airness:node-gate@node-gate-e2e"
             );
         }

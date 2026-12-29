@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  authorizationProblems,
   distinctLocations,
   e2eOutputDirectory,
   endedSessionProblems,
@@ -18,6 +19,7 @@ import {
   sessionProblems,
   structureOf,
   UNPRIVILEGED_SETUP,
+  type UnprivilegedMeans,
   unprivilegedProblems,
   unprivilegedSessionFile,
   unprivilegedSetupProblems,
@@ -178,6 +180,9 @@ const answered = (route: string, anonymous: number | undefined, unprivileged: nu
   unprivileged,
 })
 
+const COOKIE_MEANS: UnprivilegedMeans = { hasSignedIn: true, hasSession: true, hasAuthorization: false, open: [] }
+const NO_PAGE_TO_ASK: unknown = expect.stringContaining(`the sweep asks the pages ${SIGN_IN_SETUP} opens`)
+
 describe('the unprivileged account', () => {
   it('asks again only for a member that holds the unprivileged sign-in setup', () => {
     const setup: string = path.join(MEMBER, UNPRIVILEGED_SETUP)
@@ -236,10 +241,24 @@ describe('the unprivileged account', () => {
   })
 
   it('reports a setup that has no page to ask, or that saved no session', () => {
-    expect(unprivilegedSetupProblems(true, true)).toEqual([])
-    expect(unprivilegedSetupProblems(false, false)).toEqual([
-      expect.stringContaining(`the sweep asks the pages ${SIGN_IN_SETUP} opens`),
+    expect(unprivilegedSetupProblems(COOKIE_MEANS)).toEqual([])
+    expect(unprivilegedSetupProblems({ ...COOKIE_MEANS, hasSignedIn: false, hasSession: false })).toEqual([
+      NO_PAGE_TO_ASK,
       `${UNPRIVILEGED_SETUP} finished without calling saveSweepSession`,
+    ])
+  })
+
+  it('needs no page to ask for an account a header signs in, unless the member names pages every account opens', () => {
+    const header: UnprivilegedMeans = { ...COOKIE_MEANS, hasSignedIn: false, hasAuthorization: true }
+    expect(unprivilegedSetupProblems(header)).toEqual([])
+    expect(unprivilegedSetupProblems({ ...header, open: ['/account'] })).toEqual([NO_PAGE_TO_ASK])
+  })
+
+  it('takes an Authorization header from the unprivileged setup alone', () => {
+    expect(authorizationProblems(UNPRIVILEGED_SETUP, 'Bearer fixture')).toEqual([])
+    expect(authorizationProblems(SIGN_IN_SETUP, undefined)).toEqual([])
+    expect(authorizationProblems(SIGN_IN_SETUP, 'Bearer fixture')).toEqual([
+      expect.stringContaining(`from ${UNPRIVILEGED_SETUP} alone, and ${SIGN_IN_SETUP} handed one over`),
     ])
   })
 })
