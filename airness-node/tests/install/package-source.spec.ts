@@ -100,4 +100,29 @@ describe('wiring: where a package comes from', PROCESS_TIME, () => {
     ])
     expect(missingFindings(declared === undefined ? [] : [declared]).join('\n')).not.toContain('hidden')
   })
+
+  it('prints no URL that stands for a version, which can hold a credential', () => {
+    const tarball: string = `https://${['reader', 'hidden'].join(':')}@example.invalid/package.tgz`
+    const names: readonly string[] = ['vitest', 'next', 'storybook']
+    const importer: string = names
+      .map((name: string): string => `      ${name}:\n        specifier: '${tarball}'\n        version: '${tarball}'\n`)
+      .join('')
+    const lockfile: Lockfile | undefined = readLockfile(
+      `importers:\n  .:\n    devDependencies:\n${importer}packages:\n  '@airness/node@${tarball}':\n` +
+        `    resolution: {tarball: '${tarball}'}\n`,
+    )
+    const inputs: WiringInputs = {
+      ...inputsFor(),
+      lockfile,
+      pins: { vitest: '5.0.5', '@next/eslint-plugin-next': '16.4.6' },
+    }
+    for (const expected of [new Map([['@airness/node', '2.0.0']]), new Map<string, string>()]) {
+      const findings: string = wiringFindings({ ...inputs, expected }).join('\n')
+      expect(findings).toContain('pnpm-lock.yaml resolves @airness/node a URL, but')
+      for (const name of names) {
+        expect(findings).toContain(`${name} resolves to a URL, but`)
+      }
+      expect(findings).not.toContain('hidden')
+    }
+  })
 })

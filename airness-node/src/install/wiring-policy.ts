@@ -16,7 +16,14 @@ import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { isStorybookPackage, type MajorPin, majorOf, majorPins, STORYBOOK_VERSION } from './consumer-pins.js'
 import { type HarnessResolutions, RESOLUTIONS_FILE, staleHarnessFindings } from './harness-resolutions.js'
 import type { InstalledPackage } from './installed-packages.js'
-import { type DirectDependency, LOCKFILE, type Lockfile, printedCoordinate, type ResolvedPackage } from './lockfile.js'
+import {
+  type DirectDependency,
+  LOCKFILE,
+  type Lockfile,
+  printedCoordinate,
+  printedVersion,
+  type ResolvedPackage,
+} from './lockfile.js'
 
 /**
  * The libraries whose version decides a verdict and which a member declares itself, because its own specs
@@ -115,11 +122,17 @@ const ownHarnessName = (manifest: unknown, module: string | undefined): string |
 const versionFinding = (name: string, found: string, expected: ReadonlyMap<string, string>): readonly string[] => {
   const wanted: string | undefined = expected.get(name)
   if (wanted === undefined) {
-    return [`${LOCKFILE} resolves ${name} ${found}, but no parent in the module's chain names a version of it`]
+    return [
+      `${LOCKFILE} resolves ${name} ${printedVersion(found)}, but no parent in the module's chain ` +
+        'names a version of it',
+    ]
   }
   return found === wanted
     ? []
-    : [`${LOCKFILE} resolves ${name} ${found}, but the module's Airness parent names ${wanted}; install ${wanted}`]
+    : [
+        `${LOCKFILE} resolves ${name} ${printedVersion(found)}, but the module's Airness parent names ` +
+          `${wanted}; install ${wanted}`,
+      ]
 }
 
 // A harness package's own repository releases the package at the module's own Maven version, and its chain
@@ -239,7 +252,7 @@ const pinFindings = (
     return pin === undefined || pin === dependency.version
       ? []
       : [
-          `${dependency.name} resolves to ${dependency.version}, but the harness runs ${pin}; ` +
+          `${dependency.name} resolves to ${printedVersion(dependency.version)}, but the harness runs ${pin}; ` +
             `declare it at exactly ${pin}`,
         ]
   })
@@ -254,8 +267,8 @@ const majorFindings = (
     return pin === undefined || majorOf(dependency.version) === pin.major
       ? []
       : [
-          `${dependency.name} resolves to ${dependency.version}, but the harness's ${pin.what} are written for ` +
-            `${dependency.name} ${String(pin.major)}; declare an exact ${String(pin.major)}.x release`,
+          `${dependency.name} resolves to ${printedVersion(dependency.version)}, but the harness's ${pin.what} are ` +
+            `written for ${dependency.name} ${String(pin.major)}; declare an exact ${String(pin.major)}.x release`,
         ]
   })
 }
@@ -274,7 +287,7 @@ const storybookFindings = (
     )
     .map(
       (dependency: DirectDependency): string =>
-        `${dependency.name} resolves to ${dependency.version}, but the harness runs Storybook ` +
+        `${dependency.name} resolves to ${printedVersion(dependency.version)}, but the harness runs Storybook ` +
         `${STORYBOOK_VERSION}, at which Storybook releases every package of its repository; declare it at ` +
         `exactly ${STORYBOOK_VERSION}`,
     )
