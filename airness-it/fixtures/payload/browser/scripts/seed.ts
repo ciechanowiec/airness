@@ -6,4 +6,8 @@ await payload.create({
   collection: 'users',
   data: { name: 'Browser contract', enableAPIKey: true, apiKey: 'fixture-browser-api-key' },
 })
+await payload.create({
+  collection: 'users',
+  data: { name: 'Browser reader', enableAPIKey: true, apiKey: 'fixture-reader-api-key' },
+})
 await payload.destroy()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { type AccessReport, undeclaredGrants } from '@/access-boundary.js'
+import { type AccessReport, isSignedIn, undeclaredGrants, withoutBookkeeping } from '@/access-boundary.js'
 import { accessOperationsFor } from '@/payload-defaults.js'
-import type { PublicAccess } from '@/payload-settings.js'
+import type { DeclaredAccess } from '@/payload-settings.js'
 import {
   declaring,
   declaringFields,
@@ -165,6 +165,39 @@ describe('undeclaredGrants over the fields an operation reaches', () => {
     expect(grantsOf(report)).toEqual(['pages.read', 'pages.read.*'])
   })
 
+  // Payload collapses one field the same way once it permits all three operations a field has, while a field beside
+  // it that refuses one keeps the map open. A signed-in account that may write is where that happens.
+  it('namesAFieldCollapsedToABareTrueUnderEveryOperationAFieldHas', () => {
+    const report: AccessReport = {
+      collections: {
+        posts: { create: OPEN, read: OPEN, update: OPEN, fields: { title: true, author: { read: OPEN } } },
+      },
+    }
+    expect(grantsOf(report)).toEqual([
+      'posts.create',
+      'posts.create.title',
+      'posts.read',
+      'posts.read.title',
+      'posts.read.author',
+      'posts.update',
+      'posts.update.title',
+    ])
+  })
+
+  it('namesACollapsedFieldBeneathAGroupByItsPathAndSkipsOneReportedFalse', () => {
+    const report: AccessReport = {
+      collections: { posts: { read: OPEN, fields: { meta: { fields: { title: true, draft: false } } } } },
+    }
+    expect(grantsOf(report)).toEqual(['posts.read', 'posts.read.meta.title'])
+  })
+
+  it('asksNoFieldAboutAnOperationOnTheWholeDocument', () => {
+    const whole: AccessReport = {
+      collections: { posts: { delete: OPEN, readVersions: OPEN, unlock: OPEN, fields: true } },
+    }
+    expect(grantsOf(whole)).toEqual(['posts.delete', 'posts.readVersions', 'posts.unlock'])
+  })
+
   it('readsAConstrainedFieldGrantAsPermittedJustAsAnEntityOne', () => {
     const report: AccessReport = {
       collections: { pages: { read: OPEN, fields: { body: { read: CONSTRAINED } } } },
@@ -203,14 +236,14 @@ describe('undeclaredGrants over the field map', () => {
   }
 
   it('passesAFieldTheProjectListed', () => {
-    const declared: readonly PublicAccess[] = declaringFields('leaderboard', 'read', ['displayName', 'player'])
+    const declared: readonly DeclaredAccess[] = declaringFields('leaderboard', 'read', ['displayName', 'player'])
     expect(undeclaredGrants(Leaderboard, declared)).toEqual([])
   })
 
   // The defect this whole half exists for: the entity grant was declared and correct, and the field
   // beneath it exposed the account behind every row with nothing to say so.
   it('reportsAFieldTheProjectDidNotList', () => {
-    const declared: readonly PublicAccess[] = declaringFields('leaderboard', 'read', ['displayName'])
+    const declared: readonly DeclaredAccess[] = declaringFields('leaderboard', 'read', ['displayName'])
     expect(undeclaredGrants(Leaderboard, declared)).toEqual(['leaderboard.read.player'])
   })
 
@@ -224,13 +257,13 @@ describe('undeclaredGrants over the field map', () => {
   // `*` is a path Payload produced, not a wildcard a project may write for itself: it matches the
   // collapsed grant and nothing else, so no declaration can stand in for a field added later.
   it('doesNotLetAStarDeclarationStandForANamedField', () => {
-    const declared: readonly PublicAccess[] = declaringFields('leaderboard', 'read', ['*'])
+    const declared: readonly DeclaredAccess[] = declaringFields('leaderboard', 'read', ['*'])
     expect(undeclaredGrants(Leaderboard, declared)).toEqual(['leaderboard.read.displayName', 'leaderboard.read.player'])
   })
 
   it('passesTheCollapsedGrantWhenTheProjectDeclaredEveryField', () => {
     const report: AccessReport = { collections: { pages: { read: OPEN, fields: true } } }
-    const declared: readonly PublicAccess[] = declaringFields('pages', 'read', ['*'])
+    const declared: readonly DeclaredAccess[] = declaringFields('pages', 'read', ['*'])
     expect(undeclaredGrants(report, declared)).toEqual([])
   })
 
@@ -238,7 +271,7 @@ describe('undeclaredGrants over the field map', () => {
     const report: AccessReport = {
       collections: { media: { create: OPEN, read: OPEN, fields: { alt: { create: OPEN } } } },
     }
-    const declared: readonly PublicAccess[] = [
+    const declared: readonly DeclaredAccess[] = [
       ...declaringFields('media', 'read', ['alt']),
       ...declaring('media', 'create'),
     ]
@@ -270,7 +303,7 @@ describe('undeclaredGrants over a declared subtree', () => {
   }
 
   it('coversEveryFieldBeneathADeclaredSubtree', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', [
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', [
       'alt',
       'sizes.**',
       'sizesLegacy',
@@ -280,7 +313,7 @@ describe('undeclaredGrants over a declared subtree', () => {
   })
 
   it('coversTheGroupASubtreeDeclarationNames', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['sizes.**'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['sizes.**'])
     expect(undeclaredGrants(Media, declared)).not.toContain('media.read.sizes')
   })
 
@@ -288,43 +321,111 @@ describe('undeclaredGrants over a declared subtree', () => {
     const report: AccessReport = {
       collections: { media: { read: OPEN, fields: { sizes: { read: OPEN, fields: true } } } },
     }
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['sizes.**'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['sizes.**'])
     expect(undeclaredGrants(report, declared)).toEqual([])
   })
 
   it('doesNotLetASubtreeDeclarationReachAFieldBesideTheGroup', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['sizes.**'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['sizes.**'])
     expect(undeclaredGrants(Media, declared)).toContain('media.read.alt')
   })
 
   it('doesNotLetASubtreeDeclarationReachASiblingSharingItsPrefix', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['alt', 'sizes.**'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['alt', 'sizes.**'])
     expect(undeclaredGrants(Media, declared)).toEqual(['media.read.sizesLegacy', 'media.read.sizesLegacy.url'])
   })
 
   it('readsABareDoubleStarAsALiteralName', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['**'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['**'])
     expect(undeclaredGrants(Media, declared)).toEqual(undeclaredGrants(Media, declaring('media', 'read')))
   })
 
   it('readsADoubleStarMidPathAsALiteralName', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['sizes.**.url'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['sizes.**.url'])
     expect(undeclaredGrants(Media, declared)).toContain('media.read.sizes.thumbnail.url')
   })
 
   it('readsADoubleStarOnAStarPrefixAsALiteralName', () => {
     const report: AccessReport = { collections: { pages: { read: OPEN, fields: true } } }
-    const declared: readonly PublicAccess[] = declaringFields('pages', 'read', ['*.**'])
+    const declared: readonly DeclaredAccess[] = declaringFields('pages', 'read', ['*.**'])
     expect(undeclaredGrants(report, declared)).toEqual(['pages.read.*'])
   })
 
   it('doesNotLetASingleStarBeneathAPrefixStandForNamedFields', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['sizes.*'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['sizes.*'])
     expect(undeclaredGrants(Media, declared)).toContain('media.read.sizes.thumbnail')
   })
 
   it('holdsASubtreeDeclarationToItsOperation', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'create', ['sizes.**'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'create', ['sizes.**'])
     expect(undeclaredGrants(Media, declared)).toContain('media.read.sizes.thumbnail.url')
+  })
+})
+
+// Payload admits every request that carries a user, and no other, to the panel preferences of its own account.
+describe('isSignedIn', () => {
+  const OwnPreferences: ReportedPermission = { permission: true, where: { 'user.value': { equals: 1 } } }
+
+  it('knowsAnAccountByThePreferencesPayloadOpensToIt', () => {
+    expect(isSignedIn({ collections: { 'payload-preferences': { read: OwnPreferences } } })).toBe(true)
+  })
+
+  it('takesAReportWithoutThemAsAStrangersHoweverMuchItGrants', () => {
+    expect(isSignedIn({ collections: { posts: { read: OPEN, update: OPEN } } })).toBe(false)
+    expect(isSignedIn({ collections: { 'payload-preferences': { fields: OPEN } } })).toBe(false)
+    expect(isSignedIn({})).toBe(false)
+  })
+})
+
+describe('undeclaredGrants to a signed-in account', () => {
+  const Public: readonly DeclaredAccess[] = declaringFields('posts', 'read', ['title'])
+  const report: AccessReport = {
+    collections: { posts: { read: OPEN, update: OPEN, fields: { title: { read: OPEN, update: OPEN } } } },
+  }
+
+  it('reportsAWriteThePublicDeclarationsDoNotCover', () => {
+    expect(undeclaredGrants(report, Public)).toEqual(['posts.update', 'posts.update.title'])
+  })
+
+  it('leavesOutThePreferencesAndTheMigrationLedgerButJudgesTheDocumentLocks', () => {
+    const bookkeeping: AccessReport = {
+      canAccessAdmin: true,
+      collections: {
+        'payload-locked-documents': { delete: OPEN },
+        'payload-migrations': { create: OPEN, fields: true },
+        'payload-preferences': { read: OPEN, fields: true },
+        posts: { update: OPEN },
+      },
+      globals: { settings: { update: OPEN } },
+    }
+    expect(grantsOf(withoutBookkeeping(bookkeeping))).toEqual([
+      'payload-locked-documents.delete',
+      'posts.update',
+      'settings.update',
+      'admin.access',
+    ])
+    expect(withoutBookkeeping({})).toEqual({ collections: {} })
+  })
+
+  it('leavesThemInAStrangersReport', () => {
+    expect(grantsOf({ collections: { 'payload-preferences': { read: OPEN } } })).toEqual(['payload-preferences.read'])
+  })
+
+  // Payload admits every account of the admin collection to the panel until `access.admin` decides otherwise, and
+  // passes on what that rule answered, a query constraint included, which opens the panel like a bare true.
+  it('reportsAdmissionToTheAdminPanelHoweverItsRuleAnswered', () => {
+    expect(undeclaredGrants({ canAccessAdmin: true }, Public)).toEqual(['admin.access'])
+    expect(undeclaredGrants({ canAccessAdmin: { id: { equals: 1 } } }, Public)).toEqual(['admin.access'])
+    expect(undeclaredGrants({ canAccessAdmin: false }, Public)).toEqual([])
+    expect(undeclaredGrants({ canAccessAdmin: true }, declaring('admin', 'access'))).toEqual([])
+  })
+
+  it('doesNotLetThePanelsEntryCoverACollectionNamedAdmin', () => {
+    const named: AccessReport = { collections: { admin: { read: OPEN } } }
+    expect(undeclaredGrants(named, declaring('admin', 'access'))).toEqual(['admin.read'])
+  })
+
+  it('passesOneTheSignedInDeclarationsRecordBesideThem', () => {
+    expect(undeclaredGrants(report, [...Public, ...declaringFields('posts', 'update', ['title'])])).toEqual([])
   })
 })

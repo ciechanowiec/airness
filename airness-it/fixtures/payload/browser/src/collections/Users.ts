@@ -1,5 +1,5 @@
-// The site's accounts, signed in for the browser contract by the seeded account's API key in a cookie, which the browser
-// sweep carries into every context it opens. Native login stays off.
+// The site's accounts, signed in for the browser contract by an account's API key: in the Authorization header, or in a
+// cookie, which the browser sweep carries into every context it opens. Native login stays off.
 import type { CollectionConfig } from 'payload'
 import { nobody } from '@/access'
 import { fixtureSession } from '@/auth/fixture-session'

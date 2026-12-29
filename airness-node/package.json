@@ -117,6 +117,10 @@
       "types": "./dist/browser/sweep/sweep.d.ts",
       "default": "./dist/browser/sweep/sweep.js"
     },
+    "./unprivileged-session": {
+      "types": "./dist/browser/sweep/unprivileged-session.d.ts",
+      "default": "./dist/browser/sweep/unprivileged-session.js"
+    },
     "./clock": {
       "types": "./dist/browser/clock-preload.d.ts",
       "default": "./dist/browser/clock-preload.js"

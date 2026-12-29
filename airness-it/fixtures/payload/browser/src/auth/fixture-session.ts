@@ -1,11 +1,11 @@
-// The browser contract's sign-in. Native login is off, and the seeded account authenticates with its API key, which
+// The browser contract's sign-in. Native login is off, and a seeded account authenticates with its API key, which
 // Payload's own API-key strategy reads from the Authorization header alone. The browser sweep opens contexts of its own
 // from the page's storage state, which carries cookies and no header, so this strategy reads the same key from a
 // cookie and finds the account by the index Payload stores for it.
 import { createHmac } from 'node:crypto'
 import { type AuthStrategy, type AuthStrategyResult, parseCookies } from 'payload'
 
-/** The cookie the specification sets to the seeded account's API key. */
+/** The cookie a specification or a sign-in setup sets to a seeded account's API key. */
 const COOKIE: string = 'fixture-api-key'
 
 const NAME: string = 'fixture-session'
@@ -21,5 +21,5 @@ const authenticate: AuthStrategy['authenticate'] = async ({ headers, payload }):
   return { user: account === undefined ? null : { ...account, collection: 'users', _strategy: NAME } }
 }
 
-/** Signs a request in by the seeded account's API key in a cookie. */
+/** Signs a request in by a seeded account's API key in a cookie. */
 export const fixtureSession: AuthStrategy = { name: NAME, authenticate }

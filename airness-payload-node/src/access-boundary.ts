@@ -1,7 +1,8 @@
-// Compare Payload anonymous grants with explicit entity and field declarations, including stale exceptions.
+// Compare what Payload grants a caller, a stranger or a signed-in account, with explicit entity and field
+// declarations, including stale exceptions.
 import { isArray, readKey } from '@airness/node/json-shapes'
 import { COLLECTION_OPERATIONS, READ_VERSIONS_OPERATION, UNLOCK_OPERATION } from './payload-defaults.js'
-import type { PublicAccess } from './payload-settings.js'
+import type { AccessList, DeclaredAccess } from './payload-settings.js'
 
 /**
  * One operation's verdict as Payload sends it: `true` for an unconstrained grant, `{ permission: true,
@@ -13,13 +14,14 @@ type ReportedPermission = boolean | { readonly permission?: boolean; readonly wh
  * A `fields` map as Payload sends it, or the bare `true` its sanitisation collapses a fully permitted
  * one to - which says every field without naming one, and so cannot be enumerated.
  */
-type ReportedFields = boolean | Readonly<Record<string, ReportedEntity>>
+type ReportedFields = boolean | Readonly<Record<string, ReportedEntity | boolean>>
 
 /**
  * One entity's operations and, beside them, the per-field map Payload reports for it.
  *
  * A field is reported in exactly the shape an entity is - its own operations, and its own `fields` when
- * it is an array or a group - so one type describes both and the walk over them is the same walk.
+ * it is an array or a group - so one type describes both and the walk over them is the same walk. A
+ * field that permits everything it can be asked, beneath it too, is collapsed to a bare `true`.
  */
 interface ReportedEntity {
   readonly fields?: ReportedFields
@@ -28,7 +30,8 @@ interface ReportedEntity {
 
 /** The body of `/api/access`, read for the operations and the fields beneath them. */
 export interface AccessReport {
-  readonly canAccessAdmin?: boolean
+  /** What the admin rule answered, passed on as it is, so anything but a falsy answer opens the panel. */
+  readonly canAccessAdmin?: unknown
   readonly collections?: Readonly<Record<string, ReportedEntity>>
   readonly globals?: Readonly<Record<string, ReportedEntity>>
 }
@@ -53,8 +56,9 @@ export interface Granted {
 
 /**
  * A write is never a default a project should be able to reach by accident: Payload grants none of these
- * to an anonymous caller unless the project's own rule says so. `read` is judged too, but it is the one
- * a public site legitimately grants, which is what `publicAccess` exists to record.
+ * to an anonymous caller unless the project's own rule says so, and grants a signed-in one whatever a rule
+ * asking only for a user lets through. `read` is judged too, but it is the one a public site legitimately
+ * grants, which is what `publicAccess` exists to record.
  *
  * `readVersions` and `unlock` are judged for the reason `payload-defaults` demands they be decided at
  * all. A version is the whole document, so a read narrowed to an audience is undone by asking for a
@@ -66,6 +70,9 @@ export interface Granted {
  * halves of the harness cannot drift into disagreeing about what an operation is called.
  */
 const JUDGED_OPERATIONS: readonly string[] = [...COLLECTION_OPERATIONS, READ_VERSIONS_OPERATION, UNLOCK_OPERATION]
+
+/** The operations Payload asks a field about; a delete, a version read and an unlock concern the document whole. */
+const FIELD_OPERATIONS: ReadonlySet<string> = new Set<string>(['create', 'read', 'update'])
 
 /** The path standing in for a `fields` map Payload collapsed, which grants every field at once. */
 const EVERY_FIELD: string = '*'
@@ -85,11 +92,51 @@ const isPermitted = (permission: ReportedFields | ReportedPermission | undefined
 }
 
 /**
+ * The collection Payload adds to every configuration for the panel preferences of each account. Its read rule is
+ * Payload's own, admits every request that carries a user and no other, and has no override a project could set.
+ */
+const PREFERENCES_COLLECTION: string = 'payload-preferences'
+
+/**
+ * Whether Payload knew the caller a report was made for. The report proves it itself, so the proof needs no second
+ * request and holds however the application signs its accounts in: a sign-in that failed, or a session that ended,
+ * leaves the preferences closed.
+ * @param report the body of `/api/access`.
+ * @returns true for a report made for a signed-in account.
+ */
+export const isSignedIn = (report: AccessReport): boolean =>
+  isPermitted(report.collections?.[PREFERENCES_COLLECTION]?.['read'])
+
+/**
+ * The collections Payload opens to every signed-in account by rules no project can change, and which expose nothing:
+ * the preferences, which an account reads and writes for itself alone, and the migration ledger, which has neither a
+ * REST endpoint nor a GraphQL surface. The document locks are not among them: Payload lets every account of the admin
+ * collection read, forge and remove the locks of any other, which an account that edits nothing has no business doing.
+ */
+const BOOKKEEPING_COLLECTIONS: ReadonlySet<string> = new Set<string>([PREFERENCES_COLLECTION, 'payload-migrations'])
+
+/**
+ * A signed-in account's report without Payload's own bookkeeping, which leaves what the project decides. A stranger's
+ * report is judged whole, because Payload opens none of it to one.
+ * @param report the body of `/api/access` for a signed-in account.
+ * @returns the report to compare with the declarations.
+ */
+export const withoutBookkeeping = (report: AccessReport): AccessReport => ({
+  ...report,
+  collections: Object.fromEntries(
+    Object.entries(report.collections ?? {}).filter(
+      ([slug]: readonly [string, ReportedEntity]): boolean => !BOOKKEEPING_COLLECTIONS.has(slug),
+    ),
+  ),
+})
+
+/**
  * Every field path one operation reaches, joined as Payload nests them.
  *
  * Recursive because an array or group field carries a `fields` map of its own, so a leaf is named by
  * the path that reaches it (`playerFleet.shipKind`) rather than by its own name alone, which would
- * collide between two arrays sharing a field name.
+ * collide between two arrays sharing a field name. A field collapsed to a bare `true` permits every
+ * operation, and is named by its own path, which is all the report still says of it.
  */
 const fieldPathsFor = (fields: ReportedFields | undefined, operation: string, prefix: string): readonly string[] => {
   if (fields === undefined) {
@@ -98,15 +145,24 @@ const fieldPathsFor = (fields: ReportedFields | undefined, operation: string, pr
   if (typeof fields === 'boolean') {
     return fields ? [`${prefix}${EVERY_FIELD}`] : []
   }
-  return Object.entries(fields).flatMap(([name, reported]: readonly [string, ReportedEntity]): readonly string[] => [
-    ...(isPermitted(reported[operation]) ? [`${prefix}${name}`] : []),
-    ...fieldPathsFor(reported.fields, operation, `${prefix}${name}${PATH_SEPARATOR}`),
-  ])
+  return Object.entries(fields).flatMap(
+    ([name, reported]: readonly [string, ReportedEntity | boolean]): readonly string[] => {
+      if (typeof reported === 'boolean') {
+        return reported ? [`${prefix}${name}`] : []
+      }
+      return [
+        ...(isPermitted(reported[operation]) ? [`${prefix}${name}`] : []),
+        ...fieldPathsFor(reported.fields, operation, `${prefix}${name}${PATH_SEPARATOR}`),
+      ]
+    },
+  )
 }
 
 const grantsForOperation = (entity: string, permissions: ReportedEntity, operation: string): readonly Granted[] => [
   { entity, operation },
-  ...fieldPathsFor(permissions.fields, operation, '').map((field: string): Granted => ({ entity, operation, field })),
+  ...(FIELD_OPERATIONS.has(operation) ? fieldPathsFor(permissions.fields, operation, '') : []).map(
+    (field: string): Granted => ({ entity, operation, field }),
+  ),
 ]
 
 // The field map is walked only for an operation the ENTITY grants, and that is a correctness rule
@@ -125,13 +181,17 @@ const grantsIn = (entities: Readonly<Record<string, ReportedEntity>>): readonly 
     grantsForEntity(entity, permissions),
   )
 
-/** Every permission an access report grants, across collections and globals alike. */
+/** Admission to the admin panel, which the report states beside the entities and an entry declares as one of them. */
+const ADMIN_PANEL: Granted = { entity: 'admin', operation: 'access' }
+
+/** Every permission an access report grants, across collections, globals and the admin panel alike. */
 const grantedPermissions = (report: AccessReport): readonly Granted[] => [
   ...grantsIn(report.collections ?? {}),
   ...grantsIn(report.globals ?? {}),
+  ...[ADMIN_PANEL].filter((): boolean => Boolean(report.canAccessAdmin)),
 ]
 
-/** How one grant is named, both in a report and in the `publicAccess` entry that would declare it. */
+/** How one grant is named, both in a report and in the entry that would declare it. */
 const describeGrant = (granted: Granted): string =>
   granted.field === undefined
     ? `${granted.entity}.${granted.operation}`
@@ -254,11 +314,11 @@ const coversPath = (declared: string, field: string): boolean => {
   return prefix === undefined ? declared === field : field === prefix || field.startsWith(`${prefix}${PATH_SEPARATOR}`)
 }
 
-const coversField = (entry: PublicAccess, field: string): boolean =>
+const coversField = (entry: DeclaredAccess, field: string): boolean =>
   (entry.fields ?? []).some((declared: string): boolean => coversPath(declared, field))
 
-const isDeclared = (granted: Granted, declared: readonly PublicAccess[]): boolean =>
-  declared.some((entry: PublicAccess): boolean => {
+const isDeclared = (granted: Granted, declared: readonly DeclaredAccess[]): boolean =>
+  declared.some((entry: DeclaredAccess): boolean => {
     return (
       entry.entity === granted.entity &&
       entry.operation === granted.operation &&
@@ -267,28 +327,29 @@ const isDeclared = (granted: Granted, declared: readonly PublicAccess[]): boolea
   })
 
 /**
- * The grants the running application makes to a stranger that the project has not recorded. Empty is
+ * The grants the running application makes to a caller that the project has not recorded. Empty is
  * the only passing answer: a project that declares nothing is judged most strictly, and a declaration
  * narrows nothing else.
- * @param report the body of `/api/access` for an anonymous caller.
- * @param declared the project's `publicAccess` entries.
+ * @param report the body of `/api/access` for the caller.
+ * @param declared the entries that cover the caller: `publicAccess` for a stranger, and `signedInAccess`
+ * beside it for a signed-in account.
  * @param dataless the field paths the configuration reports but stores nothing behind, from
  * `datalessFieldsIn`. Defaulted to none, which judges every reported path and so errs strictly.
  * @returns one finding per undeclared grant, in report order.
  */
 export const undeclaredGrants = (
   report: AccessReport,
-  declared: readonly PublicAccess[],
+  declared: readonly DeclaredAccess[],
   dataless: DatalessFields = {},
 ): readonly string[] =>
   dataBearingGrants(report, dataless)
     .filter((granted: Granted): boolean => !isDeclared(granted, declared))
     .map((granted: Granted): string => describeGrant(granted))
 
-const isGranted = (entry: PublicAccess, granted: readonly Granted[]): boolean =>
+const isGranted = (entry: DeclaredAccess, granted: readonly Granted[]): boolean =>
   granted.some((grant: Granted): boolean => grant.entity === entry.entity && grant.operation === entry.operation)
 
-const isCovering = (entry: PublicAccess, declared: string, granted: readonly Granted[]): boolean =>
+const isCovering = (entry: DeclaredAccess, declared: string, granted: readonly Granted[]): boolean =>
   granted.some(
     (grant: Granted): boolean =>
       grant.entity === entry.entity &&
@@ -297,7 +358,7 @@ const isCovering = (entry: PublicAccess, declared: string, granted: readonly Gra
       coversPath(declared, grant.field),
   )
 
-const describeDeclaration = (entry: PublicAccess, field?: string): string =>
+const describeDeclaration = (entry: DeclaredAccess, field?: string): string =>
   describeGrant({
     entity: entry.entity,
     operation: entry.operation,
@@ -307,7 +368,7 @@ const describeDeclaration = (entry: PublicAccess, field?: string): string =>
 const NO_MATCHING_GRANT: string = 'covers no grant the application makes'
 
 /**
- * Every `publicAccess` declaration the running application does not bear out: an entity and operation
+ * Every declaration of one list the running application does not bear out: an entity and operation
  * it grants nobody, or a field path under a granted operation that no reported field matches.
  *
  * The mirror of `undeclaredGrants`, and the access-boundary twin of an exclusion that excludes nothing:
@@ -315,22 +376,24 @@ const NO_MATCHING_GRANT: string = 'covers no grant the application makes'
  * for, and covers that field the day it is exposed again without anyone being asked. A `.**` subtree
  * counts as borne out while the group or anything beneath it is granted, which keeps the trade that
  * form makes; a subtree under which nothing is granted is a misspelling like any other.
- * @param report the body of `/api/access` for an anonymous caller.
- * @param declared the project's `publicAccess` entries.
+ * @param report the body of `/api/access` for the caller the list is about.
+ * @param declared the entries of the list.
  * @param dataless the field paths the configuration reports but stores nothing behind, from
  * `datalessFieldsIn`. A declaration naming one is therefore reported stale and can be removed.
+ * @param list the list the entries stand in, which a finding names.
  * @returns one finding per stale entry or field, in declaration order.
  */
 export const staleDeclarations = (
   report: AccessReport,
-  declared: readonly PublicAccess[],
+  declared: readonly DeclaredAccess[],
   dataless: DatalessFields = {},
+  list: AccessList = 'publicAccess',
 ): readonly string[] => {
   const granted: readonly Granted[] = dataBearingGrants(report, dataless)
-  return declared.flatMap((entry: PublicAccess): readonly string[] => {
+  return declared.flatMap((entry: DeclaredAccess): readonly string[] => {
     if (!isGranted(entry, granted)) {
       return [
-        `publicAccess entry "${describeDeclaration(entry)}" ${NO_MATCHING_GRANT}; the access rule ` +
+        `${list} entry "${describeDeclaration(entry)}" ${NO_MATCHING_GRANT}; the access rule ` +
           'was closed or the entity renamed, so remove the entry',
       ]
     }
@@ -338,7 +401,7 @@ export const staleDeclarations = (
       .filter((field: string): boolean => !isCovering(entry, field, granted))
       .map(
         (field: string): string =>
-          `publicAccess entry "${describeDeclaration(entry, field)}" ${NO_MATCHING_GRANT}; the field ` +
+          `${list} entry "${describeDeclaration(entry, field)}" ${NO_MATCHING_GRANT}; the field ` +
           'was renamed, hidden or misspelt, so correct or remove it',
       )
   })

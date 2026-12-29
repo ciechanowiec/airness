@@ -20,6 +20,7 @@ import {
   type SweepLocation,
 } from './sweep-shared.js'
 import { type GuardedAnswer, isOwnAnswer, opensOnlyWithSession } from './sweep-visitors.js'
+import type { UnprivilegedSession } from './unprivileged-session.js'
 
 // The browser surface the page function below touches, declared for the reason `settle.ts` records.
 declare const document: DomDocument
@@ -166,17 +167,20 @@ const answerOf = async (
  * Ask each page again as a visitor without a session and as the unprivileged account, one page after the other and
  * without following a redirect.
  * @param routes the pages the signed-in visit opened.
- * @param session the file the unprivileged sign-in setup left its session in.
+ * @param session the session the unprivileged sign-in setup saved.
  * @returns what each page answered the two.
  */
-export const guardedAnswers = async (routes: readonly string[], session: string): Promise<readonly GuardedAnswer[]> => {
+export const guardedAnswers = async (
+  routes: readonly string[],
+  session: UnprivilegedSession,
+): Promise<readonly GuardedAnswer[]> => {
   const withoutSession: APIRequestContext = await request.newContext({
     storageState: { cookies: [], origins: [] },
     extraHTTPHeaders: NAVIGATION,
   })
   const unprivileged: APIRequestContext = await request.newContext({
-    storageState: session,
-    extraHTTPHeaders: NAVIGATION,
+    storageState: session.storageState,
+    extraHTTPHeaders: { ...NAVIGATION, ...session.extraHTTPHeaders },
   })
   try {
     return await routes.reduce(

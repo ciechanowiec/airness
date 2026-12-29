@@ -1,10 +1,10 @@
 // The access declarations and reported permissions the access-boundary specs judge, shared by those specs.
 import type { AccessReport } from '@/access-boundary.js'
-import type { PublicAccess } from '@/payload-settings.js'
+import type { DeclaredAccess } from '@/payload-settings.js'
 
-export const NOTHING_DECLARED: readonly PublicAccess[] = []
+export const NOTHING_DECLARED: readonly DeclaredAccess[] = []
 
-export const declaring = (entity: string, operation: string): readonly PublicAccess[] => [
+export const declaring = (entity: string, operation: string): readonly DeclaredAccess[] => [
   { entity, operation, reason: 'the public site reads it' },
 ]
 
@@ -12,7 +12,7 @@ export const declaringFields = (
   entity: string,
   operation: string,
   fields: readonly string[],
-): readonly PublicAccess[] => [{ entity, operation, reason: 'the public site reads it', fields }]
+): readonly DeclaredAccess[] => [{ entity, operation, reason: 'the public site reads it', fields }]
 
 // One operation's verdict, in the shape a report carries it.
 export type ReportedPermission = NonNullable<AccessReport['collections']>[string][string]

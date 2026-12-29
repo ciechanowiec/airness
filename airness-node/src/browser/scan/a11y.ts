@@ -40,7 +40,13 @@ import { findUnsweptRoutes, type UnsweptRoute } from '#src/browser/routes/route-
 import { isSkippedRoute } from '#src/browser/routes/route-exclusions'
 import { inventoryRoutes } from '#src/browser/routes/route-inventory'
 import { appRootOf, type DeclaredRoute, declaredRoutesOf } from '#src/browser/routes/route-map'
-import { SIGN_IN_SETUP, sessionFileOf, UNPRIVILEGED_SETUP } from '#src/browser/sweep/sweep-visitors'
+import {
+  authorizationProblems,
+  SIGN_IN_SETUP,
+  sessionFileOf,
+  UNPRIVILEGED_SETUP,
+} from '#src/browser/sweep/sweep-visitors'
+import { saveUnprivilegedAuthorization } from '#src/browser/sweep/unprivileged-session'
 import { projectSettings } from '#src/project-settings'
 import { findDefiniteIncomplete } from './a11y-incomplete.js'
 import type { SpecSource } from './axe-coverage.js'
@@ -127,6 +133,16 @@ export const expectSweptPage = async (page: Page): Promise<void> => {
   }
 }
 
+/** What signs an account in beside the cookies its page holds. */
+export interface SweepSessionOptions {
+  /**
+   * The value of the Authorization header that signs a request in, for an application that knows its callers by that
+   * header rather than by a cookie. Only the unprivileged sign-in setup hands one over: its account is asked by
+   * requests alone, while a page the sweep opens would send the header to every origin it loads from.
+   */
+  readonly authorization?: string
+}
+
 /**
  * Hand the sweep the session the page is signed in with, so it visits the application signed in as well.
  *
@@ -136,20 +152,23 @@ export const expectSweptPage = async (page: Page): Promise<void> => {
  * sign-in setup, `tests/e2e/unprivileged-sign-in.setup.ts`, makes the same call after it signed in as the account
  * that may do least, and every page the first account opened is then asked again as that one.
  * @param page the page, signed in.
+ * @param options what signs the account in beside the page's cookies.
  * @returns nothing; the session is written where the sweep opens it.
  */
-export const saveSweepSession = async (page: Page): Promise<void> => {
+export const saveSweepSession = async (page: Page, options: SweepSessionOptions = {}): Promise<void> => {
   const info: TestInfo = test.info()
-  const file: string | undefined = sessionFileOf(
-    path.relative(process.cwd(), info.file).split(path.sep).join('/'),
-    info.project.outputDir,
-  )
+  const setup: string = path.relative(process.cwd(), info.file).split(path.sep).join('/')
+  const file: string | undefined = sessionFileOf(setup, info.project.outputDir)
   expect(
     file,
     `saveSweepSession is called from ${SIGN_IN_SETUP} or ${UNPRIVILEGED_SETUP}, which the sweep runs before it visits`,
   ).toBeDefined()
+  expect(authorizationProblems(setup, options.authorization), 'the sign-in the setup hands over').toEqual([])
   if (file !== undefined) {
     await page.context().storageState({ path: file })
+  }
+  if (setup === UNPRIVILEGED_SETUP) {
+    saveUnprivilegedAuthorization(info.project.outputDir, options.authorization)
   }
 }
 

@@ -7,7 +7,7 @@ import {
   staleDeclarations,
   undeclaredGrants,
 } from '@/access-boundary.js'
-import type { PublicAccess } from '@/payload-settings.js'
+import type { DeclaredAccess } from '@/payload-settings.js'
 import { declaring, declaringFields, NOTHING_DECLARED, OPEN } from './helpers/access-reports.js'
 
 // The mirror of undeclaredGrants. A declaration nothing bears out is the access-boundary twin of an
@@ -39,6 +39,13 @@ describe('staleDeclarations', () => {
     expect(staleDeclarations(Media, declaring('media', 'update'))).toEqual([
       'publicAccess entry "media.update" covers no grant the application makes; the access rule was ' +
         'closed or the entity renamed, so remove the entry',
+    ])
+  })
+
+  it('namesTheListTheEntryStandsIn', () => {
+    expect(staleDeclarations(Media, declaringFields('media', 'read', ['prefix']), {}, 'signedInAccess')).toEqual([
+      'signedInAccess entry "media.read.prefix" covers no grant the application makes; the field was ' +
+        'renamed, hidden or misspelt, so correct or remove it',
     ])
   })
 
@@ -80,7 +87,7 @@ describe('staleDeclarations', () => {
   })
 
   it('reportsInDeclarationOrder', () => {
-    const declared: readonly PublicAccess[] = [
+    const declared: readonly DeclaredAccess[] = [
       ...declaring('posts', 'read'),
       ...declaringFields('media', 'read', ['gone']),
     ]
@@ -197,7 +204,7 @@ describe('the grants a field storing nothing makes', () => {
   })
 
   it('reportsADeclarationNamingOneAsStaleSoItCanBeRemovedForGood', () => {
-    const declared: readonly PublicAccess[] = declaringFields('media', 'read', ['banner'])
+    const declared: readonly DeclaredAccess[] = declaringFields('media', 'read', ['banner'])
     expect(staleDeclarations(Media, declared, Dataless)).toHaveLength(1)
     expect(staleDeclarations(Media, declared)).toEqual([])
   })

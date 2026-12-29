@@ -19,6 +19,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 @Timeout(value = PayloadFixtures.SETUP_MINUTES, unit = TimeUnit.MINUTES)
 class PayloadSiteTest {
 
+    private static final String ACCOUNT_CASE
+        = "Access boundary of a signed-in account . the account that may do least receives only the access the project";
+
     @Test
     void theConformingApplicationPassesMvnCleanVerify() {
         Execution run = PayloadFixtures.conforming();
@@ -113,5 +116,29 @@ class PayloadSiteTest {
     void theRealAdminViewAndTheShippedAccessBoundarySpecPass() {
         Execution check = PayloadBrowser.result();
         assertEquals(0, check.status(), check::toString);
+    }
+
+    @Test
+    void theAccessBoundarySpecAsksAsTheAccountSignedInByTheAuthorizationHeader() {
+        Execution check = PayloadBrowser.result();
+        assertTrue(check.matches(ACCOUNT_CASE), check::toString);
+    }
+
+    @Test
+    void aWriteAnySignedInAccountMayMakeFailsTheBuildUntilItIsDeclared() {
+        Execution check = PayloadBrowser.undeclaredGrant();
+        assertEquals(1, check.status(), check::toString);
+        assertTrue(check.matches("^[-+ ]*\"posts[.]update\",?$"), check::toString);
+        assertTrue(check.matches("record the grant under airnessPayload[.]signedInAccess"), check::toString);
+    }
+
+    @Test
+    void aSignInThatSignsNobodyInFailsTheBuildInsteadOfPassingWithoutPermissions() {
+        Execution check = PayloadBrowser.brokenSignIn();
+        assertEquals(1, check.status(), check::toString);
+        assertTrue(
+            check.matches("Payload answered the session .* saved as it answers a stranger"), check::toString
+        );
+        assertTrue(check.matches("^ *1 failed$"), check::toString);
     }
 }

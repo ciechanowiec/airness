@@ -1,24 +1,68 @@
-// The Payload layer owns this specification and ships it compiled, so a project never holds a copy of it. The
-// one thing a project declares about it, the anonymous permissions it grants on purpose, goes under the
-// `airnessPayload` key of package.json, as `publicAccess`.
+// The Payload layer owns this specification and ships it compiled, so a project never holds a copy of it. What a
+// project declares about it goes under the `airnessPayload` key of package.json: the permissions it grants a
+// stranger on purpose, as `publicAccess`, and those it grants every signed-in account beyond them, as
+// `signedInAccess`.
 //
 // The static rules read the access block a project wrote. They cannot see what `read: anyone` decides, because
 // that is a name, and they cannot see what Payload made of the whole configuration after sanitisation. Payload
 // answers the question itself: `/api/access` reports, for the caller making the request, what each collection
-// and global permits. Called with no credentials it is exactly the anonymous view.
-import { type APIRequestContext, type APIResponse, expect, test } from '@playwright/test'
-import { datalessFields, declaredPublicAccess } from './access.js'
+// and global permits. Called with no credentials it is exactly the anonymous view, and called as the account that
+// may do least it is what every signed-in account may do.
+//
+// That account is the one the browser sweep asks the guarded pages again as, signed in by the member's own
+// `tests/e2e/unprivileged-sign-in.setup.ts`, so a member without that setup is asked anonymously alone.
+import { existsSync } from 'node:fs'
+import {
+  hasUnprivilegedVisitor,
+  UNPRIVILEGED_SETUP,
+  type UnprivilegedSession,
+  unprivilegedSession,
+} from '@airness/node/unprivileged-session'
+import { type APIRequestContext, type APIResponse, expect, request as requests, test } from '@playwright/test'
+import { datalessFields, declaredAccess } from './access.js'
 import {
   type AccessReport,
   accessReportOf,
   type DatalessFields,
+  isSignedIn,
   staleDeclarations,
   undeclaredGrants,
+  withoutBookkeeping,
 } from './access-boundary.js'
-import type { PublicAccess } from './payload-settings.js'
+import type { DeclaredAccess } from './payload-settings.js'
 
 // Payload's own endpoint for what the caller making this request may do; it exists in every Payload application.
 const ACCESS_ENDPOINT: string = '/api/access'
+
+// A trace keeps the headers of every request, and with them what signs the account in, wherever a run's results go.
+test.use({ trace: 'off' })
+
+// The error of a request that got no answer quotes the headers it sent, so it is dropped rather than printed.
+const answerTo = async (caller: APIRequestContext, origin: string): Promise<APIResponse<unknown> | undefined> => {
+  try {
+    return await caller.get(`${origin}${ACCESS_ENDPOINT}`)
+  } catch {
+    return undefined
+  }
+}
+
+const reportFor = async (caller: APIRequestContext, origin: string): Promise<AccessReport> => {
+  expect(origin, 'the harness Playwright configuration must declare a server URL').not.toBe('')
+  const answer: APIResponse<unknown> | undefined = await answerTo(caller, origin)
+  expect(answer?.ok(), `${ACCESS_ENDPOINT} did not answer; every Payload application serves it`).toBe(true)
+  return accessReportOf(await answer?.json())
+}
+
+const reportForUnprivileged = async (outputDirectory: string, origin: string): Promise<AccessReport> => {
+  const session: UnprivilegedSession | undefined = unprivilegedSession(outputDirectory)
+  expect(session, `${UNPRIVILEGED_SETUP} finished without calling saveSweepSession`).toBeDefined()
+  const account: APIRequestContext = await requests.newContext(session)
+  try {
+    return await reportFor(account, origin)
+  } finally {
+    await account.dispose()
+  }
+}
 
 test.describe('Access boundary', () => {
   test('an unauthenticated caller receives only the access the project declared', async ({
@@ -28,14 +72,11 @@ test.describe('Access boundary', () => {
     readonly request: APIRequestContext
     readonly baseURL: string | undefined
   }): Promise<void> => {
-    expect(origin, 'the harness Playwright configuration must declare a server URL').not.toBe('')
     // Anonymous by construction: the request fixture carries no credential, and the harness's configuration
     // sets no storage state a project could extend.
-    const anonymous: APIResponse<unknown> = await request.get(`${origin}${ACCESS_ENDPOINT}`)
-    expect(anonymous.ok(), `${ACCESS_ENDPOINT} did not answer; every Payload application serves it`).toBe(true)
-    const report: AccessReport = accessReportOf(await anonymous.json())
+    const report: AccessReport = await reportFor(request, origin)
     const dataless: DatalessFields = await datalessFields()
-    const declared: readonly PublicAccess[] = declaredPublicAccess()
+    const declared: readonly DeclaredAccess[] = declaredAccess('publicAccess')
 
     expect(report.canAccessAdmin ?? false, 'the admin panel must not admit an unauthenticated caller').toBe(false)
     expect(
@@ -52,3 +93,37 @@ test.describe('Access boundary', () => {
     ).toEqual([])
   })
 })
+
+if (hasUnprivilegedVisitor(process.cwd(), existsSync)) {
+  test.describe('Access boundary of a signed-in account', () => {
+    test('the account that may do least receives only the access the project declared', async ({
+      baseURL: origin = '',
+    }: {
+      readonly baseURL: string | undefined
+    }): Promise<void> => {
+      const answered: AccessReport = await reportForUnprivileged(test.info().project.outputDir, origin)
+      // Judged first, because a report made for a stranger grants too little to prove anything about an account.
+      expect(
+        isSignedIn(answered),
+        `Payload answered the session ${UNPRIVILEGED_SETUP} saved as it answers a stranger. Check that the setup ` +
+          'signs in before it calls saveSweepSession, and that it hands over the Authorization header, as ' +
+          'saveSweepSession(page, { authorization }), when the application signs a request in by that header',
+      ).toBe(true)
+      const report: AccessReport = withoutBookkeeping(answered)
+      const dataless: DatalessFields = await datalessFields()
+      const signedIn: readonly DeclaredAccess[] = declaredAccess('signedInAccess')
+
+      expect(
+        undeclaredGrants(report, [...declaredAccess('publicAccess'), ...signedIn], dataless),
+        `the running application grants these to the account ${UNPRIVILEGED_SETUP} signs in, and so to every ` +
+          'signed-in account, and the project has not said it meant to. Close the access rule, or record the grant ' +
+          'under airnessPayload.signedInAccess with the reason it is intended',
+      ).toEqual([])
+      expect(
+        staleDeclarations(report, signedIn, dataless, 'signedInAccess'),
+        'the project declares these under airnessPayload.signedInAccess, and the running application does not grant ' +
+          'them to the account that may do least. Correct the path, or remove the entry',
+      ).toEqual([])
+    })
+  })
+}
