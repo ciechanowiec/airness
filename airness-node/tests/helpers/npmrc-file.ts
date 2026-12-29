@@ -7,13 +7,12 @@ import { removeProject, temporaryProject } from './temporary-project.js'
 /**
  * The configuration of a project whose `.npmrc` is the given text.
  * @param text the project file's text.
- * @param variables the variables `${NAME}` expands from.
  * @returns the configuration pnpm reads.
  */
-export const projectNpmConfig = (text: string, variables: NodeJS.ProcessEnv = {}): NpmConfig => {
+export const projectNpmConfig = (text: string): NpmConfig => {
   const root: string = temporaryProject({ '.npmrc': text })
   try {
-    return npmConfigOf(root, { ...variables, npm_config_userconfig: path.join(root, 'absent.npmrc') })
+    return npmConfigOf(root, { npm_config_userconfig: path.join(root, 'absent.npmrc') })
   } finally {
     removeProject(root)
   }

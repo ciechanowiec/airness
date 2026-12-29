@@ -7,6 +7,9 @@
 // and a hash or a semicolon after one starts no comment. The Java reader is held to the same cases,
 // `npmrc-values.json`.
 //
+// `${NAME}` is expanded in the user's file alone. pnpm refuses a registry address of a project's file that holds one,
+// because the file is committed, so a variable in it stays as written and matches no address.
+//
 // The environment is read as pnpm 12 reads it, which is not as npm does: a setting comes from a
 // `pnpm_config_` variable, an underscore in its name read as a dash, and no longer from an `npm_config_` one,
 // so `npm_config_registry` changes nothing pnpm does. A scope's registry is read from neither, and the user file is
@@ -15,6 +18,7 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { readText } from '#src/project'
+import { isPlainVersion } from './lockfile.js'
 
 /** The registry pnpm uses when nothing names another. */
 const DEFAULT_REGISTRY: string = 'https://registry.npmjs.org/'
@@ -29,8 +33,10 @@ const VARIABLE: RegExp = /\$\{([^}]+)\}/gu
 /** The configuration, every key as written in an `.npmrc`. */
 export type NpmConfig = ReadonlyMap<string, string>
 
-const expand = (value: string, environment: NodeJS.ProcessEnv): string =>
-  value.replaceAll(VARIABLE, (_: string, name: string): string => environment[name] ?? '')
+const expandedFrom =
+  (environment: NodeJS.ProcessEnv) =>
+  (value: string): string =>
+    value.replaceAll(VARIABLE, (_: string, name: string): string => environment[name] ?? '')
 
 // A JSON string is decoded, and any other text is kept as written.
 const decoded = (written: string): string => {
@@ -55,17 +61,17 @@ const unquoted = (written: string): string => {
 /**
  * Read the lines of one `.npmrc`.
  * @param text the file's text.
- * @param environment the variables `${NAME}` expands from.
+ * @param expand what a value is once its variables are expanded; the value as written when left out.
  * @returns each key with its value.
  */
-const parseNpmrc = (text: string, environment: NodeJS.ProcessEnv): NpmConfig =>
+const parseNpmrc = (text: string, expand: (value: string) => string = (value: string): string => value): NpmConfig =>
   new Map(
     text
       .split(/\r?\n/u)
       .filter((line: string): boolean => !COMMENT.test(line) && line.indexOf('=') > 0)
       .map((line: string): readonly [string, string] => {
         const at: number = line.indexOf('=')
-        return [unquoted(line.slice(0, at)), expand(unquoted(line.slice(at + 1)), environment)]
+        return [unquoted(line.slice(0, at)), expand(unquoted(line.slice(at + 1)))]
       }),
   )
 
@@ -112,8 +118,8 @@ export const npmConfigOf = (projectRoot: string, environment: NodeJS.ProcessEnv 
   const user: string = readText(userFile) ?? ''
   const project: string = readText(path.join(projectRoot, '.npmrc')) ?? ''
   return new Map([
-    ...parseNpmrc(user, environment),
-    ...parseNpmrc(project, environment),
+    ...parseNpmrc(user, expandedFrom(environment)),
+    ...parseNpmrc(project),
     ...environmentSettings(environment),
   ])
 }
@@ -132,20 +138,34 @@ const registryFor = (config: NpmConfig, name: string): string => {
   return withSlash(scoped ?? config.get('registry') ?? DEFAULT_REGISTRY)
 }
 
+// An address in the one spelling every equal address shares. pnpm records a tarball as the registry publishes it, which
+// can spell the scheme, the host or the port in another way than the configuration does.
+const normalized = (address: string): string | undefined => (URL.canParse(address) ? new URL(address).href : undefined)
+
+const isBelow = (address: string, registry: string): boolean => {
+  const base: string | undefined = normalized(registry)
+  return base !== undefined && (normalized(address)?.startsWith(base) ?? false)
+}
+
 /** What the lockfile records of where a package comes from. */
 export interface RegistryResolution {
   readonly name: string
+  readonly version: string
   readonly source: string
   readonly tarball: string
 }
 
 /**
- * Whether a package resolves from the registry configured for it: by name, or as a tarball below that
- * registry's URL, which pnpm records for a registry other than the default one.
+ * Whether a package resolves from the registry configured for it: by name and version, or as a tarball below that
+ * registry's URL, which pnpm records for a registry other than the default one. That the tarball is the one the registry
+ * publishes for the version is checked by pnpm itself, which `airness:node-projects` lets no project turn off. pnpm
+ * checks it only for a package locked by its version, so one locked by an address comes from no registry, even when the
+ * address stands below it.
  * @param config the configuration.
  * @param resolved how the lockfile resolves the package.
  * @returns true when a registry serves the package.
  */
 export const isFromItsRegistry = (config: NpmConfig, resolved: RegistryResolution): boolean =>
-  resolved.source === 'registry' ||
-  (resolved.source === 'tarball' && resolved.tarball.startsWith(registryFor(config, resolved.name)))
+  isPlainVersion(resolved.version) &&
+  (resolved.source === 'registry' ||
+    (resolved.source === 'tarball' && isBelow(resolved.tarball, registryFor(config, resolved.name))))

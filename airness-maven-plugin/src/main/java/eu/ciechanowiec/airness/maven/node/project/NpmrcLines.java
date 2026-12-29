@@ -10,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 
@@ -28,6 +30,7 @@ final class NpmrcLines {
 
     // A text that is more than one JSON string is none, as a value and a comment that both end in quotation marks are.
     private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final Pattern VARIABLE = Pattern.compile("\\$\\{([^}]+)}");
     private static final String QUOTES = "\"'";
     private static final char SINGLE = '\'';
     private static final String COMMENTS = "#;";
@@ -56,6 +59,37 @@ final class NpmrcLines {
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read " + file, exception);
         }
+    }
+
+    /**
+     * The settings of the user's file, with every {@code ${NAME}} in a value expanded, an unset one to nothing.
+     *
+     * @param file        the file
+     * @param environment the environment a variable is read from
+     * @return each setting's key and value
+     */
+    static Stream<Map.Entry<String, String>> expanded(Path file, Map<String, String> environment) {
+        return settings(file).map(
+            setting -> Map.entry(
+                setting.getKey(), VARIABLE.matcher(setting.getValue()).replaceAll(
+                    match -> Matcher.quoteReplacement(environment.getOrDefault(match.group(1), ""))
+                )
+            )
+        );
+    }
+
+    /**
+     * The settings of a file the repository holds, none of which reads the environment: a variable stays as written,
+     * and a credential that holds one is left out.
+     *
+     * @param file the file
+     * @return each setting's key and value
+     */
+    static Stream<Map.Entry<String, String>> committed(Path file) {
+        return settings(file).filter(
+            setting -> !setting.getKey().startsWith(NpmRegistries.CREDENTIAL)
+                || !VARIABLE.matcher(setting.getValue()).find()
+        );
     }
 
     /**

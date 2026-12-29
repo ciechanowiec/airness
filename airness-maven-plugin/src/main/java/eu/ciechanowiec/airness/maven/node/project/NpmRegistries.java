@@ -16,8 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -29,8 +27,10 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
  *
  * <p>The configuration is the one the {@code wiring} gate reads, with the registry credentials that gate leaves
  * out: the user's {@code .npmrc} ({@code pnpm_config_userconfig}, else {@code npm_config_userconfig}, else
- * {@code ~/.npmrc}), then the project's, then the environment, a later source winning, with {@code ${NAME}}
- * expanded from the environment. The environment is read as pnpm 12 reads it, not as npm does: a setting comes from
+ * {@code ~/.npmrc}), then the project's, then the environment, a later source winning. {@code ${NAME}} is expanded
+ * from the environment in the user's file alone. The project's file is committed, so a variable in it could hand a
+ * secret of the machine to any host the file names. Such a variable stays as written, and a credential that holds one
+ * is passed over, as pnpm does. The environment is read as pnpm 12 reads it, not as npm does: a setting comes from
  * a {@code pnpm_config_} variable, an underscore in its name read as a dash, and no longer from an
  * {@code npm_config_} one. A registry credential ({@code //host/:_authToken}) comes from either prefix, and a
  * scope's registry from neither. Redirects are followed by this class, never by the client, so a token reaches no
@@ -49,13 +49,12 @@ public record NpmRegistries(Map<String, String> config, RegistryExchange exchang
      */
     public static final String PUBLIC = "https://registry.npmjs.org/";
     static final String REGISTRY = "registry";
+    static final String CREDENTIAL = "//";
 
-    private static final Pattern VARIABLE = Pattern.compile("\\$\\{([^}]+)}");
     // A release with no pre-release or build part, which is what a latest tag naming the stable line reads as.
     private static final Pattern PLAIN_RELEASE = Pattern.compile("\\d+(?:\\.\\d+)*");
     private static final String PNPM_PREFIX = "pnpm_config_";
     private static final String NPM_PREFIX = "npm_config_";
-    private static final String CREDENTIAL = "//";
     private static final String USER_CONFIG = "userconfig";
     private static final String TOKEN = ":_authToken";
     private static final String SLASH = "/";
@@ -108,7 +107,7 @@ public record NpmRegistries(Map<String, String> config, RegistryExchange exchang
      *
      * @param directory   the node project directory, whose {@code .npmrc} is read
      * @param environment the environment, which names the user configuration, adds {@code pnpm_config_}
-     *                    settings and registry credentials, and expands {@code ${...}}
+     *                    settings and registry credentials, and expands {@code ${...}} in the user configuration
      * @return the registries
      */
     public static NpmRegistries of(Path directory, Map<String, String> environment) {
@@ -116,16 +115,14 @@ public record NpmRegistries(Map<String, String> config, RegistryExchange exchang
             .or(() -> variable(environment, NPM_PREFIX))
             .map(Path::of)
             .orElseGet(() -> Path.of(System.getProperty("user.home"), ".npmrc"));
-        UnaryOperator<String> expand = value -> VARIABLE.matcher(value).replaceAll(
-            match -> Matcher.quoteReplacement(environment.getOrDefault(match.group(1), ""))
-        );
         Stream<Map.Entry<String, String>> credentials = variables(environment, NPM_PREFIX)
             .filter(entry -> entry.getKey().startsWith(CREDENTIAL));
         Stream<Map.Entry<String, String>> settings = variables(environment, PNPM_PREFIX)
             .filter(entry -> !entry.getKey().startsWith("@"))
             .map(entry -> Map.entry(settingKey(entry.getKey()), entry.getValue()));
         Map<String, String> merged = Stream.of(
-            read(user, expand), read(directory.resolve(".npmrc"), expand), credentials, settings
+            NpmrcLines.expanded(user, environment), NpmrcLines.committed(directory.resolve(".npmrc")), credentials,
+            settings
         ).flatMap(stream -> stream)
             .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue, (_, later) -> later));
         return new NpmRegistries(merged, SHARED);
@@ -295,10 +292,6 @@ public record NpmRegistries(Map<String, String> config, RegistryExchange exchang
 
     private static List<String> segments(String path) {
         return Arrays.stream(path.split(SLASH, -1)).filter(segment -> !segment.isEmpty()).toList();
-    }
-
-    private static Stream<Map.Entry<String, String>> read(Path file, UnaryOperator<String> expand) {
-        return NpmrcLines.settings(file).map(setting -> Map.entry(setting.getKey(), expand.apply(setting.getValue())));
     }
 
     // Follows at most a few redirects itself, each hop by follow.

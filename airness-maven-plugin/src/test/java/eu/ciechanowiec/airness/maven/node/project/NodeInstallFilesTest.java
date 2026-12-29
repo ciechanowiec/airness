@@ -19,6 +19,9 @@ class NodeInstallFilesTest {
     private static final String WORKSPACE = PnpmWorkspace.FILE;
     private static final String CERTIFICATE = " turns the registry's certificate check off";
     private static final String PLAIN = " is reached over plain http";
+    private static final String ELSEWHERE
+        = " names registries in place of .npmrc; name each there, as registry=<url> or"
+            + " @scope:registry=<url>";
 
     @TempDir
     private Path module;
@@ -81,15 +84,66 @@ class NodeInstallFilesTest {
         assertEquals(
             List.of(
                 WORKSPACE + ": strictSsl false" + CERTIFICATE,
-                WORKSPACE + ": registry http://registry.example.invalid/" + PLAIN
+                WORKSPACE + ": registry" + ELSEWHERE
             ),
             this.offences(WORKSPACE, "strictSsl: false\nregistry: http://registry.example.invalid/\n")
         );
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "registry: https://npm.corp/", "registry: http://npm.corp/", "registries: {default: 'https://npm.corp/'}",
+            "registries: {'@corp': 'https://npm.corp/'}", "registries: {'https://npm.corp/': {scopes: ['@corp']}}",
+            "namedRegistries: {corp: 'https://npm.corp/'}", "\"registries\":"
+        }
+    )
+    void refusesARegistryTheWorkspaceFileNamesInEveryForm(String setting) {
+        String key = setting.substring(0, setting.indexOf(':')).replace("\"", "");
+        assertEquals(
+            List.of("web/" + WORKSPACE + ": " + key + ELSEWHERE), this.offences("web/" + WORKSPACE, setting + "\n")
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "\"true\"", "TRUE", "yes", "1", "", "false", "no", "off"})
+    void refusesALockfileTakenOnTrust(String value) {
+        assertEquals(
+            List.of(
+                WORKSPACE + ": trustLockfile lets the lockfile name any tarball for a package; remove it"
+            ), this.offences(WORKSPACE, "trustLockfile: " + value + "\n")
+        );
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {"pnprServer: https://npm.corp/|lets the server it names check the lockfile in place of the registry",
+            "gitBranchLockfile: true|installs from a lockfile of the branch, which no check reads",
+            "gitBranchLockfile: false|installs from a lockfile of the branch, which no check reads",
+            "mergeGitBranchLockfiles: true|installs from the lockfiles of every branch, which no check reads",
+            "mergeGitBranchLockfilesBranchPattern: main"
+                + "|installs from the lockfiles of every branch, which no check reads",
+            "sharedWorkspaceLockfile: false|lets a member install from a lockfile of its own, which no check reads",
+            "lockfileDir: ../shared|installs from a lockfile in another directory, which no check reads"}
+    )
+    void refusesAWorkspaceThatInstallsFromALockfileNoCheckReads(String setting, String effect) {
+        String key = setting.substring(0, setting.indexOf(':'));
+        assertEquals(
+            List.of(WORKSPACE + ": " + key + " " + effect + "; remove it"), this.offences(WORKSPACE, setting + "\n")
+        );
+    }
+
+    @Test
+    void readsTheWorkspaceSettingsFromTheWorkspaceFileAlone() {
+        assertEquals(List.of(), this.offences(WORKSPACE, "packages: [web]\nstrictSsl: true\n"));
+        assertEquals(List.of(), this.offences(NPMRC, "trustLockfile=true\n"), "pnpm reads it from no .npmrc");
+    }
+
     @Test
     void readsNoOtherFile() {
         assertEquals(List.of(), this.offences("notes.txt", "strict-ssl=false\n"));
+        assertEquals(List.of(), this.offences("other.yaml", "trustLockfile: true\nregistry: https://npm.corp/\n"));
     }
 
     @SneakyThrows
