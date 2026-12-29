@@ -272,7 +272,7 @@ A later step may strengthen an earlier one but never weaken it.
 .. the known-vulnerability scan of the dependencies and container images,
 .. the xref:#check[checks] of the whole commit history and of secrets,
 .. the scanners of shell scripts, https://docs.docker.com/reference/dockerfile/[Dockerfiles^], workflows, https://azure.microsoft.com/products/devops/pipelines[Azure Pipelines^] definitions, and https://opentofu.org[OpenTofu^] configurations with their tests,
-.. the build and boot of container images.
+.. the build and boot of container images, and the scan of the applications in them for known mistakes.
 . A third level, [[delta-verification]]_Delta verification_, is xref:#extended-verification[Extended verification] with the xref:#browser-sweep[browser sweep] narrowed to the pages that a change reaches, in https://www.chromium.org[Chromium^] only. Its verdict doesn't cover the whole application.
 . The https://maven.apache.org[Maven^] option `-P` activates a [[maven-profile]]_Maven profile_, a named set of build settings. Each level of verification is one Maven command:
 +
@@ -329,7 +329,7 @@ The rules of Airness cover the whole state of a repository, not only its code. x
 | Version control | Commit headers of the form `type: subject` or `type(scope): subject`, and a linear history.
 | Repository | Up-to-date xref:#managed-file[managed files], no ignore-file line that repeats an earlier pattern, and workflows that name the runner `ubuntu-26.04` instead of `ubuntu-latest`.
 | Browser | Accessibility, layout, and keyboard behavior of every page that the xref:#browser-sweep[browser sweep] visits.
-| Containers | Images that build without secrets and run as an unprivileged user.
+| Containers | Images that build without secrets and run as an unprivileged user, and applications in which https://github.com/projectdiscovery/nuclei[Nuclei^] finds no known mistake, such as a served `.git` directory or an open debug endpoint.
 |===
 
 [[getting-started]]

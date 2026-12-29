@@ -21,8 +21,9 @@ import lombok.experimental.UtilityClass;
  * project's does, so only the image gate's empty services can tell an image that migrates at startup from one that
  * does not.
  *
- * <p>One case after another rewrites the fixture's Dockerfile and server and commits them, so every build of it is
- * run once and in that order, each seeing what the cases before it left. Beside each build a case reads, the holder
+ * <p>One case after another rewrites the fixture's Dockerfile, server or settings and commits them, so every build of
+ * it is run once and in that order, each seeing what the cases before it left. Beside each build a case reads, the
+ * holder
  * keeps what the case read right after it: the gate's log and evidence, which a later build overwrites, and the
  * images the gate tagged that were left once that build was over.
  */
@@ -34,6 +35,7 @@ final class ImageFixtures {
     private static final String GATE = "airness:node-gate@node-gate-image";
     private static final String DOCKERFILE = "Dockerfile";
     private static final String SERVER = "src/server.ts";
+    private static final String PACKAGE = "package.json";
     private static final String LOGS = "target/airness/node-logs";
     private static final String GATE_LOG = "gate-image[.]log";
     private static final String USER = "USER 1000:1000\n";
@@ -75,6 +77,20 @@ final class ImageFixtures {
         COPY web/package.json ./web/
         USER 1000:1000
         CMD ["node", "--version"]
+        """;
+
+    private static final String REPOSITORY_SERVED = """
+        createServer((request: IncomingMessage, response: ServerResponse): void => {
+          if (request.headers.host !== new URL(origin).host) {
+            response.writeHead(421, { 'cache-control': 'no-store' })
+            response.end()
+            return
+          }
+          if (request.url === '/.git/config') {
+            response.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' })
+            response.end('[core]\\n\\trepositoryformatversion = 0\\n\\tfilemode = true\\n\\tbare = false\\n')
+            return
+          }
         """;
 
     private static final String BODY
@@ -173,6 +189,25 @@ final class ImageFixtures {
             "an image that writes to the volume it declares"
         ).maven("image_volume", EXTENDED, GATE);
         private static final List<String> VOLUME_LEFT = ContainerSteps.imagesLeft();
+        // The image boots and answers as it should, and only the scan asks for an address nobody meant to serve.
+        private static final Execution SCANNED = recorded(
+            restored("an image that declares no volume again").edit(
+                SERVER, replacing(
+                    "createServer((request: IncomingMessage, response: ServerResponse): void => {\n", REPOSITORY_SERVED
+                )
+            ),
+            "an image that serves its Git repository"
+        ).maven("image_scanned", EXTENDED, GATE);
+        private static final List<String> SCANNED_LEFT = ContainerSteps.imagesLeft();
+        private static final Execution EXEMPTED = recorded(
+            CONSUMER.edit(
+                PACKAGE, replacing(
+                    "\"serve\": \"serve\",", "\"serve\": \"serve\", \"scanExemptions\": [{ \"pattern\": "
+                        + "\"git-config /.git/config\", \"reason\": \"a page of the manual\" }],"
+                )
+            ),
+            "an image whose match of the scan is exempted"
+        ).maven("image_exempted", EXTENDED, GATE);
         // Without Cache-Control a CDN in front of the image applies its own default lifetime, so the gate fails the
         // image whose answers declare none, wherever it answers.
         private static final Execution UNCACHED = recorded(
@@ -211,11 +246,13 @@ final class ImageFixtures {
         private static final Optional<String> MEMBER_LOG = ContainerSteps.firstFile(CONSUMER, LOGS, GATE_LOG);
         private static final List<String> MEMBER_LEFT = ContainerSteps.imagesLeft();
         private static final Map<String, Execution> BY_ID = Stream.of(
-            BOOTS, REPORT, UPGRADE, ROOT, READONLY, VOLUME, UNCACHED, UNMIGRATED, UNBUILT, ABSENT, MEMBER
+            BOOTS, REPORT, UPGRADE, ROOT, READONLY, VOLUME, SCANNED, EXEMPTED, UNCACHED, UNMIGRATED, UNBUILT, ABSENT,
+            MEMBER
         ).collect(Collectors.toUnmodifiableMap(Execution::id, Function.identity()));
         private static final Map<String, List<String>> LEFT = Map.of(
             BOOTS.id(), BOOTS_LEFT, REPORT.id(), REPORT_LEFT, ROOT.id(), ROOT_LEFT, VOLUME.id(), VOLUME_LEFT,
-            UNCACHED.id(), UNCACHED_LEFT, UNMIGRATED.id(), UNMIGRATED_LEFT, MEMBER.id(), MEMBER_LEFT
+            SCANNED.id(), SCANNED_LEFT, UNCACHED.id(), UNCACHED_LEFT, UNMIGRATED.id(), UNMIGRATED_LEFT, MEMBER.id(),
+            MEMBER_LEFT
         );
 
         // The managed ignore files keep the installed dependencies and the registry's .npmrc out of the commit and
@@ -223,7 +260,7 @@ final class ImageFixtures {
         @SneakyThrows
         private static Consumer prepared() {
             Consumer fixture = Consumer.empty("node-image").copyFrom(Harness.fixture("node-image"), ".")
-                .version("package.json");
+                .version(PACKAGE);
             NpmRegistry.shared().install(fixture);
             return fixture.write("pom.xml", POM).edit("pom.xml", pom -> PomEdits.ownMetadata(pom, "image-contract"))
                 .git("init", QUIET, "--initial-branch=main").git("config", "user.name", "Fixture")
@@ -235,12 +272,13 @@ final class ImageFixtures {
             return fixture.commit("test(image): record " + what, BODY);
         }
 
-        // Commits the Dockerfile the fixture started with, so the next case begins from the image that passes.
+        // Commits the Dockerfile, the server and the settings the fixture started with, so the next case begins from
+        // the image that passes.
         private static Consumer restored(String what) {
             Execution first = CONSUMER.run("image_first_commit", List.of("git", "rev-list", "--max-parents=0", "HEAD"));
             String commit = first.lines().stream().findFirst()
                 .orElseThrow(() -> new IllegalStateException("the image fixture has no first commit: " + first));
-            return recorded(CONSUMER.git("checkout", QUIET, commit, "--", DOCKERFILE), what);
+            return recorded(CONSUMER.git("checkout", QUIET, commit, "--", DOCKERFILE, SERVER, PACKAGE), what);
         }
 
         // Replaces a text the fixture must hold, and stops the case when the text is gone.

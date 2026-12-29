@@ -1,32 +1,35 @@
 // The deployable image of a node project: every Dockerfile of the member builds, with the node project's directory as
 // it stands after the build as the context, so a member of a pnpm workspace reaches the lockfile it installs by, with
 // no build argument and no service, and, for a member that serves an application, the image starts against services as
-// a fresh deployment finds them and answers every probed path below 500.
+// a fresh deployment finds them and answers every probed path below 500. An application that answers is then asked for
+// what no visitor may see and scanned for known mistakes, as `image-leaks.ts` and `image-scan.ts` describe.
 //
 // Linting a Dockerfile proves nothing about the image it makes. A `COPY` of a directory that does not exist, a build
 // that reads a secret it is never given, a configuration that leaves an empty production database without a schema, an
 // origin set only in the stage that builds: each passes the linter and fails the first deployment. So the image is
 // built and run as a deployment runs it. The services come from the member's own test wrapper, asked through a variable
-// of the harness's own to start them empty and to describe them, so the container reaches them on the run's network; a
-// member without a wrapper gets a run with no services of the harness's own, which still names and removes the
+// of the harness's own to start them empty and to describe them, so the container reaches them on a network they share;
+// a member without a wrapper gets a run with no services of the harness's own, which still names and removes the
 // container. The image runs as an unprivileged user, and it boots as a hardened deployment runs it: with a root
 // filesystem it cannot write, no capability and no way to gain a privilege, so a path the application writes is one the
 // image declares as a volume. Before an image is removed, the packages it holds are listed beside the gate's result,
-// which is the only moment the image can be read, for the closing step's vulnerability check. Every image is removed
-// afterwards, also when the gate is stopped. Before any image is built, the final stage of every Dockerfile of a
-// Next.js application must copy the standalone output, or the module's third-party notices, from the build context,
-// so the image ships the notices the build gate carried.
+// which is the only moment the image can be read, for the closing step's vulnerability check. Every image of a member's
+// Dockerfile is removed afterwards, also when the gate is stopped. Before any image is built, the final stage of every
+// Dockerfile of a Next.js application must copy the standalone output, or the module's third-party notices, from the
+// build context, so the image ships the notices the build gate carried.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { RunResult } from '#src/exec'
+import { type RunResult, tailOf } from '#src/exec'
 import { isBrowserApp, isNextApp } from '#src/facets'
 import { failed, type GateContext, type GateResult, notApplicable, passed } from '#src/gate-result'
 import { isHarnessPackage } from '#src/harness-packages'
 import { asRecord, declaredDependencies, parseJsonc } from '#src/json-shapes'
 import type { Member } from '#src/project'
 import { doesInstallPackages, memberDockerfiles } from './dockerfiles.js'
-import { type CatalogueOutcome, catalogue, type ImageRun, tailOf } from './image-catalogue.js'
+import { type CatalogueOutcome, catalogue, type ImageRun } from './image-catalogue.js'
 import { type BootOutcome, type ImageMachine, SYSTEM_IMAGE_MACHINE } from './image-machine.js'
+import type { ScanRequest } from './image-scan.js'
+import { NUCLEI_IMAGE_VARIABLE, type ScannerBuild, scannerBuild } from './image-scanner.js'
 import {
   hasNotices,
   imageNoticesFindings,
@@ -105,11 +108,6 @@ const containerPortOf = (dockerfile: string, ports: readonly number[]): Containe
   }
 }
 
-// What the container is allowed when it boots, named beside a boot that failed, as the likeliest cause of a write.
-const HARDENED_BOOT: string =
-  '  the container ran with a read-only root filesystem, no capability and no privilege escalation; only /tmp ' +
-  'and the volumes the image declares are writable, so declare each other path the application writes with VOLUME'
-
 const bootFindings = async (
   run: ImageRun,
   dockerfile: string,
@@ -127,6 +125,7 @@ const bootFindings = async (
     serverUrl: member.settings.serverUrl,
     serverUrlVariables: member.settings.serverUrlVariables,
     probes: probePaths(member),
+    scan: run.scan,
   })
   if (outcome.verdict === undefined) {
     return [
@@ -138,9 +137,8 @@ const bootFindings = async (
   return outcome.verdict.ok
     ? []
     : [
-        `${dockerfile}: the image does not boot against empty services:`,
+        `${dockerfile}: the image does not pass its boot against empty services:`,
         ...outcome.verdict.findings.map((finding: string): string => `  ${finding}`),
-        HARDENED_BOOT,
       ]
 }
 
@@ -210,7 +208,10 @@ const verdictOf = (member: Member, ready: readonly string[], left: string, outco
   const verdict: GateResult =
     outcome.findings.length === 0
       ? passed(`every Dockerfile (${ready.join(', ')}) ${what}${left}`)
-      : failed(`an image of ${member.path} does not build, cannot be listed or does not boot`, outcome.findings)
+      : failed(
+          `an image of ${member.path} does not build, cannot be listed or does not pass its boot`,
+          outcome.findings,
+        )
   return outcome.evidence.length === 0 ? verdict : { ...verdict, evidence: outcome.evidence }
 }
 
@@ -267,6 +268,55 @@ const noticesFindings = (member: Member, context: GateContext, dockerfiles: read
   )
 }
 
+/** The image booted applications are scanned with, or why there is none. */
+type Scanner = { readonly id: string | undefined } | { readonly problem: readonly string[] }
+
+// The scanner image, built in every run: an image already on the machine under its tag could be anybody's. A gate run outside airness:node-gate knows no pinned engine and scans
+// nothing, as it lists no packages; one run by it that is handed none is broken.
+const scannerOf = async (machine: ImageMachine, member: Member, context: GateContext): Promise<Scanner> => {
+  if (!isBrowserApp(member)) {
+    return { id: undefined }
+  }
+  const engine: string = machine.nucleiImage() ?? ''
+  if (engine.length === 0) {
+    return context.evidenceDirectory === undefined
+      ? { id: undefined }
+      : {
+          problem: [
+            `the running application cannot be scanned, because ${NUCLEI_IMAGE_VARIABLE} names no scanner image; ` +
+              'run the gate through `mvn verify -Pextended`, which passes the image Airness pins',
+          ],
+        }
+  }
+  const build: ScannerBuild = scannerBuild(engine)
+  const built: RunResult = await machine.buildScanner(build)
+  return built.code === 0
+    ? { id: built.stdout.trim() }
+    : {
+        problem: [
+          `the scanner of the running application could not be built (docker build exited ${String(built.code)}):`,
+          ...tailOf(built.output),
+        ],
+      }
+}
+
+// Every image judged, each application scanned with the one scanner, without which none is built.
+const judgedWithScanner = async (
+  run: Omit<ImageRun, 'scan'>,
+  dockerfiles: readonly string[],
+  isStopped: () => boolean,
+): Promise<ImageOutcome> => {
+  const { machine, member, context } = run
+  const scanner: Scanner = await scannerOf(machine, member, context)
+  if ('problem' in scanner) {
+    return { findings: scanner.problem, evidence: [] }
+  }
+  const { id } = scanner
+  const scan: ScanRequest | undefined =
+    id === undefined ? undefined : { scanner: id, exemptions: member.settings.scanExemptions }
+  return await judged({ ...run, scan }, dockerfiles, isStopped)
+}
+
 /**
  * Build every Dockerfile of a member, list the packages of each image, and boot the image of one that serves an
  * application.
@@ -302,7 +352,7 @@ export const image = async (
   }
   const outcome: ImageOutcome = await machine.holdStops(
     async (isStopped: () => boolean): Promise<ImageOutcome> =>
-      await judged({ machine, member, context }, ready, isStopped),
+      await judgedWithScanner({ machine, member, context }, ready, isStopped),
   )
   const left: string =
     waiting.length === 0

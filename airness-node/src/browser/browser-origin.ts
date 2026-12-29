@@ -190,7 +190,8 @@ export const servedSettings = <T extends OriginSettings>(
 // of them again. A listener on such a port is kept open too until the request is answered, because closed at
 // once its port could be offered to the very next listener.
 
-const LOOPBACK: string = '127.0.0.1'
+/** The loopback address servers and published container ports listen on. */
+export const LOOPBACK: string = '127.0.0.1'
 
 interface Listening {
   readonly server: Server

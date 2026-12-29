@@ -139,6 +139,7 @@ describe('the application settings', () => {
       documentBudgetBytes: DOCUMENT_BUDGET_BYTES,
       accessibilitySkipRoutes: [],
       unprivilegedRoutes: [],
+      scanExemptions: [],
       accessibilityRouteBudget: ACCESSIBILITY_ROUTE_BUDGET,
       layerAreaBudget: LAYER_AREA_BUDGET,
       layoutMinimumGap: LAYOUT_MINIMUM_GAP,
@@ -228,6 +229,7 @@ describe('the application settings', () => {
         ],
         accessibilitySkipRoutes: [{ pattern: '/drafts', reason: 'unpublished pages' }, '/silent'],
         unprivilegedRoutes: [{ pattern: '/account', reason: 'every account sees its own' }, { pattern: '/silent' }],
+        scanExemptions: [{ pattern: 'git-config /docs/config', reason: 'a page of the manual' }, 'generic-env /.env'],
         pureLogicRoots: [{ pattern: 'src/domain/', reason: 'the pricing rules' }],
       },
     })
@@ -238,6 +240,7 @@ describe('the application settings', () => {
       accessibilitySkipRoutes: ['/drafts'],
       accessibilityCustomSkipRoutes: ['/drafts'],
       unprivilegedRoutes: ['/account'],
+      scanExemptions: ['git-config /docs/config'],
       pureLogicRoots: ['src/domain'],
     })
   })

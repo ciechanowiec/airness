@@ -1,7 +1,7 @@
 // What a services run tells the command it runs when the image gate asks for it: the run's prefix and network,
 // the variables it handed over, and where each published port leads. The image gate runs the project's image as a
 // container beside the services, and a container cannot reach a port Docker published on the host's loopback, so
-// it is told the service container and port behind each published one, which the run's network resolves.
+// it is told the service container and port behind each published one, which the network it shares with them resolves.
 import { asRecord, asText, isArray, parseJsonc } from '#src/json-shapes'
 
 /**
@@ -20,7 +20,7 @@ export const SERVICES_DESCRIPTION_VARIABLE: string = 'AIRNESS_SERVICES'
 export interface PublishedPort {
   /** The loopback port the handed-over variables name. */
   readonly port: number
-  /** The service container, by the name the run's network resolves. */
+  /** The service container's name, which every network it joins resolves. */
   readonly host: string
   /** The port the service listens on inside its container. */
   readonly containerPort: number

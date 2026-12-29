@@ -4,9 +4,19 @@ import type { GateResult } from '@/gate-result.js'
 import type { Member } from '@/project.js'
 import { doesInstallPackages, isDockerfile, memberDockerfiles } from '@/run/dockerfiles.js'
 import { image } from '@/run/gate-image.js'
-import type { BootVerdict } from '@/run/image-boot.js'
+import type { BootRequest, BootVerdict } from '@/run/image-boot.js'
+import { scannerBuild } from '@/run/image-scanner.js'
 import { readSettings } from '@/settings.js'
-import { answered, configured, DOCKERFILE, type Machine, stand, withProject } from '../helpers/image-machine-stand.js'
+import {
+  answered,
+  configured,
+  DOCKERFILE,
+  type Machine,
+  NUCLEI,
+  SCANNER_ID,
+  stand,
+  withProject,
+} from '../helpers/image-machine-stand.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
 import { memberAt } from '../helpers/temporary-project.js'
 
@@ -176,9 +186,73 @@ describe('the image gate', PROCESS_TIME, () => {
           serverUrl: 'http://127.0.0.1:8080',
           serverUrlVariables: ['APP_ORIGIN'],
           probes: ['/'],
+          scan: { scanner: SCANNER_ID, exemptions: [] },
         },
       ])
       expect(recorded.removed).toEqual(['airness-image-0:verification'])
+    })
+  })
+
+  it('scans with one scanner it builds first, and hands it the matches the project declared harmless', async () => {
+    const files: Readonly<Record<string, string>> = {
+      Dockerfile: DOCKERFILE,
+      'worker.Dockerfile': DOCKERFILE,
+    }
+    await withProject(files, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand()
+      const scanExemptions: readonly unknown[] = [
+        { pattern: 'git-config /docs/config', reason: 'a page of the manual' },
+        { pattern: 'generic-env /.env' },
+      ]
+      await image(
+        memberAt(root, {
+          ...SERVED,
+          airness: { ...SERVED_SETTINGS, scanExemptions },
+        }),
+        undefined,
+        machine,
+      )
+      expect(recorded.events.filter((event: string): boolean => event.startsWith('scanner '))).toHaveLength(1)
+      expect(recorded.events[0]).toBe(`scanner ${scannerBuild(NUCLEI).tag}`)
+      // The scan names the image by its ID, never by a tag anything on the machine can move.
+      expect(recorded.boots.map((request: BootRequest) => request.scan?.scanner)).toEqual([SCANNER_ID, SCANNER_ID])
+      expect(recorded.boots.map((request: BootRequest) => request.scan?.exemptions)).toEqual([
+        ['git-config /docs/config'],
+        ['git-config /docs/config'],
+      ])
+    })
+  })
+
+  it('fails before it builds any image when the scanner cannot be built', async () => {
+    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand({
+        scannerBuilt: answered('no route to host', 1),
+      })
+      const result: GateResult = await image(memberAt(root, SERVED), undefined, machine)
+      expect(result.findings).toEqual([
+        'the scanner of the running application could not be built (docker build exited 1):',
+        '| no route to host',
+      ])
+      expect(recorded.built).toEqual([])
+    })
+  })
+
+  it('fails a verification that names no scanner, and scans nothing outside one', async () => {
+    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand({ nuclei: undefined })
+      const verified: GateResult = await image(memberAt(root, SERVED), { evidenceDirectory: root }, machine)
+      expect(verified.findings).toEqual([expect.stringContaining('AIRNESS_NUCLEI_IMAGE names no scanner image')])
+      const alone: GateResult = await image(memberAt(root, SERVED), undefined, machine)
+      expect(alone.ok).toBe(true)
+      expect(recorded.boots.map((request: BootRequest) => request.scan)).toEqual([undefined])
+    })
+  })
+
+  it('builds no scanner for a member that serves no application', async () => {
+    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand()
+      await image(memberAt(root, {}), undefined, machine)
+      expect(recorded.events).toEqual(['remove airness-image-0:verification'])
     })
   })
 
@@ -273,11 +347,8 @@ describe('the image gate', PROCESS_TIME, () => {
       })
       const result: GateResult = await image(memberAt(root, SERVED), undefined, machine)
       expect(result.findings).toEqual([
-        'Dockerfile: the image does not boot against empty services:',
+        'Dockerfile: the image does not pass its boot against empty services:',
         '  GET /admin answered 500',
-        '  the container ran with a read-only root filesystem, no capability and no privilege escalation; only /tmp ' +
-          'and the volumes the image declares are writable, so declare each other path the application writes with ' +
-          'VOLUME',
       ])
     })
   })

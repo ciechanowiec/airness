@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Execution;
+import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -15,8 +16,38 @@ class ImageRefusalTest {
     private static final String ROOT = "image_root";
     private static final String READONLY = "image_readonly";
     private static final String VOLUME = "image_volume";
+    private static final String SCANNED = "image_scanned";
     private static final String UNCACHED = "image_uncached";
     private static final String UNMIGRATED = "image_unmigrated";
+
+    @Test
+    void anImageThatServesItsGitRepositoryFails() {
+        Execution run = ImageFixtures.execution(SCANNED);
+        assertEquals(1, run.status(), run::toString);
+    }
+
+    @Test
+    void theScanNamesTheTemplateTheAddressAndTheExemption() {
+        Execution run = ImageFixtures.execution(SCANNED);
+        assertTrue(
+            run.matches(
+                "git-config matched http://127[.]0[.]0[.]1:3000/[.]git/config: .*\"git-config /[.]git/config\" }"
+                    + " under airness[.]scanExemptions"
+            ),
+            run::toString
+        );
+    }
+
+    @Test
+    void aScannedImageLeavesNoImageBehind() {
+        assertEquals(List.of(), ImageFixtures.imagesLeftAfter(SCANNED));
+    }
+
+    @Test
+    void aMatchTheProjectExemptsWithAReasonPasses() {
+        Execution run = ImageFixtures.execution("image_exempted");
+        assertEquals(0, run.status(), run::toString);
+    }
 
     @Test
     void anImageThatRunsAsRootFails() {
