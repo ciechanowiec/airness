@@ -48,7 +48,7 @@ class GeneratedFilesTest {
         GeneratedFiles files = declaring(classpath, Layer.NODE, "src/generated-types.ts\tNODE_PROJECT\n");
         assertEquals(
             List.of(), files.paths(List.of(AssetSite.root(Set.of(Layer.JAVA)))),
-            "a repository without the declaring layer denies nothing"
+            "a repository without the declaring layer names nothing"
         );
     }
 

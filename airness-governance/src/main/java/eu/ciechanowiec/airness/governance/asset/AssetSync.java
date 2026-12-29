@@ -75,8 +75,8 @@ public final class AssetSync {
     }
 
     /**
-     * Every pinned file the harness places, which the agent runtime is denied as a generated file is: the harness
-     * writes each from its shipped bytes, and an edit made by hand is one the next sync takes back.
+     * Every pinned file the harness places. The harness writes each from its shipped bytes, and an edit made by
+     * hand is one the next sync takes back.
      *
      * @return the repository-relative paths, in site order, without those this project has taken over
      */

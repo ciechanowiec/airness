@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The files a node project declares generated in its own manifest are denied to the agent runtime, placed in the
+ * The files a node project declares generated in its own manifest are its generator's, placed in the
  * project's directory, as the node gates honour them: with a pattern and a reason.
  */
 class NodeGeneratedArtefactsTest {
@@ -28,7 +28,7 @@ class NodeGeneratedArtefactsTest {
 
     @Test
     @SneakyThrows
-    void deniesWhatEachNodeProjectDeclaresGenerated() {
+    void namesWhatEachNodeProjectDeclaresGenerated() {
         Files.createDirectories(this.root.resolve("web"));
         Files.writeString(
             this.root.resolve("web").resolve(MANIFEST), """
@@ -49,14 +49,14 @@ class NodeGeneratedArtefactsTest {
             new AssetSite("absent", AssetLocation.NODE_PROJECT, Set.of(Layer.NODE))
         );
         assertEquals(List.of("web/src/generated/**"), NodeGeneratedArtefacts.paths(this.root, sites));
-        List<String> denied = GeneratedDenialMojo.denied(this.root, sites, List.of("docs/api.md"), List.of());
-        assertTrue(denied.contains("web/src/generated/**"), "the node setting reaches the denial: " + denied);
-        assertTrue(denied.contains("docs/api.md"), "beside the Maven property");
+        List<String> owned = OwnedFiles.generatedAndPinned(this.root, sites, List.of("docs/api.md"), List.of());
+        assertTrue(owned.contains("web/src/generated/**"), "the node setting reaches the list: " + owned);
+        assertTrue(owned.contains("docs/api.md"), "beside the Maven property");
     }
 
     @Test
     @SneakyThrows
-    void deniesWhatEachWorkspaceMemberDeclaresGeneratedInItsOwnDirectory() {
+    void namesWhatEachWorkspaceMemberDeclaresGeneratedInItsOwnDirectory() {
         Path project = Files.createDirectories(this.root.resolve("app"));
         Files.writeString(project.resolve("pnpm-workspace.yaml"), "packages:\n  - members/*\n  - '!members/skipped'\n");
         Files.writeString(

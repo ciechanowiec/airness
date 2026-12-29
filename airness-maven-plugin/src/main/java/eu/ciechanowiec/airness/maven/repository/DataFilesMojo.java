@@ -4,7 +4,7 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.content.DataFileCheck;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
 import eu.ciechanowiec.airness.maven.CommaList;
-import eu.ciechanowiec.airness.maven.asset.GeneratedDenialMojo;
+import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import java.nio.file.Path;
 import java.util.List;
@@ -45,7 +45,7 @@ public final class DataFilesMojo extends AbstractRepositoryMojo {
     @Override
     protected List<Findings> findings() {
         Path root = this.repositoryRoot();
-        List<String> owned = GeneratedDenialMojo.generated(
+        List<String> owned = OwnedFiles.generated(
             root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
             CommaList.entries(this.generated)
         );

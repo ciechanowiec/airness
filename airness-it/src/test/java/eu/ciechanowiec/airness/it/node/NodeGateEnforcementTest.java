@@ -12,7 +12,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 class NodeGateEnforcementTest {
 
     @Test
-    void aDeclaredGeneratedArtefactIsDeniedToAgentsThroughAssetsSync() {
+    void theEditDenialOfADeclaredGeneratedArtefactIsReported() {
         assertTrue(
             NodeLibraryFixtures.report().matches("Edit[(]src/generated/[*][*][)]"),
             NodeLibraryFixtures.report()::toString

@@ -116,11 +116,6 @@ class StackConfinementTest {
             "the payload domain of the consumer suite, in the tag expression of the CI group that runs it"
         ),
         new Entry(
-            ".claude/settings.json", Set.of(NODE_MODULE),
-            "the deny rules assets-sync wrote for the managed files of the stack's node project; removing the stack"
-                + " deletes them by hand, because assets-sync removes only the rules of forbidden files"
-        ),
-        new Entry(
             GOVERNANCE + "asset/Layer.java", Set.of(LAYER, PARENT),
             "the layer that selects the stack's files, with the node layer it refines"
         ),

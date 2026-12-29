@@ -21,11 +21,11 @@ import java.util.stream.StreamSupport;
 import lombok.experimental.UtilityClass;
 
 /**
- * Reads and writes the permission rules of an agent runtime settings file.
+ * Reads and removes the deny rules of an agent runtime settings file.
  *
  * <p>The runtime accepts comments and trailing commas in its settings, so they are accepted here too. A
  * file that is absent, or that the runtime could not read either, carries no rule, which is what the
- * runtime then enforces: a denial written into a file it cannot parse protects nothing.
+ * runtime then enforces.
  */
 @UtilityClass
 final class ClaudeSettings {
@@ -35,12 +35,8 @@ final class ClaudeSettings {
      */
     static final String SHARED = ".claude/settings.json";
 
-    /**
-     * The machine-local settings file beside it, which git ignores.
-     */
-    static final String LOCAL = ".claude/settings.local.json";
-
     private static final String PERMISSIONS = "permissions";
+    private static final String DENY = "deny";
     // Two spaces a level, one rule a line, and a space after each colon only, as the file is ordinarily written.
     private static final DefaultIndenter INDENT = new DefaultIndenter("  ", "\n");
     private static final DefaultPrettyPrinter PRINTER = new DefaultPrettyPrinter()
@@ -51,15 +47,14 @@ final class ClaudeSettings {
         .build();
 
     /**
-     * The string rules of one permission list.
+     * The deny rules of a settings file.
      *
      * @param file the settings file
-     * @param list the list under {@code permissions}, such as {@code deny} or {@code allow}
-     * @return the rules, empty when the file or the list is absent or unreadable
+     * @return the string rules, empty when the file or its deny list is absent or unreadable
      */
-    static List<String> permissions(Path file, String list) {
+    static List<String> denials(Path file) {
         return read(file)
-            .map(settings -> settings.path(PERMISSIONS).path(list))
+            .map(settings -> settings.path(PERMISSIONS).path(DENY))
             .filter(JsonNode::isArray)
             .map(
                 rules -> StreamSupport.stream(rules.spliterator(), false)
@@ -70,61 +65,41 @@ final class ClaudeSettings {
     }
 
     /**
-     * Adds every rule missing from a permission list, keeping every rule and key the file already holds.
+     * Removes the given deny rules, keeping every other rule and key the file holds. What the removal leaves empty
+     * goes with it: the deny list, the permissions, and the file itself.
      *
-     * @param file  the settings file, created when absent
-     * @param list  the list under {@code permissions}, such as {@code deny}
-     * @param rules the rules the list must hold
-     * @return whether the file was written
-     * @throws IllegalStateException when the file exists but is no settings object the runtime could read
+     * @param file  the settings file, left untouched when it holds none of the rules
+     * @param rules the rules the deny list must not hold
      */
-    static boolean add(Path file, String list, List<String> rules) {
-        ObjectNode settings = settings(file);
-        JsonNode permissions = settings.path(PERMISSIONS);
-        ObjectNode held = permissions.isObject() ? (ObjectNode) permissions : settings.putObject(PERMISSIONS);
-        List<String> present = permissions(file, list);
-        List<String> missing = rules.stream().distinct().filter(rule -> !present.contains(rule)).toList();
-        if (missing.isEmpty()) {
-            return false;
+    static void removeDenials(Path file, Collection<String> rules) {
+        if (denials(file).stream().noneMatch(rules::contains)) {
+            return;
         }
-        ArrayNode target = held.path(list).isArray() ? (ArrayNode) held.path(list) : held.putArray(list);
-        missing.forEach(target::add);
-        write(file, settings);
-        return true;
-    }
-
-    /**
-     * Removes the given rules from a permission list, keeping every other rule and key the file holds.
-     *
-     * @param file  the settings file
-     * @param list  the list under {@code permissions}, such as {@code deny}
-     * @param rules the rules the list must not hold
-     * @return whether the file was written, which it is not when it holds none of the rules
-     */
-    static boolean remove(Path file, String list, Collection<String> rules) {
-        if (permissions(file, list).stream().noneMatch(rules::contains)) {
-            return false;
-        }
-        ObjectNode settings = settings(file);
-        ArrayNode held = (ArrayNode) settings.path(PERMISSIONS).path(list);
-        held.removeIf(rule -> rule.isTextual() && rules.contains(rule.asText()));
-        write(file, settings);
-        return true;
-    }
-
-    private static ObjectNode settings(Path file) {
-        if (!Files.isRegularFile(file)) {
-            return JSON.createObjectNode();
-        }
-        return read(file).filter(JsonNode::isObject).map(ObjectNode.class::cast).orElseThrow(
-            () -> new IllegalStateException(file + " is no JSON object the agent runtime can read, so repair it first")
+        read(file).map(ObjectNode.class::cast).ifPresent(
+            settings -> {
+                ObjectNode permissions = (ObjectNode) settings.path(PERMISSIONS);
+                ArrayNode denied = (ArrayNode) permissions.path(DENY);
+                denied.removeIf(rule -> rule.isTextual() && rules.contains(rule.asText()));
+                prune(permissions, DENY);
+                prune(settings, PERMISSIONS);
+                write(file, settings);
+            }
         );
+    }
+
+    private static void prune(ObjectNode parent, String key) {
+        if (parent.path(key).isEmpty()) {
+            parent.remove(key);
+        }
     }
 
     private static void write(Path file, ObjectNode settings) {
         try {
-            Files.createDirectories(file.toAbsolutePath().getParent());
-            Files.writeString(file, JSON.writer(PRINTER).writeValueAsString(settings) + '\n');
+            if (settings.isEmpty()) {
+                Files.delete(file);
+            } else {
+                Files.writeString(file, JSON.writer(PRINTER).writeValueAsString(settings) + '\n');
+            }
         } catch (JsonProcessingException exception) {
             throw new UncheckedIOException("Could not serialize the settings for " + file, exception);
         } catch (IOException exception) {

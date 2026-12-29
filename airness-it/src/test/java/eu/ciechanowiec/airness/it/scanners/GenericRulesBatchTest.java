@@ -101,8 +101,8 @@ class GenericRulesBatchTest {
     }
 
     @Test
-    void generatedFileDenialIsBoundInTheGenericParent() {
-        assertTrue(Run.BATCH.matches("generated-denial [(]airness-governance-sources[)]"), Run.BATCH::toString);
+    void ownedFileDenialNamesTheEditDenialOfAPinnedFile() {
+        assertTrue(Run.BATCH.matches("Edit[(][.]editorconfig[)]"), Run.BATCH::toString);
     }
 
     @Test

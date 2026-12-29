@@ -34,7 +34,7 @@
                 <artifactId>airness-maven-plugin</artifactId>
                 <!--
                     The Payload stack's managed files and generated-file declarations, on the classpath the asset
-                    catalogue and the generated-file denial read. The version is the Airness release's rather than
+                    catalogue and the list of generated files read. The version is the Airness release's rather than
                     project.version, which in a consumer is the consumer's own.
                 -->
                 <dependencies>

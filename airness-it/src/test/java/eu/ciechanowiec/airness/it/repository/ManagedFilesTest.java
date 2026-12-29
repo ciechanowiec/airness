@@ -32,7 +32,7 @@ class ManagedFilesTest {
     private static final String NODE_VERSION = ".nvmrc";
     private static final String SETTINGS = ".claude/settings.json";
     private static final String STALE_SETTINGS = """
-        {"permissions": {"deny": ["Edit(rewrite.yml)", "Edit(notes.txt)"]}}
+        {"permissions": {"deny": ["Edit(rewrite.yml)", "Edit(/.editorconfig)", "Edit(notes.txt)"]}}
         """;
     private static final String NODE_BLOCK = "^<!-- BEGIN AIRNESS MANAGED: node -->$";
 
@@ -210,11 +210,11 @@ class ManagedFilesTest {
     }
 
     @Test
-    void theDenialOfAForbiddenFileIsRemoved() {
+    void theEditDenialsOfOwnedAndForbiddenFilesAreRemoved() {
         assertTrue(
             Run.SYNCED_SETTINGS.filter(
-                settings -> !settings.contains("Edit(rewrite.yml)") && settings.contains("Edit(notes.txt)")
-                    && settings.contains("Edit(.editorconfig)")
+                settings -> !settings.contains("rewrite.yml") && !settings.contains(".editorconfig")
+                    && settings.contains("Edit(notes.txt)")
             ).isPresent(), Run.SYNCED_SETTINGS::toString
         );
     }

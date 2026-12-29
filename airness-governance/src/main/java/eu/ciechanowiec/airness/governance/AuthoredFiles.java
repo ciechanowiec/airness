@@ -11,7 +11,7 @@ import java.util.List;
  * generator.
  *
  * <p>The checks that read every committed text, typography and indentation among them, read this one set. A
- * generated file carries whatever its generator writes, and the agent runtime is denied editing it, so a
+ * generated file carries whatever its generator writes, and an edit there lasts until the generator runs, so a
  * finding there could not be repaired where it is reported. The generated files arrive as repository-relative
  * globs, matched against the path from the working tree root. A glob that matches nothing is not stale: a
  * layer declares the files its stack may write, whether or not this repository has them yet.

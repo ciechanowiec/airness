@@ -10,7 +10,7 @@ import lombok.experimental.UtilityClass;
 
 /**
  * The consumer that carries a planted defect for every generic repository rule: image integrity, environment
- * coherence, hosted runner images, agent documentation references, skill manifests, Markdown documents, generated-file
+ * coherence, hosted runner images, agent documentation references, skill manifests, Markdown documents, owned-file
  * denial, compose isolation, container hardening, container definitions and workflows. None of the defects reads what
  * another rule reads, so one report-only build up to the Extended scanners reports them all, and one enforcing Default
  * build proves that the findings fail the build.
@@ -41,6 +41,10 @@ final class GenericRuleFixtures {
     private static final String MISSING_GUIDE = """
 
         Read `docs/missing-guide.md` before changing the build.
+        """;
+
+    private static final String SETTINGS = """
+        {"permissions": {"deny": ["Edit(.editorconfig)"]}}
         """;
 
     private static final String SKILL = """
@@ -133,6 +137,7 @@ final class GenericRuleFixtures {
             .write("broken/compose.yaml", BROKEN_COMPOSE)
             .write("compose.yaml", COMPOSE)
             .edit("AGENTS.md", instructions -> instructions + MISSING_GUIDE)
+            .write(".claude/settings.json", SETTINGS)
             .write(".agents/skills/Release_Notes/SKILL.md", SKILL)
             .write("docs/guide.md", GUIDE)
             .write("Dockerfile", DOCKERFILE)

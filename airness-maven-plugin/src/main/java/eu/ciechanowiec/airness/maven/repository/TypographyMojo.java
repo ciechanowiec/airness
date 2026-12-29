@@ -6,7 +6,7 @@ import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
 import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.Scope;
-import eu.ciechanowiec.airness.maven.asset.GeneratedDenialMojo;
+import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import java.nio.file.Path;
 import java.util.List;
@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * Every committable file uses plain ASCII typography: the hyphen rather than a dash, three periods
  * rather than an ellipsis character, and straight quotation marks. A file a generator owns, as the stack
  * layers, the {@code airness.generated.files} property or a node project's {@code airness.generatedArtefacts}
- * declare it, carries its generator's text and is left unread, since the agent runtime may not edit it.
+ * declare it, carries its generator's text and is left unread, since an edit there would not outlive the generator.
  */
 @Mojo(name = "typography", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class TypographyMojo extends AbstractRepositoryMojo {
@@ -65,7 +65,7 @@ public final class TypographyMojo extends AbstractRepositoryMojo {
     @Override
     protected List<Findings> findings() {
         Path root = this.repositoryRoot();
-        List<String> owned = GeneratedDenialMojo.generated(
+        List<String> owned = OwnedFiles.generated(
             root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
             CommaList.entries(this.generated)
         );

@@ -12,7 +12,7 @@ import eu.ciechanowiec.airness.maven.CompletionSession;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.Scope;
 import eu.ciechanowiec.airness.maven.TreeState;
-import eu.ciechanowiec.airness.maven.asset.GeneratedDenialMojo;
+import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import eu.ciechanowiec.airness.maven.image.ModuleImages;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
@@ -162,7 +162,7 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
     private List<Findings> nodeSuppressions(List<Path> directories) {
         Path root = this.repositoryRoot();
         List<AssetSite> sites = RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root);
-        List<String> excluded = GeneratedDenialMojo.denied(
+        List<String> excluded = OwnedFiles.generatedAndPinned(
             root, sites, CommaList.entries(this.generated), CommaList.entries(this.unmanaged)
         );
         NodeSuppressionCeilingCheck check = new NodeSuppressionCeilingCheck(

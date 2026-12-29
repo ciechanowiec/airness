@@ -24,8 +24,8 @@ import org.jspecify.annotations.Nullable;
  * The files each declared node project, and each member of a pnpm workspace one roots, lists under
  * {@code airness.generatedArtefacts} in its {@code package.json}, as repository-relative globs.
  *
- * <p>The node gates already pass over them as a generator's output, so the agent runtime is denied them as it is
- * denied the files a layer or the {@code airness.generated.files} property declares. An entry is honoured as the
+ * <p>The node gates already pass over them as a generator's output, so the harness treats them as it treats the
+ * files a layer or the {@code airness.generated.files} property declares. An entry is honoured as the
  * node gates honour it: an object naming a {@code pattern} and a {@code reason}. A manifest that cannot be read
  * adds nothing here, and the node gates report it.
  */

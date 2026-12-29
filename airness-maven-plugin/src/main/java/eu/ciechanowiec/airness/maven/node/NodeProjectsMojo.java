@@ -4,7 +4,7 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
-import eu.ciechanowiec.airness.maven.asset.GeneratedDenialMojo;
+import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import eu.ciechanowiec.airness.maven.node.project.DependencySpecifiers;
 import eu.ciechanowiec.airness.maven.node.project.FrontendCoverage;
@@ -86,7 +86,7 @@ public final class NodeProjectsMojo extends AbstractGovernanceMojo {
         Path root = this.repositoryRoot();
         FrontendCoverage frontend = new FrontendCoverage(
             new FrontendWalk(root, basedir, skipped), projects,
-            () -> GeneratedDenialMojo.denied(
+            () -> OwnedFiles.generatedAndPinned(
                 root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
                 CommaList.entries(this.generated), CommaList.entries(this.unmanaged)
             ),

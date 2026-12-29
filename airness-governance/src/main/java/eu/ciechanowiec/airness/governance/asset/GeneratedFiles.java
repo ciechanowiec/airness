@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  * classpath, one path per line, optionally followed by a tab and the location it applies to ({@code ROOT}
  * unless stated), exactly as a managed-file manifest places a file. A layer with no such file declares
  * none, which is how a layer published from another repository adds its own. Each declaration is placed
- * at every site carrying its layer at its location, so a generated file of a node project is denied
+ * at every site carrying its layer at its location, so a generated file of a node project is named
  * in each node project rather than once at the root. One file per layer is read, so a layer has
  * one owner: a second jar shipping the same declaration would be shadowed by the first.
  *
@@ -34,7 +34,7 @@ public record GeneratedFiles(ClassLoader classes) {
      * Every repository-relative path a generator owns: those the layers declare across the given sites,
      * then those the project declares itself.
      *
-     * <p>A project can only add to the set, so its declaration makes the denial stricter and never looser.
+     * <p>A project can only add to the set, so its declaration never takes a file from its generator.
      *
      * @param sites    the directories of the repository, with the layers present in each
      * @param declared repository-relative paths the project declares as generated

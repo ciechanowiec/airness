@@ -176,10 +176,14 @@ final class PayloadFixtures {
 
     private static final class Conforming {
 
+        private static final String SETTINGS_FILE = ".claude/settings.json";
+        private static final String STALE_SETTINGS = """
+            {"permissions": {"deny": ["Edit(src/payload-types.ts)", "Edit(notes.txt)"]}}
+            """;
         private static final Consumer SITE = prepared();
         private static final Execution BUILD = withoutPlaceholders();
         private static final Optional<String> ESLINT = SITE.read("eslint.config.mjs");
-        private static final Optional<String> SETTINGS = SITE.read(".claude/settings.json");
+        private static final Optional<String> SETTINGS = SITE.read(SETTINGS_FILE);
 
         // Copies the fixture, wires it to this harness version, installs it, generates the Payload files as a project
         // commits them, writes the managed files and commits the result. The fixture keeps its manifests as
@@ -192,6 +196,7 @@ final class PayloadFixtures {
             }
             Packages.REGISTRY.install(site);
             generated(site);
+            site.write(SETTINGS_FILE, STALE_SETTINGS);
             site.git("init", "--quiet", "--initial-branch=main").git("config", "user.name", "Fixture")
                 .git("config", "user.email", "fixture@example.invalid");
             Execution assets = site.maven("payload_assets", PLACEHOLDERS, "--quiet", "airness:assets-sync");

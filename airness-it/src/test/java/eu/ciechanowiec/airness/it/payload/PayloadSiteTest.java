@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -99,16 +100,18 @@ class PayloadSiteTest {
     }
 
     @Test
-    void generatedDenialReadsThePayloadGeneratedFiles() {
+    void theOwnedFileDenialCheckRunsInAPayloadProject() {
         Execution run = PayloadFixtures.conforming();
-        assertTrue(run.matches("Generated-file denial read [0-9]+ generated and pinned file"), run::toString);
+        assertTrue(run.matches("Agent settings read [0-9]+ deny rule[(]s[)] against [0-9]+ file"), run::toString);
     }
 
     @Test
-    void agentsAreDeniedTheGeneratedPayloadTypes() {
+    void assetsSyncRemovesTheEditDenialOfTheGeneratedPayloadTypes() {
+        Optional<String> settings = PayloadFixtures.agentSettings();
         assertTrue(
-            ConsumerSteps.anyLineMatches(PayloadFixtures.agentSettings(), "Edit[(]src/payload-types[.]ts[)]"),
-            ".claude/settings.json did not match"
+            settings.filter(
+                text -> !text.contains("Edit(src/payload-types.ts)") && text.contains("Edit(notes.txt)")
+            ).isPresent(), settings::toString
         );
     }
 

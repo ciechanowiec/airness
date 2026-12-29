@@ -21,6 +21,7 @@ final class NodeLibraryFixtures {
 
     private static final String MODULE_RESULTS = "target/airness/node/module";
     private static final String MANIFEST = "package.json";
+    private static final String SETTINGS = ".claude/settings.json";
 
     /**
      * The module, as the clean build left it.
@@ -238,6 +239,10 @@ final class NodeLibraryFixtures {
               - "@airness/node"
             """;
 
+        private static final String DENIAL = """
+            {"permissions": {"deny": ["Edit(src/generated/**)"]}}
+            """;
+
         private static final Consumer CONSUMER = planted();
         private static final Execution BUILT = CONSUMER.maven(
             "node_library_report", "verify", "-Dairness.enforce=false"
@@ -255,7 +260,7 @@ final class NodeLibraryFixtures {
                 .write("src/loose.ts", LOOSE).write("src/refund.ts", REFUND).write("tests/amount.spec.ts", AMOUNT_SPEC)
                 .write("src/lib/migrate.ts", MIGRATE).write("scripts/migrate.ts", MIGRATE_SCRIPT)
                 .write("src/site.css", SITE).write("src/badge.tsx", BADGE).write("tests/wrong.spec.ts", WRONG_SPEC)
-                .write("pnpm-workspace.yaml", WORKSPACE);
+                .write("pnpm-workspace.yaml", WORKSPACE).write(SETTINGS, DENIAL);
             NodeProjectSteps.python(
                 Clean.CONSUMER, "node_library_plant_manifest", List.of(
                     Harness.fixture("node/plant-library-manifest.py").toString(),
@@ -268,29 +273,12 @@ final class NodeLibraryFixtures {
     }
 
     /**
-     * The deny rules assets-sync writes for the declared generated artefacts, so the enforcing build stops at the
-     * first gate of verify.
+     * The enforcing build of the tree the report-only build judged, without the planted edit denial, so the build
+     * stops at the first gate of verify.
      */
     private static final class Enforced {
 
-        private static final String DENY = """
-            import json
-            import sys
-
-            path = sys.argv[1]
-            with open(path, encoding='utf-8') as settings:
-                document = json.load(settings)
-            document['permissions']['deny'].append('Edit(src/generated/**)')
-            document['permissions']['deny'].append('Edit(src/generated/routes.ts)')
-            with open(path, 'w', encoding='utf-8') as settings:
-                json.dump(document, settings, indent=2)
-                settings.write('\\n')
-            """;
-
-        private static final Consumer CONSUMER = NodeProjectSteps.python(
-            Report.CONSUMER, "node_library_deny",
-            List.of("-c", DENY, Report.CONSUMER.directory().resolve(".claude/settings.json").toString())
-        );
+        private static final Consumer CONSUMER = Report.CONSUMER.delete(SETTINGS);
         private static final Execution BUILT = CONSUMER.maven("node_library_enforced", "verify");
     }
 }
