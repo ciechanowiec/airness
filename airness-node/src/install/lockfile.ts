@@ -107,6 +107,14 @@ export const printedCoordinate = (coordinate: Coordinate): string =>
   PLAIN_VERSION.test(coordinate.version) ? coordinateText(coordinate) : coordinate.name
 
 /**
+ * How a finding names what a package resolves to: a version, one of another package such as `next-fork@16.4.6`, or the
+ * mere fact of a URL, which can hold a credential.
+ * @param version what stands for the version in the lockfile.
+ * @returns the text.
+ */
+export const printedVersion = (version: string): string => (version.includes('://') ? 'a URL' : version)
+
+/**
  * Split a `name@version` key on the first `@` after its first character, since a scoped name starts with one, and the
  * version of a package declared by a URL is that URL, which can hold another.
  * @param key the key, such as `@airness/node@1.0.8`.
