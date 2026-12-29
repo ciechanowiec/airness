@@ -10,6 +10,7 @@ import eu.ciechanowiec.airness.maven.npm.NodeTools;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
 import eu.ciechanowiec.airness.maven.report.ReportBrowser;
 import eu.ciechanowiec.airness.maven.report.ReportProjects;
+import eu.ciechanowiec.airness.maven.scanner.NucleiTemplates;
 import eu.ciechanowiec.airness.maven.scanner.ScannerTools;
 import java.io.File;
 import java.io.IOException;
@@ -81,8 +82,9 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
     // The image gate lists the packages of every image it builds with the scanner image the installed harness pins,
     // which a project cannot replace.
     private static final String TRIVY_VARIABLE = "AIRNESS_TRIVY_IMAGE";
-    // It scans every application it boots with the engine the installed harness pins.
+    // It scans every application it boots with the engine and the commit of the templates the installed harness pins.
     private static final String NUCLEI_VARIABLE = "AIRNESS_NUCLEI_IMAGE";
+    private static final String TEMPLATES_VARIABLE = "AIRNESS_NUCLEI_TEMPLATES";
     private static final String ASSESSED = ": an assessed web interface";
 
     /**
@@ -235,6 +237,7 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
         if (IMAGE_GATE.equals(gate.id())) {
             environment.put(TRIVY_VARIABLE, ScannerTools.image("trivy"));
             environment.put(NUCLEI_VARIABLE, ScannerTools.image("nuclei"));
+            environment.put(TEMPLATES_VARIABLE, NucleiTemplates.pinned().commit());
         }
         return Map.copyOf(environment);
     }

@@ -24,25 +24,36 @@ public final class ScannerTools {
      * @throws UncheckedIOException when the pins cannot be read
      */
     public static String image(String tool) {
+        return pin(tool);
+    }
+
+    /**
+     * What the pins Airness packages name for a scanner or for what it scans with.
+     *
+     * @param tool the scanner, or what it scans with
+     * @return the pin
+     * @throws UncheckedIOException when the pins cannot be read
+     */
+    static String pin(String tool) {
         URL resource = Optional.ofNullable(ScannerTools.class.getResource(RESOURCE))
             .orElseThrow(() -> new IllegalStateException("Missing packaged scanner pins"));
         try (InputStream input = resource.openStream()) {
             Properties pins = new Properties();
             pins.load(input);
-            return image(pins, tool);
+            return pin(pins, tool);
         } catch (IOException exception) {
             throw new UncheckedIOException("Cannot read packaged scanner pins", exception);
         }
     }
 
     /**
-     * The image a scanner runs in, as the given pins name it.
+     * What the given pins name for a scanner or for what it scans with.
      *
      * @param pins the pins
-     * @param tool the scanner
-     * @return the pinned image
+     * @param tool the scanner, or what it scans with
+     * @return the pin
      */
-    public static String image(Properties pins, String tool) {
+    static String pin(Properties pins, String tool) {
         return Optional.ofNullable(pins.getProperty(tool))
             .filter(value -> !value.contains("${"))
             .orElseThrow(() -> new IllegalArgumentException("Unknown or unpinned scanner " + tool));

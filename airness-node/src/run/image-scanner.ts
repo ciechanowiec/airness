@@ -8,9 +8,10 @@ import { createHash } from 'node:crypto'
 /** The variable through which `airness:node-gate` names the Nuclei image the installed harness pins. */
 export const NUCLEI_IMAGE_VARIABLE: string = 'AIRNESS_NUCLEI_IMAGE'
 
-// Release v10.5.5 of the templates, moved together with the engine.
-const TEMPLATES: string =
-  'https://github.com/projectdiscovery/nuclei-templates.git#7d56adf81c64cc2473d828efbbf728b926667db1'
+/** The variable through which it names the commit of the templates the installed harness pins. */
+export const NUCLEI_TEMPLATES_VARIABLE: string = 'AIRNESS_NUCLEI_TEMPLATES'
+
+const TEMPLATES: string = 'https://github.com/projectdiscovery/nuclei-templates.git'
 
 /** Where the scanner image holds the templates, the directory Nuclei resolves their word lists from. */
 export const TEMPLATES_ROOT: string = '/root/nuclei-templates'
@@ -41,6 +42,25 @@ const CONTROL_FILE: string = 'control.yaml'
 
 const TAG_LENGTH: number = 12
 
+/** What the installed harness pins of the scanner. */
+export interface ScannerPins {
+  /** The Nuclei image. */
+  readonly engine: string
+  /** The commit of the templates. */
+  readonly templates: string
+}
+
+/**
+ * What the installed harness pins of the scanner, as `airness:node-gate` hands it over.
+ * @param environment the environment of the gate.
+ * @returns the pins, undefined when the gate runs outside `mvn verify`.
+ */
+export const pinsOf = (environment: Readonly<Record<string, string | undefined>>): ScannerPins | undefined => {
+  const engine: string = environment[NUCLEI_IMAGE_VARIABLE] ?? ''
+  const templates: string = environment[NUCLEI_TEMPLATES_VARIABLE] ?? ''
+  return engine.length > 0 && templates.length > 0 ? { engine, templates } : undefined
+}
+
 /** What the scanner image is built from. */
 export interface ScannerBuild {
   readonly tag: string
@@ -50,14 +70,15 @@ export interface ScannerBuild {
 
 /**
  * The build of the scanner image.
- * @param engine the pinned Nuclei image.
+ * @param pins what the harness pins.
  * @returns the files of the build context, and a tag that follows from them, so a harness that pins another engine or
  *   other templates never scans with an image an earlier one built.
  */
-export const scannerBuild = (engine: string): ScannerBuild => {
+export const scannerBuild = (pins: ScannerPins): ScannerBuild => {
+  const { engine, templates } = pins
   const dockerfile: string = [
     'FROM scratch AS templates',
-    `ADD ${TEMPLATES} /`,
+    `ADD ${TEMPLATES}#${templates} /`,
     `FROM ${engine}`,
     `COPY --from=templates /http ${TEMPLATES_ROOT}/http`,
     `COPY --from=templates /helpers ${TEMPLATES_ROOT}/helpers`,

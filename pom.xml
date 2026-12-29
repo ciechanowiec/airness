@@ -112,10 +112,13 @@
         -->
         <maven.compiler.release>25</maven.compiler.release>
         <!--
-            The engine of the scan of a booted application. Its templates are pinned apart, by commit, in
-            airness-node/src/run/image-scanner.ts, and the two move together.
+            The scan of a booted application: the engine, and the templates it runs, which are released more often. The
+            templates are pinned by their release, which the update report compares, and by its commit, which is what
+            Docker fetches. Move both parts together: git ls-remote https://github.com/projectdiscovery/nuclei-templates
+            names the commit of each release.
         -->
         <nuclei.image>projectdiscovery/nuclei:v3.11.1@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb</nuclei.image>
+        <nuclei.templates>v10.5.5@7d56adf81c64cc2473d828efbbf728b926667db1</nuclei.templates>
         <!-- Published on the GitHub Container Registry only; the update report reads it there. -->
         <opentofu.image>ghcr.io/opentofu/opentofu:1.13.13@sha256:d81dd6c4c57a513130c322e491ee88aa0524ff210e84a0b2f117f36f789bcf5a</opentofu.image>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.PublisherPage;
+import eu.ciechanowiec.airness.maven.scanner.NucleiTemplates;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,11 +21,12 @@ import java.util.stream.Stream;
  * <p>Temurin is listed by the GitHub repository each feature is published in and downloaded from, whose latest
  * release is its newest build. Only long-term-support features are read, every fourth one, so a feature release
  * that Adoptium supports for six months is never offered. Maven is listed by its Maven Central metadata, Docker
- * Engine by the directory of its static archives, Docker Compose, Docker Buildx and OpenTofu by the release feeds
- * of their GitHub repositories, which no anonymous rate limit throttles, Node by its release index, where only a
- * long-term-support release is read, pnpm by the npm registry's listing of its native executable, and Ubuntu Base
- * by the directory of its releases, where only a long-term-support release, an April release of an even year, is
- * read. A browser is listed by the Playwright of the harness, which drives the release of it that its driver names,
+ * Engine by the directory of its static archives, Docker Compose, Docker Buildx, OpenTofu and the Nuclei templates by
+ * the release feeds of their GitHub repositories, which no anonymous rate limit throttles, Node by its release index,
+ * where only a long-term-support release is read, pnpm by the npm registry's listing of its native executable, and
+ * Ubuntu Base by the directory of its releases, where only a long-term-support release, an April release of an even
+ * year, is read. A browser is listed by the Playwright of the harness, which drives the release of it that its driver
+ * names,
  * so it moves when Playwright does. A listing that cannot be read, and for which no recent answer stands in, fails
  * rather than passes, as the rest of version checking does.
  *
@@ -77,8 +79,8 @@ public record ReleaseSources(Map<String, String> addresses, PublisherAnswers ans
     /**
      * Every release of a tool its publisher lists that the freshness bound may offer.
      *
-     * @param tool   the tool, as the toolchain manifest names it
-     * @param pinned the release the manifest pins, whose line the listing starts from
+     * @param tool   the tool, as the toolchain manifest names it, or {@link NucleiTemplates#NAME}
+     * @param pinned the pinned release, whose line the listing starts from
      * @return the releases
      * @throws IllegalStateException when the listing cannot be read, or Airness knows no listing of the tool
      */
@@ -96,6 +98,9 @@ public record ReleaseSources(Map<String, String> addresses, PublisherAnswers ans
             );
             case "opentofu" -> this.read(
                 GITHUB, "opentofu/opentofu/releases.atom", listing -> matches(TAG, listing)
+            );
+            case NucleiTemplates.NAME -> this.read(
+                GITHUB, "projectdiscovery/nuclei-templates/releases.atom", listing -> matches(TAG, listing)
             );
             case "node" -> this.read("nodejs", "index.json", ReleaseSources::node);
             case "pnpm" -> this.read(
