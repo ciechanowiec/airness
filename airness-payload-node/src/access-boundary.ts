@@ -1,6 +1,6 @@
 // Compare what Payload grants a caller, a stranger or a signed-in account, with explicit entity and field
 // declarations, including stale exceptions.
-import { isArray, readKey } from '@airness/node/json-shapes'
+import { type ConfiguredField, type ConfiguredFields, PATH_SEPARATOR } from './configured-fields.js'
 import { COLLECTION_OPERATIONS, READ_VERSIONS_OPERATION, UNLOCK_OPERATION } from './payload-defaults.js'
 import type { AccessList, DeclaredAccess } from './payload-settings.js'
 
@@ -21,10 +21,12 @@ type ReportedFields = boolean | Readonly<Record<string, ReportedEntity | boolean
  *
  * A field is reported in exactly the shape an entity is - its own operations, and its own `fields` when
  * it is an array or a group - so one type describes both and the walk over them is the same walk. A
- * field that permits everything it can be asked, beneath it too, is collapsed to a bare `true`.
+ * field that permits everything it can be asked, beneath it too, is collapsed to a bare `true`. A blocks
+ * field reports, beside its operations, each of its blocks by slug in the same shape again.
  */
 interface ReportedEntity {
   readonly fields?: ReportedFields
+  readonly blocks?: ReportedFields
   readonly [operation: string]: ReportedFields | ReportedPermission | undefined
 }
 
@@ -52,6 +54,8 @@ export interface Granted {
   readonly entity: string
   readonly operation: string
   readonly field?: string
+  /** The `*` that stands for the field too, where Payload collapsed the map the field lies in. */
+  readonly wildcard?: string
 }
 
 /**
@@ -76,8 +80,6 @@ const FIELD_OPERATIONS: ReadonlySet<string> = new Set<string>(['create', 'read',
 
 /** The path standing in for a `fields` map Payload collapsed, which grants every field at once. */
 const EVERY_FIELD: string = '*'
-
-const PATH_SEPARATOR: string = '.'
 
 /** Whether Payload reported this operation as permitted, in either of the two shapes it sends. */
 const isPermitted = (permission: ReportedFields | ReportedPermission | undefined): boolean => {
@@ -130,38 +132,86 @@ export const withoutBookkeeping = (report: AccessReport): AccessReport => ({
   ),
 })
 
+/** What the walk over one entity's report asks: one operation, and the field paths its configuration holds. */
+interface Asked {
+  readonly operation: string
+  readonly named: readonly string[]
+}
+
+/** One field path the walk reached, and the `*` that stands for it too where Payload collapsed the map around it. */
+interface Reached {
+  readonly path: string
+  readonly wildcard?: string
+}
+
+/**
+ * The paths a map of the report leads to, each entry read by the caller's own reader. A map Payload collapsed to a
+ * bare `true` names every path the configuration holds in it, and `*` alone where the configuration is not known.
+ * @param reported the map.
+ * @param asked what the walk asks.
+ * @param prefix what the path of an entry opens with.
+ * @param pathsOf the paths of one entry, given its own path.
+ * @returns the paths, in report order.
+ */
+const pathsIn = (
+  reported: ReportedFields | undefined,
+  asked: Asked,
+  prefix: string,
+  pathsOf: (entry: ReportedEntity | boolean, path: string) => readonly Reached[],
+): readonly Reached[] => {
+  if (reported === undefined || reported === false) {
+    return []
+  }
+  if (reported === true) {
+    const wildcard: string = `${prefix}${EVERY_FIELD}`
+    const within: readonly string[] = asked.named.filter((known: string): boolean => known.startsWith(prefix))
+    return within.length === 0 ? [{ path: wildcard }] : within.map((path: string): Reached => ({ path, wildcard }))
+  }
+  return Object.entries(reported).flatMap(
+    ([name, entry]: readonly [string, ReportedEntity | boolean]): readonly Reached[] =>
+      pathsOf(entry, `${prefix}${name}`),
+  )
+}
+
 /**
  * Every field path one operation reaches, joined as Payload nests them.
  *
  * Recursive because an array or group field carries a `fields` map of its own, so a leaf is named by
  * the path that reaches it (`playerFleet.shipKind`) rather than by its own name alone, which would
- * collide between two arrays sharing a field name. A field collapsed to a bare `true` permits every
- * operation, and is named by its own path, which is all the report still says of it.
+ * collide between two arrays sharing a field name. A field of a block is named by the blocks field, the
+ * block's slug and its own name (`layout.priceTable.margin`). A field collapsed to a bare `true` permits
+ * every operation there and beneath it, so it is named with every path the configuration holds beneath
+ * it, which the report no longer says. A field beneath a closed one is still named: Payload asks a rule
+ * here without a document, so one that reads the document may answer closed and open the field for some.
  */
-const fieldPathsFor = (fields: ReportedFields | undefined, operation: string, prefix: string): readonly string[] => {
-  if (fields === undefined) {
-    return []
-  }
-  if (typeof fields === 'boolean') {
-    return fields ? [`${prefix}${EVERY_FIELD}`] : []
-  }
-  return Object.entries(fields).flatMap(
-    ([name, reported]: readonly [string, ReportedEntity | boolean]): readonly string[] => {
-      if (typeof reported === 'boolean') {
-        return reported ? [`${prefix}${name}`] : []
-      }
-      return [
-        ...(isPermitted(reported[operation]) ? [`${prefix}${name}`] : []),
-        ...fieldPathsFor(reported.fields, operation, `${prefix}${name}${PATH_SEPARATOR}`),
-      ]
-    },
-  )
-}
+const fieldPathsFor = (fields: ReportedFields | undefined, asked: Asked, prefix: string): readonly Reached[] =>
+  pathsIn(fields, asked, prefix, (field: ReportedEntity | boolean, path: string): readonly Reached[] => {
+    const beneath: string = `${path}${PATH_SEPARATOR}`
+    if (typeof field === 'boolean') {
+      return [path, ...asked.named.filter((known: string): boolean => known.startsWith(beneath))]
+        .filter((): boolean => field)
+        .map((known: string): Reached => ({ path: known }))
+    }
+    return [
+      ...(isPermitted(field[asked.operation]) ? [{ path }] : []),
+      ...fieldPathsFor(field.fields, asked, beneath),
+      ...blockPathsFor(field.blocks, asked, beneath),
+    ]
+  })
 
-const grantsForOperation = (entity: string, permissions: ReportedEntity, operation: string): readonly Granted[] => [
-  { entity, operation },
-  ...(FIELD_OPERATIONS.has(operation) ? fieldPathsFor(permissions.fields, operation, '') : []).map(
-    (field: string): Granted => ({ entity, operation, field }),
+/**
+ * Every field path one operation reaches inside the blocks of a field. The block itself is not named: it has no
+ * rule and answers as its field does.
+ */
+const blockPathsFor = (blocks: ReportedFields | undefined, asked: Asked, prefix: string): readonly Reached[] =>
+  pathsIn(blocks, asked, prefix, (block: ReportedEntity | boolean, path: string): readonly Reached[] =>
+    fieldPathsFor(typeof block === 'boolean' ? block : block.fields, asked, `${path}${PATH_SEPARATOR}`),
+  )
+
+const grantsForOperation = (entity: string, permissions: ReportedEntity, asked: Asked): readonly Granted[] => [
+  { entity, operation: asked.operation },
+  ...(FIELD_OPERATIONS.has(asked.operation) ? fieldPathsFor(permissions.fields, asked, '') : []).map(
+    ({ path, ...wildcard }: Reached): Granted => ({ entity, operation: asked.operation, field: path, ...wildcard }),
   ),
 ]
 
@@ -171,23 +221,32 @@ const grantsForOperation = (entity: string, permissions: ReportedEntity, operati
 // `read: true`, because the field rule genuinely says yes and the collection rule is what stops the
 // caller. Judging those would name permissions nobody holds, and a project cannot close a finding that
 // describes no exposure - so it would close it by declaring it, which teaches exactly the wrong habit.
-const grantsForEntity = (entity: string, permissions: ReportedEntity): readonly Granted[] =>
-  JUDGED_OPERATIONS.filter((operation: string): boolean => isPermitted(permissions[operation])).flatMap(
-    (operation: string): readonly Granted[] => grantsForOperation(entity, permissions, operation),
+const grantsForEntity = (
+  entity: string,
+  permissions: ReportedEntity,
+  configured: ConfiguredFields,
+): readonly Granted[] => {
+  const named: readonly string[] = (configured[entity] ?? []).map((field: ConfiguredField): string => field.path)
+  return JUDGED_OPERATIONS.filter((operation: string): boolean => isPermitted(permissions[operation])).flatMap(
+    (operation: string): readonly Granted[] => grantsForOperation(entity, permissions, { operation, named }),
   )
+}
 
-const grantsIn = (entities: Readonly<Record<string, ReportedEntity>>): readonly Granted[] =>
+const grantsIn = (
+  entities: Readonly<Record<string, ReportedEntity>>,
+  configured: ConfiguredFields,
+): readonly Granted[] =>
   Object.entries(entities).flatMap(([entity, permissions]: readonly [string, ReportedEntity]): readonly Granted[] =>
-    grantsForEntity(entity, permissions),
+    grantsForEntity(entity, permissions, configured),
   )
 
 /** Admission to the admin panel, which the report states beside the entities and an entry declares as one of them. */
 const ADMIN_PANEL: Granted = { entity: 'admin', operation: 'access' }
 
 /** Every permission an access report grants, across collections, globals and the admin panel alike. */
-const grantedPermissions = (report: AccessReport): readonly Granted[] => [
-  ...grantsIn(report.collections ?? {}),
-  ...grantsIn(report.globals ?? {}),
+const grantedPermissions = (report: AccessReport, configured: ConfiguredFields): readonly Granted[] => [
+  ...grantsIn(report.collections ?? {}, configured),
+  ...grantsIn(report.globals ?? {}, configured),
   ...[ADMIN_PANEL].filter((): boolean => Boolean(report.canAccessAdmin)),
 ]
 
@@ -197,113 +256,28 @@ const describeGrant = (granted: Granted): string =>
     ? `${granted.entity}.${granted.operation}`
     : `${granted.entity}.${granted.operation}${PATH_SEPARATOR}${granted.field}`
 
-/** The field paths an entity reports but stores nothing behind, keyed by the entity's slug. */
-export type DatalessFields = Readonly<Record<string, readonly string[]>>
-
-/** The field type Payload renders in the panel and keeps no column for. */
-const UI_FIELD_TYPE: string = 'ui'
-
-// A tab set is a container whose children live one level down; each tab hoists or adds a segment of its
-// own, which is why it is walked apart from an ordinary named field.
-const TABS_FIELD_TYPE: string = 'tabs'
-
-// Blocks are reported as a map of their own, keyed by block slug, and `fieldPathsFor` never descends
-// into one. Descending here would compose paths the report never sends, which match nothing.
-const BLOCKS_FIELD_TYPE: string = 'blocks'
-
-/** A field's or tab's own name, or nothing when it is presentational and hoists its children. */
-const nameOf = (subject: unknown): string | undefined => {
-  const name: unknown = readKey(subject, 'name')
-  return typeof name === 'string' && name.length > 0 ? name : undefined
-}
-
-// A named container adds its segment; an unnamed one - a row, a collapsible, an unnamed group or tab -
-// stores nothing of its own, and Payload reports its children at the parent's level.
-const prefixUnder = (prefix: string, name: string | undefined): string =>
-  name === undefined ? prefix : `${prefix}${name}${PATH_SEPARATOR}`
-
-/** A list of child fields, and the prefix the paths beneath it are composed under. */
-interface ChildFields {
-  readonly fields: unknown
-  readonly prefix: string
-}
-
-// Stated as the lists to descend into rather than by recursing here, so the walk below recurses into
-// itself alone. A tab set contributes one list per tab, each hoisting or adding its own segment; a UI
-// field and a block set contribute none; everything else contributes its own `fields`, which is absent
-// on a leaf and read as an empty list.
-const childFieldsOf = (field: unknown, prefix: string): readonly ChildFields[] => {
-  const type: unknown = readKey(field, 'type')
-  if (type === UI_FIELD_TYPE || type === BLOCKS_FIELD_TYPE) {
-    return []
-  }
-  if (type === TABS_FIELD_TYPE) {
-    const tabs: unknown = readKey(field, 'tabs')
-    return (isArray(tabs) ? tabs : []).map(
-      (tab: unknown): ChildFields => ({
-        fields: readKey(tab, 'fields'),
-        prefix: prefixUnder(prefix, nameOf(tab)),
-      }),
-    )
-  }
-  return [{ fields: readKey(field, 'fields'), prefix: prefixUnder(prefix, nameOf(field)) }]
-}
-
-// An unnamed UI field is reported by nothing, so it names no path to drop.
-const datalessPathOf = (field: unknown, prefix: string): readonly string[] => {
-  const name: string | undefined = nameOf(field)
-  return name !== undefined && readKey(field, 'type') === UI_FIELD_TYPE ? [`${prefix}${name}`] : []
-}
-
-const datalessInFields = (fields: unknown, prefix: string): readonly string[] =>
-  (isArray(fields) ? fields : []).flatMap((field: unknown): readonly string[] => [
-    ...datalessPathOf(field, prefix),
-    ...childFieldsOf(field, prefix).flatMap((child: ChildFields): readonly string[] =>
-      datalessInFields(child.fields, child.prefix),
-    ),
-  ])
-
-const datalessInEntities = (entities: unknown): DatalessFields =>
-  Object.fromEntries(
-    (isArray(entities) ? entities : []).flatMap(
-      (entity: unknown): readonly (readonly [string, readonly string[]])[] => {
-        const slug: unknown = readKey(entity, 'slug')
-        const paths: readonly string[] = datalessInFields(readKey(entity, 'fields'), '')
-        return typeof slug !== 'string' || paths.length === 0 ? [] : [[slug, paths]]
-      },
-    ),
+// Payload lets a UI control share its name with the field it shows, and that field holds data.
+const isDataless = (granted: Granted, configured: ConfiguredFields): boolean =>
+  granted.field !== undefined &&
+  (configured[granted.entity] ?? []).some((field: ConfiguredField): boolean => field.path === granted.field) &&
+  (configured[granted.entity] ?? []).every(
+    (field: ConfiguredField): boolean => field.isDataless || field.path !== granted.field,
   )
 
-/**
- * Every field path a built Payload configuration reports but keeps no data behind.
- *
- * Read through the untyped accessors rather than through Payload's types, because this package depends
- * on nothing: what arrives is the configuration Payload booted, and what is read of it is the same four
- * keys the response is built from.
- * @param config the built Payload configuration, as its module's default export.
- * @returns the dataless paths of each entity that has any, keyed by slug.
- */
-export const datalessFieldsIn = (config: unknown): DatalessFields => ({
-  ...datalessInEntities(readKey(config, 'collections')),
-  ...datalessInEntities(readKey(config, 'globals')),
-})
-
-const isDataless = (granted: Granted, dataless: DatalessFields): boolean =>
-  granted.field !== undefined && (dataless[granted.entity] ?? []).includes(granted.field)
-
 /** Every permission the report grants over something the configuration actually stores. */
-const dataBearingGrants = (report: AccessReport, dataless: DatalessFields): readonly Granted[] =>
-  grantedPermissions(report).filter((granted: Granted): boolean => !isDataless(granted, dataless))
+const dataBearingGrants = (report: AccessReport, configured: ConfiguredFields): readonly Granted[] =>
+  grantedPermissions(report, configured).filter((granted: Granted): boolean => !isDataless(granted, configured))
 
 // A field is matched by name and never by a wildcard the project could write for itself. An entry
-// listing `*` covers only the grant Payload itself collapsed to `*`, where every field is open and the
-// declaration is therefore exact rather than blanket.
+// listing `*` covers only the fields of a map Payload itself collapsed, where every field is open and the
+// declaration is therefore exact rather than blanket. It covers a field added to that map later as well, so the
+// fields are named singly in a finding, and may be in an entry.
 //
 // The ONE pattern a project may write is a trailing `.**` on a non-empty, star-free prefix: `sizes.**`
-// names the group and everything beneath it - `sizes`, `sizes.thumbnail.url`, and a `sizes.*` Payload
+// names the field and everything beneath it - `sizes`, `sizes.thumbnail.url`, and a `sizes.*` Payload
 // collapsed. An upload collection with eight renditions reports fifty-seven paths under `sizes`, and a
 // list that long is a list nobody rereads, which defeats the declaration it exists to be. The trade is
-// stated rather than hidden: a field added under that group later is covered by the same declaration.
+// stated rather than hidden: a field added under that one later is covered by the same declaration.
 // Every other spelling - `**` alone, `**` mid-path, `*` under a prefix - is a literal name, and a
 // literal Payload never reports covers nothing, which fails in the safe direction. A top-level field
 // therefore still has to be named one by one.
@@ -314,15 +288,18 @@ const coversPath = (declared: string, field: string): boolean => {
   return prefix === undefined ? declared === field : field === prefix || field.startsWith(`${prefix}${PATH_SEPARATOR}`)
 }
 
-const coversField = (entry: DeclaredAccess, field: string): boolean =>
-  (entry.fields ?? []).some((declared: string): boolean => coversPath(declared, field))
+const coversGrant = (declared: string, granted: Granted): boolean =>
+  declared === granted.wildcard || (granted.field !== undefined && coversPath(declared, granted.field))
+
+const coversField = (entry: DeclaredAccess, granted: Granted): boolean =>
+  (entry.fields ?? []).some((declared: string): boolean => coversGrant(declared, granted))
 
 const isDeclared = (granted: Granted, declared: readonly DeclaredAccess[]): boolean =>
   declared.some((entry: DeclaredAccess): boolean => {
     return (
       entry.entity === granted.entity &&
       entry.operation === granted.operation &&
-      (granted.field === undefined || coversField(entry, granted.field))
+      (granted.field === undefined || coversField(entry, granted))
     )
   })
 
@@ -333,16 +310,16 @@ const isDeclared = (granted: Granted, declared: readonly DeclaredAccess[]): bool
  * @param report the body of `/api/access` for the caller.
  * @param declared the entries that cover the caller: `publicAccess` for a stranger, and `signedInAccess`
  * beside it for a signed-in account.
- * @param dataless the field paths the configuration reports but stores nothing behind, from
- * `datalessFieldsIn`. Defaulted to none, which judges every reported path and so errs strictly.
+ * @param configured the fields of the built configuration, from `configuredFieldsIn`. Defaulted to none, which
+ * judges every reported path and names nothing beneath a field the report collapsed.
  * @returns one finding per undeclared grant, in report order.
  */
 export const undeclaredGrants = (
   report: AccessReport,
   declared: readonly DeclaredAccess[],
-  dataless: DatalessFields = {},
+  configured: ConfiguredFields = {},
 ): readonly string[] =>
-  dataBearingGrants(report, dataless)
+  dataBearingGrants(report, configured)
     .filter((granted: Granted): boolean => !isDeclared(granted, declared))
     .map((granted: Granted): string => describeGrant(granted))
 
@@ -352,10 +329,7 @@ const isGranted = (entry: DeclaredAccess, granted: readonly Granted[]): boolean 
 const isCovering = (entry: DeclaredAccess, declared: string, granted: readonly Granted[]): boolean =>
   granted.some(
     (grant: Granted): boolean =>
-      grant.entity === entry.entity &&
-      grant.operation === entry.operation &&
-      grant.field !== undefined &&
-      coversPath(declared, grant.field),
+      grant.entity === entry.entity && grant.operation === entry.operation && coversGrant(declared, grant),
   )
 
 const describeDeclaration = (entry: DeclaredAccess, field?: string): string =>
@@ -374,22 +348,22 @@ const NO_MATCHING_GRANT: string = 'covers no grant the application makes'
  * The mirror of `undeclaredGrants`, and the access-boundary twin of an exclusion that excludes nothing:
  * a declaration matching no grant records a decision with no effect, outlives the field it was written
  * for, and covers that field the day it is exposed again without anyone being asked. A `.**` subtree
- * counts as borne out while the group or anything beneath it is granted, which keeps the trade that
+ * counts as borne out while the field or anything beneath it is granted, which keeps the trade that
  * form makes; a subtree under which nothing is granted is a misspelling like any other.
  * @param report the body of `/api/access` for the caller the list is about.
  * @param declared the entries of the list.
- * @param dataless the field paths the configuration reports but stores nothing behind, from
- * `datalessFieldsIn`. A declaration naming one is therefore reported stale and can be removed.
+ * @param configured the fields of the built configuration, from `configuredFieldsIn`. A declaration naming one
+ * with nothing stored behind it is therefore reported stale and can be removed.
  * @param list the list the entries stand in, which a finding names.
  * @returns one finding per stale entry or field, in declaration order.
  */
 export const staleDeclarations = (
   report: AccessReport,
   declared: readonly DeclaredAccess[],
-  dataless: DatalessFields = {},
+  configured: ConfiguredFields = {},
   list: AccessList = 'publicAccess',
 ): readonly string[] => {
-  const granted: readonly Granted[] = dataBearingGrants(report, dataless)
+  const granted: readonly Granted[] = dataBearingGrants(report, configured)
   return declared.flatMap((entry: DeclaredAccess): readonly string[] => {
     if (!isGranted(entry, granted)) {
       return [
