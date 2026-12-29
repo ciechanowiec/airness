@@ -111,6 +111,11 @@
             already, so an artifact only such a project resolves gains nothing from a lower target.
         -->
         <maven.compiler.release>25</maven.compiler.release>
+        <!--
+            The engine of the scan of a booted application. Its templates are pinned apart, by commit, in
+            airness-node/src/run/image-scanner.ts, and the two move together.
+        -->
+        <nuclei.image>projectdiscovery/nuclei:v3.11.1@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb</nuclei.image>
         <!-- Published on the GitHub Container Registry only; the update report reads it there. -->
         <opentofu.image>ghcr.io/opentofu/opentofu:1.13.13@sha256:d81dd6c4c57a513130c322e491ee88aa0524ff210e84a0b2f117f36f789bcf5a</opentofu.image>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

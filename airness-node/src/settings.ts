@@ -98,6 +98,8 @@ export interface Settings extends InvocationSettings {
    * 500: those the layers' frameworks name, which make the framework reach its database. A project adds none.
    */
   readonly imageProbes: readonly string[]
+  /** The harmless matches of the image gate's scan, each a template and its path, as in `git-config /docs/config`. */
+  readonly scanExemptions: readonly string[]
   /** The gzipped client JavaScript ceiling of a Next.js application, which a project may only lower. */
   readonly bundleBudgetBytes: number
   /** The largest HTML document, uncompressed, a page the browser sweep discovers may send. */
@@ -431,13 +433,12 @@ const sourceRootsOf = (declared: unknown): readonly string[] => [
 const SKIP_ROUTES: string = 'accessibilitySkipRoutes'
 /** The setting that names the pages every signed-in account opens, which the unprivileged account may open. */
 export const UNPRIVILEGED_ROUTES: string = 'unprivilegedRoutes'
-
-// The addresses a project declares with their reasons: the prefixes the sweep skips, and the pages every signed-in
-// account opens, which the sweep's unprivileged account may open.
-const declaredRoutes = (raw: Readonly<Record<string, unknown>>): readonly DeclaredExclusion[] => [
-  ...asDeclaredExclusions(raw[SKIP_ROUTES], SKIP_ROUTES, 'route'),
-  ...asDeclaredExclusions(raw[UNPRIVILEGED_ROUTES], UNPRIVILEGED_ROUTES, 'route'),
-]
+const SCAN_EXEMPTIONS: string = 'scanExemptions'
+// The addresses a project declares with their reasons, for the browser sweep and for the image gate's scan.
+const declaredRoutes = (raw: Readonly<Record<string, unknown>>): readonly DeclaredExclusion[] =>
+  [SKIP_ROUTES, UNPRIVILEGED_ROUTES, SCAN_EXEMPTIONS].flatMap((setting: string): readonly DeclaredExclusion[] =>
+    asDeclaredExclusions(raw[setting], setting, 'route'),
+  )
 
 const routesOf = (routes: readonly DeclaredExclusion[], setting: string): readonly DeclaredExclusion[] =>
   routes.filter((entry: DeclaredExclusion): boolean => entry.setting === setting)
@@ -492,6 +493,7 @@ export const readSettings = (packageJson: unknown, layers: readonly LayerDefault
     pureLogicRoots: floorOf(floor, layers),
     ...deadCodeSettings(layers, entries),
     imageProbes: imageProbesOf(layers),
+    scanExemptions: honoured(routesOf(routes, SCAN_EXEMPTIONS)),
     ...appSettings(raw, layers, honouredRoutes(routesOf(routes, SKIP_ROUTES))),
     ...browserSettings(raw),
   }

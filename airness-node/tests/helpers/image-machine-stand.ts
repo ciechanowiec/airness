@@ -4,6 +4,7 @@ import type { RunResult } from '@/exec.js'
 import type { Member } from '@/project.js'
 import type { BootRequest } from '@/run/image-boot.js'
 import type { BootOutcome, ImageMachine } from '@/run/image-machine.js'
+import type { ScannerBuild } from '@/run/image-scanner.js'
 import { removeProject, temporaryProject } from './temporary-project.js'
 
 export const answered = (stdout: string, code: number = 0): RunResult => ({
@@ -27,9 +28,13 @@ interface MachineOptions {
   readonly boot?: BootOutcome
   /** Whether a stop arrived before the gate began. */
   readonly stopped?: boolean
-  /** The scanner image the machine names; the pinned one unless a test says it names none. */
-  readonly scanner?: string | undefined
+  /** The Trivy image the machine names; the pinned one unless a test says it names none. */
+  readonly trivy?: string | undefined
   readonly catalogue?: RunResult
+  /** The Nuclei image the machine names; the pinned one unless a test says it names none. */
+  readonly nuclei?: string | undefined
+  /** What building the scanner of booted applications came back with. */
+  readonly scannerBuilt?: RunResult
 }
 
 export interface Machine {
@@ -37,13 +42,18 @@ export interface Machine {
   readonly recorded: Recorded
 }
 
-export const SCANNER: string = `aquasec/trivy:0.76.2@sha256:${'a'.repeat(64)}`
+export const TRIVY: string = `aquasec/trivy:0.76.2@sha256:${'a'.repeat(64)}`
 
 export const LISTED_DOCUMENT: Readonly<Record<string, unknown>> = {
   bomFormat: 'CycloneDX',
   specVersion: '1.7',
   components: [],
 }
+
+export const NUCLEI: string = `projectdiscovery/nuclei:v3.11.1@sha256:${'b'.repeat(64)}`
+
+/** The ID of the scanner image the machine builds. */
+export const SCANNER_ID: string = `sha256:${'c'.repeat(64)}`
 
 const LISTED: string = JSON.stringify(LISTED_DOCUMENT)
 
@@ -58,7 +68,12 @@ const BOOTED: BootOutcome = {
 
 /* eslint-disable functional/immutable-data -- the stand-in machine records what the gate built, booted and removed, which is what the tests read */
 export const stand = (options: MachineOptions = {}): Machine => {
-  const recorded: { built: string[]; removed: string[]; boots: BootRequest[]; events: string[] } = {
+  const recorded: {
+    built: string[]
+    removed: string[]
+    boots: BootRequest[]
+    events: string[]
+  } = {
     built: [],
     removed: [],
     boots: [],
@@ -76,10 +91,16 @@ export const stand = (options: MachineOptions = {}): Machine => {
       recorded.removed.push(tag)
       recorded.events.push(`remove ${tag}`)
     },
-    scannerImage: (): string | undefined => ('scanner' in options ? options.scanner : SCANNER),
+    trivyImage: (): string | undefined => ('trivy' in options ? options.trivy : TRIVY),
     catalogue: (tag: string, scanner: string): RunResult => {
       recorded.events.push(`catalogue ${tag} with ${scanner}`)
       return options.catalogue ?? answered(LISTED)
+    },
+    nucleiImage: (): string | undefined => ('nuclei' in options ? options.nuclei : NUCLEI),
+    buildScanner: async (build: ScannerBuild): Promise<RunResult> => {
+      recorded.events.push(`scanner ${build.tag}`)
+      await Promise.resolve()
+      return options.scannerBuilt ?? answered(`${SCANNER_ID}\n`)
     },
     boot: async (_member: Member, request: BootRequest): Promise<BootOutcome> => {
       recorded.boots.push(request)

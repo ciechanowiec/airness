@@ -11,8 +11,8 @@ import {
   DOCKERFILE,
   LISTED_DOCUMENT,
   type Machine,
-  SCANNER,
   stand,
+  TRIVY,
   withProject,
 } from '../helpers/image-machine-stand.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
@@ -36,9 +36,9 @@ describe('the packages of the images the gate builds', PROCESS_TIME, () => {
         expect(result.ok).toBe(true)
         expect(result.evidence).toEqual(['image-Dockerfile.json', 'image-web.Dockerfile.json'])
         expect(recorded.events).toEqual([
-          `catalogue airness-image-0:verification with ${SCANNER}`,
+          `catalogue airness-image-0:verification with ${TRIVY}`,
           'remove airness-image-0:verification',
-          `catalogue airness-image-1:verification with ${SCANNER}`,
+          `catalogue airness-image-1:verification with ${TRIVY}`,
           'remove airness-image-1:verification',
         ])
         const written: unknown = JSON.parse(readFileSync(path.join(directory, 'image-web.Dockerfile.json'), 'utf8'))
@@ -92,7 +92,7 @@ describe('the packages of the images the gate builds', PROCESS_TIME, () => {
   it('fail when no scanner image is named, naming the command that passes the pinned one', async () => {
     await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
       await withEvidence(async (directory: string): Promise<void> => {
-        const { machine, recorded }: Machine = stand({ scanner: undefined })
+        const { machine, recorded }: Machine = stand({ trivy: undefined })
         const result: GateResult = await image(memberAt(root), { evidenceDirectory: directory }, machine)
         expect(result.ok).toBe(false)
         expect(result.findings[0]).toContain('AIRNESS_TRIVY_IMAGE names no scanner image')

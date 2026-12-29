@@ -181,6 +181,7 @@ public final class ManagedVersions {
         "actionlint.image",
         "opentofu.image",
         "trivy.image",
+        "nuclei.image",
         "zizmor.image"
     );
     private static final Set<String> PROTECTED_PROPERTIES = Stream.concat(

@@ -51,6 +51,21 @@ export interface RunResult {
   readonly stdout: string
 }
 
+const TAIL_LINES: number = 30
+
+/**
+ * The end of what a command printed, which names the step that failed and why.
+ * @param output what the command printed.
+ * @returns its last non-blank lines, each marked as quoted output.
+ */
+export const tailOf = (output: string): readonly string[] =>
+  output
+    .split('\n')
+    .map((line: string): string => line.trimEnd())
+    .filter((line: string): boolean => line.length > 0)
+    .slice(-TAIL_LINES)
+    .map((line: string): string => `| ${line}`)
+
 const BYTES_PER_KIB: number = 1024
 const KIB_PER_MIB: number = 1024
 // Large enough that no analyzer's output is truncated before it can be reported.

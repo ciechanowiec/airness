@@ -3,20 +3,20 @@
 // runs share a name, a port or the data of a stack somebody runs for real, so verifications of several
 // projects, or of two worktrees of one, can run on one machine at the same time.
 //
-// A run that is asked to stop, by SIGINT, SIGTERM or SIGHUP, passes the signal on to the command and removes
-// its containers once the command has exited. A wrapper ended outright, or ended with the process group a
-// package manager runs it in, cannot, so before it starts anything each run also starts a guard of its own,
-// outside the wrapper's process tree and deaf to the stop signals, which removes them once the wrapper is gone. Each container
-// also records the run that owns it, as the pinned browser server does, so a machine that went down with
-// both leaves containers the next run removes. Everything a run creates carries the run's own random prefix,
-// and every removal finds it by that prefix, so a step that failed halfway leaves nothing a removal misses.
+// A run that is asked to stop, by SIGINT, SIGTERM or SIGHUP, passes the signal on to the command and removes its
+// containers once the command has exited. A wrapper ended outright, or ended with the process group a package manager
+// runs it in, cannot, so before it starts anything each run also starts a guard of its own, outside the wrapper's
+// process tree and deaf to the stop signals, which removes them once the wrapper is gone. Each container also records
+// the run that owns it, as the pinned browser server does, so a machine that went down with both leaves containers the
+// next run removes. Everything a run creates carries the run's own random prefix, and every removal finds it by that
+// prefix, so a step that failed halfway leaves nothing a removal misses.
 //
-// The image gate asks for the services as a fresh deployment finds them, through a variable of the harness's own
-// in the environment it starts the wrapper with. A run asked that way runs no `prepare`, which is where the
-// application's own data steps, such as migrations, run, so an image that cannot bring an empty database to its
-// schema itself fails rather than passing on a schema the wrapper laid down. It also gives the containers a
-// network of the run's own and hands the command a description of what it started, so the image, run as a
-// container on that network, reaches each service by its container rather than by a port on the host's loopback.
+// The image gate asks for the services as a fresh deployment finds them, through a variable of the harness's own in the
+// environment it starts the wrapper with. A run asked that way runs no `prepare`, which is where the application's own
+// data steps, such as migrations, run, so an image that cannot bring an empty database to its schema itself fails
+// rather than passing on a schema the wrapper laid down. It also gives the containers a network of the run's own and
+// hands the command a description of what it started, so the image gate can join the image to the services, which it
+// reaches by their containers rather than by a port on the host's loopback.
 import { type ChildProcess, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import {
@@ -361,7 +361,7 @@ interface Started {
 const containerPortOf = (port: string): number => Number(port.split('/', 1)[0])
 
 /**
- * What a run started and handed over, for the image gate's container on the run's network.
+ * What a run started and handed over, for the image gate's container.
  * @param plan the plan.
  * @param services the running services.
  * @param environment the variables the plan handed over.

@@ -3,7 +3,7 @@
 // bindings do is proven by the integration suite against a real daemon.
 
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,7 +13,9 @@ import { asRecord, isArray } from '#src/json-shapes'
 import { pause, subscribeToStops } from '#src/process-tree'
 import type { Member } from '#src/project'
 import { streamApp } from './app-process.js'
-import { type BootRequest, type BootRuntime, type BootVerdict, probeOnce } from './image-boot.js'
+import type { BootRequest, BootRuntime, BootVerdict } from './image-boot.js'
+import { askOnce } from './image-request.js'
+import { NUCLEI_IMAGE_VARIABLE, type ScannerBuild } from './image-scanner.js'
 import { IMAGE_VERIFICATION_ON, IMAGE_VERIFICATION_VARIABLE } from './services-description.js'
 
 /** What one boot under the wrapper came back with. */
@@ -32,14 +34,18 @@ export interface ImageMachine {
   /** What `docker image inspect` prints for the image's configuration, its user and exposed ports among it, as JSON. */
   readonly metadata: (tag: string) => RunResult
   readonly remove: (tag: string) => void
-  /** The scanner image the installed harness pins, undefined when the gate runs outside `mvn verify`. */
-  readonly scannerImage: () => string | undefined
+  /** The Trivy image the installed harness pins, undefined when the gate runs outside `mvn verify`. */
+  readonly trivyImage: () => string | undefined
   /** Trivy's CycloneDX list of the packages the image holds, printed on standard output. */
   readonly catalogue: (tag: string, scanner: string) => RunResult
+  /** The Nuclei image the installed harness pins, undefined when the gate runs outside `mvn verify`. */
+  readonly nucleiImage: () => string | undefined
+  /** Build the image a booted application is scanned with, from Docker's cache where it can, and print its ID. */
+  readonly buildScanner: (build: ScannerBuild) => Promise<RunResult>
   /** Boot the image inside the member's wrapper, or inside an empty services run of the harness's own. */
   readonly boot: (member: Member, request: BootRequest) => Promise<BootOutcome>
   /**
-   * Run the body while holding every stop signal back until it is done, so the images it built are removed before
+   * Run the body while holding every stop signal back until it is done, so the images it judged are removed before
    * the process ends with the signal; the body is told once one arrived, so it starts nothing further.
    */
   readonly holdStops: <T>(body: (isStopped: () => boolean) => Promise<T>) => Promise<T>
@@ -118,7 +124,7 @@ export const SYSTEM_IMAGE_MACHINE: ImageMachine = {
       console.error(`${PREFIX} the image ${tag} could not be removed: ${removed.output.trim()}`)
     }
   },
-  scannerImage: (): string | undefined => process.env[TRIVY_IMAGE_VARIABLE],
+  trivyImage: (): string | undefined => process.env[TRIVY_IMAGE_VARIABLE],
   catalogue: (tag: string, scanner: string): RunResult => {
     const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-image-'))
     try {
@@ -126,6 +132,27 @@ export const SYSTEM_IMAGE_MACHINE: ImageMachine = {
         cwd: process.cwd(),
         timeoutMs: CATALOGUE_TIMEOUT_MS,
       })
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  },
+  nucleiImage: (): string | undefined => process.env[NUCLEI_IMAGE_VARIABLE],
+  buildScanner: async (build: ScannerBuild): Promise<RunResult> => {
+    const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-nuclei-'))
+    try {
+      for (const [name, text] of Object.entries(build.files)) {
+        writeFileSync(path.join(directory, name), text)
+      }
+      const built: RunResult = await runStreaming(
+        'docker',
+        ['build', '--progress=plain', '--provenance=false', '--tag', build.tag, directory],
+        { cwd: directory, onLine: report },
+      )
+      // The scan runs the image by its ID, since anything on the machine can move a tag. Provenance would give every
+      // build another ID, and the build of a parallel run would take this one's image away.
+      return built.code === 0
+        ? run('docker', ['image', 'inspect', '--format', '{{.Id}}', build.tag], { cwd: directory })
+        : built
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
@@ -166,7 +193,8 @@ export const SYSTEM_IMAGE_MACHINE: ImageMachine = {
 export const SYSTEM_BOOT_RUNTIME: BootRuntime = {
   docker: (commandArguments: readonly string[], environment: Readonly<Record<string, string>> = {}): RunResult =>
     run('docker', commandArguments, { cwd: process.cwd(), env: environment }),
-  probe: probeOnce,
+  probe: askOnce,
+  read: askOnce,
   freePort: async (): Promise<number> => {
     const [port = 0] = await freePorts(1)
     return port

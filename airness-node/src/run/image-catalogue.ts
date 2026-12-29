@@ -1,20 +1,20 @@
 // The packages a built image holds, listed while the image still exists and written beside the gate's result,
 // where the closing step reads them: it looks every one up in the vulnerability database and holds the system
 // packages to the image's base, whose newer release is the repair for one it ships vulnerable. The image gate
-// removes every image it builds, so this is the only moment the image can be read.
+// removes every image it judges, so this is the only moment the image can be read.
 //
 // The list is Trivy's CycloneDX document, made by the scanner image Airness pins with no network and no
 // vulnerability database: it names packages and judges nothing. Java archives are left out, because the ones an
 // image ships are the Maven build's output, which the dependency scan already judges.
 import path from 'node:path'
-import type { RunResult } from '#src/exec'
+import { type RunResult, tailOf } from '#src/exec'
 import type { GateContext } from '#src/gate-result'
 import { asRecord, parseJsonc } from '#src/json-shapes'
 import { type Member, writeJson } from '#src/project'
 import { type ImageMachine, TRIVY_IMAGE_VARIABLE } from './image-machine.js'
+import type { ScanRequest } from './image-scan.js'
 
 const EVIDENCE_CONTRACT: number = 1
-const TAIL_LINES: number = 30
 const UNSAFE_NAME: RegExp = /[^A-Z0-9.]+/gi
 
 /** One run of the image gate over one member: the machine it builds on, the member, and where it writes evidence. */
@@ -22,6 +22,8 @@ export interface ImageRun {
   readonly machine: ImageMachine
   readonly member: Member
   readonly context: GateContext
+  /** How a booted application is scanned, undefined when the gate runs outside `mvn verify`. */
+  readonly scan: ScanRequest | undefined
 }
 
 /** What listing the packages of one image came back with. */
@@ -31,19 +33,6 @@ export interface CatalogueOutcome {
 }
 
 const NOTHING: CatalogueOutcome = { findings: [], evidence: [] }
-
-/**
- * The end of what a command printed, which names the step that failed and why.
- * @param output what the command printed.
- * @returns its last non-blank lines, each marked as quoted output.
- */
-export const tailOf = (output: string): readonly string[] =>
-  output
-    .split('\n')
-    .map((line: string): string => line.trimEnd())
-    .filter((line: string): boolean => line.length > 0)
-    .slice(-TAIL_LINES)
-    .map((line: string): string => `| ${line}`)
 
 /**
  * The Dockerfile as the closing step reads it: relative to the node project's directory, in POSIX form.
@@ -84,7 +73,7 @@ export const catalogue = (run: ImageRun, dockerfile: string, tag: string): Catal
   if (context.evidenceDirectory === undefined) {
     return NOTHING
   }
-  const scanner: string | undefined = machine.scannerImage()
+  const scanner: string | undefined = machine.trivyImage()
   if (scanner === undefined || scanner.length === 0) {
     return {
       findings: [
