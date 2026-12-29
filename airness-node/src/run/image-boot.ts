@@ -204,6 +204,7 @@ const containerArguments = (
 ): readonly string[] => [
   'create',
   `--name=${description.prefix}-image`,
+  ...description.labels,
   `--network=${networksOf(description).published}`,
   ...HARDENING,
   ...hostArguments(request.serverUrl),

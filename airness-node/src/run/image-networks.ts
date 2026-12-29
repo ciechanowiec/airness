@@ -2,7 +2,8 @@
 // network that leads outside, and the scan has to reach nothing but the application, so the two are apart: every
 // service of the run joins a network that leads nowhere, under the names it already has, and the application joins that
 // one and one of its own, on which its port is published. Before the scan the application leaves the second, and keeps
-// its services. Each network carries the run's prefix, so the run's removal takes them with the containers.
+// its services. Each network carries the run's prefix, so the run's removal takes them with the containers, and the
+// run's owner, so a later run takes those of a run that was killed.
 import type { RunResult } from '#src/exec'
 import { asRecord, isArray, parseJsonc } from '#src/json-shapes'
 import type { ServicesDescription } from './services-description.js'
@@ -59,10 +60,11 @@ const aliasesOf = (docker: Docker, container: string, network: string): readonly
  */
 export const joinNetworks = (docker: Docker, description: ServicesDescription): string | undefined => {
   const { published, inner }: BootNetworks = networksOf(description)
+  const { labels } = description
   try {
-    stepped(docker, ['network', 'create', published])
+    stepped(docker, ['network', 'create', ...labels, published])
     // Without the option the Docker host has an address on the network, at which its own services answer.
-    stepped(docker, ['network', 'create', '--internal', ISOLATED, inner])
+    stepped(docker, ['network', 'create', ...labels, '--internal', ISOLATED, inner])
     for (const container of containersOn(docker, description.network)) {
       const aliases: readonly string[] = aliasesOf(docker, container, description.network)
       const named: readonly string[] = aliases.map((alias: string): string => `--alias=${alias}`)

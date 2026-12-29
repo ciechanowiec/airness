@@ -16,6 +16,7 @@ const SCANNED: BootRequest = { ...REQUEST, scan: { scanner: 'airness-nuclei:ab12
 const DESCRIPTION: string = JSON.stringify({
   prefix: 'shop-ab12',
   network: 'shop-ab12',
+  labels: ['--label=airness.owner.pid=7'],
   variables: ['DATABASE_URL', 'CACHE_URL', 'SIGNING_SECRET'],
   published: [
     { port: 50_001, host: 'shop-ab12-db', containerPort: 5432 },
@@ -161,6 +162,7 @@ describe('a boot of the image', () => {
     expect(run?.commandArguments).toEqual([
       'create',
       '--name=shop-ab12-image',
+      '--label=airness.owner.pid=7',
       '--network=shop-ab12-published',
       '--read-only',
       '--tmpfs=/tmp',
@@ -309,8 +311,8 @@ describe('a boot of the image', () => {
     const lines: readonly string[] = commandLines(recorded)
     expect(lines).toEqual(
       expect.arrayContaining([
-        'network create shop-ab12-published',
-        'network create --internal --opt=com.docker.network.bridge.gateway_mode_ipv4=isolated shop-ab12-inner',
+        'network create --label=airness.owner.pid=7 shop-ab12-published',
+        'network create --label=airness.owner.pid=7 --internal --opt=com.docker.network.bridge.gateway_mode_ipv4=isolated shop-ab12-inner',
         'network connect --alias=store shop-ab12-inner shop-ab12-db',
         'network connect --alias=store shop-ab12-inner shop-ab12-cache',
         'network connect shop-ab12-inner shop-ab12-image',

@@ -53,7 +53,7 @@ describe('the removal of what a run started', () => {
     expect(docker).toEqual([
       ['ps', '--all', '--quiet', '--filter=name=teron-0a1b-'],
       ['network', 'ls', '--quiet', '--filter=name=teron-0a1b'],
-      ['rm', '--force', 'c0ffee', 'beef00'],
+      ['rm', '--force', '--volumes', 'c0ffee', 'beef00'],
       ['network', 'rm', 'net123'],
     ])
   })
@@ -69,7 +69,7 @@ describe('the removal of what a run started', () => {
   it('names each removal Docker refused, with its answer', () => {
     const { machine }: Machine = machineOf(0, RUN_LISTING, answered('in use', 1))
     expect(removeByPrefix(machine.docker, 'teron-0a1b')).toEqual([
-      'docker rm --force c0ffee beef00 failed: in use',
+      'docker rm --force --volumes c0ffee beef00 failed: in use',
       'docker network rm net123 failed: in use',
     ])
   })

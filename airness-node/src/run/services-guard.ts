@@ -5,7 +5,7 @@
 // reach, and it ends that group outright when it is stopped itself. So each run is also watched from outside.
 // A guard, a process of its own in a session of its own that writes nowhere, waits for the wrapper to be gone,
 // however it went, and then removes whatever carries the run's prefix. The next run's removal of the
-// containers of runs that are gone stays as the last resort, for a machine that went down with both.
+// containers and networks of runs that are gone stays as the last resort, for a machine that went down with both.
 import { type ChildProcess, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import type { RunResult } from '#src/exec'
@@ -49,7 +49,7 @@ export const removeByPrefix = (
   const containers: readonly string[] = listed(docker(['ps', '--all', '--quiet', `--filter=name=${prefix}-`]))
   const networks: readonly string[] = listed(docker(['network', 'ls', '--quiet', `--filter=name=${prefix}`]))
   const removals: readonly (readonly string[])[] = [
-    ...(containers.length > 0 ? [['rm', '--force', ...containers]] : []),
+    ...(containers.length > 0 ? [['rm', '--force', '--volumes', ...containers]] : []),
     ...networks.map((network: string): readonly string[] => ['network', 'rm', network]),
   ]
   return removals.flatMap((removal: readonly string[]): readonly string[] => {

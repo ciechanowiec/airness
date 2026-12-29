@@ -32,6 +32,8 @@ export interface ServicesDescription {
   readonly prefix: string
   /** The run's private network. */
   readonly network: string
+  /** The docker arguments that record the run as the owner of what the image gate creates beside the services. */
+  readonly labels: readonly string[]
   /** The variables the plan handed the command. */
   readonly variables: readonly string[]
   readonly published: readonly PublishedPort[]
@@ -55,6 +57,9 @@ const publishedOf = (raw: unknown): readonly PublishedPort[] | undefined => {
     : undefined
 }
 
+const isTextList = (raw: unknown): raw is readonly string[] =>
+  isArray(raw) && raw.every((entry: unknown): boolean => typeof entry === 'string')
+
 /**
  * Read a description from the variable a run handed it in.
  * @param raw the variable's value, undefined when the run handed none.
@@ -67,13 +72,10 @@ export const parseServicesDescription = (raw: string | undefined): ServicesDescr
   const record: Record<string, unknown> = asRecord(parseJsonc(raw).value)
   const prefix: string = asText(record['prefix'])
   const network: string = asText(record['network'])
-  const variables: unknown = record['variables']
+  const { labels, variables } = record
   const published: readonly PublishedPort[] | undefined = publishedOf(record['published'])
   const isNamed: boolean = prefix.length > 0 && network.length > 0
-  return isNamed &&
-    published !== undefined &&
-    isArray(variables) &&
-    variables.every((name: unknown): name is string => typeof name === 'string')
-    ? { prefix, network, variables, published }
+  return isNamed && published !== undefined && isTextList(labels) && isTextList(variables)
+    ? { prefix, network, labels, variables, published }
     : undefined
 }

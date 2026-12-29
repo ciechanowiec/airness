@@ -3,7 +3,13 @@ import type { RunResult } from '@/exec.js'
 import { joinNetworks } from '@/run/image-networks.js'
 import type { ServicesDescription } from '@/run/services-description.js'
 
-const RUN: ServicesDescription = { prefix: 'shop-ab12', network: 'shop-ab12', variables: [], published: [] }
+const RUN: ServicesDescription = {
+  prefix: 'shop-ab12',
+  network: 'shop-ab12',
+  labels: ['--label=airness.owner.pid=7'],
+  variables: [],
+  published: [],
+}
 
 const answered = (stdout: string, code: number = 0): RunResult => ({ code, output: stdout, stdout })
 
@@ -29,6 +35,10 @@ describe('the networks of a boot', () => {
     const { failure, lines } = join({})
     expect(failure).toBeUndefined()
     expect(lines.filter((line: string): boolean => line.startsWith('network connect'))).toEqual([])
+    // A later run finds the networks of a run that was killed by their owner.
+    const created: readonly string[] = lines.filter((line: string): boolean => line.startsWith('network create'))
+    expect(created).toHaveLength(2)
+    expect(created.every((line: string): boolean => line.includes(' --label=airness.owner.pid=7 '))).toBe(true)
   })
 
   it('hold a service under its own name alone when it has no alias', () => {
