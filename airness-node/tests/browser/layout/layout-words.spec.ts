@@ -35,9 +35,14 @@ const cell = (
       rects: [rect(0, 0, 40, 90)],
       textRects: [rect(4, 4, 34, 20)],
       splitWords: words,
+      isTableCell: true,
       ...fields,
     }),
   ])
+
+// The name of an event in a column its neighbours squeezed, outside any table.
+const squeezed = (words: readonly SplitWord[]): LayoutSnapshot =>
+  cell(words, { tag: 'a', label: 'a.event', isTableCell: false }, { tag: 'li' })
 
 const messages = (snapshot: LayoutSnapshot): readonly string[] =>
   findBrokenWords(snapshot).map((candidate: CandidateFinding): string => candidate.message)
@@ -132,5 +137,22 @@ describe('a word broken in a table cell', () => {
     ['the value of a control', { tag: 'textarea' }, {}],
   ])('passes a word that is %s', (_what: string, fields: Partial<LayoutNode>, row: Partial<LayoutNode>) => {
     expect(messages(cell([split('Lindqvist')], fields, row))).toEqual([])
+  })
+})
+
+describe('a word broken outside a table', () => {
+  it('is reported two letters to a line or fewer', () => {
+    const more: string = 'of two letters or fewer; give the text room, such as a line of its own: a.event'
+    expect(messages(squeezed([split('Conference', 5)]))).toEqual([`"Conference" broken over 5 lines ${more}`])
+    expect(messages(squeezed([split('Gala', 4)]))).toEqual([`"Gala" broken over 4 lines ${more}`])
+  })
+
+  it('passes a word of more letters to a line, and one too short to tell', () => {
+    expect(messages(squeezed([split('Conference', 4), split('Conference'), split('and', 3)]))).toEqual([])
+  })
+
+  it('is judged as a cell wherever it lies in one', () => {
+    const inside: LayoutSnapshot = cell([split('Lindqvist')], { tag: 'p', isTableCell: false }, { isTableCell: true })
+    expect(messages(inside)).toEqual([brokenOver('Lindqvist', 2)])
   })
 })

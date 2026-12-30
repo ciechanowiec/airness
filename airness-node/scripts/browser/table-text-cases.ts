@@ -1,5 +1,5 @@
-// The table cells the two rules over a table's text and controls are proved on in every pinned engine: each case that
-// holds a defect beside the look-alikes that must stay silent. The names are invented.
+// The table cells, and the few lines outside a table, the rules over text and controls are proved on in every pinned
+// engine: each case that holds a defect beside the look-alikes that must stay silent. The names are invented.
 
 import type { PlantedCase } from '#browser/planted-cases'
 
@@ -41,6 +41,61 @@ const BROKEN_WORDS: readonly PlantedCase[] = [
   },
 ]
 
+// An event of a list whose name keeps only the width its neighbours leave it.
+const squeezed = (width: string, name: string): string =>
+  `<ul class="events"><li><span style="width: ${width}; overflow-wrap: anywhere">${name}</span><b>Hall one</b></li></ul>`
+
+const SQUEEZED_WORDS: readonly PlantedCase[] = [
+  { name: 'a name in a list a letter to a line', body: squeezed('10px', 'Conference'), rules: WORD_BROKEN },
+  { name: 'a linked name in a list', body: squeezed('14px', '<a href="/e">Conference</a>'), rules: WORD_BROKEN },
+  { name: 'a name in a list broken once', body: squeezed('56px', 'Conference'), rules: [] },
+  { name: 'whole words in a list', body: squeezed('90px', 'Annual conference'), rules: [] },
+]
+
+const LEADING_BREAK: readonly string[] = ['leading-break']
+
+// A cell that keeps the line breaks of the note it holds, beside one that does not.
+const kept = (note: string, style: string = 'white-space: pre-line'): string =>
+  `<table><tbody><tr><td style="${style}">${note}</td><td>Paid</td></tr></tbody></table>`
+
+const LINE_BREAKS: readonly PlantedCase[] = [
+  { name: 'an element on the line below the tag', body: kept('\n  <span>Two rooms</span>'), rules: LEADING_BREAK },
+  { name: 'text on the line below the tag', body: kept('\n  Two rooms\n'), rules: LEADING_BREAK },
+  {
+    name: 'a note in the cell',
+    body: kept('<div style="white-space: pre-wrap">\n  Two rooms</div>', ''),
+    rules: LEADING_BREAK,
+  },
+  { name: 'a note of two lines', body: kept('Two rooms\nand a hall'), rules: [] },
+  { name: 'a line break the style drops', body: kept('\n  <span>Two rooms</span>\n', ''), rules: [] },
+  { name: 'a note outside a table', body: '<p style="white-space: pre-line">\n  Two rooms</p>', rules: [] },
+]
+
+const CLIPPED: readonly string[] = ['clipped-text']
+
+const TRUNCATIONS: readonly PlantedCase[] = [
+  {
+    name: 'a second line clipped away',
+    body: narrow('60px', '<div style="height: 18px; line-height: 18px; overflow: hidden">Reservation</div>'),
+    rules: CLIPPED,
+  },
+  {
+    name: 'a clamped name of two lines',
+    body: '<p class="clamped" style="width: 90px">Annual conference of the guild</p>',
+    rules: CLIPPED,
+  },
+  {
+    name: 'a clamped name that fits its tight line',
+    body: '<p class="clamped" style="width: 300px">Conference</p>',
+    rules: [],
+  },
+  {
+    name: 'an ellipsis on a name that fits its tight line',
+    body: '<p class="ellipsis" style="width: 300px">Conference</p>',
+    rules: [],
+  },
+]
+
 const WHOLE_WORDS: readonly PlantedCase[] = [
   { name: 'whole words over several lines', body: narrow('90px', 'Anna Maria Lindqvist') },
   { name: 'one line in a wide column', body: narrow('200px', 'Wierzbicki') },
@@ -76,10 +131,6 @@ const WHOLE_WORDS: readonly PlantedCase[] = [
   { name: 'text hidden from sight', body: narrow('24px', '<span style="visibility: hidden">Reservation</span>') },
   { name: 'vertical writing', body: narrow('90px', '<span class="vertical">Reservation</span>') },
   { name: 'a turned header', body: narrow('40px', '<div style="rotate: 90deg">Reservation</div>') },
-  {
-    name: 'a second line clipped away',
-    body: narrow('60px', '<div style="height: 18px; line-height: 18px; overflow: hidden">Reservation</div>'),
-  },
   {
     name: 'a broken word outside a table',
     body: '<p style="width: 40px; overflow-wrap: anywhere">Reservation</p>',
@@ -299,6 +350,10 @@ main { padding: 16px; }
 p { margin: 0; }
 table { border-collapse: collapse; }
 .fixed { table-layout: fixed; width: 320px; }
+.events { margin: 0; padding: 0; list-style: none; }
+.events li { display: flex; gap: 8px; }
+.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; line-height: 1; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1; }
 td, th, [role="gridcell"] { padding: 4px; border: 1px solid #d1d5db; text-align: start; }
 .initial::first-letter { font-size: 28px; }
 .drop::first-letter { float: left; font-size: 48px; line-height: 1; }
@@ -319,4 +374,12 @@ button { padding: 4px; border: 1px solid #111827; background: #e5e7eb; font: inh
 `
 
 /** Every case, the defects before the look-alikes of each rule. */
-export const TABLE_CASES: readonly PlantedCase[] = [...BROKEN_WORDS, ...WHOLE_WORDS, ...OVER_NEIGHBOURS, ...APART]
+export const TABLE_CASES: readonly PlantedCase[] = [
+  ...BROKEN_WORDS,
+  ...SQUEEZED_WORDS,
+  ...LINE_BREAKS,
+  ...TRUNCATIONS,
+  ...WHOLE_WORDS,
+  ...OVER_NEIGHBOURS,
+  ...APART,
+]

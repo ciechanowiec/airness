@@ -1,4 +1,5 @@
-// An ordinary word of a table cell drawn over several lines (rule `word-broken`).
+// An ordinary word of a table cell drawn over several lines, or of any other text a letter or two to a line
+// (rule `word-broken`).
 //
 // A table of fixed layout gives its columns the widths it was told, whatever they hold, and `overflow-wrap` or
 // `word-break` lets a word break where a line runs out of room. A column too narrow for its words then draws a name
@@ -10,6 +11,9 @@
 // at a soft hyphen, a `<wbr>` or where the browser hyphenates, is set as its author asked. A part of an address, a
 // path or an identifier has no better place to break. Chinese or Thai breaks between any two characters or where only
 // a dictionary knows, and a word longer than any column can be asked to hold breaks in the best layout.
+//
+// Outside a table a long word of a heading may break once on a narrow phone, which a reader follows. Only a word drawn
+// two letters to a line or fewer is judged there, the mark of a flex or grid item squeezed to nothing by its neighbours.
 
 import { clipOf, intersectionOf, isInTransparent, visibleRectsOf } from '#src/browser/layout/layout-clip'
 import { isPreformatted } from '#src/browser/layout/layout-lines'
@@ -23,12 +27,19 @@ import {
 } from '#src/browser/layout/layout-snapshot'
 import { isReadableText } from '#src/browser/layout/layout-text'
 import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
+import { isInCell } from './layout-breaks.js'
 
 /** The rule a broken word is reported under. */
 export const WORD_BROKEN_RULE: string = 'word-broken'
 
 /** The longest word, in letters, a column of a table is asked to hold on one line. */
 const MAXIMUM_WORD_LETTERS: number = 20
+
+/** The shortest word, in letters, judged outside a table, where one of three letters over two lines tells little. */
+const MINIMUM_SQUEEZED_LETTERS: number = 4
+
+/** How many letters to a line, on average, mark a word outside a table as squeezed. */
+const SQUEEZED_LINE_LETTERS: number = 2
 
 /** Two boxes lie on one line when they share at least half the height of the shorter one. */
 const LINE_OVERLAP_SHARE: number = 0.5
@@ -186,15 +197,24 @@ const isJudged = (snapshot: LayoutSnapshot, node: LayoutNode): boolean =>
   !isInTransparent(snapshot, node) &&
   !isInTurn(snapshot, node)
 
+const IN_CELL: string = 'in a table cell; widen the column, or let the table scroll sideways'
+const OUTSIDE_CELL: string = 'of two letters or fewer; give the text room, such as a line of its own'
+
 interface BrokenWord {
   readonly word: string
   readonly lines: number
 }
 
+const isSqueezed = (broken: BrokenWord): boolean => {
+  const letters: number = lettersOf(broken.word)
+  return letters >= MINIMUM_SQUEEZED_LETTERS && letters <= broken.lines * SQUEEZED_LINE_LETTERS
+}
+
 const furtherText = (count: number): string => (count === 0 ? '' : ` and ${String(count)} more`)
 
 /**
- * Ordinary words of a table cell drawn over two lines or more (rule `word-broken`).
+ * Ordinary words of a table cell drawn over two lines or more, and of any other text drawn two letters to a line or
+ * fewer (rule `word-broken`).
  * @param snapshot the measured page.
  * @returns one candidate per element that sets such a word, naming its first and how many lines it takes.
  */
@@ -202,6 +222,7 @@ export const findBrokenWords = (snapshot: LayoutSnapshot): readonly CandidateFin
   snapshot.nodes
     .filter((node: LayoutNode): boolean => isJudged(snapshot, node))
     .flatMap((node: LayoutNode): readonly CandidateFinding[] => {
+      const isOfCell: boolean = isInCell(snapshot, node)
       const broken: readonly BrokenWord[] = node.splitWords
         .filter((split: SplitWord): boolean => isOrdinaryWord(split))
         .map(
@@ -210,7 +231,7 @@ export const findBrokenWords = (snapshot: LayoutSnapshot): readonly CandidateFin
             lines: linesOf(shownRectsOf(snapshot, node, split)),
           }),
         )
-        .filter((each: BrokenWord): boolean => each.lines > 1)
+        .filter((each: BrokenWord): boolean => (isOfCell ? each.lines > 1 : isSqueezed(each)))
       const [first] = broken
       return first === undefined
         ? []
@@ -219,8 +240,8 @@ export const findBrokenWords = (snapshot: LayoutSnapshot): readonly CandidateFin
               rule: WORD_BROKEN_RULE,
               subjects: [node],
               message:
-                `"${first.word}"${furtherText(broken.length - 1)} broken over ${String(first.lines)} lines in a table ` +
-                `cell; widen the column, or let the table scroll sideways: ${node.label}`,
+                `"${first.word}"${furtherText(broken.length - 1)} broken over ${String(first.lines)} lines ` +
+                `${isOfCell ? IN_CELL : OUTSIDE_CELL}: ${node.label}`,
             },
           ]
     })
