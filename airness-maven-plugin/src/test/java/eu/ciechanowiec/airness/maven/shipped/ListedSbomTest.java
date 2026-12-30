@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import eu.ciechanowiec.airness.maven.npm.CarriedPlace;
 import eu.ciechanowiec.airness.maven.npm.ShippedPackage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +55,40 @@ class ListedSbomTest {
             () -> assertEquals(List.of(KIT), edges(document, PAD), "a package this product does not ship has no edge"),
             () -> assertEquals(PAD, edges(document, ShippedFixtures.PRODUCT).getLast()),
             () -> assertFalse(edges(document, ShippedFixtures.PRODUCT).contains(KIT), "only a member's own edge")
+        );
+    }
+
+    @Test
+    void listsACarriedPackageBeneathItsCarrierWithTheLicenseItsFileWasReadAs() {
+        String busboy = "pkg:npm/busboy?carried_by=left-pad%401.3.0&path=dist/busboy";
+        ObjectNode entry = GeneratedNotices.location(GeneratedNotices.NPM).put(GeneratedNotices.NAME, busboy)
+            .put(GeneratedNotices.DECLARED, "MIT");
+        ListedComponent.edges(
+            entry, new ShippedPackage.Edges(
+                false, List.of(), List.of(PAD),
+                Optional.of(new CarriedPlace(busboy, "left-pad@1.3.0", "dist/busboy", true))
+            ), Optional.empty()
+        );
+        JsonNode document = rewritten(List.of(npm(PAD, true, List.of(busboy)), ListedComponent.of(entry)));
+        assertAll(
+            () -> assertEquals(
+                read(
+                    """
+                        {"type":"library","bom-ref":"%1$s","name":"busboy",
+                        "licenses":[{"license":{"id":"MIT","acknowledgement":"concluded"}}],"purl":"%1$s",
+                        "properties":[{"name":"airness:carried","value":"left-pad@1.3.0/dist/busboy"}]}"""
+                        .formatted(busboy)
+                ), component(document, busboy)
+            ),
+            () -> assertEquals(List.of(busboy), edges(document, PAD)),
+            () -> assertFalse(edges(document, ShippedFixtures.PRODUCT).contains(busboy))
+        );
+        JsonNode choice = rewritten(
+            List.of(ListedComponent.of(entry.put(GeneratedNotices.DECLARED, "MIT AND ISC")))
+        );
+        assertEquals(
+            read("{\"expression\":\"MIT AND ISC\",\"acknowledgement\":\"concluded\"}"),
+            component(choice, busboy).path("licenses").path(0)
         );
     }
 

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import eu.ciechanowiec.airness.maven.report.evidence.CycloneDx;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import java.util.Collection;
 import java.util.Collections;
@@ -42,9 +43,6 @@ import org.apache.maven.artifact.Artifact;
 @UtilityClass
 public final class ShippedSbom {
 
-    private static final String COMPONENTS = "components";
-    private static final String DEPENDENCIES = "dependencies";
-    private static final String DEPENDS_ON = "dependsOn";
     private static final String REFERENCE = "ref";
     private static final String SCOPE = "scope";
     private static final String EXCLUDED = "excluded";
@@ -81,7 +79,7 @@ public final class ShippedSbom {
      */
     @SneakyThrows
     static List<String> excluded(String bom) {
-        return JSON.readTree(bom).path(COMPONENTS).valueStream()
+        return JSON.readTree(bom).path(CycloneDx.COMPONENTS).valueStream()
             .filter(component -> EXCLUDED.equals(component.path(SCOPE).asText())).map(Coordinate::archive).toList();
     }
 
@@ -150,9 +148,9 @@ public final class ShippedSbom {
             .collect(Collectors.toUnmodifiableSet());
         Map<String, Map<String, Object>> added = new TreeMap<>(found);
         added.keySet().removeAll(existing);
-        ArrayNode components = document.withArrayProperty(COMPONENTS);
+        ArrayNode components = document.withArrayProperty(CycloneDx.COMPONENTS);
         added.values().forEach(component -> components.add(JSON.valueToTree(component)));
-        link(document.withArrayProperty(DEPENDENCIES), added.keySet(), edges);
+        link(document.withArrayProperty(CycloneDx.DEPENDENCIES), added.keySet(), edges);
         return added.size();
     }
 
@@ -170,7 +168,7 @@ public final class ShippedSbom {
     }
 
     private static Stream<JsonNode> components(ObjectNode document) {
-        return document.path(COMPONENTS).valueStream();
+        return document.path(CycloneDx.COMPONENTS).valueStream();
     }
 
     private static String root(ObjectNode document) {
@@ -193,13 +191,14 @@ public final class ShippedSbom {
         missing.forEach(
             reference -> {
                 ObjectNode entry = dependencies.addObject().put(REFERENCE, reference);
-                entry.putArray(DEPENDS_ON);
+                entry.putArray(CycloneDx.DEPENDS_ON);
                 entries.put(reference, entry);
             }
         );
         edges.forEach(
             (carrier, inside) -> {
-                ArrayNode dependsOn = Objects.requireNonNull(entries.get(carrier)).withArrayProperty(DEPENDS_ON);
+                ArrayNode dependsOn = Objects.requireNonNull(entries.get(carrier))
+                    .withArrayProperty(CycloneDx.DEPENDS_ON);
                 Set<String> present = dependsOn.valueStream().map(JsonNode::asText)
                     .collect(Collectors.toUnmodifiableSet());
                 inside.stream().filter(reference -> !present.contains(reference)).forEach(dependsOn::add);

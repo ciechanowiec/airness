@@ -51,7 +51,7 @@ class ParentPlacementTest {
                     "owned-file-denial", "plugin-inputs", "project-settings",
                     "publication-content", "publication-metadata", "repository-policy", "require-full-history",
                     "require-online", "require-report-browser", "required-profiles", "runner-images", "scan-secrets",
-                    "shellcheck", "skills", "provenance", "third-party-notices", "toolchain",
+                    "shellcheck", "shipped-packages", "skills", "provenance", "third-party-notices", "toolchain",
                     "tree-snapshot", "tree-verify", "typography", "version-agreement", "zizmor",
                     /*
                      * Java goals bound here only for their position: a child parent's verify executions run
@@ -139,6 +139,20 @@ class ParentPlacementTest {
                 + "read, and the other Default gates follow in prepare-package, the static ones first and tests "
                 + "last, so they fail before the slower phases run, and the Extended ones only in its profile, before "
                 + "verify, since a profile's verify executions would follow module-complete"
+        );
+    }
+
+    @Test
+    void namesWhatABuiltApplicationShipsBetweenItsBuildAndItsImage() {
+        List<String> executions = ProjectFiles.descendants(ProjectFiles.document(ProjectFiles.parentPom()), "execution")
+            .filter(execution -> Xml.text(execution, "phase").isPresent()).map(ParentPlacementTest::idAtPhase).toList();
+        int shipped = executions.indexOf("extended:airness-shipped-packages@post-integration-test");
+        assertEquals(
+            List.of(
+                "extended:node-gate-build@post-integration-test", "extended:node-gate-bundle@post-integration-test"
+            ),
+            List.of(executions.get(shipped - 1), executions.get(shipped + 1)),
+            "only the build tells what ships, and the image takes the notices this goal writes"
         );
     }
 

@@ -1,13 +1,11 @@
 // The third-party obligations of what a node project ships, against real module build directories, installed
 // packages and standalone outputs in temporary working trees.
 
-import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { GateResult } from '@/gate-result.js'
 import { build } from '@/run/gate-build.js'
 import {
-  carryNotices,
   type LgplPackage,
   lgplPackagesOf,
   lgplProblems,
@@ -26,8 +24,6 @@ const INSTALLED: Readonly<Record<string, string>> = {
   [`${STORE}/package.json`]: MANIFEST,
   [`${STORE}/lib/libvips-cpp.so`]: LIBRARY,
 }
-const NOTICES_FILE: string = 'THIRD-PARTY-NOTICES.txt'
-const PRODUCT_LICENSE_FILE: string = 'PRODUCT-LICENSE.txt'
 const STANDALONE: string = '.next/standalone'
 const SHIPPED: string = `${STANDALONE}/${STORE}`
 const MODULE_RESULTS: string = 'target/airness/node/module'
@@ -102,43 +98,16 @@ describe('lgplPackagesOf', () => {
     )
   })
 
+  it('leaves a package another one carries to the goal that judges it', () => {
+    const carried: unknown = { ...(libvipsComponent() as object), carried: { location: 'sharp@1.0.0/vendor' } }
+    inProject({ [`${NOTICES}/components.json`]: components([carried]) }, (root: string): void => {
+      expect(lgplPackagesOf(locationIn(root))).toEqual([])
+    })
+  })
+
   it('refuses a component list of another contract', () => {
     inProject({ [`${NOTICES}/components.json`]: '{"contract":2,"components":[]}' }, (root: string): void => {
       expect(lgplPackagesOf(locationIn(root))).toHaveProperty('problem')
-    })
-  })
-})
-
-describe('carryNotices', () => {
-  it('copies the notices to the root of the standalone output', () => {
-    inProject(
-      { [`${NOTICES}/${NOTICES_FILE}`]: 'notices\n', [`${STANDALONE}/server.js`]: '' },
-      (root: string): void => {
-        carryNotices(locationIn(root), path.join(root, STANDALONE))
-        expect(readFileSync(path.join(root, STANDALONE, NOTICES_FILE), 'utf8')).toBe('notices\n')
-      },
-    )
-  })
-
-  it('copies the product license beside the notices to the root of the standalone output', () => {
-    inProject(
-      {
-        [`${NOTICES}/${NOTICES_FILE}`]: 'notices\n',
-        [`${NOTICES}/${PRODUCT_LICENSE_FILE}`]: 'product 1.0\n',
-        [`${STANDALONE}/server.js`]: '',
-      },
-      (root: string): void => {
-        carryNotices(locationIn(root), path.join(root, STANDALONE))
-        expect(readFileSync(path.join(root, STANDALONE, PRODUCT_LICENSE_FILE), 'utf8')).toBe('product 1.0\n')
-      },
-    )
-  })
-
-  it('copies nothing where the module has no notices', () => {
-    inProject({ [`${STANDALONE}/server.js`]: '' }, (root: string): void => {
-      carryNotices(locationIn(root), path.join(root, STANDALONE))
-      expect(existsSync(path.join(root, STANDALONE, NOTICES_FILE))).toBe(false)
-      expect(existsSync(path.join(root, STANDALONE, PRODUCT_LICENSE_FILE))).toBe(false)
     })
   })
 })

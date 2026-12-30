@@ -175,7 +175,8 @@ public record NpmReportInputs(
      * Why a report over these modules cannot be a final one on account of their npm evidence.
      *
      * <p>A node project whose {@code wiring} gate failed, which only a report-only build gets past, wrote its
-     * inventory from a harness nothing vouched for.
+     * inventory from a harness nothing vouched for. A Next.js application no production build answered for ships
+     * packages its dependencies carry that nothing listed.
      *
      * @param projects the modules the report covers
      * @return the qualifications, empty when no module declares a node project
@@ -186,7 +187,17 @@ public record NpmReportInputs(
             entry -> entry.subject() + " wrote its npm evidence past a failing wiring gate, so it describes packages"
                 + " the harness does not vouch for."
         );
-        return unwired.toList();
+        Stream<String> pending = evidence.stream().filter(NpmReportInputs::pending).map(
+            entry -> entry.subject() + " has no production build that says which packages its dependencies carry inside"
+                + " themselves the product ships, so the report does not list them."
+        );
+        return Stream.concat(unwired, pending).toList();
+    }
+
+    // A project without current evidence is refused where the report reads it, so it is no matter of this one.
+    private static boolean pending(NpmEvidence entry) {
+        return Files.isRegularFile(entry.results().resolve(CarriedPackages.FILE))
+            && !entry.carried().pending().isEmpty();
     }
 
     /**

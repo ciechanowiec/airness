@@ -20,6 +20,11 @@ import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 @UtilityClass
 public final class NpmFixture {
 
+    /**
+     * The digest of the lockfile a project without one has.
+     */
+    public static final String LOCKFILE = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
     public static final String INVENTORY = """
         {"contract": 3,
          "lockfile": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "packages": [
@@ -31,6 +36,12 @@ public final class NpmFixture {
           {"name": "@esbuild/linux-x64", "version": "0.25.0", "license": "", "direct": false, "installed": false,
            "production": false, "notices": {}, "requires": []}
         ]}
+        """;
+
+    public static final String CARRIED = """
+        {"contract": 1,
+         "lockfile": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+         "pending": [], "builds": [], "packages": []}
         """;
 
     public static final String SBOM = """
@@ -107,6 +118,7 @@ public final class NpmFixture {
         if (evidence) {
             Path results = Files.createDirectories(directory.resolve("target/airness/node/projects/web"));
             Files.writeString(results.resolve("dependencies.json"), INVENTORY);
+            Files.writeString(results.resolve("carried.json"), CARRIED);
             Files.writeString(results.resolve("bom.cdx.json"), SBOM);
         }
         return project;
@@ -117,7 +129,8 @@ public final class NpmFixture {
         return Xpp3DomBuilder.build(
             new StringReader(
                 "<configuration><includedLicenses><includedLicense>MIT</includedLicense>"
-                    + "<includedLicense>Apache-2.0</includedLicense></includedLicenses>"
+                    + "<includedLicense>Apache-2.0</includedLicense><includedLicense>MPL-2.0</includedLicense>"
+                    + "</includedLicenses>"
                     + "<licenseMerges><licenseMerge>MIT|The MIT License</licenseMerge></licenseMerges></configuration>"
             )
         );

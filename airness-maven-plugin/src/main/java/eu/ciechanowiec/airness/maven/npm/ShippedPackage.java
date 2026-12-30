@@ -1,21 +1,22 @@
 package eu.ciechanowiec.airness.maven.npm;
 
-import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.project.MavenProject;
 
 /**
  * One npm package a module's product ships: a package a workspace member reaches through its dependencies or
- * optional dependencies and that this host installed, so its license files were read.
+ * optional dependencies and that this host installed, so its license files were read, or one that such a package
+ * carries inside itself.
  *
  * @param project the key of the node project that resolved it, {@code .} for the module itself
  * @param name    the package name, scoped or not
  * @param version the resolved version
  * @param purl    the package URL
- * @param license the declared license expression
+ * @param license the license expression it declares, or the one its license file was recognized as
  * @param notices the license, notice and copying files the package carries, by file name
  * @param edges   where the package stands in the dependency graph
  */
@@ -40,7 +41,8 @@ public record ShippedPackage(
 
     /**
      * The shipped packages of every node project a module declares, read from the inventory
-     * {@code node-gate-npm-inventory} wrote.
+     * {@code node-gate-npm-inventory} wrote and from the evidence of what those packages carry, which
+     * {@code node-gate-build} completes for a Next.js application.
      *
      * <p>A build that skips tests runs that gate only in a module that builds its frontend with node-run, so there an
      * absent inventory is reported and passed over: such a build verifies nothing it ships either. In any other
@@ -56,10 +58,18 @@ public record ShippedPackage(
     }
 
     private static Stream<ShippedPackage> shipped(NpmEvidence evidence, boolean skipping, Log log) {
-        boolean absent = !Files.isRegularFile(evidence.results().resolve(NpmEvidence.INVENTORY));
+        boolean absent = !evidence.present();
         if (skipping && absent) {
             log.warn(evidence.subject() + " left no npm inventory, so its packages are missing from the notices");
             return Stream.empty();
+        }
+        List<String> pending = evidence.carried().pending();
+        if (!pending.isEmpty()) {
+            log.warn(
+                evidence.subject() + " holds the Next.js application(s) " + String.join(", ", pending) + ", and only"
+                    + " the production build of the extended profile tells which packages their dependencies carry"
+                    + " inside themselves the product ships, so the notices and the SBOM do not name those yet"
+            );
         }
         return evidence.packages().stream().filter(entry -> entry.production() && entry.installed()).map(
             entry -> new ShippedPackage(
@@ -74,8 +84,12 @@ public record ShippedPackage(
      *
      * @param direct   whether a member declares the package
      * @param requires the package URLs of the packages it depends on, shipped here or not
+     * @param carriers the package URLs of the packages that carry it inside themselves
+     * @param carried  where the copy lies that its license was read from, empty for a package the lockfile resolves
      */
-    public record Edges(boolean direct, List<String> requires) {
+    public record Edges(
+        boolean direct, List<String> requires, List<String> carriers, Optional<CarriedPlace> carried
+    ) {
 
         /**
          * The field that says whether a member declares a package.
@@ -92,9 +106,35 @@ public record ShippedPackage(
          *
          * @param direct   whether a member declares the package
          * @param requires the package URLs of the packages it depends on
+         * @param carriers the package URLs of the packages that carry it
+         * @param carried  where the copy lies that its license was read from
          */
         public Edges {
             requires = List.copyOf(requires);
+            carriers = List.copyOf(carriers);
+        }
+
+        /**
+         * The place of a package the lockfile resolves.
+         *
+         * @param direct   whether a member declares the package
+         * @param requires the package URLs of the packages it depends on
+         */
+        public Edges(boolean direct, List<String> requires) {
+            this(direct, requires, List.of(), Optional.empty());
+        }
+
+        /**
+         * This place with more dependencies.
+         *
+         * @param more the package URLs of further packages it depends on
+         * @return the place, each dependency named once
+         */
+        Edges requiring(List<String> more) {
+            return new Edges(
+                this.direct, Stream.concat(this.requires.stream(), more.stream()).distinct().toList(), this.carriers,
+                this.carried
+            );
         }
     }
 }

@@ -44,8 +44,8 @@ record ComponentIdentity(ComponentKind kind, String display, String version, Str
 
     /**
      * Reads a component's identity: a Maven coordinate {@code group:artifact:type[:classifier]:version}, an npm
-     * package URL, the declaration {@code <gem>-<version>.gem} of an embedded Ruby gem, or anything else, such as a
-     * repository path or an address, which is named by its file name.
+     * package URL, whose subpath names a part of the package, the declaration {@code <gem>-<version>.gem} of an
+     * embedded Ruby gem, or anything else, such as a repository path or an address, which is named by its file name.
      *
      * @param name the component's full identity
      * @return how the notices present it
@@ -88,7 +88,9 @@ record ComponentIdentity(ComponentKind kind, String display, String version, Str
         int separator = path.lastIndexOf('@');
         String packageName = separator > 0 ? path.substring(0, separator) : path;
         String version = separator > 0 && separator < path.length() - 1 ? path.substring(separator + 1) : NO_VERSION;
-        String decoded = URLDecoder.decode(packageName.replace("+", "%2B"), StandardCharsets.UTF_8);
+        int subpath = name.indexOf('#');
+        String part = subpath < 0 ? "" : SEPARATOR + name.substring(subpath + 1);
+        String decoded = URLDecoder.decode((packageName + part).replace("+", "%2B"), StandardCharsets.UTF_8);
         return new ComponentIdentity(ComponentKind.NPM, decoded, version, name);
     }
 

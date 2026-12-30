@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageInventory;
 import eu.ciechanowiec.airness.maven.image.ImagePackage;
-import eu.ciechanowiec.airness.maven.shipped.CycloneDx;
+import eu.ciechanowiec.airness.maven.report.evidence.CycloneDx;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +20,9 @@ import lombok.experimental.UtilityClass;
  * the document is rewritten with references that stay the same for the same image: the image is a container
  * component named by its module and Dockerfile, its distribution is an operating-system component, and each package
  * is named by its package URL. The module depends on the image and the image on everything it holds. The licenses an
- * image's metadata declares are kept as written, as names. The license policy reads the Maven and npm packages alone.
+ * image's metadata declares are kept as written, as names. The license policy reads the Maven and npm packages alone,
+ * among them the packages an npm package carries inside itself, which the npm evidence lists. One that states a version
+ * has the same package URL there and in the image, so it is one component of the aggregate SBOM.
  */
 @UtilityClass
 final class ImageSbom {

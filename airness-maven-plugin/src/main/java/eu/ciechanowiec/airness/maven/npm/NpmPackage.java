@@ -23,11 +23,11 @@ record NpmPackage(
 ) {
 
     static final String LICENSE = "license";
+    static final String NOTICES = "notices";
     private static final String NAME = "name";
     private static final String VERSION = "version";
     private static final String INSTALLED = "installed";
     private static final String PRODUCTION = "production";
-    private static final String NOTICES = "notices";
 
     NpmPackage {
         notices = Map.copyOf(notices);
@@ -46,11 +46,16 @@ record NpmPackage(
     }
 
     /**
-     * The package URL, with a scope written as its encoded namespace, as the npm SBOM writes it.
+     * The package URL, with a scope written as its encoded namespace, as the npm SBOM writes it, or the one that
+     * identifies a carried package.
      *
      * @return the package URL
      */
     String purl() {
+        return this.edges.carried().map(CarriedPlace::purl).orElseGet(this::published);
+    }
+
+    private String published() {
         return this.version.isEmpty() ? packageUrl(this.name) : packageUrl(this.name + '@' + this.version);
     }
 
@@ -63,7 +68,52 @@ record NpmPackage(
         return this.edges.direct();
     }
 
-    private static String packageUrl(String coordinate) {
+    /**
+     * This package as one the product ships because another package carries it, under its own license and the copy's.
+     *
+     * @param carried the carried package of the same name and version
+     * @return the package, shipped, with its own legal files or else the carried ones
+     */
+    NpmPackage shippedAs(NpmPackage carried) {
+        return new NpmPackage(
+            this.name, this.version, CarriedPackages.required(List.of(this.license, carried.license)), this.edges,
+            this.installed, true,
+            this.notices.isEmpty() ? carried.notices : this.notices
+        );
+    }
+
+    /**
+     * This package with what it carries among what it requires.
+     *
+     * @param inside the package URLs of the packages it carries
+     * @return the package
+     */
+    NpmPackage requiring(List<String> inside) {
+        return new NpmPackage(
+            this.name, this.version, this.license, this.edges.requiring(inside), this.installed, this.production,
+            this.notices
+        );
+    }
+
+    /**
+     * Whether the product ships the package on other platforms alone, so this host could not read it.
+     *
+     * @return whether it ships without being installed here
+     */
+    boolean elsewhere() {
+        return this.production && !this.installed;
+    }
+
+    /**
+     * Whether a registry or a vulnerability database knows the package, which one that states no version is unknown to.
+     *
+     * @return whether it can be asked about
+     */
+    boolean released() {
+        return this.edges.carried().map(CarriedPlace::released).orElse(true);
+    }
+
+    static String packageUrl(String coordinate) {
         return "pkg:npm/" + (coordinate.startsWith("@") ? "%40" + coordinate.substring(1) : coordinate);
     }
 }

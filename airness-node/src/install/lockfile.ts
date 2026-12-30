@@ -1,11 +1,19 @@
 // What a node project's pnpm-lock.yaml resolves: each importer's direct dependencies, and every package
 // of the resolved set. The gates that compare versions read the lockfile rather than package.json,
 // because a specifier is a request and the lockfile is what pnpm installs.
+import { createHash } from 'node:crypto'
 import { parse, parseAllDocuments } from 'yaml'
 import { asRecord, asText, isRecord } from '#src/json-shapes'
 
 /** The lockfile's name, at the root of the node project. */
 export const LOCKFILE: string = 'pnpm-lock.yaml'
+
+/**
+ * The digest that tells which lockfile a piece of evidence was read from.
+ * @param text the lockfile's text.
+ * @returns its SHA-256, in lower-case hexadecimal.
+ */
+export const lockfileDigest = (text: string): string => createHash('sha256').update(text).digest('hex')
 
 /** The package.json block an importer declares a direct dependency in. */
 export type DependencyBlock = 'dependencies' | 'devDependencies' | 'optionalDependencies'

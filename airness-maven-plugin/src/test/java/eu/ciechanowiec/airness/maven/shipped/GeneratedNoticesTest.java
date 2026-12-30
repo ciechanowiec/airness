@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.governance.artifact.ArtifactNotices;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 class GeneratedNoticesTest {
 
     private static final String TEXT = "THIRD-PARTY NOTICES\n";
+    private static final String LATER = "THIRD-PARTY NOTICES with more\n";
     private static final String LICENSE = "consumer 1.0\n\nLicensed under MIT-0.\n";
 
     @TempDir
@@ -62,6 +64,30 @@ class GeneratedNoticesTest {
             this.build.resolve(GeneratedNotices.DIRECTORY).resolve("components.json").toFile()
         );
         assertEquals(classes.toString(), document.path("outputs").path(0).asText(), document.toString());
+    }
+
+    @Test
+    @SneakyThrows
+    void comparesTheArchiveWithTheNoticesItWasPackedWithAndCarriesTheLatestToTheOutputs() {
+        GeneratedNotices notices = new GeneratedNotices(this.build);
+        List<ObjectNode> entries = List.of(
+            GeneratedNotices.location("file").put(GeneratedNotices.NAME, "a.wasm")
+        );
+        notices.keepPacked();
+        notices.write(TEXT, LICENSE, entries, List.of());
+        notices.keepPacked();
+        notices.write(LATER, LICENSE, entries, List.of());
+        notices.keepPacked();
+        Path output = Files.createDirectories(this.build.resolve("standalone"));
+        notices.carry(List.of(output, this.build.resolve("absent")));
+        assertAll(
+            () -> assertEquals(TEXT, notices.artifactNotices(List.of(), List.of()).notices()),
+            () -> assertEquals(LATER, Files.readString(output.resolve("THIRD-PARTY-NOTICES.txt"))),
+            () -> assertEquals(LICENSE, Files.readString(output.resolve("PRODUCT-LICENSE.txt"))),
+            () -> assertFalse(Files.exists(this.build.resolve("absent")))
+        );
+        notices.forgetPacked();
+        assertEquals(LATER, notices.artifactNotices(List.of(), List.of()).notices());
     }
 
     @Test

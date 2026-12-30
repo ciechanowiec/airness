@@ -34,7 +34,8 @@ record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
     }
 
     /**
-     * Looks up every package the inventories of the node projects list, asking about each package once.
+     * Looks up every package the inventories of the node projects list, asking about each package once. A carried
+     * package that states no version is no release to ask about.
      *
      * @param evidence the evidence of the node projects
      * @param osv      the vulnerability database
@@ -46,7 +47,8 @@ record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
         Map<NpmEvidence, Set<String>> packages = evidence.stream().collect(
             Collectors.toUnmodifiableMap(
                 Function.identity(),
-                entry -> entry.packages().stream().map(NpmPackage::purl).collect(Collectors.toUnmodifiableSet())
+                entry -> entry.packages().stream().filter(NpmPackage::released).map(NpmPackage::purl)
+                    .collect(Collectors.toUnmodifiableSet())
             )
         );
         List<OsvAdvisory> found = osv.findings(packages.values().stream().flatMap(Set::stream).toList(), module);

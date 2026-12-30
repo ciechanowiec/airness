@@ -28,9 +28,10 @@ import org.apache.maven.project.MavenProject;
  *
  * <p>They are the Maven dependencies outside the module's own group, what the Spring Boot plugin adds to an archive it
  * repackages, and what the module and the sibling modules inside its product bring themselves: the npm packages their
- * node projects reach and the files whose provenance they declare. A sibling the build holds is read from its project.
- * One resolved from a repository, as in a build of a single module, is read from what it published: the declarations
- * beside the files of its archive and the npm packages its SBOM lists.
+ * node projects reach, with the ones those carry inside themselves, and the files whose provenance they declare. A
+ * sibling the build holds is read from its project. One resolved from a repository, as in a build of a single module,
+ * is
+ * read from what it published: the declarations beside the files of its archive and the npm packages its SBOM lists.
  *
  * @param metadata the reader of supplier POMs
  * @param policy   the license policy
@@ -131,8 +132,7 @@ record ShippedInventory(
     // projects takes the package for one of theirs.
     private ShippedComponent npm(ShippedPackage shipped, Optional<Artifact> sibling) {
         List<String> licenses = SpdxLicenses.alternatives(shipped.license());
-        String source = this.copyleft(licenses)
-            ? "https://www.npmjs.com/package/" + shipped.name() + "/v/" + shipped.version() : "";
+        String source = this.copyleft(licenses) ? page(shipped) : "";
         String project = sibling.map(artifact -> artifact.getArtifactId() + ':').orElse("") + shipped.project();
         ObjectNode location = GeneratedNotices.location(GeneratedNotices.NPM).put("package", shipped.name())
             .put("version", shipped.version()).put("project", project);
@@ -141,6 +141,17 @@ record ShippedInventory(
             new NoticeComponent(shipped.purl(), licenses, source, shipped.notices()),
             location.put(GeneratedNotices.DECLARED, shipped.license())
         );
+    }
+
+    // A carried package that states no release of its own is obtained only with the package that carries it.
+    private static String page(ShippedPackage shipped) {
+        return shipped.edges().carried().filter(carried -> !carried.released()).map(
+            carried -> page(carried.carrierName(), carried.carrierVersion()) + ", which carries it at " + carried.path()
+        ).orElseGet(() -> page(shipped.name(), shipped.version()));
+    }
+
+    private static String page(String name, String version) {
+        return "https://www.npmjs.com/package/" + name + "/v/" + version;
     }
 
     private static ShippedComponent declared(DeclaredFile file, Optional<Artifact> sibling) {

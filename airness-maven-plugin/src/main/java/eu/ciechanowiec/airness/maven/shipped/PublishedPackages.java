@@ -2,7 +2,9 @@ package eu.ciechanowiec.airness.maven.shipped;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.governance.notices.ThirdPartyNotices;
+import eu.ciechanowiec.airness.maven.npm.CarriedPlace;
 import eu.ciechanowiec.airness.maven.npm.ShippedPackage;
+import eu.ciechanowiec.airness.maven.report.evidence.CycloneDx;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -68,8 +70,19 @@ final class PublishedPackages {
         String scope = group.isEmpty() ? "" : group + '/';
         return new ShippedPackage(
             ".", scope + component.path("name").asText(), component.path("version").asText(), purl, license(component),
-            Map.of(), new ShippedPackage.Edges(direct.contains(purl), edges.getOrDefault(purl, List.of()))
+            Map.of(), new ShippedPackage.Edges(
+                direct.contains(purl), edges.getOrDefault(purl, List.of()), List.of(), carried(component, purl)
+            )
         );
+    }
+
+    private static Optional<CarriedPlace> carried(JsonNode component, String purl) {
+        boolean concluded = component.path("licenses").valueStream()
+            .flatMap(choice -> Stream.of(choice, choice.path("license")))
+            .anyMatch(license -> CycloneDx.CONCLUDED.equals(license.path(CycloneDx.ACKNOWLEDGEMENT).asText()));
+        return component.path("properties").valueStream()
+            .filter(property -> CarriedPlace.PROPERTY.equals(property.path("name").asText())).findFirst()
+            .map(property -> CarriedPlace.read(purl, property.path("value").asText(), concluded));
     }
 
     private static String license(JsonNode component) {

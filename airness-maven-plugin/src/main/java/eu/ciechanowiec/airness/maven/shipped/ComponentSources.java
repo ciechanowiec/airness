@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.SneakyThrows;
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.logging.Log;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
@@ -49,6 +50,21 @@ record ComponentSources(
      */
     static String coordinate(Artifact artifact) {
         return artifact.getGroupId() + ':' + artifact.getArtifactId() + ":jar:sources:" + artifact.getVersion();
+    }
+
+    /**
+     * Resolves from the repositories of the module a session builds.
+     *
+     * @param repositories Maven's artifact resolver
+     * @param session      the running session
+     * @param log          where a component without copyright lines is reported
+     * @return the resolver
+     */
+    static ComponentSources of(RepositorySystem repositories, MavenSession session, Log log) {
+        return new ComponentSources(
+            repositories, session.getRepositorySession(),
+            session.getCurrentProject().getRemoteProjectRepositories(), log
+        );
     }
 
     /**

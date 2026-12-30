@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.shipped;
 
+import eu.ciechanowiec.airness.maven.report.evidence.CycloneDx;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;

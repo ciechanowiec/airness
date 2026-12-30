@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.shipped;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.content.ProvenanceCheck;
 import eu.ciechanowiec.airness.governance.notices.NoticeComponent;
+import eu.ciechanowiec.airness.maven.npm.CarriedLicense;
 import eu.ciechanowiec.airness.maven.report.evidence.DownloadExecutions;
 import eu.ciechanowiec.airness.maven.report.evidence.SpdxLicenses;
 import java.nio.file.Path;
@@ -23,8 +24,9 @@ import org.apache.maven.project.MavenProject;
  * repository, and the files the module's build downloads with a declaration under its downloads directory, named by
  * the address they come from, since no path of the repository holds them, and the components a dependency embeds
  * without metadata or a license file of its own, declared under its embedded directory and named by their
- * declaration without its suffix. A file under the project's own license is the project's own work and is left out, and
- * so is a test fixture, which no product ships.
+ * declaration without its suffix. The declaration of a package an npm package carries is none of them, since that
+ * package is named as the npm package it is. A file under the project's own license is the project's own work and is
+ * left out, and so is a test fixture, which no product ships.
  */
 @UtilityClass
 public final class DeclaredFiles {
@@ -66,13 +68,15 @@ public final class DeclaredFiles {
                 )
             )
         );
-        Stream<DeclaredFile> embedded = ProvenanceCheck.embedded(root, base).stream().flatMap(
-            file -> ProvenanceCheck.declaration(file).stream().map(
-                declaration -> new DeclaredFile(
-                    String.valueOf(file.getFileName()), declaration, DeclaredFile.Origin.EMBEDDED, file
+        // A declaration of a carried npm package names its license there, and the package is a component already.
+        Stream<DeclaredFile> embedded = ProvenanceCheck.embedded(root, base).stream()
+            .filter(file -> !CarriedLicense.declares(file)).flatMap(
+                file -> ProvenanceCheck.declaration(file).stream().map(
+                    declaration -> new DeclaredFile(
+                        String.valueOf(file.getFileName()), declaration, DeclaredFile.Origin.EMBEDDED, file
+                    )
                 )
-            )
-        );
+            );
         return Stream.of(committed, downloaded, embedded).flatMap(Function.identity())
             .filter(file -> !own.contains(file.declaration().license())).toList();
     }

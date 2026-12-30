@@ -39,6 +39,22 @@ class PackageUrlTest {
     }
 
     @Test
+    void readsACarriedPackageWithoutAVersionAndAPartOfAPackage() {
+        PackageUrl carried = PackageUrl.parse(
+            "pkg:npm/%40hapi/accept?carried_by=next%4016.5.3&path=dist/compiled/%40hapi/accept"
+        );
+        assertEquals("@hapi", carried.namespace());
+        assertEquals("accept", carried.name());
+        assertEquals("", carried.version());
+        PackageUrl part = PackageUrl.parse("pkg:npm/next@16.5.3#dist/compiled/%40vercel/og/satori");
+        assertEquals("next/dist/compiled/@vercel/og/satori", part.name());
+        assertEquals("16.5.3", part.version());
+        PackageUrl entry = PackageUrl.parse("pkg:npm/%40apollo/client/core@1.0.0");
+        assertEquals("@apollo/client/core", entry.qualified(), "a manifest can name an entry of a scoped package");
+        assertEquals("1.0.0", entry.version());
+    }
+
+    @Test
     void readsAPackageWithoutAVersionAndRefusesWhatIsNoPackageUrl() {
         assertEquals("", PackageUrl.parse("pkg:npm/private-app").version());
         assertFalse(PackageUrl.parse("pkg:npm/private-app").component(List.of(), List.of()).containsKey("version"));

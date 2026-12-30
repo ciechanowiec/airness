@@ -92,6 +92,8 @@ final class ReportGuide {
     private static final List<String> LIMITS = List.of(
         "Code a build tool copies into the delivered product, such as helper code a JavaScript bundler inlines. The "
             + "package it comes from is listed with its own use, not as Production.",
+        "Code of a package that another npm package carries inside itself, where a bundler merged it into scripts no "
+            + "source map explains, as it does by default into the scripts Next.js sends to a browser.",
         "Whether delivering the product counts as distribution under a license, for example when it is offered as a "
             + "hosted service. That is a legal question the report doesn&#39;t answer.",
         "Files that reach the product other than through a package manager, such as a library a script downloads or "

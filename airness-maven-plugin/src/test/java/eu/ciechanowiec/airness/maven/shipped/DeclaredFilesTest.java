@@ -73,6 +73,7 @@ class DeclaredFilesTest {
         String prawn = "SPDX-FileCopyrightText: 2008 Gregory Brown\nSPDX-License-Identifier: Ruby OR GPL-2.0\n";
         this.write("src/main/embedded/prawn-2.4.0.gem.license", prawn);
         this.write("src/main/embedded/own-1.0.0.gem.license", OWN);
+        this.write("src/main/embedded/busboy.npm.license", VENDOR);
         this.write("src/main/embedded/broken-1.0.0.gem.license", "SPDX-License-Identifier: MIT\n");
         assertEquals(
             List.of(

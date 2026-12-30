@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.maven.shipped;
+package eu.ciechanowiec.airness.maven.report.evidence;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -19,6 +19,31 @@ public final class CycloneDx {
      * The key a CycloneDX component is referenced by.
      */
     public static final String REFERENCE = "bom-ref";
+
+    /**
+     * The document's list of components.
+     */
+    public static final String COMPONENTS = "components";
+
+    /**
+     * The document's list of what each component depends on.
+     */
+    public static final String DEPENDENCIES = "dependencies";
+
+    /**
+     * The references an entry of the dependencies depends on.
+     */
+    public static final String DEPENDS_ON = "dependsOn";
+
+    /**
+     * The field of a license that says whether the supplier declared it or an examination concluded it.
+     */
+    public static final String ACKNOWLEDGEMENT = "acknowledgement";
+
+    /**
+     * The acknowledgement of a license an examination concluded.
+     */
+    public static final String CONCLUDED = "concluded";
 
     /**
      * Refuses a document that is no valid CycloneDX 1.6 JSON.

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 
@@ -34,6 +35,9 @@ public final class SpdxLicenses {
 
     private static final String LICENSES = "/licenses/licenses.json";
     private static final String EXCEPTIONS = "/eu/ciechanowiec/airness/spdx-exceptions.txt";
+    private static final String IDENTIFIER = "licenseId";
+    private static final String DEPRECATED = "isDeprecatedLicenseId";
+    private static final String PROPRIETARY = "UNLICENSED";
     private static final String UNKNOWN = "not an SPDX license: ";
     private static final Map<String, String> IDENTIFIERS = identifiers(list());
     private static final LicenseCatalogue CURRENT = recommended(list());
@@ -87,6 +91,43 @@ public final class SpdxLicenses {
     }
 
     /**
+     * Whether a declaration states licenses by identifiers of the list alone, or that there is none to have, which npm
+     * writes as {@code UNLICENSED}. Any other text, such as {@code SEE LICENSE IN LICENSE.md}, leaves the license open.
+     *
+     * @param declared the declared license expression
+     * @return whether nothing has to be looked up to know the license
+     */
+    public static boolean conclusive(String declared) {
+        return PROPRIETARY.equals(declared.strip()) || expression(declared);
+    }
+
+    /**
+     * Whether a declaration is an SPDX expression whose every license is on the list.
+     *
+     * @param declared the declared license expression
+     * @return whether it is one
+     */
+    public static boolean expression(String declared) {
+        List<String> alternatives = alternatives(declared);
+        return !alternatives.isEmpty() && alternatives.stream()
+            .flatMap(alternative -> Stream.of(alternative.split(LicenseExpression.CONJUNCTION, -1)))
+            .allMatch(IDENTIFIERS::containsValue);
+    }
+
+    /**
+     * The name of every license on the list that is not deprecated, by its identifier.
+     *
+     * @return the names
+     */
+    static Map<String, String> names() {
+        return licenses(list()).filter(license -> !license.path(DEPRECATED).asBoolean()).collect(
+            Collectors.toUnmodifiableMap(
+                license -> license.path(IDENTIFIER).asText(), license -> license.path("name").asText()
+            )
+        );
+    }
+
+    /**
      * The canonical text of a license on the list, as the list publishes it.
      *
      * @param identifier the SPDX identifier, spelt as the list spells it
@@ -110,6 +151,10 @@ public final class SpdxLicenses {
         return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
     }
 
+    private static Stream<JsonNode> licenses(JsonNode list) {
+        return list.path("licenses").valueStream();
+    }
+
     private static JsonNode list() {
         try (InputStream stream = SpdxLicenses.class.getResourceAsStream(LICENSES)) {
             return new ObjectMapper().readTree(
@@ -123,15 +168,15 @@ public final class SpdxLicenses {
     private static LicenseCatalogue recommended(JsonNode list) {
         return new LicenseCatalogue(
             list.path("licenseListVersion").asText(),
-            list.path("licenses").valueStream()
-                .filter(license -> !license.path("isDeprecatedLicenseId").asBoolean())
-                .map(license -> license.path("licenseId").asText())
+            licenses(list)
+                .filter(license -> !license.path(DEPRECATED).asBoolean())
+                .map(license -> license.path(IDENTIFIER).asText())
                 .collect(Collectors.toUnmodifiableSet())
         );
     }
 
     private static Map<String, String> identifiers(JsonNode list) {
-        return list.path("licenses").valueStream().map(license -> license.path("licenseId").asText())
+        return licenses(list).map(license -> license.path(IDENTIFIER).asText())
             .collect(Collectors.toUnmodifiableMap(id -> id.toLowerCase(Locale.ROOT), Function.identity()));
     }
 

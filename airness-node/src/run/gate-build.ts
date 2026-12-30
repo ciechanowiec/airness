@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 // The Next.js facet's production build, which the bundle gate then measures and the e2e gate serves. It runs
 // the member's own `next`, so the build is of the framework version the member locked, and records the build
@@ -5,7 +6,11 @@ import path from 'node:path'
 // member's ignored build directory, so the working tree stays as it was.
 import { fromRun } from '#src/exec'
 import { isNextApp } from '#src/facets'
-import { failed, type GateContext, type GateResult, notApplicable } from '#src/gate-result'
+import { failed, type GateContext, type GateResult, notApplicable, passed } from '#src/gate-result'
+import { carriedBeforeBuild, productionPackages, recordBuild } from '#src/install/carried-evidence'
+import { readResolvedSet } from '#src/install/gate-install-scripts'
+import { installConfigOf } from '#src/install/install-config-files'
+import type { ResolvedSet } from '#src/install/resolved-set'
 import { asRecord } from '#src/json-shapes'
 import { MANIFEST, type Member, membersOf, readJson } from '#src/project'
 import { ROOT_MEMBER_PATH } from '#src/workspace'
@@ -13,8 +18,8 @@ import { runApp } from './app-process.js'
 import { developmentCopies } from './development-copies.js'
 import { memberBin } from './member-tools.js'
 import { buildDirectoryOf, forgetBuild, nextEnvironment, stampBuild, UNRESOLVED_NEXT } from './next-build.js'
+import { type ShippedCarried, shippedCarried } from './shipped-carried.js'
 import {
-  carryNotices,
   type LgplPackage,
   lgplPackagesOf,
   lgplProblems,
@@ -37,16 +42,12 @@ interface NextOutput {
   readonly static: string
 }
 
-// Carry the module's third-party notices into the standalone output, hold every package the node project ships under
-// LGPL alone to shipping as installed, and every file the product ships to a package the notices name. A gate run
-// outside airness:node-gate knows no module, so it does none of it.
+// Hold every package the node project ships under LGPL alone to shipping as installed, and every file the product ships
+// to a package the notices name. A gate run outside airness:node-gate knows no module, so it does neither.
 const shipLicenses = (member: Member, context: GateContext, next: NextOutput | undefined): GateResult | undefined => {
   const location: NoticesLocation | undefined = noticesLocationOf(context.evidenceDirectory)
   if (location === undefined) {
     return undefined
-  }
-  if (next !== undefined) {
-    carryNotices(location, next.standalone)
   }
   const packages: readonly LgplPackage[] | { readonly problem: string } = lgplPackagesOf(location)
   if ('problem' in packages) {
@@ -67,6 +68,29 @@ const shipLicenses = (member: Member, context: GateContext, next: NextOutput | u
         first[0],
         broken.flatMap(([, problems]: readonly [string, readonly string[]]): readonly string[] => problems),
       )
+}
+
+// Record which packages the application's dependencies carry its build shipped, for airness:shipped-packages to judge
+// and to name in the notices. Merged code is known by source maps alone, so scripts without any are named.
+const recordCarried = (member: Member, evidence: string, directory: string, standalone: string): GateResult => {
+  const read: ResolvedSet | readonly string[] = readResolvedSet(member.projectRoot, installConfigOf(member.projectRoot))
+  if (!('installed' in read)) {
+    return failed('the packages the shipped packages carry cannot be read', read)
+  }
+  const shipped: ShippedCarried = shippedCarried(directory, standalone, productionPackages(read))
+  recordBuild(evidence, carriedBeforeBuild(member.projectRoot, read), {
+    member: member.path,
+    standalone: existsSync(standalone) ? standalone : '',
+    unmapped: shipped.unmapped,
+    packages: shipped.packages,
+  })
+  const gap: string =
+    shipped.unmapped.length === 0
+      ? ''
+      : `; no source map explains its ${shipped.unmapped.join(' and ')} scripts, so what was merged into them alone is not listed`
+  return passed(
+    `the production build succeeds and ships ${String(shipped.packages.length)} package(s) its dependencies carry${gap}`,
+  )
 }
 
 const buildApp = (member: Member, context: GateContext): GateResult => {
@@ -93,11 +117,17 @@ const buildApp = (member: Member, context: GateContext): GateResult => {
   if (problem !== undefined) {
     return failed('the production build cannot be recorded', [problem])
   }
+  if (context.evidenceDirectory === undefined) {
+    return built
+  }
   const output: NextOutput = {
     standalone: path.join(directory.directory, STANDALONE_DIRECTORY),
     static: path.join(directory.directory, STATIC_DIRECTORY),
   }
-  return shipLicenses(member, context, output) ?? built
+  // Recorded before the licenses are judged, since a report-only build goes on past a breach to an image that needs the
+  // notices too.
+  const recorded: GateResult = recordCarried(member, context.evidenceDirectory, directory.directory, output.standalone)
+  return recorded.ok ? (shipLicenses(member, context, output) ?? recorded) : recorded
 }
 
 // A private node project with no Next.js application keeps no package of its own in what it ships, since its
@@ -116,8 +146,8 @@ const unbuilt = (member: Member, context: GateContext): GateResult => {
 }
 
 /**
- * Produce the production build of a Next.js application, record it, carry the module's third-party notices into its
- * standalone output, hold every package shipped under LGPL alone to shipping as its own unmodified package, and every
+ * Produce the production build of a Next.js application, record it and what it ships of the packages its dependencies
+ * carry, hold every package shipped under LGPL alone to shipping as its own unmodified package, and every
  * file the product ships to a package the notices name.
  * @param member the member.
  * @param context where airness:node-gate keeps the gate's result, beneath the module's build directory.

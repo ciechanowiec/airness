@@ -16,18 +16,20 @@ import java.util.stream.Stream;
  *
  * <p>The report names a Maven artifact by its coordinate and anything else by its package URL, so one
  * inventory can hold both. A {@code checksum} qualifier, which the pinned toolchain carries, becomes the
- * component's hash in the SBOM.
+ * component's hash in the SBOM. A URL with a subpath names a part of a package, such as a directory under terms of its
+ * own, whose name is the package's followed by that path.
  *
  * @param text      the whole package URL
  * @param namespace the decoded namespace, such as an npm scope, empty when there is none
- * @param name      the decoded name
+ * @param name      the decoded name, with the subpath of a part of a package
  * @param version   the version, empty when there is none
  * @param sha256    the SHA-256 the {@code checksum} qualifier names, empty when there is none
  */
 public record PackageUrl(String text, String namespace, String name, String version, String sha256) {
 
     private static final Pattern SHAPE = Pattern.compile(
-        "^pkg:[a-z0-9.+-]+/(?:(?<namespace>[^/@?]+)/)?(?<name>[^/@?]+)(?:@(?<version>[^?]+))?(?:\\?(?<qualifiers>.*))?$"
+        "^pkg:[a-z0-9.+-]+/(?:(?<namespace>[^/@?]+)/)?(?<name>[^@?#]+)(?:@(?<version>[^?#]+))?"
+            + "(?:\\?(?<qualifiers>[^#]*))?(?:#(?<subpath>.+))?$"
     );
     private static final Pattern CHECKSUM = Pattern.compile("(?:^|&)checksum=sha256:(?<hash>[0-9a-f]{64})(?:&|$)");
 
@@ -44,11 +46,22 @@ public record PackageUrl(String text, String namespace, String name, String vers
             throw new IllegalArgumentException("Not a package URL: " + text);
         }
         String qualifiers = Optional.ofNullable(match.group("qualifiers")).orElse("");
+        String subpath = Optional.ofNullable(match.group("subpath")).map(path -> '/' + path).orElse("");
         Matcher checksum = CHECKSUM.matcher(qualifiers);
         return new PackageUrl(
-            text, decoded(Optional.ofNullable(match.group("namespace")).orElse("")), decoded(match.group("name")),
+            text, decoded(Optional.ofNullable(match.group("namespace")).orElse("")),
+            decoded(match.group("name") + subpath),
             Optional.ofNullable(match.group("version")).orElse(""), checksum.find() ? checksum.group("hash") : ""
         );
+    }
+
+    /**
+     * The name with the namespace before it, as a registry knows the package.
+     *
+     * @return such as {@code @scope/kit}
+     */
+    public String qualified() {
+        return this.namespace.isEmpty() ? this.name : this.namespace + '/' + this.name;
     }
 
     /**

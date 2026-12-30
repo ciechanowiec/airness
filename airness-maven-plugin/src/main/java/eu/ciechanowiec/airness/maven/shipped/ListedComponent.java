@@ -3,7 +3,9 @@ package eu.ciechanowiec.airness.maven.shipped;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import eu.ciechanowiec.airness.maven.npm.CarriedPlace;
 import eu.ciechanowiec.airness.maven.npm.ShippedPackage;
+import eu.ciechanowiec.airness.maven.report.evidence.CycloneDx;
 import eu.ciechanowiec.airness.maven.report.evidence.PackageUrl;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,7 +19,7 @@ import org.apache.maven.artifact.Artifact;
  *
  * @param kind       the component's kind: a Maven artifact, an npm package or a file
  * @param name       the name the notices give it, which for an npm package is its package URL
- * @param license    the license expression its supplier declares
+ * @param license    the license expression its supplier declares, or the one its license file was recognized as
  * @param file       the name and the digest of a declared file, both empty for anything else
  * @param coordinate the coordinate of a Maven artifact
  * @param carrier    the sibling module that brings the component, empty when the module itself does
@@ -32,6 +34,7 @@ public record ListedComponent(
     private static final String VERSION = "version";
     private static final String COORDINATE = "coordinate";
     private static final String CARRIER = "carrier";
+    private static final String LOCATION = "location";
 
     /**
      * Reads an entry of the components file.
@@ -47,10 +50,7 @@ public record ListedComponent(
                 entry.path(GeneratedNotices.FILE_NAME).asText(), entry.path(GeneratedNotices.DIGEST).asText()
             ),
             Coordinate.of(entry.path(COORDINATE)), Coordinate.of(entry.path(CARRIER)),
-            new ShippedPackage.Edges(
-                entry.path(ShippedPackage.Edges.DIRECT).asBoolean(), entry.path(ShippedPackage.Edges.REQUIRES)
-                    .valueStream().map(JsonNode::asText).toList()
-            )
+            edges(entry)
         );
     }
 
@@ -68,7 +68,43 @@ public record ListedComponent(
             ShippedPackage.Edges.REQUIRES
         );
         edges.requires().forEach(requires::add);
+        edges.carried().ifPresent(
+            carried -> location.putObject(CarriedPlace.FIELD).put(LOCATION, carried.location())
+                .put(CycloneDx.CONCLUDED, carried.concluded())
+        );
         carrier(location, sibling);
+    }
+
+    private static ShippedPackage.Edges edges(JsonNode entry) {
+        JsonNode carried = entry.path(CarriedPlace.FIELD);
+        return new ShippedPackage.Edges(
+            entry.path(ShippedPackage.Edges.DIRECT).asBoolean(), entry.path(ShippedPackage.Edges.REQUIRES)
+                .valueStream().map(JsonNode::asText).toList(),
+            List.of(), Optional.of(carried).filter(JsonNode::isObject).map(
+                place -> CarriedPlace.read(
+                    entry.path(GeneratedNotices.NAME).asText(), place.path(LOCATION).asText(),
+                    place.path(CycloneDx.CONCLUDED).asBoolean()
+                )
+            )
+        );
+    }
+
+    // A license read from the text of a license file is a conclusion of this build rather than the supplier's word.
+    private static Map<String, Object> concluded(Map<String, Object> choice) {
+        Map<String, Object> concluded = new LinkedHashMap<>();
+        choice.forEach(
+            (form, license) -> {
+                if (license instanceof Map<?, ?> named) {
+                    Map<Object, Object> marked = new LinkedHashMap<>(named);
+                    marked.put(CycloneDx.ACKNOWLEDGEMENT, CycloneDx.CONCLUDED);
+                    concluded.put(form, marked);
+                } else {
+                    concluded.put(form, license);
+                    concluded.put(CycloneDx.ACKNOWLEDGEMENT, CycloneDx.CONCLUDED);
+                }
+            }
+        );
+        return concluded;
     }
 
     /**
@@ -128,14 +164,26 @@ public record ListedComponent(
         if (!this.file.digest().isEmpty()) {
             component.put("hashes", List.of(Map.of("alg", "SHA-256", "content", this.file.digest())));
         }
-        List<Map<String, Object>> licenses = ReportLicenseChoice.from(List.of(this.license));
+        List<Map<String, Object>> licenses = this.licenses();
         if (!licenses.isEmpty()) {
             component.put("licenses", licenses);
         }
         if (!bare) {
             component.put("purl", this.reference());
         }
+        this.edges.carried().ifPresent(
+            place -> component.put(
+                "properties",
+                List.of(Map.of(GeneratedNotices.NAME, CarriedPlace.PROPERTY, "value", place.location()))
+            )
+        );
         return component;
+    }
+
+    private List<Map<String, Object>> licenses() {
+        List<Map<String, Object>> declared = ReportLicenseChoice.from(List.of(this.license));
+        return this.edges.carried().filter(CarriedPlace::concluded).isPresent()
+            ? declared.stream().map(ListedComponent::concluded).toList() : declared;
     }
 
     // The name and the version, and for an npm package the scope as its group, as the npm SBOM writes it.

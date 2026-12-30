@@ -3,17 +3,17 @@
 // this host installed it, whether the product runs it, and the notice files each such package ships. It judges
 // nothing; the policies and the compliance report that read it do.
 
-import { createHash } from 'node:crypto'
-import { asRecord, asText, isArray } from '#src/json-shapes'
 import type { InstalledPackage } from './installed-packages.js'
 import {
   coordinateText,
   isLink,
   type Lockfile,
+  lockfileDigest,
   productionKeys,
   type ResolvedPackage,
   splitPackageKey,
 } from './lockfile.js'
+import { licenseOf } from './manifest-license.js'
 import { packageNotices } from './package-notices.js'
 import type { ResolvedSet } from './resolved-set.js'
 
@@ -47,23 +47,6 @@ export interface Inventory {
   /** The SHA-256 of the lockfile the packages were read from, which tells an outdated inventory from a current one. */
   readonly lockfile: string
   readonly packages: readonly InventoryEntry[]
-}
-
-// `license` is an SPDX expression, or an object in an old manifest; `licenses` is the older list form.
-const licenseOf = (manifest: unknown): string => {
-  const record: Record<string, unknown> = asRecord(manifest)
-  const declared: unknown = record['license']
-  if (typeof declared === 'string') {
-    return declared
-  }
-  if (declared !== undefined) {
-    return asText(asRecord(declared)['type'])
-  }
-  const licenses: unknown = record['licenses']
-  return (isArray(licenses) ? licenses : [])
-    .map((entry: unknown): string => asText(asRecord(entry)['type']))
-    .filter((type: string): boolean => type.length > 0)
-    .join(' OR ')
 }
 
 const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
@@ -146,6 +129,6 @@ export const inventoriedPackages = (set: ResolvedSet): readonly InventoryEntry[]
  */
 export const inventoryOf = (set: ResolvedSet, lockfile: string): Inventory => ({
   contract: INVENTORY_CONTRACT,
-  lockfile: createHash('sha256').update(lockfile).digest('hex'),
+  lockfile: lockfileDigest(lockfile),
   packages: inventoriedPackages(set),
 })

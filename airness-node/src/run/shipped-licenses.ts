@@ -1,13 +1,16 @@
 // The third-party obligations of what a node project ships. The Java goal `airness:third-party-notices` writes, at
 // prepare-package, the notices of every component the module ships and the list of those components into the module's
-// build directory. The build gate carries the notices into a Next.js standalone output, and the image gate holds the
+// build directory. `airness:shipped-packages` completes both after the build gate, once a Next.js build tells what it
+// ships, and copies the notices into the standalone output. The image gate holds the
 // final stage of every Dockerfile to copying that output, or the notices themselves, from the build context, so the
 // image ships them: a stage that builds the application again inside the image runs no gate and carries none. LGPL lets
 // a closed product ship a library only while the recipient can replace it, so every package licensed under LGPL alone
 // must ship as its own unmodified package: present in the standalone output byte for byte as installed. A bundler that
 // merged it into the build leaves no such package, and a project with no standalone output keeps none.
-import { copyFileSync, type Dirent, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { type Dirent, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
+import { directoriesBeneath, filesBeneath } from '#src/file-walk'
+import { isStoreEntryOf, PNPM_STORE } from '#src/install/installed-packages'
 import { asRecord, asText, isArray, isRecord } from '#src/json-shapes'
 import { MANIFEST, readJson } from '#src/project'
 import { finalStageCopies, type StageCopy } from './dockerfiles.js'
@@ -20,7 +23,6 @@ const COMPONENTS_FILE: string = 'components.json'
 const CONTRACT: number = 1
 /** The directory a node project installs its packages in, which a package may nest one of its own in. */
 export const NODE_MODULES: string = 'node_modules'
-const PNPM_STORE: string = '.pnpm'
 // Where airness:node-gate places a node project's results, beneath the module's build directory.
 const RESULTS_SEGMENTS: readonly string[] = ['airness', 'node']
 const MODULE_RESULTS: string = 'module'
@@ -96,7 +98,11 @@ export const lgplPackagesOf = (location: NoticesLocation): readonly LgplPackage[
   return components
     .filter(
       (component: Record<string, unknown>): boolean =>
-        component['kind'] === 'npm' && component['lgplOnly'] === true && component['project'] === location.projectKey,
+        component['kind'] === 'npm' &&
+        component['lgplOnly'] === true &&
+        component['project'] === location.projectKey &&
+        // One another package carries is never installed by name, so airness:shipped-packages judges it.
+        !isRecord(component['carried']),
     )
     .map(
       (component: Record<string, unknown>): LgplPackage => ({
@@ -133,15 +139,16 @@ const lastSegment = (source: string): string => source.slice(source.lastIndexOf(
 // The files the repair copies are build output, so an image built from a working tree no build ran in finds none, and
 // a build under -DskipTests that installs no node project writes them without the npm packages its inventory names.
 const PREREQUISITE: string =
-  "; the module's build writes those files at prepare-package, so build the image after that build, in the same " +
+  "; the module's build writes those files at prepare-package and completes them for a Next.js application under " +
+  'Extended verification, so build the image after that build, in the same ' +
   'working tree, or hand a separate image build the notices it wrote, and not after a build under -DskipTests ' +
   'unless the module builds its frontend with airness:node-run, since such a build writes them without the npm ' +
   'packages'
 
 /**
  * Why the image a Dockerfile builds would ship without the notices: its final stage copies from the build context
- * neither a standalone output, which the build gate carries the notices into, nor both notices files. A repair that
- * copies the notices files names the build that must precede the image build, since only that build writes them.
+ * neither a standalone output, which airness:shipped-packages copies the notices into, nor both notices files. A repair
+ * that copies the notices files names the build that must precede the image build, since only that build writes them.
  * @param dockerfile the Dockerfile's path, as findings name it.
  * @param text the Dockerfile's text.
  * @param notices the notices directory relative to the build context with forward slashes, or undefined when it lies
@@ -175,31 +182,9 @@ export const imageNoticesFindings = (
   ]
 }
 
-/**
- * Copy the module's notices and the product license written beside them to the root of a standalone output, when the
- * module has them.
- * @param location the module's notices.
- * @param standalone the standalone output directory.
- */
-export const carryNotices = (location: NoticesLocation, standalone: string): void => {
-  for (const file of [NOTICES_FILE, PRODUCT_LICENSE_FILE]) {
-    const generated: string = path.join(location.directory, file)
-    if (existsSync(generated) && existsSync(standalone)) {
-      copyFileSync(generated, path.join(standalone, file))
-    }
-  }
-}
-
 const idOf = (lgpl: LgplPackage): string => `${lgpl.name}@${lgpl.version}`
 
 const nameSegments = (lgpl: LgplPackage): readonly string[] => lgpl.name.split('/')
-
-// The directory pnpm's store names a package version by: the name with its scope separator encoded, then the version,
-// then any peer suffix.
-const isStoreEntryOf = (entry: string, lgpl: LgplPackage): boolean => {
-  const prefix: string = `${lgpl.name.replace('/', '+')}@${lgpl.version}`
-  return entry === prefix || entry.startsWith(`${prefix}_`) || entry.startsWith(`${prefix}(`)
-}
 
 // A package directory holds this version when its manifest says so, or, when the manifest was not shipped, when it
 // sits in the pnpm store entry of this version.
@@ -216,16 +201,6 @@ const isOfVersion = (directory: string, lgpl: LgplPackage): boolean => {
 
 const entriesOf = (directory: string): readonly Dirent[] =>
   existsSync(directory) ? readdirSync(directory, { withFileTypes: true }) : []
-
-// Every real directory beneath a root, symbolic links left unfollowed, so a pnpm layout is walked once and never in a
-// loop.
-const directoriesUnder = (root: string): readonly string[] =>
-  entriesOf(root)
-    .filter((entry: Dirent): boolean => entry.isDirectory())
-    .flatMap((entry: Dirent): readonly string[] => {
-      const directory: string = path.join(root, entry.name)
-      return [directory, ...directoriesUnder(directory)]
-    })
 
 // A directory is a copy of the package when it sits at `node_modules/<name>` and holds its version.
 const isCopyOf = (directory: string, lgpl: LgplPackage): boolean => {
@@ -244,7 +219,9 @@ const isCopyOf = (directory: string, lgpl: LgplPackage): boolean => {
  * @returns the package directories.
  */
 const shippedCopies = (standalone: string, lgpl: LgplPackage): readonly string[] =>
-  directoriesUnder(standalone).filter((directory: string): boolean => isCopyOf(directory, lgpl))
+  directoriesBeneath(standalone)
+    .map((directory: string): string => path.join(standalone, directory))
+    .filter((directory: string): boolean => isCopyOf(directory, lgpl))
 
 // The installed copies of a package: the one the project links at its root, and every pnpm store entry of its version.
 const installedCopies = (projectRoot: string, lgpl: LgplPackage): readonly string[] => {
@@ -263,14 +240,8 @@ const installedCopies = (projectRoot: string, lgpl: LgplPackage): readonly strin
 }
 
 // The files of a package copy, relative to it, leaving out the packages an npm layout nests inside it.
-const filesOf = (root: string, relative: string = ''): readonly string[] =>
-  entriesOf(path.join(root, relative)).flatMap((entry: Dirent): readonly string[] => {
-    const inner: string = path.join(relative, entry.name)
-    if (entry.isDirectory()) {
-      return entry.name === NODE_MODULES ? [] : filesOf(root, inner)
-    }
-    return entry.isFile() ? [inner] : []
-  })
+const filesOf = (root: string): readonly string[] =>
+  filesBeneath(root, (directory: string): boolean => directory !== NODE_MODULES)
 
 const isUnchanged = (copy: string, shipped: string, file: string): boolean => {
   const original: string = path.join(copy, file)

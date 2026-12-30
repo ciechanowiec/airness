@@ -87,6 +87,15 @@ class NodeNextDefaultTest {
     }
 
     @Test
+    void theBuildWarnsThatOnlyAProductionBuildTellsWhatNextCarriesIntoTheProduct() {
+        assertTrue(
+            NodeNextFixtures.defaultBuild().matches("only the production build of the extended profile tells"),
+            NodeNextDefaultTest::log
+        );
+        assertFalse(NodeNextFixtures.defaultFiles().fileMatches("target/bom.json", "carried_by="));
+    }
+
+    @Test
     void thePublishedSbomLeavesOutThePackagesOnlyTheBuildUses() {
         assertFalse(
             NodeNextFixtures.defaultFiles().fileMatches("target/bom.json", "pkg:npm/%40airness/node@"),

@@ -876,6 +876,19 @@
                                     <command>airness-node gate build</command>
                                 </configuration>
                             </execution>
+                            <!--
+                                The packages a built Next.js application ships inside other packages, which only its
+                                build can tell: judged by the license allowlist, then named in the notices, which are
+                                written again and copied into the standalone output. Right after the build gate and
+                                before the image gate, whose image takes the notices from that output.
+                            -->
+                            <execution>
+                                <id>airness-shipped-packages</id>
+                                <phase>post-integration-test</phase>
+                                <goals>
+                                    <goal>shipped-packages</goal>
+                                </goals>
+                            </execution>
                             <execution>
                                 <id>node-gate-bundle</id>
                                 <phase>post-integration-test</phase>

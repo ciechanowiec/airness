@@ -23,6 +23,7 @@ import lombok.experimental.UtilityClass;
 final class NodeNextFixtures {
 
     private static final String BUILD_GATE = "airness:node-gate@node-gate-build";
+    private static final String SHIPPED_PACKAGES = "airness:shipped-packages@airness-shipped-packages";
     private static final String BUNDLE_GATE = "airness:node-gate@node-gate-bundle";
     private static final String E2E_GATE = "airness:node-gate@node-gate-e2e";
     private static final String EXTENDED = "-Pextended";
@@ -193,10 +194,14 @@ final class NodeNextFixtures {
 
         private static final Consumer CONSUMER = DefaultBuild.CONSUMER;
         private static final Execution BUILT = CONSUMER.maven(
-            "node_next_extended", EXTENDED, "airness:node-gate@node-gate-npm-sbom", BUILD_GATE, BUNDLE_GATE, E2E_GATE
+            "node_next_extended", EXTENDED, "airness:node-gate@node-gate-npm-sbom", BUILD_GATE, SHIPPED_PACKAGES,
+            BUNDLE_GATE, E2E_GATE
         );
         private static final Consumer FILES = NodeProjectSteps.copyAside(
-            CONSUMER, "node-next-extended", List.of(RESULTS + "npm-sbom.json", RESULTS + "bom.cdx.json")
+            CONSUMER, "node-next-extended", List.of(
+                RESULTS + "npm-sbom.json", RESULTS + "bom.cdx.json", RESULTS + "carried.json",
+                "target/airness/notices/components.json", "target/airness/notices/THIRD-PARTY-NOTICES.txt"
+            )
         );
     }
 

@@ -1,6 +1,6 @@
 // The image of a Next.js application ships the module's third-party notices: the final stage of each of its
-// Dockerfiles copies the standalone output the build gate carried them into, or the notices themselves, from the build
-// context. The rule reads the Dockerfiles alone, so no image is built to judge it.
+// Dockerfiles copies the standalone output airness:shipped-packages copied them into, or the notices themselves, from
+// the build context. The rule reads the Dockerfiles alone, so no image is built to judge it.
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { GateResult } from '@/gate-result.js'
@@ -17,7 +17,7 @@ const STANDALONE: string = '.next/standalone'
 const NOTICES_COPY: string = `COPY ${NOTICES}/THIRD-PARTY-NOTICES.txt ${NOTICES}/PRODUCT-LICENSE.txt ./`
 const MODULE_RESULTS: string = 'target/airness/node/module'
 
-// An image that builds the application in a stage of its own, so the gate that carries the notices never runs in it.
+// An image that builds the application in a stage of its own, so the goal that copies the notices never runs on it.
 const REBUILDING: string = [
   'FROM node:26-alpine AS build',
   'WORKDIR /app',
@@ -80,7 +80,8 @@ describe('an image of a Next.js application', () => {
   it('names the build that must run before the image build when the repair copies the notices files', () => {
     const found: string = findings(REBUILDING, NOTICES)[0] ?? ''
     expect(found).toContain(
-      "the module's build writes those files at prepare-package, so build the image after that build, in the same " +
+      "the module's build writes those files at prepare-package and completes them for a Next.js application under " +
+        'Extended verification, so build the image after that build, in the same ' +
         'working tree, or hand a separate image build the notices it wrote',
     )
     expect(found).toContain('not after a build under -DskipTests unless the module builds its frontend with')

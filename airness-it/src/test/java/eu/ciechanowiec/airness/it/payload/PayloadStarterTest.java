@@ -1,11 +1,13 @@
 package eu.ciechanowiec.airness.it.payload;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.StarterApplication;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -64,6 +66,22 @@ class PayloadStarterTest {
     void theApplicationMadeFromThePayloadCmsStarterPassesMvnCleanVerifyPextended() {
         Execution verified = PayloadStarterFixtures.verification();
         assertEquals(0, verified.status(), verified::toString);
+    }
+
+    @Test
+    void thePayloadCmsApplicationNamesWhatItShipsInsideNextInItsNoticesItsSbomAndItsStandaloneOutput() {
+        assertAll(
+            Stream.of(
+                "target/airness/notices/THIRD-PARTY-NOTICES.txt", "target/bom.json",
+                ".next/standalone/THIRD-PARTY-NOTICES.txt"
+            ).flatMap(
+                file -> Stream.of("pkg:npm/%40vercel/og@", "pkg:npm/busboy[?]carried_by=next%40").map(
+                    shipped -> () -> assertTrue(
+                        PayloadStarterFixtures.verified().fileMatches(file, shipped), file + " names no " + shipped
+                    )
+                )
+            )
+        );
     }
 
     @Test

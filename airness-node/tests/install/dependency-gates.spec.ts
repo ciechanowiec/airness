@@ -242,7 +242,7 @@ describe('npm-inventory', PROCESS_TIME, () => {
     await withProject({ 'pnpm-lock.yaml': LOCKFILE }, (root: string): void => {
       installIntoStore(root, INSTALLED)
       const result: GateResult = npmInventory(memberAt(root), { evidenceDirectory: root })
-      expect(result.evidence).toEqual(['dependencies.json'])
+      expect(result.evidence).toEqual(['dependencies.json', 'carried.json'])
       expect(JSON.parse(readFileSync(path.join(root, 'dependencies.json'), 'utf8'))).toEqual({
         contract: 3,
         lockfile: createHash('sha256').update(LOCKFILE).digest('hex'),

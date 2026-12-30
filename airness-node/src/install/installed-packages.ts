@@ -4,9 +4,13 @@ import { type Dirent, existsSync, lstatSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { asRecord, asText } from '#src/json-shapes'
 import { readJson } from '#src/project'
+import type { Coordinate } from './lockfile.js'
+
+/** The directory of `node_modules` that holds pnpm's virtual store. */
+export const PNPM_STORE: string = '.pnpm'
 
 /** The directory pnpm keeps each resolved package in, below the project root. */
-const VIRTUAL_STORE: string = path.join('node_modules', '.pnpm')
+const VIRTUAL_STORE: string = path.join('node_modules', PNPM_STORE)
 
 /** One installed package. */
 export interface InstalledPackage {
@@ -16,6 +20,18 @@ export interface InstalledPackage {
   readonly directory: string
   /** Its parsed package.json. */
   readonly manifest: unknown
+}
+
+/**
+ * Whether a directory of the virtual store holds a package version: pnpm names it by the name with its scope separator
+ * encoded, then the version, then any peer suffix.
+ * @param entry the directory's name.
+ * @param coordinate the package's name and version.
+ * @returns true for an entry of that version.
+ */
+export const isStoreEntryOf = (entry: string, coordinate: Coordinate): boolean => {
+  const prefix: string = `${coordinate.name.replace('/', '+')}@${coordinate.version}`
+  return entry === prefix || entry.startsWith(`${prefix}_`) || entry.startsWith(`${prefix}(`)
 }
 
 const SCOPE_PREFIX: string = '@'

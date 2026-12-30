@@ -12,9 +12,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 
 /**
@@ -49,6 +51,7 @@ public final class GeneratedNotices {
     private static final String LIST = "components";
     private static final String COMPONENTS = "components.json";
     private static final String OUTPUTS = "outputs";
+    private static final String PACKED = "PACKED-NOTICES.txt";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Path directory;
@@ -69,6 +72,52 @@ public final class GeneratedNotices {
      */
     public Path notices() {
         return this.directory.resolve(ThirdPartyNotices.FILE);
+    }
+
+    /**
+     * The notices the module's archive was packed with. They are the generated ones, unless the build learned after
+     * packing the archive what else the module ships, as it does from the production build of a Next.js application.
+     *
+     * @return their path, which exists only when the notices do
+     */
+    private Path packed() {
+        Path earlier = this.directory.resolve(PACKED);
+        return Files.isRegularFile(earlier) ? earlier : this.notices();
+    }
+
+    /**
+     * Keeps the notices the archive was packed with, before they are generated again.
+     */
+    @SneakyThrows
+    void keepPacked() {
+        if (Files.isRegularFile(this.notices()) && !Files.exists(this.directory.resolve(PACKED))) {
+            Files.copy(this.notices(), this.directory.resolve(PACKED));
+        }
+    }
+
+    /**
+     * Forgets the notices an earlier build packed.
+     */
+    @SneakyThrows
+    void forgetPacked() {
+        Files.deleteIfExists(this.directory.resolve(PACKED));
+    }
+
+    /**
+     * Copies the notices and the product license into the outputs that carry them to a container image.
+     *
+     * @param outputs the directories, each skipped when the build left none there
+     */
+    void carry(List<Path> outputs) {
+        outputs.stream().filter(Files::isDirectory).forEach(
+            output -> Stream.of(this.notices(), this.productLicense()).filter(Files::isRegularFile)
+                .forEach(file -> copy(file, output.resolve(file.getFileName())))
+        );
+    }
+
+    @SneakyThrows
+    private static void copy(Path file, Path target) {
+        Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
     }
 
     /**
@@ -103,7 +152,7 @@ public final class GeneratedNotices {
                     )
                 );
             return new ArtifactNotices(
-                Files.readString(this.notices()), lgplOnly, thirdParty, relocations, textOf(this.productLicense())
+                Files.readString(this.packed()), lgplOnly, thirdParty, relocations, textOf(this.productLicense())
             );
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read the generated notices in " + this.directory, exception);

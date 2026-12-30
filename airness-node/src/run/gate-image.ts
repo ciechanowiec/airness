@@ -17,7 +17,7 @@
 // which is the only moment the image can be read, for the closing step's vulnerability check. Every image of a member's
 // Dockerfile is removed afterwards, also when the gate is stopped. Before any image is built, the final stage of every
 // Dockerfile of a Next.js application must copy the standalone output, or the module's third-party notices, from the
-// build context, so the image ships the notices the build gate carried.
+// build context, so the image ships the notices airness:shipped-packages copied there.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { type RunResult, tailOf } from '#src/exec'

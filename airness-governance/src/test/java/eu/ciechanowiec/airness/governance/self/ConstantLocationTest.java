@@ -63,6 +63,10 @@ class ConstantLocationTest {
             GOVERNANCE, "description", "a field of the secret scan configuration and a field of a skill manifest"
         ),
         new Exemption(PLUGIN, "failed", "a summary field of a Checkov report and a verdict of a node gate result"),
+        new Exemption(
+            PLUGIN, "carrier",
+            "the npm package that carries another in the node evidence and the sibling module that brings a component"
+        ),
         new Exemption(PLUGIN, "version", "a key of a node toolchain pin and a field of an SBOM component"),
         new Exemption(
             PLUGIN, "components", "the list of the notices' components file and the component array of an SBOM"

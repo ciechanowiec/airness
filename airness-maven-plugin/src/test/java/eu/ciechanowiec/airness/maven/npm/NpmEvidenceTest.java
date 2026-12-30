@@ -33,6 +33,8 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class NpmEvidenceTest {
 
+    private static final String HEAD = "{\"contract\": 3, \"lockfile\": \"" + NpmFixture.LOCKFILE
+        + "\", \"packages\": [{";
     private static final ReportLicensePolicy POLICY = new ReportLicensePolicy(Set.of("MIT", "Apache-2.0"), Map.of());
 
     @TempDir
@@ -157,6 +159,7 @@ class NpmEvidenceTest {
         Files.createDirectories(other.results());
         Files.writeString(other.results().resolve(NpmEvidence.INVENTORY), NpmFixture.INVENTORY);
         Files.writeString(other.results().resolve(NpmEvidence.SBOM), NpmFixture.SBOM);
+        Files.writeString(other.results().resolve(CarriedPackages.FILE), NpmFixture.CARRIED);
         NpmEvidence web = NpmEvidence.of(project).getFirst();
         Files.writeString(
             web.directory().resolve("package.json"), ReportJson.encode(
@@ -200,7 +203,7 @@ class NpmEvidenceTest {
         NpmEvidence web = NpmEvidence.of(NpmFixture.module(this.directory, true)).getFirst();
         Files.writeString(
             web.results().resolve(NpmEvidence.INVENTORY),
-            "{\"contract\": 3, \"packages\": [{\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \" \","
+            HEAD + "\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \" \","
                 + " \"direct\": true, \"installed\": true, \"production\": true, \"notices\": {},"
                 + " \"requires\": []},"
                 + " {\"name\": \"puppeteer\", \"version\": \"24.0.0\", \"license\": \"Apache-2.0\","
@@ -223,7 +226,7 @@ class NpmEvidenceTest {
         NpmEvidence web = NpmEvidence.of(NpmFixture.module(this.directory, true)).getFirst();
         Files.writeString(
             web.results().resolve(NpmEvidence.INVENTORY),
-            "{\"contract\": 3, \"packages\": [{\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \"MIT\"}]}"
+            HEAD + "\"name\": \"bare\", \"version\": \"1.0.0\", \"license\": \"MIT\"}]}"
         );
         assertThrows(IllegalStateException.class, web::packages, "a missing field is refused, never defaulted");
         String whole = "\"name\": \"a\", \"version\": \"1\", \"license\": \"MIT\", \"direct\": true,"
@@ -236,17 +239,17 @@ class NpmEvidenceTest {
         ) {
             String entry = whole.replace("\"" + field + "\":", "\"other-" + field + "\":");
             Files.writeString(
-                web.results().resolve(NpmEvidence.INVENTORY), "{\"contract\": 3, \"packages\": [{" + entry + "}]}"
+                web.results().resolve(NpmEvidence.INVENTORY), HEAD + entry + "}]}"
             );
             assertThrows(IllegalStateException.class, web::packages, "an inventory without " + field);
         }
         Files.writeString(
             web.results().resolve(NpmEvidence.INVENTORY),
-            "{\"contract\": 3, \"packages\": [{" + whole.replace("\"text\"", "1") + "}]}"
+            HEAD + whole.replace("\"text\"", "1") + "}]}"
         );
         assertThrows(IllegalStateException.class, web::packages, "a license file that is no text is refused");
         Files.writeString(
-            web.results().resolve(NpmEvidence.INVENTORY), "{\"contract\": 3, \"packages\": [{" + whole + "}]}"
+            web.results().resolve(NpmEvidence.INVENTORY), HEAD + whole + "}]}"
         );
         assertEquals(Map.of("LICENSE", "text"), web.packages().getFirst().notices());
         assertEquals(List.of("pkg:npm/b@2"), web.packages().getFirst().edges().requires());

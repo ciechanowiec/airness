@@ -42,7 +42,7 @@ class ComponentIdentityTest {
                 ),
                 ComponentIdentity.of("pkg:npm/%40img/sharp-libvips-linuxmusl-x64@1.3.3")
             ),
-            () -> assertEquals("left-pad 1.0.0", ComponentIdentity.of("pkg:npm/left-pad@1.0.0?arch=x64#lib").title()),
+            () -> assertEquals("left-pad 1.0.0", ComponentIdentity.of("pkg:npm/left-pad@1.0.0?arch=x64").title()),
             () -> assertEquals("unversioned", ComponentIdentity.of("pkg:npm/unversioned").title()),
             () -> assertEquals(ComponentIdentity.NO_VERSION, ComponentIdentity.of("pkg:npm/trailing@").version())
         );
@@ -60,6 +60,18 @@ class ComponentIdentityTest {
             ),
             () -> assertEquals("thread_safe 0.3.6-java", ComponentIdentity.of("thread_safe-0.3.6-java.gem").title()),
             () -> assertEquals(ComponentKind.OTHER, ComponentIdentity.of("unversioned.gem").kind())
+        );
+    }
+
+    @Test
+    void namesACarriedPackageWithoutAVersionAndAPartOfAPackage() {
+        ComponentIdentity carried = ComponentIdentity.of("pkg:npm/busboy?carried_by=next%4016.5.3&path=dist/busboy");
+        ComponentIdentity part = ComponentIdentity.of("pkg:npm/next@16.5.3#dist/%40vercel/og/satori");
+        assertAll(
+            () -> assertEquals("busboy", carried.title()),
+            () -> assertTrue(carried.abbreviated(), "its section says which package carries it"),
+            () -> assertEquals("next/dist/@vercel/og/satori 16.5.3", part.title()),
+            () -> assertEquals(ComponentKind.NPM, part.kind())
         );
     }
 

@@ -7,7 +7,6 @@ import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.HarnessVersions;
 import eu.ciechanowiec.airness.maven.node.project.NpmRegistries;
 import eu.ciechanowiec.airness.maven.node.project.ReleaseAgeFloor;
-import eu.ciechanowiec.airness.maven.report.evidence.MavenReportPolicy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +64,7 @@ public final class NpmDependenciesMojo extends AbstractGovernanceMojo {
         this.getLog().info("Version checking asked npm registries about " + freshness.scanned() + " package(s)");
         answers.standIns().forEach(this.getLog()::warn);
         freshness.updates().forEach(update -> this.getLog().info("  " + update.report()));
-        List<Findings> licenses = new NpmLicenses(MavenReportPolicy.from(this.project())).findings(evidence);
+        List<Findings> licenses = NpmEvidence.licenses(this.project());
         return Stream.of(licenses, List.of(floor(evidence)), age.findings(), freshness.findings())
             .flatMap(List::stream).toList();
     }
@@ -84,10 +83,11 @@ public final class NpmDependenciesMojo extends AbstractGovernanceMojo {
         return Optional.ofNullable(registries.get(release.owner())).orElseThrow();
     }
 
-    // The releases of the inventories a registry is asked about, which the harness packages are none of.
+    // The releases of the inventories a registry is asked about, which the harness packages are none of. Nor is a
+    // package another one carries, since the release of its carrier decides its version and its age.
     private static List<OwnedCoordinate> released(List<NpmEvidence> evidence, Predicate<NpmPackage> asked) {
         return evidence.stream().flatMap(
-            entry -> readable(entry).stream().filter(asked)
+            entry -> readable(entry).stream().filter(found -> found.edges().carried().isEmpty()).filter(asked)
                 .filter(found -> !HarnessVersions.harnessPackage(found.name()))
                 .map(found -> NpmFreshness.npm(entry.subject(), found.name(), found.version()))
         ).toList();

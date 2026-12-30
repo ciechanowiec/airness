@@ -1,12 +1,9 @@
 package eu.ciechanowiec.airness.maven.shipped;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.governance.notices.ProductLicense;
 import eu.ciechanowiec.airness.governance.notices.ThirdPartyNotices;
-import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import eu.ciechanowiec.airness.maven.JarPackaging;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
-import eu.ciechanowiec.airness.maven.report.evidence.MavenReportPolicy;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
 import eu.ciechanowiec.airness.maven.report.evidence.SpdxLicenses;
 import java.io.IOException;
@@ -42,9 +39,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The notices cover what the product can ship: the module's runtime Maven dependencies outside its own group that
  * its shade configurations copy or carry whole, all of them when it does not shade, what the Spring Boot plugin adds to
- * an archive it repackages, the npm packages its node projects reach through their dependencies, the binaries beneath
- * it that declare a provenance other than the project's own, and what the sibling modules inside the product bring in
- * the last two ways. Each is named with the license the product takes it under, the license files it carries and, for
+ * an archive it repackages, the npm packages its node projects reach through their dependencies with the ones those
+ * carry inside themselves, the binaries beneath it that declare a provenance other than the project's own, and what the
+ * sibling modules inside the product bring in the last two ways. Each is named with the license the product takes it
+ * under, the license files it carries and, for
  * a copyleft one, where its source is obtained. A component under MIT, ISC or a BSD license that carries no license
  * file of its own is named with the copyright lines the leading comments of its source files state, read from its
  * sources artifact, because those licenses ask for that notice. They are written under {@code target/airness/notices}
@@ -69,7 +67,6 @@ import org.jspecify.annotations.Nullable;
 public final class ThirdPartyNoticesMojo extends AbstractMojo {
 
     private static final String META = "META-INF";
-    private static final String POM = "pom";
     private static final Set<String> REPACKAGING = Set.of(
         ShadeArtifacts.SHADE, ShadeArtifacts.ASSEMBLY,
         BootLauncher.PLUGIN
@@ -110,41 +107,27 @@ public final class ThirdPartyNoticesMojo extends AbstractMojo {
     public void execute() {
         MavenProject module = this.project();
         if (!RepositoryProjects.harnessParent(module)) {
-            ReportLicensePolicy policy = MavenReportPolicy.from(module);
-            this.write(module, policy, this.inventory(policy).of(module));
+            new GeneratedNotices(Path.of(module.getBuild().getDirectory())).forgetPacked();
+            MavenSession current = this.session();
+            this.embed(
+                module, new NoticesGeneration(
+                    new MavenLicenseMetadata(this.builder, current.getProjectBuildingRequest()),
+                    ComponentSources.of(this.repositories, current, this.getLog()), current.getProjects(), this.getLog()
+                ).generate(module, Path.of(this.mainOutput()), this.skipping)
+            );
         }
     }
 
-    private void write(MavenProject module, ReportLicensePolicy policy, List<ShippedComponent> shipped) {
-        ProductLicense license = product(module);
-        ThirdPartyNotices notices = new ThirdPartyNotices(
-            policy, shipped.stream().map(ShippedComponent::notice).toList(), license
-        );
-        List<ObjectNode> entries = shipped.stream().map(
-            component -> component.location().put(GeneratedNotices.NAME, component.notice().name())
-                .put("license", notices.license(component.notice()))
-                .put(GeneratedNotices.LGPL, notices.lgplOnly(component.notice()))
-        ).toList();
-        String text = shipped.isEmpty() ? "" : notices.text();
-        List<Path> outputs = POM.equals(module.getPackaging()) ? List.of() : List.of(Path.of(this.mainOutput()));
-        new GeneratedNotices(Path.of(module.getBuild().getDirectory())).write(text, license.text(), entries, outputs);
+    private void embed(MavenProject module, NoticesGeneration.Generated generated) {
+        String text = generated.text();
+        ProductLicense license = generated.license();
         this.place(ThirdPartyNotices.FILE, text, repackages(module));
         this.place(ProductLicense.FILE, text.isEmpty() ? "" : license.text(), repackages(module));
         if (JarPackaging.produced(module.getPackaging())) {
-            new LibraryNotices(module, Path.of(this.mainOutput())).place(shipped, policy, license);
+            new LibraryNotices(module, Path.of(this.mainOutput())).place(
+                generated.shipped(), generated.policy(), license
+            );
         }
-        this.getLog().info("Third-party notices name " + notices.components().size() + " component(s)");
-    }
-
-    private ShippedInventory inventory(ReportLicensePolicy policy) {
-        MavenSession current = this.session();
-        return new ShippedInventory(
-            new MavenLicenseMetadata(this.builder, current.getProjectBuildingRequest()), policy,
-            new ComponentSources(
-                this.repositories, current.getRepositorySession(),
-                current.getCurrentProject().getRemoteProjectRepositories(), this.getLog()
-            ), current.getProjects(), this.skipping, this.getLog()
-        );
     }
 
     /*
