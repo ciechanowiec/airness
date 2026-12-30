@@ -605,10 +605,16 @@
                             one, and no system one, so a developer's hooks, signing or ignore file cannot change a
                             verdict. Written here because a consumer inherits this file as well, through
                             airness-parent; MavenModelPolicy refuses a child that sets either variable.
+
+                            TZ puts the tests in a zone that is not UTC, is no whole number of hours from it and
+                            keeps daylight saving, as the node gates do. Build machines and servers run in UTC, so
+                            code that takes the zone of the machine for that of its users passes there and shows
+                            every reader the wrong hour. A project whose tests need another zone sets its own.
                         -->
                         <environmentVariables>
                             <GIT_CONFIG_NOSYSTEM>1</GIT_CONFIG_NOSYSTEM>
                             <GIT_CONFIG_GLOBAL>${maven.multiModuleProjectDirectory}/.airness/test.gitconfig</GIT_CONFIG_GLOBAL>
+                            <TZ>America/St_Johns</TZ>
                         </environmentVariables>
                         <properties>
                             <configurationParameters>
@@ -643,6 +649,7 @@
                         <environmentVariables>
                             <GIT_CONFIG_NOSYSTEM>1</GIT_CONFIG_NOSYSTEM>
                             <GIT_CONFIG_GLOBAL>${maven.multiModuleProjectDirectory}/.airness/test.gitconfig</GIT_CONFIG_GLOBAL>
+                            <TZ>America/St_Johns</TZ>
                         </environmentVariables>
                         <properties>
                             <configurationParameters>

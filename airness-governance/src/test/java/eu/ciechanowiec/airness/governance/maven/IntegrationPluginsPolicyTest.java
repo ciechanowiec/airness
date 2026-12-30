@@ -8,6 +8,7 @@ import eu.ciechanowiec.airness.governance.Xml;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -110,6 +111,16 @@ class IntegrationPluginsPolicyTest {
             "configuration", "properties", "configurationParameters"
         );
         assertEquals(unit.getTextContent().strip(), integration.getTextContent().strip());
+    }
+
+    @Test
+    void runsBothTestRunnersInOneZoneThatIsNotUtc() {
+        List<String> zones = Stream.of("maven-surefire-plugin", FAILSAFE)
+            .map(runner -> ProjectFiles.managed(ProjectFiles.rootPom(), runner))
+            .map(runner -> ProjectFiles.child(runner, "configuration", "environmentVariables", "TZ"))
+            .map(zone -> zone.getTextContent().strip())
+            .toList();
+        assertEquals(List.of("America/St_Johns", "America/St_Johns"), zones);
     }
 
     @Test
