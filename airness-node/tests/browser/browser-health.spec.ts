@@ -5,6 +5,7 @@ import {
   consolePageError,
   isAllowedRequest,
   isFailedStatus,
+  movedMessage,
   pageOwnEntries,
   reportedText,
   SCREENSHOT_BEGINS,
@@ -125,5 +126,26 @@ describe('the console messages a page answers for', () => {
   it('takes a marker only as the info message the sweep logs, so a page logging its text otherwise opens no window', () => {
     const logged: ConsoleEntry = { type: 'log', text: SCREENSHOT_BEGINS }
     expect(pageOwnEntries([logged, DEFAULT_REFUSAL], 'chromium')).toEqual([logged, DEFAULT_REFUSAL])
+  })
+})
+
+describe('what moved between two measurements', () => {
+  const Moved: string = 'div moved between two measurements'
+  const Wait: string = 'Wait for what the page shows once it is answered before scanning it'
+
+  it('says what moved where nothing was answered meanwhile', () => {
+    expect(movedMessage(Moved, [])).toBe(Moved)
+  })
+
+  it('names each answer once', () => {
+    expect(movedMessage(Moved, ['GET /split', 'GET /split', 'GET /total'])).toBe(
+      `${Moved}; answered meanwhile: GET /split, GET /total. ${Wait}`,
+    )
+  })
+
+  it('names three answers and counts the rest', () => {
+    expect(movedMessage(Moved, ['GET /a', 'GET /b', 'GET /c', 'GET /d', 'GET /e'])).toBe(
+      `${Moved}; answered meanwhile: GET /a, GET /b, GET /c and 2 more. ${Wait}`,
+    )
   })
 })
