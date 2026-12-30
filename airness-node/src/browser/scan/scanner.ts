@@ -5,9 +5,9 @@
 // Every verdict is a governance function over measured values. This module measures, and collects what
 // the browser reports, and nothing else.
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type Request } from '@playwright/test'
 import { type AccessibilityLevels, accessibilityLevels } from '#src/accessibility-levels'
-import { PAGE_NOT_STABLE_RULE, reportedText } from '#src/browser/browser-health'
+import { movedMessage, PAGE_NOT_STABLE_RULE, reportedText } from '#src/browser/browser-health'
 import { LAYOUT_SCAN_VIEWPORTS, measurePage } from '#src/browser/layout/layout'
 import { type JudgedPage, judgeLayout, LAYOUT_RULES } from '#src/browser/layout/layout-defects'
 import { heldFontFaces } from '#src/browser/layout/layout-fonts'
@@ -111,23 +111,38 @@ const nextFramesInPage = async (): Promise<void> => {
   await frame()
 }
 
+const answeredRequests = async (page: Page): Promise<readonly Request[]> => {
+  const requests: readonly Request[] = await page.requests()
+  return requests.filter((request: Request): boolean => request.existingResponse() !== null)
+}
+
+const answeredSince = async (page: Page, before: readonly Request[]): Promise<readonly string[]> => {
+  const answered: readonly Request[] = await answeredRequests(page)
+  return answered
+    .filter((request: Request): boolean => !before.includes(request))
+    .map((request: Request): string => `${request.method()} ${new URL(request.url()).pathname}`)
+}
+
 /**
  * Measure a settled page twice, and judge it by the resting rules: the layout rules and the resting element rules.
  *
  * Geometry that differs between the two measurements is a finding of its own, and the page is then
- * judged on neither: every other verdict on a page that moves is a coin toss.
+ * judged on neither: every other verdict on a page that moves is a coin toss. It names the requests answered
+ * between the two, since an answer that changed the page is what a specification has to wait for.
  * @param page the settled page.
  * @param place where it is.
  * @returns the findings, the exemptions used and declared, and the measurement.
  */
 export const judgeRestingPlace = async (page: Page, place: FindingPlace): Promise<PlaceScan> => {
+  const answeredBefore: readonly Request[] = await answeredRequests(page)
   const first: LayoutSnapshot = await measurePage(page, place.location)
   await page.evaluate(nextFramesInPage)
   const second: LayoutSnapshot = await measurePage(page, place.location)
   const moved: string | undefined = instability(first, second)
   if (moved !== undefined) {
+    const answered: readonly string[] = await answeredSince(page, answeredBefore)
     return {
-      findings: [findingAt(place, PAGE_NOT_STABLE_RULE, moved)],
+      findings: [findingAt(place, PAGE_NOT_STABLE_RULE, movedMessage(moved, answered))],
       used: [],
       declared: [],
       snapshot: second,

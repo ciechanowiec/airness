@@ -19,6 +19,25 @@ export const BROKEN_LINK_RULE: string = 'broken-link'
 /** The page settled and its geometry held still between two measurements. */
 export const PAGE_NOT_STABLE_RULE: string = 'page-not-stable'
 
+/** The most answers a finding about a moving page names. */
+const NAMED_ANSWERS: number = 3
+
+/**
+ * What moved on a page, with the answers that arrived meanwhile, which are the usual cause: a part htmx swapped in, or
+ * a figure counted again for what was typed.
+ * @param moved what the two measurements disagree on.
+ * @param answered the requests answered between them, each as its method and address.
+ * @returns the message of the finding.
+ */
+export const movedMessage = (moved: string, answered: readonly string[]): string => {
+  const distinct: readonly string[] = [...new Set<string>(answered)]
+  const more: string = distinct.length > NAMED_ANSWERS ? ` and ${String(distinct.length - NAMED_ANSWERS)} more` : ''
+  return distinct.length === 0
+    ? moved
+    : `${moved}; answered meanwhile: ${distinct.slice(0, NAMED_ANSWERS).join(', ')}${more}. Wait for what the page ` +
+        'shows once it is answered before scanning it'
+}
+
 const LOCAL_SCHEMES: ReadonlySet<string> = new Set<string>(['data:', 'blob:', 'about:'])
 
 const originOf = (url: string): string | undefined => {
