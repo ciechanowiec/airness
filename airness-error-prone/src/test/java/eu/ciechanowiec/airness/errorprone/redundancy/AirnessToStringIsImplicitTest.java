@@ -99,6 +99,24 @@ class AirnessToStringIsImplicitTest {
     }
 
     @Test
+    void acceptsTheTextOfAParsedIdentifierOrNumberWrittenOut(@TempDir Path directory) {
+        String source = """
+            package example;
+
+            import java.util.UUID;
+
+            final class Texts {
+                String name(UUID id, Integer page) {
+                    String text = id.toString() + ".pdf";
+                    text = "/orders/%s".formatted(id.toString());
+                    return text + page.toString();
+                }
+            }
+            """;
+        assertEquals(List.of(), ErrorProneRule.findings(directory, CHECK, source));
+    }
+
+    @Test
     void readsTheConversionsOfAFormat() {
         assertAll(
             () -> assertTrue(AirnessToStringIsImplicit.onlyAsString("%s", 0)),

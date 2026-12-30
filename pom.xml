@@ -1413,6 +1413,11 @@
                         <jvmArgs>-Dfindsecbugs.taint.workaroundvisitinvokedynamic=true -Dfindsecbugs.taint.taintedmainargument=false -Dfindsecbugs.taint.customconfigfile=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-taint.txt -Dfindsecbugs.injection.customconfigfile.PathTraversalDetector=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-path-sinks.txt|PATH_TRAVERSAL_IN -Dfindsecbugs.injection.customconfigfile.SSRFDetector=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-address-sinks.txt|URLCONNECTION_SSRF_FD -Dfindsecbugs.injection.customconfigfile.SqlInjectionDetector=eu/ciechanowiec/airness/static_code_analysis/findsecbugs-sql-sinks.txt|SQL_INJECTION</jvmArgs>
                         <effort>Max</effort>
                         <threshold>Low</threshold>
+                        <!--
+                            In megabytes. The 512 the plugin allows by itself end in an OutOfMemoryError once
+                            FindSecBugs follows the values of a module of a few thousand classes.
+                        -->
+                        <maxHeap>2048</maxHeap>
                     </configuration>
                 </plugin>
             </plugins>

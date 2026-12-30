@@ -1,7 +1,8 @@
 - Where FindSecBugs learns what it does not know about the values Airness code handles. A line maps a method to TAINTED,
 - to SAFE, or to the operands its result derives from, counted from the last argument back to the receiver.
 -
-- What a request carries, through the jakarta servlet types, since FindSecBugs names the javax ones alone.
+- What a request carries, through the jakarta servlet types, since FindSecBugs names the javax ones alone. The address
+- arrives as it was sent, percent-encoded, so it holds no line break.
 - A method stands on the type that declares it, since FindSecBugs looks through the parents of the type a call names.
 jakarta/servlet/ServletRequest.getParameter(Ljava/lang/String;)Ljava/lang/String;:TAINTED
 jakarta/servlet/ServletRequest.getParameterValues(Ljava/lang/String;)[Ljava/lang/String;:TAINTED
@@ -9,12 +10,14 @@ jakarta/servlet/ServletRequest.getParameterMap()Ljava/util/Map;:TAINTED
 jakarta/servlet/http/HttpServletRequest.getHeader(Ljava/lang/String;)Ljava/lang/String;:TAINTED
 jakarta/servlet/http/HttpServletRequest.getQueryString()Ljava/lang/String;:TAINTED
 jakarta/servlet/http/HttpServletRequest.getPathInfo()Ljava/lang/String;:TAINTED
-jakarta/servlet/http/HttpServletRequest.getRequestURI()Ljava/lang/String;:TAINTED
+jakarta/servlet/http/HttpServletRequest.getRequestURI()Ljava/lang/String;:TAINTED|+CR_ENCODED,+LF_ENCODED
 jakarta/servlet/http/Cookie.getValue()Ljava/lang/String;:TAINTED
 jakarta/servlet/http/Part.getSubmittedFileName()Ljava/lang/String;:TAINTED
 org/springframework/web/multipart/MultipartFile.getOriginalFilename()Ljava/lang/String;:TAINTED
 - A UUID was parsed before the handler ran, so its text holds no path and no address.
 java/util/UUID.toString()Ljava/lang/String;:SAFE
+- A template escapes what it prints, so the page it answers with holds no markup of the request.
+org/thymeleaf/ITemplateEngine.process(Ljava/lang/String;Lorg/thymeleaf/context/IContext;)Ljava/lang/String;:SAFE
 - Text and optional values that pass through unchanged in all that matters.
 java/lang/String.strip()Ljava/lang/String;:0
 java/lang/String.stripLeading()Ljava/lang/String;:0

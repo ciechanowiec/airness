@@ -15,6 +15,8 @@ import java.util.Optional;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Controller
 public final class ReportedFlows {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ReportedFlows.class);
 
     private final RestClient client;
     private final Path directory;
@@ -108,6 +112,11 @@ public final class ReportedFlows {
     void servlet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         Files.delete(this.directory.resolve(request.getParameter("value"))); // PATH_TRAVERSAL_IN
         response.sendRedirect(request.getHeader("Referer")); // UNVALIDATED_REDIRECT
+    }
+
+    void answered(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        LOG.warn("Refused {}", request.getHeader("Referer")); // CRLF_INJECTION_LOGS
+        response.getWriter().write(request.getParameter("value")); // XSS_SERVLET
     }
 
     Object deserialize(HttpServletRequest request) throws IOException, ClassNotFoundException {

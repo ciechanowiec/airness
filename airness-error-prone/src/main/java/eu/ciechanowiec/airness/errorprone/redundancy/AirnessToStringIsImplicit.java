@@ -41,7 +41,9 @@ import org.jspecify.annotations.Nullable;
  * {@link String}, the argument of one of those methods, and an argument a constant format consumes only
  * through {@code %s}. A call handed to any other {@link String} parameter converts nothing and is left alone,
  * as are an array, whose {@code toString()} differs from its conversion, a {@code Formattable} value in a
- * format, which formats itself, and {@code super.toString()}. A logger's arguments are the logging rule's.
+ * format, which formats itself, and {@code super.toString()}. A {@link java.util.UUID} or a number is left alone
+ * too, because SpotBugs reads its text as free of the request it was parsed from only where the call is written
+ * out. A logger's arguments are the logging rule's.
  */
 @BugPattern(
     summary = "The value is converted to a string here anyway, so drop the explicit toString() call",
@@ -58,6 +60,12 @@ public final class AirnessToStringIsImplicit extends BugChecker implements Metho
 
     private static final Matcher<ExpressionTree> TO_STRING = MethodMatchers.instanceMethod()
         .anyClass().named("toString").withNoParameters();
+
+    // The text of a type a request is parsed into, which SpotBugs trusts only through a call written out.
+    private static final Matcher<ExpressionTree> PARSED = MethodMatchers.instanceMethod()
+        .onDescendantOfAny("java.util.UUID", "java.lang.Number").named("toString").withNoParameters();
+
+    private static final Matcher<ExpressionTree> DROPPABLE = Matchers.allOf(TO_STRING, Matchers.not(PARSED));
 
     private static final Matcher<ExpressionTree> CONVERTING = Matchers.anyOf(
         MethodMatchers.staticMethod().onClass("java.lang.String").named("valueOf").withParameters("java.lang.Object"),
@@ -94,7 +102,7 @@ public final class AirnessToStringIsImplicit extends BugChecker implements Metho
 
     @Override
     public Description matchMethodInvocation(MethodInvocationTree call, VisitorState state) {
-        if (!TO_STRING.matches(call, state) || !convertible(ASTHelpers.getReceiver(call))) {
+        if (!DROPPABLE.matches(call, state) || !convertible(ASTHelpers.getReceiver(call))) {
             return Description.NO_MATCH;
         }
         TreePath converted = outsideParentheses(state.getPath());
