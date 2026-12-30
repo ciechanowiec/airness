@@ -28,13 +28,14 @@ export const SECURITY_OVERRIDES: readonly SecurityOverride[] = [
   {
     parent: 'type-coverage-core@2.31.3',
     dependency: 'minimatch',
-    version: '11.0.10',
-    advisories: ['GHSA-g3hv-75wg-m249', 'GHSA-3924-r96c-gp9w'],
+    version: '11.0.30',
+    advisories: ['GHSA-g3hv-75wg-m249', 'GHSA-3924-r96c-gp9w', 'GHSA-p9q2-3w37-w9wr'],
     reason:
       'The type-coverage analyzer still accepts version 10, the highest release its range admits; version 11 ' +
       'bounds the globstar expansion and retains the Minimatch class, match and minimatch calls it uses, and ' +
-      '11.0.10 keeps a prototype key out of the shared matcher cache weighting.',
-    addedOn: '2026-12-05',
+      '11.0.30 keeps a prototype key out of the shared matcher cache weighting and merges pattern rows without ' +
+      'recomputing their keys for every column.',
+    addedOn: '2026-12-30',
   },
 ]
 

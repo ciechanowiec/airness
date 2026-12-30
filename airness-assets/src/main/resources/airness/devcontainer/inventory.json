@@ -1,5 +1,5 @@
 {
-  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:1e44e644033f5485",
+  "image" : "ghcr.io/ciechanowiec/airness-devcontainer:762e164a445cb7d9",
   "components" : [ {
     "type" : "operating-system",
     "name" : "ubuntu",
@@ -2222,14 +2222,14 @@
     } ]
   }, {
     "name" : "libsqlite3-0",
-    "version" : "3.46.1-9ubuntu0.5",
-    "purl" : "pkg:deb/ubuntu/libsqlite3-0@3.46.1-9ubuntu0.5?distro=ubuntu-26.04",
+    "version" : "3.46.1-9ubuntu0.7",
+    "purl" : "pkg:deb/ubuntu/libsqlite3-0@3.46.1-9ubuntu0.7?distro=ubuntu-26.04",
     "properties" : [ {
       "name" : "aquasecurity:trivy:SrcName",
       "value" : "sqlite3"
     }, {
       "name" : "aquasecurity:trivy:SrcRelease",
-      "value" : "9ubuntu0.5"
+      "value" : "9ubuntu0.7"
     }, {
       "name" : "aquasecurity:trivy:SrcVersion",
       "value" : "3.46.1"
@@ -5570,8 +5570,8 @@
     "properties" : [ ]
   }, {
     "name" : "github.com/opentofu/opentofu",
-    "version" : "v1.13.13",
-    "purl" : "pkg:golang/github.com/opentofu/opentofu@v1.13.13",
+    "version" : "v1.13.14",
+    "purl" : "pkg:golang/github.com/opentofu/opentofu@v1.13.14",
     "properties" : [ ]
   }, {
     "name" : "github.com/opentofu/registry-address/v2",
@@ -6910,8 +6910,8 @@
     "properties" : [ ]
   }, {
     "name" : "exe.linux-arm64",
-    "version" : "12.30.1",
-    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.30.1",
+    "version" : "12.31.0",
+    "purl" : "pkg:npm/%40pnpm/exe.linux-arm64@12.31.0",
     "properties" : [ ]
   }, {
     "name" : "bundle",

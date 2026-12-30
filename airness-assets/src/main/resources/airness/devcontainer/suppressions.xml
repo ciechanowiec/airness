@@ -435,4 +435,289 @@
         <packageUrl>pkg:golang/google.golang.org/grpc@v1.83.1</packageUrl>
         <cve>CVE-2026-84445</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu creates an OpenTelemetry exporter only when OTEL_TRACES_EXPORTER asks for one, and
+            the dev container sets none. The advisories concern the text an exporter sends, how long it
+            waits for the collector to answer, and the headers it is configured with, so none of that code
+            runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc@v0.21.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu creates an OpenTelemetry exporter only when OTEL_TRACES_EXPORTER asks for one, and
+            the dev container sets none. The advisories concern the text an exporter sends, how long it
+            waits for the collector to answer, and the headers it is configured with, so none of that code
+            runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp@v0.21.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu creates an OpenTelemetry exporter only when OTEL_TRACES_EXPORTER asks for one, and
+            the dev container sets none. The advisories concern the text an exporter sends, how long it
+            waits for the collector to answer, and the headers it is configured with, so none of that code
+            runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v1.45.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu creates an OpenTelemetry exporter only when OTEL_TRACES_EXPORTER asks for one, and
+            the dev container sets none. The advisories concern the text an exporter sends, how long it
+            waits for the collector to answer, and the headers it is configured with, so none of that code
+            runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v1.45.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu creates an OpenTelemetry exporter only when OTEL_TRACES_EXPORTER asks for one, and
+            the dev container sets none. The advisories concern the text an exporter sends and how long it
+            waits for the collector to answer, so none of that code runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. CVE-2026-162188 leaves the entry once an OpenTofu
+            release requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+            CVE-2026-162186 names no fixed release of this module, so it leaves once the advisory names
+            one or the tools drop the module.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.45.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu creates an OpenTelemetry exporter only when OTEL_TRACES_EXPORTER asks for one, and
+            the dev container sets none. The advisories concern the text an exporter sends, how long it
+            waits for the collector to answer, and the headers it is configured with, so none of that code
+            runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.45.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            OpenTofu creates an OpenTelemetry exporter only when OTEL_TRACES_EXPORTER asks for one, and
+            the dev container sets none. The advisories concern the text an exporter sends, how long it
+            waits for the collector to answer, and the headers it is configured with, so none of that code
+            runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once an OpenTofu release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.45.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose creates an OpenTelemetry exporter only when the environment or the Docker
+            context names an endpoint, and the dev container sets none. The advisories concern the text an
+            exporter sends, how long it waits for the collector to answer, and the headers it is
+            configured with, so none of that code runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once a Docker Compose release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v1.46.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose creates an OpenTelemetry exporter only when the environment or the Docker
+            context names an endpoint, and the dev container sets none. The advisories concern the text an
+            exporter sends, how long it waits for the collector to answer, and the headers it is
+            configured with, so none of that code runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once a Docker Compose release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v1.46.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose creates an OpenTelemetry exporter only when the environment or the Docker
+            context names an endpoint, and the dev container sets none. The advisories concern the text an
+            exporter sends and how long it waits for the collector to answer, so none of that code runs.
+            Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. CVE-2026-162188 leaves the entry once a Docker
+            Compose release requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+            CVE-2026-162186 names no fixed release of this module, so it leaves once the advisory names
+            one or the tools drop the module.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.46.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose creates an OpenTelemetry exporter only when the environment or the Docker
+            context names an endpoint, and the dev container sets none. The advisories concern the text an
+            exporter sends, how long it waits for the collector to answer, and the headers it is
+            configured with, so none of that code runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once a Docker Compose release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.46.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Compose creates an OpenTelemetry exporter only when the environment or the Docker
+            context names an endpoint, and the dev container sets none. The advisories concern the text an
+            exporter sends, how long it waits for the collector to answer, and the headers it is
+            configured with, so none of that code runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once a Docker Compose release
+            requires OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.46.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Engine, its command line client, containerd and Docker Buildx create an OpenTelemetry
+            exporter only when the environment or the Docker context names an endpoint, and the dev
+            container sets none. The advisories concern the text an exporter sends, how long it waits for
+            the collector to answer, and the headers it is configured with, so none of that code runs.
+            Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once Docker Engine and Docker
+            Buildx releases require OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v1.47.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Engine, its command line client, containerd and Docker Buildx create an OpenTelemetry
+            exporter only when the environment or the Docker context names an endpoint, and the dev
+            container sets none. The advisories concern the text an exporter sends, how long it waits for
+            the collector to answer, and the headers it is configured with, so none of that code runs.
+            Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once Docker Engine and Docker
+            Buildx releases require OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v1.47.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Engine, its command line client, containerd and Docker Buildx create an OpenTelemetry
+            exporter only when the environment or the Docker context names an endpoint, and the dev
+            container sets none. The advisories concern the text an exporter sends and how long it waits
+            for the collector to answer, so none of that code runs. Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. CVE-2026-162188 leaves the entry once Docker Engine
+            and Docker Buildx releases require OpenTelemetry Go 1.48.0 or later, which toolchain-refresh
+            installs. CVE-2026-162186 names no fixed release of this module, so it leaves once the
+            advisory names one or the tools drop the module.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.47.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Engine, its command line client, containerd and Docker Buildx create an OpenTelemetry
+            exporter only when the environment or the Docker context names an endpoint, and the dev
+            container sets none. The advisories concern the text an exporter sends, how long it waits for
+            the collector to answer, and the headers it is configured with, so none of that code runs.
+            Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once Docker Engine and Docker
+            Buildx releases require OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.47.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            Docker Engine, its command line client, containerd and Docker Buildx create an OpenTelemetry
+            exporter only when the environment or the Docker context names an endpoint, and the dev
+            container sets none. The advisories concern the text an exporter sends, how long it waits for
+            the collector to answer, and the headers it is configured with, so none of that code runs.
+            Added 2026-12-30.
+
+            Mitigation: no telemetry leaves the build. The entry is removed once Docker Engine and Docker
+            Buildx releases require OpenTelemetry Go 1.48.0 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:golang/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.47.0</packageUrl>
+        <cve>CVE-2026-162188</cve>
+        <cve>CVE-2026-162186</cve>
+        <cve>CVE-2026-162195</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+            tar is a dependency of npm, which the Node.js archive of the toolchain bundles. The advisories concern what
+            tar reads from a crafted archive, except CVE-2026-161970, which concerns archives packed on Windows. The
+            build installs every node package with pnpm and never runs npm, so no archive of the build reaches this
+            copy of tar. Only npm run by hand in the dev container does, on the packages that person chooses. Added
+            2026-12-30.
+
+            Mitigation: pnpm installs every package the build installs. The entry is removed once a Node.js release
+            of the pinned line bundles an npm that depends on tar 8.2.1 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:npm/tar@7.5.22</packageUrl>
+        <cve>CVE-2026-162021</cve>
+        <cve>CVE-2026-162101</cve>
+        <cve>CVE-2026-162093</cve>
+        <cve>CVE-2026-162097</cve>
+        <cve>CVE-2026-162099</cve>
+        <cve>CVE-2026-162094</cve>
+        <cve>CVE-2026-162095</cve>
+        <cve>CVE-2026-162100</cve>
+        <cve>CVE-2026-162102</cve>
+        <cve>CVE-2026-161993</cve>
+        <cve>CVE-2026-161970</cve>
+    </suppress>
 </suppressions>
