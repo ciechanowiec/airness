@@ -26,6 +26,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void settleImagesPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("settle-images");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void fragmentRequestsPassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("fragment-requests");
         assertEquals(0, run.status(), run::toString);

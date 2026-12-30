@@ -61,6 +61,10 @@ import { loadFontFacesInPage, usedFontFamiliesInPage } from './font-settle.js'
 // that `image-lazy` can still tell it, is therefore asked to load now, and every image's decode is awaited. A
 // decode that fails is swallowed here: the image rule reports the broken image, with its element named.
 //
+// A picture with a `srcset` picks another file when the window grows, and the browser asks for that one only after it
+// laid the page out again, so the decode answers for the file shown before. Once the page holds still, every image is
+// therefore waited for until it is complete, which one that failed is too.
+//
 // WHY THE CEILING IS A TIMER. `requestAnimationFrame` does not fire in a page the browser has
 // backgrounded, so a frame-counted ceiling is not a ceiling. A throttled background timer still fires.
 // The race is inside the page for the same reason the hit-target probe does its work in one
@@ -107,6 +111,7 @@ interface PageElement {
 }
 
 interface PageImage {
+  readonly complete: boolean
   readonly loading: string
   readonly decode: () => Promise<void>
   readonly setAttribute: (name: string, value: string) => void
@@ -197,6 +202,30 @@ const isSettledInPage = async ([budgetMs, shouldWaitForMotion, quietFrames]: Set
   return await Promise.race([hasSettled(), isSettledByDeadline()])
 }
 
+// Self-contained for the same reason as the settle above, and called after it, since a page that was laid out has asked
+// for the files its width picks by then.
+const isPicturedInPage = async (budgetMs: number): Promise<boolean> => {
+  const isPictured = async (): Promise<boolean> => {
+    if (Array.from(document.images).every((image: PageImage): boolean => image.complete)) {
+      return true
+    }
+    await new Promise<void>((resolve: () => void): void => {
+      requestAnimationFrame((): void => {
+        resolve()
+      })
+    })
+    return await isPictured()
+  }
+  return await Promise.race([
+    isPictured(),
+    new Promise<boolean>((resolve: (isLoaded: boolean) => void): void => {
+      setTimeout((): void => {
+        resolve(false)
+      }, budgetMs)
+    }),
+  ])
+}
+
 interface BusyOutcome {
   readonly wasBusy: boolean
   readonly isRevealed: boolean
@@ -240,7 +269,8 @@ const busyInPage = async (budgetMs: number): Promise<BusyOutcome> => {
 const SETTLE_ATTEMPTS: number = 2
 
 const isSettledWithin = async (page: Page, attempts: number, shouldWaitForMotion: boolean): Promise<boolean> =>
-  (await page.evaluate(isSettledInPage, [SETTLE_BUDGET_MS, shouldWaitForMotion, QUIET_FRAMES] as const)) ||
+  ((await page.evaluate(isSettledInPage, [SETTLE_BUDGET_MS, shouldWaitForMotion, QUIET_FRAMES] as const)) &&
+    (await page.evaluate(isPicturedInPage, SETTLE_BUDGET_MS))) ||
   (attempts > 1 && (await isSettledWithin(page, attempts - 1, shouldWaitForMotion)))
 
 /** How a settle ended. */
