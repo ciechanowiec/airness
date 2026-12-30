@@ -69,7 +69,8 @@ final class ReportTables {
         "JavaScript packages from the npm registry that the project&#39;s JavaScript applications use.", TOOLS,
         "Tools the build downloads and runs, such as its plugins, code checkers and the JavaScript runtime. They "
             + "aren&#39;t distributed with the product. The license policy and the vulnerability check cover them "
-            + "too, except the tools the build runs as containers of their own, which are only listed."
+            + "too, except the tools the build runs as containers of their own, which are only listed, and Maven "
+            + "itself, which only the license policy covers."
     );
 
     static String inventory(ComplianceReport report) {
@@ -186,8 +187,9 @@ final class ReportTables {
                 "Each container image the product ships holds the operating system packages listed below, besides "
                     + "the JavaScript packages of " + ReportOutline.reference("inventory-npm")
                     + ". Each carries the license its operating system distribution declares. A Node.js or Java "
-                    + "the image runs from outside those packages is listed too, without a license, since the image "
-                    + "declares none. The license policy doesn&#39;t judge these packages: they come with the "
+                    + "the image runs from outside those packages is listed too, with the license of the Node.js or "
+                    + "OpenJDK project. A Java that isn&#39;t an OpenJDK build is listed without a license. The "
+                    + "license policy doesn&#39;t judge these packages: they come with the "
                     + "image&#39;s base, the operating system the image is built on, and ship as part of it "
                     + "unchanged."
             )

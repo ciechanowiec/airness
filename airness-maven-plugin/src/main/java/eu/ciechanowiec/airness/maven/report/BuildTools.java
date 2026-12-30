@@ -22,13 +22,13 @@ import java.util.stream.Stream;
 import org.apache.maven.project.MavenProject;
 
 /**
- * The tools one build runs for all of its modules: the JDK the toolchain pins, and every tool the build ran as a
- * container.
+ * The tools one build runs for all of its modules: the JDK and the Maven the toolchain pins, and every tool the build
+ * ran as a container.
  *
- * <p>The report lists the JDK by the archive the toolchain installs on this platform and looks it up like the Node.js
- * the node gates run. It lists a container tool by its image, with the digest that pins it and the license the project
- * that publishes the tool declares. A container tool isn't looked up: it never ships, and it moves with an
- * Airness release alone, which the freshness check holds current.
+ * <p>The report lists the JDK and Maven by the archives the toolchain installs on this platform. It looks the JDK up
+ * like the Node.js the node gates run. It lists a container tool by its image, with the digest that pins it and the
+ * license the project that publishes the tool declares. Maven and the container tools aren't looked up: they never
+ * ship, and they move with an Airness release alone, which the freshness check holds current.
  *
  * @param manifest the toolchain manifest
  * @param platform the platform, as the manifest names it, such as {@code macos-arm64}
@@ -39,6 +39,7 @@ record BuildTools(ToolchainManifest manifest, String platform, List<String> imag
 
     private static final String LICENSES = "/eu/ciechanowiec/airness/scanners/tool-licenses.properties";
     private static final String JDK = "jdk";
+    private static final String MAVEN = "maven";
     private static final char SEPARATOR = '/';
 
     BuildTools {
@@ -78,15 +79,18 @@ record BuildTools(ToolchainManifest manifest, String platform, List<String> imag
      * The tools as the report lists them.
      *
      * @param module the module they are listed under
-     * @return the JDK, then each container tool
+     * @return the JDK, then Maven, then each container tool
      */
     List<ReportPackage> packages(String module) {
         ReportPackage java = this.manifest.listed(JDK, this.jdk(), this.platform, module);
+        ReportPackage maven = this.manifest.listed(
+            MAVEN, RuntimeQueries.TOOLCHAIN + MAVEN + '@' + this.manifest.version(MAVEN), this.platform, module
+        );
         List<ReportUse> uses = List.of(ReportUse.tool(module));
         Properties licenses = licenses();
         Stream<ReportPackage> containers = this.images.stream().distinct().map(ImageReference::parse)
             .map(image -> new ReportPackage(address(image), List.of(license(licenses, image)), uses, Map.of()));
-        return Stream.concat(Stream.of(java), containers).toList();
+        return Stream.concat(Stream.of(java, maven), containers).toList();
     }
 
     /**

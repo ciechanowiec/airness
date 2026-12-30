@@ -50,9 +50,10 @@ if sys.argv[2] == "mixed":
         purl.startswith("pkg:npm/%40pnpm/exe.") for purl in purls
     ):
         raise SystemExit("The SBOM omits the pinned Node and pnpm")
-    java = [component for component in components if component.get("purl", "").startswith("pkg:generic/toolchain/openjdk@")]
-    if len(java) != 1 or not java[0].get("hashes") or not java[0].get("licenses"):
-        raise SystemExit("The SBOM does not list the JDK of the toolchain once, with its checksum and license")
+    for tool in ("openjdk", "maven"):
+        listed = [entry for entry in components if entry.get("purl", "").startswith(f"pkg:generic/toolchain/{tool}@")]
+        if len(listed) != 1 or not listed[0].get("hashes") or not listed[0].get("licenses"):
+            raise SystemExit(f"The SBOM does not list the {tool} of the toolchain once, with its checksum and license")
     if not {"consumer", "report-first", "report-web"}.issubset({component["name"] for component in components}):
         raise SystemExit("The SBOM lost a Maven module of the reactor")
     if len(references) != len(components):

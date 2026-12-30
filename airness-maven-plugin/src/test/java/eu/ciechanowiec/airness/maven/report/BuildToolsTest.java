@@ -22,7 +22,8 @@ import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 
 /**
- * The JDK and the tools a build ran as containers are listed as build tools, by what pins them and under their real
+ * The JDK, Maven and the tools a build ran as containers are listed as build tools, by what pins them and under their
+ * real
  * licenses, and the JDK alone is looked up.
  */
 class BuildToolsTest {
@@ -34,12 +35,13 @@ class BuildToolsTest {
     private static final ToolchainManifest MANIFEST = new ToolchainManifest(
         Map.of(
             "jdk.version", "25.0.5.1+2", "jdk.license", "GPL-2.0-only WITH Classpath-exception-2.0",
-            "jdk.sha256.linux-x64", "c".repeat(64)
+            "jdk.sha256.linux-x64", "c".repeat(64),
+            "maven.version", "3.10.3", "maven.license", "Apache-2.0", "maven.sha256", "d".repeat(64)
         )
     );
 
     @Test
-    void listsTheJdkByItsArchiveAndEachContainerToolByItsDigest() {
+    void listsTheJdkAndMavenByTheirArchivesAndEachContainerToolByItsDigest() {
         List<ReportPackage> packages = tools(
             "hadolint/hadolint:v2.17.0@" + DIGEST, "ghcr.io/opentofu/opentofu:1.13.14@" + DIGEST,
             "mcr.microsoft.com/playwright:v1.66.1-resolute@" + DIGEST
@@ -48,6 +50,7 @@ class BuildToolsTest {
             () -> assertEquals(
                 List.of(
                     "pkg:generic/toolchain/openjdk@25.0.5.1%2B2?checksum=sha256:" + "c".repeat(64),
+                    "pkg:generic/toolchain/maven@3.10.3?checksum=sha256:" + "d".repeat(64),
                     "pkg:docker/hadolint/hadolint@v2.17.0?checksum=" + DIGEST,
                     "pkg:docker/opentofu/opentofu@1.13.14?checksum=" + DIGEST + "&repository_url=ghcr.io",
                     "pkg:docker/playwright@v1.66.1-resolute?checksum=" + DIGEST + "&repository_url=mcr.microsoft.com"
@@ -55,12 +58,14 @@ class BuildToolsTest {
             ),
             () -> assertEquals(
                 List.of(
-                    List.of("GPL-2.0-only WITH Classpath-exception-2.0"), List.of("GPL-3.0-only"), List.of("MPL-2.0"),
-                    List.of("Apache-2.0")
+                    List.of("GPL-2.0-only WITH Classpath-exception-2.0"), List.of("Apache-2.0"),
+                    List.of("GPL-3.0-only"), List.of("MPL-2.0"), List.of("Apache-2.0")
                 ), packages.stream().map(ReportPackage::licenses).toList()
             ),
-            () -> assertTrue(packages.getFirst().judged(), "the policy judges the JDK"),
-            () -> assertTrue(packages.stream().skip(1).noneMatch(ReportPackage::judged)),
+            () -> assertTrue(
+                packages.stream().limit(2).allMatch(ReportPackage::judged), "the policy judges the JDK and Maven"
+            ),
+            () -> assertTrue(packages.stream().skip(2).noneMatch(ReportPackage::judged)),
             () -> assertTrue(
                 packages.stream().allMatch(
                     entry -> List.of(new ReportUse("shop", ReportUse.BUILD, "Direct")).equals(entry.uses())
@@ -92,7 +97,7 @@ class BuildToolsTest {
             .flatMap(text -> PINNED.matcher(text).results()).map(MatchResult::group).toArray(String[]::new);
         assertAll(
             () -> assertEquals(10, pinned.length, "nine scanners of the root pom and the browser image"),
-            () -> assertEquals(pinned.length + 1, tools(pinned).packages("shop").size())
+            () -> assertEquals(pinned.length + 2, tools(pinned).packages("shop").size())
         );
     }
 

@@ -33,8 +33,8 @@ import lombok.experimental.UtilityClass;
  *
  * <p>It is one document for the whole repository: every Maven module's resolved artifacts and build tools,
  * every node project's npm packages as its own CycloneDX document lists them, the Node and pnpm that ran the
- * node gates, the JDK that ran the build, every tool the build ran as a container, and one dependency graph joining the
- * Maven modules to the node projects they declare.
+ * node gates, the JDK and Maven that ran the build, every tool the build ran as a container, and one dependency graph
+ * joining the Maven modules to the node projects they declare.
  */
 @UtilityClass
 final class ReportSbom {
