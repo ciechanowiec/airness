@@ -2,6 +2,7 @@
 // viewport.
 import {
   clipOf,
+  hasHiddenLine,
   intersectionOf,
   outerBoxOf,
   STATIC_POSITION,
@@ -314,6 +315,8 @@ const hasHiddenOverflowX = (node: LayoutNode): boolean =>
 const hasHiddenOverflowY = (node: LayoutNode): boolean =>
   CLIPPING_OVERFLOW.has(node.overflowY) && node.scrollHeight > node.clientHeight
 
+const hasTruncatedText = (node: LayoutNode): boolean => hasHiddenOverflowX(node) || hasHiddenLine(node)
+
 const isVisuallyHiddenBox = (node: LayoutNode): boolean =>
   node.clientWidth <= HIDDEN_BOX_LIMIT || node.clientHeight <= HIDDEN_BOX_LIMIT
 
@@ -360,7 +363,7 @@ export const findClippedText = (snapshot: LayoutSnapshot): readonly ClipFinding[
       if (!declaresTruncation(node)) {
         return [{ node, isUnnamedTruncation: false }]
       }
-      return hasFullTextName(node) ? [] : [{ node, isUnnamedTruncation: true }]
+      return hasFullTextName(node) || !hasTruncatedText(node) ? [] : [{ node, isUnnamedTruncation: true }]
     })
 
 const rightEdge = (node: LayoutNode): number =>

@@ -20,6 +20,7 @@ import type {
 import type { SizesTools, SourceSizes } from './layout-sources.js'
 import type { stuckOffsetOf } from './layout-stuck.js'
 import type { flowOf, PageStyle } from './layout-style.js'
+import type { startsWithBreak } from './tables/layout-breaks.js'
 import type { BesideTools, FlowNode, tokenAround } from './tables/layout-words.js'
 
 export interface PageRect {
@@ -91,6 +92,7 @@ export type OwnText = Pick<
   LayoutNode,
   | 'ownTexts'
   | 'splitWords'
+  | 'startsWithBreak'
   | 'textAlign'
   | 'textAlignLast'
   | 'textRects'
@@ -115,6 +117,8 @@ export interface LayoutTools extends SizesTools, ElementTools, DesignTools, Besi
   readonly ownText: (element: PageElement, tools: LayoutTools) => readonly PageText[]
   readonly textOf: (element: PageElement, style: PageStyle, tools: LayoutTools) => OwnText
   readonly cellOf: (element: PageElement) => PageElement | null
+  readonly canBreakWords: (element: PageElement, style: PageStyle, tools: LayoutTools) => boolean
+  readonly startsWithBreak: typeof startsWithBreak
   readonly splitWordsOf: (texts: readonly PageText[], hyphens: string, tools: LayoutTools) => readonly SplitWord[]
   readonly tokenAround: typeof tokenAround
   readonly bordersOf: (style: PageStyle) => LayoutBorders

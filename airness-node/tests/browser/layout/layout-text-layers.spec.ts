@@ -240,6 +240,17 @@ describe('text its own box cuts off', () => {
     ])
   })
 
+  it('fails a line clamp that hides a line and names it nowhere', () => {
+    const lines: Partial<LayoutNode> = { textRects: [rect(0, 0, 200, 20), rect(0, 20, 120, 40)], lineClamp: '1' }
+    expect(defectsOf(label(200, { scrollHeight: 40, ...lines }))).toHaveLength(1)
+  })
+
+  it('accepts a truncation whose only line is a pixel or two taller than its box', () => {
+    const line: Partial<LayoutNode> = { textRects: [rect(0, -2, 90, 22)], scrollHeight: 22 }
+    expect(defectsOf(label(200, { textOverflow: 'ellipsis', ...line }))).toEqual([])
+    expect(defectsOf(label(200, { lineClamp: '2', ...line }))).toEqual([])
+  })
+
   it('fails an ellipsis whose title holds only part of the text', () => {
     expect(defectsOf(label(240, { textOverflow: 'ellipsis', title: 'Borussia' }))).toHaveLength(1)
   })
