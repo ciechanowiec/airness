@@ -150,6 +150,7 @@
     "browser:compare-geometry": "node scripts/browser/compare-geometry.ts",
     "browser:engine-webgl": "node scripts/browser/engine-webgl.ts",
     "browser:settle-fonts": "node scripts/browser/settle-fonts.ts",
+    "browser:settle-images": "node scripts/browser/settle-images.ts",
     "browser:fragment-requests": "node scripts/browser/fragment-requests.ts",
     "browser:table-text": "node scripts/browser/table-text.ts",
     "browser:refused-forms": "node scripts/browser/refused-forms.ts",
