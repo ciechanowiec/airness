@@ -3,7 +3,7 @@ package eu.ciechanowiec.airness.governance.report;
 import java.util.List;
 
 /**
- * A package a container image the build ships holds, as the image's own metadata lists it.
+ * A package a container image the build ships holds.
  *
  * <p>The license policy judges the Maven and npm packages alone. A system package of an image, which the
  * distribution's package manager installed, carries the licenses its distribution declares, and is
@@ -11,8 +11,9 @@ import java.util.List;
  *
  * @param image    the image, named by the Dockerfile that built it and the distribution it is built on
  * @param purl     the package URL
- * @param licenses the alternatives the image's metadata declares, each a license, licenses joined by {@code AND}, or
- *                 the licenses of a package whose metadata doesn't say how they relate, separated by commas
+ * @param licenses the alternatives the package is licensed under, none when no license is known: each a license,
+ *                 licenses joined by {@code AND}, or the licenses of a package whose metadata doesn't say how they
+ *                 relate, separated by commas
  * @param system   whether a distribution's package manager installed the package
  */
 public record ReportImagePackage(String image, String purl, List<String> licenses, boolean system) {

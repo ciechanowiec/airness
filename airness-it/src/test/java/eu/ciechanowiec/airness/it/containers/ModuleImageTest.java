@@ -61,11 +61,13 @@ class ModuleImageTest {
             Run.REPORT::toString
         );
         assertReports("pkg:generic/openjdk@25[.0-9]*%2B[0-9]+");
+        assertReports("<code>GPL-2[.]0-only WITH Classpath-exception-2[.]0</code>");
     }
 
     @Test
-    void theReportNamesTheToolchainsJavaByItsArchive() {
+    void theReportNamesTheToolchainsJavaAndMavenByTheirArchives() {
         assertReports("pkg:generic/toolchain/openjdk@25[.0-9]*%2B[0-9]+[?]checksum=sha256:[0-9a-f]{64}");
+        assertReports("pkg:generic/toolchain/maven@[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
     }
 
     @Test

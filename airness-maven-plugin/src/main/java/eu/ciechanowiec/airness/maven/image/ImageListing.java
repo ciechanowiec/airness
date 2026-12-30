@@ -24,8 +24,10 @@ import java.util.stream.Stream;
  * Both are read from the image's files by the script {@link DockerImages} runs, one tab-separated line each:
  * {@code runtime <name> <path>} for a runtime no package of the distribution owns, and
  * {@code declares <package> <version> <license>} for a package of Alpine. A runtime's version is what the runtime
- * itself
- * printed when the image ran it, since nothing else in an image says it reliably.
+ * itself printed when the image ran it, since nothing else in an image says it reliably. Its license is the one its
+ * project publishes it under. Node.js has one license whoever builds it, while a Java has the license of OpenJDK only
+ * when it calls itself an OpenJDK build. Oracle's JDK, for one, comes under terms of its own, so any other Java is
+ * listed without a license.
  *
  * @param sbom     the scanner's CycloneDX document
  * @param contents the lines the script printed
@@ -38,6 +40,7 @@ public record ImageListing(JsonNode sbom, String contents, Map<String, String> v
     private static final String DECLARES = "declares";
     private static final String NAME = "name";
     private static final String VERSION = "version";
+    private static final String PURL = "purl";
     private static final int RUNTIME_FIELDS = 3;
     private static final int DECLARED_FIELDS = 4;
     // Each runtime by the name of its executable: how it prints its version, and the package URL it is named by.
@@ -46,6 +49,8 @@ public record ImageListing(JsonNode sbom, String contents, Map<String, String> v
         "java", Pattern.compile("\\(build (?<version>\\d+(?:\\.\\d+)*(?:\\+\\d+)?)")
     );
     private static final Map<String, String> NAMED = Map.of("node", RuntimeQueries.NODE, "java", RuntimeQueries.JAVA);
+    // What a Java prints when it is an OpenJDK build.
+    private static final Pattern OPENJDK = Pattern.compile("^OpenJDK Runtime Environment\\b", Pattern.MULTILINE);
 
     /**
      * Copies the versions, so the listing cannot change after it was read.
@@ -94,10 +99,22 @@ public record ImageListing(JsonNode sbom, String contents, Map<String, String> v
     private JsonNode runtime(List<String> line) {
         String executable = line.get(1);
         String version = this.version(executable, line.getLast());
-        return new ObjectMapper().createObjectNode().put("type", "library").put(NAME, executable).put(VERSION, version)
-            .put(
-                "purl", NAMED.getOrDefault(executable, "") + '@' + URLEncoder.encode(version, StandardCharsets.UTF_8)
+        ObjectNode runtime = new ObjectMapper().createObjectNode().put("type", "library").put(NAME, executable)
+            .put(VERSION, version).put(
+                PURL, NAMED.getOrDefault(executable, "") + '@' + URLEncoder.encode(version, StandardCharsets.UTF_8)
             );
+        license(executable, this.versions.getOrDefault(line.getLast(), ""))
+            .ifPresent(license -> declare(runtime, license));
+        return runtime;
+    }
+
+    private static Optional<String> license(String executable, String printed) {
+        return "node".equals(executable) ? Optional.of("MIT")
+            : Optional.of("GPL-2.0-only WITH Classpath-exception-2.0").filter(_ -> OPENJDK.matcher(printed).find());
+    }
+
+    private static void declare(ObjectNode component, String license) {
+        component.putArray("licenses").addObject().put("expression", license);
     }
 
     private String version(String executable, String path) {
@@ -112,7 +129,7 @@ public record ImageListing(JsonNode sbom, String contents, Map<String, String> v
     }
 
     private static JsonNode licensed(JsonNode component, Map<List<String>, String> declared) {
-        boolean alpine = component.path("purl").asText().startsWith("pkg:apk/");
+        boolean alpine = component.path(PURL).asText().startsWith("pkg:apk/");
         Optional<String> expression = Optional
             .ofNullable(declared.get(List.of(component.path(NAME).asText(), component.path(VERSION).asText())))
             .filter(_ -> alpine);
@@ -120,7 +137,7 @@ public record ImageListing(JsonNode sbom, String contents, Map<String, String> v
             return component;
         }
         ObjectNode licensed = component.deepCopy();
-        licensed.putArray("licenses").addObject().put("expression", expression.orElseThrow());
+        declare(licensed, expression.orElseThrow());
         return licensed;
     }
 

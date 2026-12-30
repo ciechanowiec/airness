@@ -24,6 +24,12 @@ class ImageListingDocumentTest {
         OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
         OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
         """;
+    private static final String ORACLE = """
+        java 25.0.5 2026-10-20 LTS
+        Java(TM) SE Runtime Environment (build 25.0.5+9-LTS-195)
+        Java HotSpot(TM) 64-Bit Server VM (build 25.0.5+9-LTS-195, mixed mode, sharing)
+        """;
+    private static final String OPENJDK = "[{\"expression\":\"GPL-2.0-only WITH Classpath-exception-2.0\"}]";
 
     @Test
     void addsEachRuntimeOnceAtTheVersionItStates() {
@@ -57,6 +63,18 @@ class ImageListingDocumentTest {
                         .path(1).path("purl").asText()
                 )
             )
+        );
+    }
+
+    @Test
+    void givesEachRuntimeTheLicenseItsProjectPublishesItUnder() {
+        ImageListing node = new ImageListing(
+            ImageDocuments.document("alpine", "3.24.1"), "runtime\tnode\t" + NODE + '\n', Map.of(NODE, "v26.15.1\n")
+        );
+        assertAll(
+            () -> assertEquals("[{\"expression\":\"MIT\"}]", licenses(node)),
+            () -> assertEquals(OPENJDK, licenses(java(TEMURIN))),
+            () -> assertEquals("", licenses(java(ORACLE)), "Oracle's JDK comes under terms of its own")
         );
     }
 
@@ -101,6 +119,13 @@ class ImageListingDocumentTest {
             components.valueStream().skip(1).map(component -> component.path("licenses").toString()).toList(),
             "a single license, a text that is no expression and a package of another manager stay as the scanner listed"
         );
+    }
+
+    // The licenses of the one runtime a listing adds behind the operating system, empty when it has none.
+    private static String licenses(ImageListing listing) {
+        JsonNode components = listing.document().path("components");
+        assertEquals(2, components.size(), components::toString);
+        return components.path(1).path("licenses").toString();
     }
 
     private static ImageListing java(String printed) {

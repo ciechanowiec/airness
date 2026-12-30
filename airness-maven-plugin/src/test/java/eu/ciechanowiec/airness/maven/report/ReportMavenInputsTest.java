@@ -177,7 +177,7 @@ class ReportMavenInputsTest {
         MavenProject project = this.project();
         evidence(project);
         ReportModule module = read(project);
-        assertEquals(1, module.packages().size(), "the JDK of the toolchain alone");
+        assertEquals(2, module.packages().size(), "the JDK and Maven of the toolchain alone");
         assertFalse(module.evidence().getOrDefault("SBOM SHA-256", "").isBlank());
         Plugin tools = InputProjects.plugin(project, "airness-maven-plugin", "<configuration/>");
         PluginExecution execution = new PluginExecution();
@@ -220,8 +220,9 @@ class ReportMavenInputsTest {
             List<ReportModule> modules = new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request())
                 .readAll(List.of(root, child), BuildTools.of(List.of(shellcheck), List.of(root, child)));
             List<String> listed = modules.getFirst().packages().stream().map(ReportPackage::coordinate).toList();
-            assertEquals(2, listed.size(), listed::toString);
+            assertEquals(3, listed.size(), listed::toString);
             assertTrue(listed.getFirst().startsWith("pkg:generic/toolchain/openjdk@"), listed::toString);
+            assertTrue(listed.get(1).startsWith("pkg:generic/toolchain/maven@"), listed::toString);
             assertTrue(listed.getLast().startsWith("pkg:docker/koalaman/shellcheck-alpine@"), listed::toString);
             assertEquals(
                 List.of("UBUNTU-CVE-2026-1"),

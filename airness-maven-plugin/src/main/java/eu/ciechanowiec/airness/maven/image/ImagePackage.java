@@ -21,8 +21,9 @@ import java.util.regex.Pattern;
  * @param system        whether a distribution's package manager installed it
  * @param source        the source package of a system package, the package name otherwise
  * @param sourceVersion the source package's version as the distribution writes it, the package version otherwise
- * @param licenses      the licenses the image's metadata declares: one license or one expression, or each license of a
- *                      package whose metadata doesn't say how they relate
+ * @param licenses      the licenses the image's metadata declares, or the one {@link ImageListing} records for a
+ *                      runtime: one license or one expression, or each license of a package whose metadata doesn't
+ *                      say how they relate
  */
 public record ImagePackage(
     String purl, String name, String version, boolean system, String source, String sourceVersion,
@@ -66,7 +67,7 @@ public record ImagePackage(
      * joined by {@code AND}. A package whose metadata lists licenses without saying how they relate, as a Debian
      * package's does, offers no choice, so its licenses are one entry, separated by commas.
      *
-     * @return the alternatives, none when the metadata declares no license
+     * @return the alternatives, none when the package has no known license
      */
     public List<String> alternatives() {
         return this.licenses.size() > 1 ? List.of(String.join(", ", this.licenses))
