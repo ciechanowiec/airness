@@ -227,6 +227,19 @@ class ReportModelTest {
     }
 
     @Test
+    void saysThatTheLookupOfMavenLeavesOutTheLibrariesItBundles() {
+        String limit = "Maven was looked up by its own core library alone, not by the other libraries it bundles.";
+        ReportPackage maven = new ReportPackage(
+            "pkg:generic/toolchain/maven@3.10.3", List.of(MIT), List.of(ReportUse.tool(ROOT_MODULE)), Map.of()
+        );
+        String listed = ComplianceReportHtml.render(report(List.of(maven), List.of()));
+        String without = ComplianceReportHtml.render(report(List.of(dependency(MIT)), List.of()));
+        assertTrue(listed.contains("The Java and Maven that ran the build were looked up in OSV"));
+        assertTrue(listed.contains(limit));
+        assertFalse(without.contains(limit), "a report that lists no tool of the toolchain says nothing about Maven");
+    }
+
+    @Test
     void breaksAPackageNameOnlyAfterItsSeparators() {
         assertEquals("group:<wbr>artifact", ReportMarkup.breakable("group:artifact"));
         assertEquals("@scope/<wbr>kit", ReportMarkup.breakable("@scope/kit"));

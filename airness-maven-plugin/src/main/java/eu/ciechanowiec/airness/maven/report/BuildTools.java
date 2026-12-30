@@ -25,15 +25,17 @@ import org.apache.maven.project.MavenProject;
  * The tools one build runs for all of its modules: the JDK and the Maven the toolchain pins, and every tool the build
  * ran as a container.
  *
- * <p>The report lists the JDK and Maven by the archives the toolchain installs on this platform. It looks the JDK up
+ * <p>The report lists the JDK and Maven by the archives the toolchain installs on this platform. It looks both up
  * like the Node.js the node gates run. It lists a container tool by its image, with the digest that pins it and the
- * license the project that publishes the tool declares. Maven and the container tools aren't looked up: they never
- * ship, and they move with an Airness release alone, which the freshness check holds current.
+ * license the project that publishes the tool declares. A container tool isn't looked up: its image
+ * also holds an operating system and libraries, in which some advisory is nearly always open, so a lookup would fail
+ * every build over software that never ships. The freshness check holds the image current.
  *
  * @param manifest the toolchain manifest
  * @param platform the platform, as the manifest names it, such as {@code macos-arm64}
  * @param images   the images the build ran, each pinned by its digest
- * @param answers  the module whose suppression documents answer for the JDK, whether the build selected it or not
+ * @param answers  the module whose suppression documents answer for the JDK and Maven, whether the build selected it or
+ *                 not
  */
 record BuildTools(ToolchainManifest manifest, String platform, List<String> images, MavenProject answers) {
 
@@ -51,9 +53,9 @@ record BuildTools(ToolchainManifest manifest, String platform, List<String> imag
      *
      * @param images  the images the build ran
      * @param reactor every module of the repository, the ones the build left out included
-     * @return the tools, with the JDK the installed Airness release pins for the platform this JVM runs on, answered
-     *         for
-     *         by the root module, or by the first module that scans its dependencies when the root scans none
+     * @return the tools, with the JDK and Maven the installed Airness release pins for the platform this JVM runs on,
+     *         answered for by the root module, or by the first module that scans its dependencies when the root scans
+     *         none
      */
     static BuildTools of(List<String> images, List<MavenProject> reactor) {
         List<MavenProject> scanning = reactor.stream()
@@ -65,7 +67,8 @@ record BuildTools(ToolchainManifest manifest, String platform, List<String> imag
     }
 
     /**
-     * The module the tools are listed under: the one that answers for the JDK, or the first when the build left it out.
+     * The module the tools are listed under: the one that answers for the JDK and Maven, or the first when the build
+     * left it out.
      *
      * @param projects the modules the report covers
      * @return the module's id
@@ -83,9 +86,7 @@ record BuildTools(ToolchainManifest manifest, String platform, List<String> imag
      */
     List<ReportPackage> packages(String module) {
         ReportPackage java = this.manifest.listed(JDK, this.jdk(), this.platform, module);
-        ReportPackage maven = this.manifest.listed(
-            MAVEN, RuntimeQueries.TOOLCHAIN + MAVEN + '@' + this.manifest.version(MAVEN), this.platform, module
-        );
+        ReportPackage maven = this.manifest.listed(MAVEN, this.maven(), this.platform, module);
         List<ReportUse> uses = List.of(ReportUse.tool(module));
         Properties licenses = licenses();
         Stream<ReportPackage> containers = this.images.stream().distinct().map(ImageReference::parse)
@@ -94,20 +95,24 @@ record BuildTools(ToolchainManifest manifest, String platform, List<String> imag
     }
 
     /**
-     * What OSV holds about the tools, which is what it holds about the JDK.
+     * What OSV holds about the tools, which is what it holds about the JDK and Maven.
      *
      * @param osv    the vulnerability database
      * @param module the module the findings are reported under
      * @return the advisories
      */
     List<OsvAdvisory> findings(OsvScan osv, String module) {
-        return osv.findingsOf(RuntimeQueries.all(List.of(this.jdk())), module);
+        return osv.findingsOf(RuntimeQueries.all(List.of(this.jdk(), this.maven())), module);
     }
 
     private String jdk() {
         return RuntimeQueries.TOOLCHAIN + "openjdk@" + URLEncoder.encode(
             this.manifest.version(JDK), StandardCharsets.UTF_8
         );
+    }
+
+    private String maven() {
+        return RuntimeQueries.TOOLCHAIN + MAVEN + '@' + this.manifest.version(MAVEN);
     }
 
     // The package URL of an image, whose checksum is the digest that pins it. An image of a registry other than Docker

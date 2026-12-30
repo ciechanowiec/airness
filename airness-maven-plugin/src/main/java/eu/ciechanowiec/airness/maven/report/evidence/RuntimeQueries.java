@@ -7,7 +7,8 @@ import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 
 /**
- * How OSV is asked about the Node.js, the pnpm and the Java a build or an image runs.
+ * How OSV is asked about the Node.js, the pnpm, the Java and the Maven a build runs, and the Node.js and Java of an
+ * image.
  *
  * <p>Their own package URLs find nothing in OSV, not even for a release known to be vulnerable, so each is asked under
  * the name an ecosystem of OSV files its advisories by, and its findings are reported against its own package URL:
@@ -19,6 +20,8 @@ import lombok.experimental.UtilityClass;
  * <li>Java as the OpenJDK source package of the Ubuntu release the dev container is built on. Bitnami's advisories
  * for Java describe BellSoft's Liberica, whose versions order differently: they pass 25.0.5 and refuse 25.0.5.1, which
  * fixes it.
+ * <li>Maven, which only the toolchain runs, as its core library on Maven Central. That finds no advisory filed only for
+ * another library its distribution bundles.
  * </ul>
  */
 @UtilityClass
@@ -48,6 +51,8 @@ public final class RuntimeQueries {
      */
     public static final String PNPM = "pkg:npm/%40pnpm/exe.";
 
+    // The Maven of the toolchain, without the toolchain's prefix and its version. No image lists one.
+    private static final String MAVEN = "pkg:generic/maven";
     private static final String UBUNTU = "Ubuntu:26.04:LTS";
     // Ubuntu writes the version that fixes an advisory with a revision of its own, as in 25.0.3+9-2~26.04.2, which
     // sorts after the bare release it packages. A revision above any it gives makes the same release compare as fixed.
@@ -68,20 +73,20 @@ public final class RuntimeQueries {
         return Stream.of(
             Map.entry(NODE + '@', new OsvQuery(artifact, "Bitnami", "node", version)),
             Map.entry(PNPM, new OsvQuery(artifact, "npm", "pnpm", version)),
-            Map.entry(JAVA + '@', new OsvQuery(artifact, UBUNTU, packaged(version), version + REVISION))
+            Map.entry(JAVA + '@', new OsvQuery(artifact, UBUNTU, packaged(version), version + REVISION)),
+            Map.entry(MAVEN + '@', new OsvQuery(artifact, "Maven", "org.apache.maven:maven-core", version))
         ).filter(source -> runtime.startsWith(source.getKey())).map(Map.Entry::getValue).findFirst();
     }
 
     /**
-     * Whether a package URL names a Node.js or an OpenJDK build, of the toolchain or of an image, which is no package
-     * of
-     * a distribution or of a language.
+     * Whether a package URL names a Node.js or an OpenJDK build, of the toolchain or of an image, or the toolchain's
+     * Maven, which is no package of a distribution or of a language.
      *
      * @param purl the package URL
-     * @return whether it names one of the two
+     * @return whether it names one of the three
      */
     public static boolean runtime(String purl) {
-        return Stream.of(NODE, JAVA).anyMatch(name -> image(purl).startsWith(name + '@'));
+        return Stream.of(NODE, JAVA, MAVEN).anyMatch(name -> image(purl).startsWith(name + '@'));
     }
 
     /**

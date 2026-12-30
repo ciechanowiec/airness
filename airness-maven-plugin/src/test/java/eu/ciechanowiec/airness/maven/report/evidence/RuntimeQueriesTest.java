@@ -77,6 +77,20 @@ class RuntimeQueriesTest {
     }
 
     @Test
+    void asksAboutTheMavenOfTheToolchainAsItsCoreLibrary() {
+        String maven = "pkg:generic/toolchain/maven@3.10.3";
+        assertAll(
+            () -> assertEquals(
+                Optional.of(new OsvQuery(maven, "Maven", "org.apache.maven:maven-core", "3.10.3")),
+                RuntimeQueries.of(maven + "?checksum=sha256:abc")
+            ),
+            () -> assertTrue(RuntimeQueries.runtime(maven)),
+            () -> assertFalse(RuntimeQueries.runtime("pkg:maven/org.apache.maven/maven-core@3.10.3")),
+            () -> assertEquals(Optional.empty(), RuntimeQueries.of("pkg:maven/org.apache.maven/maven-core@3.10.3"))
+        );
+    }
+
+    @Test
     void leavesEveryOtherPackageToItsOwnQuery() {
         assertAll(
             () -> assertEquals(Optional.empty(), RuntimeQueries.of("pkg:npm/pnpm@12.31.0")),

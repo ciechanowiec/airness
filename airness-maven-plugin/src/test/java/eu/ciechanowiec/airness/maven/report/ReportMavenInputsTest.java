@@ -230,7 +230,10 @@ class ReportMavenInputsTest {
             );
             assertEquals(List.of(), modules.getLast().packages());
             assertEquals(List.of(), modules.getLast().advisories());
-            assertEquals(List.of(query), osv.asked(), "the JDK alone is looked up, and once");
+            assertEquals(
+                List.of(query, "Maven org.apache.maven:maven-core " + ToolchainManifest.shipped().version("maven")),
+                osv.asked(), "the JDK and Maven are looked up, and once"
+            );
         }
     }
 

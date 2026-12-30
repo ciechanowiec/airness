@@ -44,7 +44,8 @@ record ReportSections(ComplianceReport report) {
     );
     private static final Map<String, String> TOOL_LABELS = Map.of(
         "Vulnerability scanner", "Vulnerability scanner for Java (Maven) packages", "OSV vulnerability database",
-        "Vulnerability database for JavaScript and container image packages", "Image package lister",
+        "Vulnerability database for JavaScript and container image packages, and for the Java, Maven, Node.js and "
+            + "pnpm that ran the build and its checks", "Image package lister",
         "Tool that listed the container image packages", "Published SBOM generator",
         "Generator of the per-module SBOMs published with the Java modules", "PDF renderer",
         "Renderer of this PDF"

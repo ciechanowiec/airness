@@ -27,6 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 class RuntimeExceptionsTest {
 
     private static final String JAVA = "pkg:generic/openjdk@25.0.5.1%2B2";
+    private static final String MAVEN = "pkg:generic/toolchain/maven@3.10.3";
     private static final String LIBRARY = "pkg:maven/org.example/parser@1.0";
     private static final String CVE = "CVE-2026-114820";
     private static final String ENTRY = """
@@ -42,7 +43,10 @@ class RuntimeExceptionsTest {
 
     @Test
     void handsDependencyCheckTheDocumentWithoutTheEntriesOfARuntime() {
-        this.document("mixed.xml", ENTRY.formatted(JAVA, CVE), ENTRY.formatted(LIBRARY, "CVE-2026-9"));
+        this.document(
+            "mixed.xml", ENTRY.formatted(JAVA, CVE), ENTRY.formatted(MAVEN, CVE),
+            ENTRY.formatted(LIBRARY, "CVE-2026-9")
+        );
         Path untouched = this.document("libraries.xml", ENTRY.formatted(LIBRARY, "CVE-2026-9"));
         Path absent = this.directory.resolve("absent.xml");
         List<Path> scanned = Stream.of(
@@ -87,6 +91,14 @@ class RuntimeExceptionsTest {
                     .map(ReportAdvisory::open).toList()
             )
         );
+    }
+
+    @Test
+    void excusesAFindingOfTheToolchainsMaven() {
+        List<ReportAdvisory> judged = this.exceptions(ENTRY.formatted(MAVEN, CVE)).apply(
+            List.of(finding(MAVEN, CVE), finding(MAVEN, "CVE-2026-5")), true
+        );
+        assertEquals(List.of(false, true), judged.stream().map(ReportAdvisory::open).toList());
     }
 
     @Test
