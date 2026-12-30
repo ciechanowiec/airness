@@ -720,4 +720,19 @@
         <cve>CVE-2026-161993</cve>
         <cve>CVE-2026-161970</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+            glob is a dependency of npm, which the Node.js archive of the toolchain bundles. CVE-2026-162270 concerns
+            the option includeChildMatches set to false, and CVE-2026-162268 an ignore object with a childrenIgnored
+            function of the caller. No file of npm sets either: it ignores by patterns of text alone, for which the
+            second advisory names a needless read of a directory and no wrong result. The build installs every node
+            package with pnpm and never runs npm. Added 2026-12-31.
+
+            Mitigation: the affected options are never used. The entry is removed once a Node.js release of the
+            pinned line bundles an npm that depends on glob 15.0.14 or later, which toolchain-refresh installs.
+        ]]></notes>
+        <packageUrl>pkg:npm/glob@13.0.6</packageUrl>
+        <cve>CVE-2026-162270</cve>
+        <cve>CVE-2026-162268</cve>
+    </suppress>
 </suppressions>
