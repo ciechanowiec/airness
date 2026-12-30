@@ -822,17 +822,27 @@
                 </configuration>
                 <executions>
                     <!--
-                        Left at prepare-package, behind the tests, unlike the Checkstyle executions
-                        above. Every phase before the tests is also a phase that a plain mvn test
-                        reaches, and PMD and CPD together cost about a minute on a codebase of any
-                        size, which is a minute added to the narrow test run an agent uses to ask one
-                        question. Checkstyle answers in seconds and is worth that trade. These are not.
+                        The repeated passages, before the tests, beside the Checkstyle executions above.
+                        CPD reads source text alone, so it answers in seconds as they do, and removing a
+                        repetition moves code between classes, after which every test has to run again.
+                    -->
+                    <execution>
+                        <id>airness-repeated-passages</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>cpd-check</goal>
+                        </goals>
+                    </execution>
+                    <!--
+                        PMD stays at prepare-package, behind the tests, unlike CPD and Checkstyle. Every
+                        phase before the tests is also a phase that a plain mvn test reaches, and PMD
+                        costs up to a minute on a large codebase, which is a minute added to the narrow
+                        test run an agent uses to ask one question.
                     -->
                     <execution>
                         <phase>prepare-package</phase>
                         <goals>
                             <goal>check</goal>
-                            <goal>cpd-check</goal>
                         </goals>
                     </execution>
                 </executions>

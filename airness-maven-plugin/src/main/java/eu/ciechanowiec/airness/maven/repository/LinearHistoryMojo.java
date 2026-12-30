@@ -13,10 +13,10 @@ import org.apache.maven.plugins.annotations.Mojo;
  * The history is linear, so no commit in it joins more than one parent.
  *
  * <p>This reads the whole history, so it belongs to the slow verification profile, and it is worth
- * nothing over a truncated clone. The {@code require-full-history} goal refuses that case at
- * {@code validate}, before this one gets the chance to pass by reading a handful of commits.
+ * nothing over a truncated clone. The {@code require-full-history} goal refuses that case first, before
+ * this one gets the chance to pass by reading a handful of commits.
  */
-@Mojo(name = "linear-history", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
+@Mojo(name = "linear-history", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public final class LinearHistoryMojo extends AbstractRepositoryMojo {
 
     @Override
