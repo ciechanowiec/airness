@@ -68,8 +68,8 @@ final class ReportTables {
         MAVEN, "Java libraries and other packages from Maven repositories that the project&#39;s modules use.", NPM,
         "JavaScript packages from the npm registry that the project&#39;s JavaScript applications use.", TOOLS,
         "Tools the build downloads and runs, such as its plugins, code checkers and the JavaScript runtime. They "
-            + "aren&#39;t distributed with the product. They are listed because the license policy and the "
-            + "vulnerability check cover them too."
+            + "aren&#39;t distributed with the product. The license policy and the vulnerability check cover them "
+            + "too, except the tools the build runs as containers of their own, which are only listed."
     );
 
     static String inventory(ComplianceReport report) {
@@ -106,7 +106,7 @@ final class ReportTables {
                 )
             ) + downloads(report.fileStem()) + CONTROLS
                 + Stream.of(MAVEN, NPM, TOOLS).map(
-                    key -> listing(key, grouped.getOrDefault(key, List.of()), inventory.policy(), modules)
+                    key -> listing(key, grouped.getOrDefault(key, List.of()), inventory, modules)
                 ).collect(Collectors.joining()) + ReportOutline.subheading("inventory-images") + images(inventory)
         );
     }
@@ -157,7 +157,7 @@ final class ReportTables {
 
     // One inventory group's table, which names each use's module only when several modules take part.
     private static String listing(
-        String group, List<ReportPackage> packages, ReportLicensePolicy policy, List<String> modules
+        String group, List<ReportPackage> packages, ReportInventory inventory, List<String> modules
     ) {
         String id = "inventory-" + group;
         if (packages.isEmpty()) {
@@ -165,7 +165,7 @@ final class ReportTables {
         }
         String introduction = ReportMarkup.paragraphs(List.of(INTRODUCTIONS.getOrDefault(group, "")));
         List<String> named = modules.size() > 1 ? modules : List.of();
-        String rows = packages.stream().map(entry -> row(policy, entry, named)).collect(Collectors.joining());
+        String rows = packages.stream().map(entry -> row(inventory, entry, named)).collect(Collectors.joining());
         return ReportOutline.subheading(id) + introduction + "<div class=\"table-wrap\">" + ReportMarkup.tableStart(
             named.isEmpty() ? HEADINGS : MODULE_HEADINGS, named.isEmpty() ? WIDTHS : MODULE_WIDTHS,
             " data-inventory=\"" + id + "\""
@@ -184,10 +184,12 @@ final class ReportTables {
         return ReportMarkup.paragraphs(
             List.of(
                 "Each container image the product ships holds the operating system packages listed below, besides "
-                    + "the JavaScript packages of " + ReportOutline.reference("inventory-npm") + ". Each carries the "
-                    + "license its operating system distribution declares, as written. The license policy doesn&#39;t "
-                    + "judge these packages: they come with the image&#39;s base, the operating system the image is "
-                    + "built on, and ship as part of it unchanged."
+                    + "the JavaScript packages of " + ReportOutline.reference("inventory-npm")
+                    + ". Each carries the license its operating system distribution declares. A Node.js or Java "
+                    + "the image runs from outside those packages is listed too, without a license, since the image "
+                    + "declares none. The license policy doesn&#39;t judge these packages: they come with the "
+                    + "image&#39;s base, the operating system the image is built on, and ship as part of it "
+                    + "unchanged."
             )
         ) + images.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(
             image -> "<p class=\"table-title\">" + ReportMarkup.escape(image.getKey()) + "</p>" + ReportMarkup.table(
@@ -257,14 +259,16 @@ final class ReportTables {
         );
     }
 
-    private static String row(ReportLicensePolicy policy, ReportPackage entry, List<String> modules) {
-        LicenseClass classification = policy.classification(entry.licenses());
+    private static String row(ReportInventory inventory, ReportPackage entry, List<String> modules) {
+        LicenseClass classification = inventory.classification(entry);
         ReportCoordinate coordinate = ReportCoordinate.of(entry.coordinate());
         String scope = entry.uses().stream().map(use -> use.production() ? ReportUse.PRODUCTION : use.scope())
             .distinct().sorted().collect(Collectors.joining(" "));
         return "<tr data-scope=\"" + ReportMarkup.escape(scope) + "\" data-class=\"" + classification.key() + "\">"
             + "<td>" + ReportMarkup.breakable(coordinate.name()) + "</td><td>" + ReportMarkup.mono(coordinate.version())
-            + "</td><td>" + license(entry.licenseIds(policy)) + "</td><td>" + ReportChips.classChip(classification)
+            + "</td><td>" + license(entry.licenseIds(inventory.policy())) + "</td><td>" + ReportChips.classChip(
+                classification
+            )
             + "</td><td>" + uses(entry, modules) + "</td></tr>";
     }
 

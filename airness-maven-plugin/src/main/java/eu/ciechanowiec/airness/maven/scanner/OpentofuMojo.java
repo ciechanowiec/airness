@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.PublisherAnswers;
 import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import eu.ciechanowiec.airness.maven.cloud.ConfiguredEngines;
 import eu.ciechanowiec.airness.maven.cloud.EngineVersionCheck;
 import eu.ciechanowiec.airness.maven.cloud.ModuleSources;
@@ -50,6 +51,7 @@ public final class OpentofuMojo extends AbstractRepositoryMojo {
         }
         try {
             ScannerTree tree = ScannerTree.create(ScannerTree.cache(), "opentofu", inventory);
+            ContainerTools.ran(this.session().getRepositorySession().getData(), Objects.requireNonNull(this.image));
             return tree.conclude(this.getLog()::info, () -> this.verdicts(tree, inputs));
         } catch (IOException exception) {
             throw new UncheckedIOException("OpenTofu did not complete", exception);

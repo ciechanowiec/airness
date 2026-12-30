@@ -54,7 +54,8 @@ final class ReportGuide {
                 + "copyleft licenses also require, when the component is distributed, that its source code, including "
                 + "any changes to it, is available under the same license, and some add duties such as letting users "
                 + "replace the component. The code that uses it is not affected. A license outside the policy is one "
-                + "the policy does not allow."
+                + "the policy does not allow. Not judged marks a tool the build runs as a container of its own, which "
+                + "never ships with the product."
         ),
         List.of(
             "Vulnerability status", "Open: nothing recorded explains why the vulnerability can&#39;t be exploited "

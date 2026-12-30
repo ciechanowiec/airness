@@ -31,6 +31,12 @@ interface MachineOptions {
   /** The Trivy image the machine names; the pinned one unless a test says it names none. */
   readonly trivy?: string | undefined
   readonly catalogue?: RunResult
+  /** The script the machine hands over; one of the harness's unless a test says there is none. */
+  readonly script?: string | undefined
+  /** What reading the files of the image printed: no runtime and no license unless a test says otherwise. */
+  readonly contents?: RunResult
+  /** What a runtime of the image prints for its version. */
+  readonly version?: (runtime: string) => RunResult
   /** The scanner the machine names; the pinned one unless a test says it names none. */
   readonly nuclei?: ScannerPins | undefined
   /** What building the scanner of booted applications came back with. */
@@ -99,6 +105,9 @@ export const stand = (options: MachineOptions = {}): Machine => {
       recorded.events.push(`catalogue ${tag} with ${scanner}`)
       return options.catalogue ?? answered(LISTED)
     },
+    contentsScript: (): string | undefined => ('script' in options ? options.script : 'read the files'),
+    contents: (): RunResult => options.contents ?? answered(''),
+    runtimeVersion: (_tag: string, runtime: string): RunResult => options.version?.(runtime) ?? answered(''),
     scannerPins: (): ScannerPins | undefined => ('nuclei' in options ? options.nuclei : NUCLEI),
     buildScanner: async (build: ScannerBuild): Promise<RunResult> => {
       recorded.events.push(`scanner ${build.tag}`)

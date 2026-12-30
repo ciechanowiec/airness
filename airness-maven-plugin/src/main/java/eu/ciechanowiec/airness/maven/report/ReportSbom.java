@@ -5,13 +5,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
+import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
 import eu.ciechanowiec.airness.maven.npm.NpmReportInputs;
 import eu.ciechanowiec.airness.maven.report.evidence.CycloneDx;
 import eu.ciechanowiec.airness.maven.report.evidence.PackageUrl;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
+import eu.ciechanowiec.airness.maven.report.evidence.ReportLicenses;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import eu.ciechanowiec.airness.maven.shipped.ReportLicenseChoice;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,7 +33,8 @@ import lombok.experimental.UtilityClass;
  *
  * <p>It is one document for the whole repository: every Maven module's resolved artifacts and build tools,
  * every node project's npm packages as its own CycloneDX document lists them, the Node and pnpm that ran the
- * node gates, and one dependency graph joining the Maven modules to the node projects they declare.
+ * node gates, the JDK that ran the build, every tool the build ran as a container, and one dependency graph joining the
+ * Maven modules to the node projects they declare.
  */
 @UtilityClass
 final class ReportSbom {
@@ -65,6 +72,30 @@ final class ReportSbom {
 
     static void validateAggregate(String json) {
         CycloneDx.validate(json, "aggregate CycloneDX inventory");
+    }
+
+    /**
+     * Reads the SBOM a module's build wrote.
+     *
+     * @param module       the module's id
+     * @param build        the module's build directory
+     * @param started      when this Maven invocation started, which the SBOM must postdate
+     * @param dependencies the module's resolved dependencies, each of which the SBOM must list
+     * @return the document
+     * @throws IllegalStateException when the document is stale, is no CycloneDX one or leaves a dependency out
+     */
+    @SneakyThrows
+    static String read(String module, Path build, Instant started, Collection<ReportPackage> dependencies) {
+        Path bom = build.resolve("bom.json");
+        JsonNode parsed = ReportJson.read(bom);
+        ReportLicenses.current(
+            Files.getLastModifiedTime(bom, LinkOption.NOFOLLOW_LINKS).toInstant().toString(), started
+        );
+        if (!NpmEvidence.CYCLONEDX.equals(parsed.path(NpmEvidence.FORMAT).asText())) {
+            throw new IllegalStateException("Invalid CycloneDX evidence for " + module);
+        }
+        validate(parsed, dependencies);
+        return Files.readString(bom);
     }
 
     static void validate(JsonNode sbom, Collection<ReportPackage> dependencies) {

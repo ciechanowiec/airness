@@ -3,11 +3,13 @@ package eu.ciechanowiec.airness.maven.npm;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.maven.NpmFixture;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -27,6 +29,9 @@ class NpmVulnerabilitiesTest {
 
     private static final String LEFT_PAD = "pkg:npm/left-pad@1.3.0";
     private static final String ID = "GHSA-0000-0000-0001";
+
+    private static final String NODE = "Bitnami node " + ToolchainManifest.shipped().version("node");
+    private static final String PNPM = "npm pnpm " + ToolchainManifest.shipped().version("pnpm");
 
     @TempDir
     private Path directory;
@@ -70,9 +75,10 @@ class NpmVulnerabilitiesTest {
                 this.offences(evidence)
             ),
             () -> assertEquals(
-                List.of("pkg:npm/%40esbuild/linux-x64@0.25.0", "pkg:npm/%40scope/kit@2.0.0", LEFT_PAD), this.osv
-                    .asked(),
-                "every resolved package is asked about, one limited to another platform included"
+                List.of(
+                    "pkg:npm/%40esbuild/linux-x64@0.25.0", "pkg:npm/%40scope/kit@2.0.0", LEFT_PAD, NODE, PNPM
+                ), this.osv.asked(),
+                "every resolved package is asked about, one limited to another platform included, and the toolchain"
             )
         );
     }
@@ -92,6 +98,41 @@ class NpmVulnerabilitiesTest {
             ReportJson.encode(Map.of("airness", Map.of("vulnerabilityAllowlist", entries)))
         );
         assertEquals(List.of(), this.offences(evidence));
+    }
+
+    @Test
+    void failsOnAFindingOfTheToolchainUntilTheNodeProjectExplainsIt() {
+        this.osv.lists(NODE, "BIT-node-2026-1", advisory("BIT-node-2026-1", "CVE-2026-1"))
+            .lists(PNPM, "GHSA-pnpm", advisory("GHSA-pnpm", "CVE-2026-2"));
+        List<NpmEvidence> evidence = this.evidence();
+        List<String> open = this.offences(evidence);
+        this.allow(Map.of("left-pad", ID, "toolchain/node", "CVE-2026-1", "toolchain/pnpm", "CVE-2026-2"));
+        assertAll(
+            () -> assertEquals(3, open.size(), open::toString),
+            () -> assertTrue(
+                open.stream().anyMatch(line -> line.contains("pkg:generic/toolchain/node@")), open::toString
+            ),
+            () -> assertTrue(open.stream().anyMatch(line -> line.contains("pkg:npm/%40pnpm/exe.")), open::toString),
+            () -> assertEquals(List.of(), this.offences(evidence))
+        );
+    }
+
+    private static String advisory(String id, String alias) {
+        return "{\"id\": \"%s\", \"aliases\": [\"%s\"], \"summary\": \"Memory corruption\"}".formatted(id, alias);
+    }
+
+    @SneakyThrows
+    private void allow(Map<String, String> advisories) {
+        List<Map<String, String>> entries = advisories.entrySet().stream().map(
+            entry -> Map.of(
+                "package", entry.getKey(), "advisory", entry.getValue(), "reason", "Only the build runs it.",
+                "mitigation", "Remove it with the next release.", "addedOn", "2026-12-30"
+            )
+        ).toList();
+        Files.writeString(
+            this.directory.resolve("web/package.json"),
+            ReportJson.encode(Map.of("airness", Map.of("vulnerabilityAllowlist", entries)))
+        );
     }
 
     @Test

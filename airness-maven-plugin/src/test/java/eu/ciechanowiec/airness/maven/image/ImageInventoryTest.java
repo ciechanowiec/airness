@@ -20,11 +20,13 @@ import org.junit.jupiter.api.Test;
 class ImageInventoryTest {
 
     private static final String DOCKERFILE = "Dockerfile";
+    private static final String ALPINE = "alpine";
+    private static final String RELEASE = "3.24.1";
 
     @Test
     void readsASystemPackageByItsSourcePackageAndWithoutItsArchitecture() {
         ImagePackage held = ImageInventory.of(
-            ImageDocuments.document("alpine", "3.24.1", ImageDocuments.apk("libcrypto3", "openssl", "3.5.7-r0"))
+            ImageDocuments.document(ALPINE, RELEASE, ImageDocuments.apk("libcrypto3", "openssl", "3.5.7-r0"))
         ).packages().getFirst();
         assertAll(
             () -> assertEquals("pkg:apk/alpine/libcrypto3@3.5.7-r0?distro=3.24.1", held.purl()),
@@ -67,7 +69,7 @@ class ImageInventoryTest {
     @Test
     void readsALanguagePackageByItsPackageUrl() {
         ImageInventory inventory = ImageInventory.of(
-            ImageDocuments.document("alpine", "3.24.1", ImageDocuments.npm("undici", "6.28.0"))
+            ImageDocuments.document(ALPINE, RELEASE, ImageDocuments.npm("undici", "6.28.0"))
         );
         ImagePackage held = inventory.packages().getFirst();
         assertAll(
@@ -83,7 +85,7 @@ class ImageInventoryTest {
     void namesTheEcosystemOfEachDistributionRelease() {
         assertAll(
             () -> assertEquals(
-                "Alpine:v3.24", ImageInventory.of(ImageDocuments.document("alpine", "3.24.1")).ecosystem(DOCKERFILE)
+                "Alpine:v3.24", ImageInventory.of(ImageDocuments.document(ALPINE, RELEASE)).ecosystem(DOCKERFILE)
             ),
             () -> assertEquals(
                 "Debian:13", ImageInventory.of(ImageDocuments.document("debian", "13.7")).ecosystem(DOCKERFILE)
@@ -98,7 +100,7 @@ class ImageInventoryTest {
                 "Ubuntu:23.04", ImageInventory.of(ImageDocuments.document("ubuntu", "23.04")).ecosystem(DOCKERFILE)
             ),
             () -> assertEquals(
-                "Alpine", ImageInventory.of(ImageDocuments.document("alpine", "3.24.1")).distributionName()
+                "Alpine", ImageInventory.of(ImageDocuments.document(ALPINE, RELEASE)).distributionName()
             )
         );
     }
@@ -127,7 +129,7 @@ class ImageInventoryTest {
         String system = "{\"type\": \"operating-system\", \"name\": \"alpine\", \"version\": \"3.24.1\"}";
         ImageInventory inventory = ImageInventory.of(
             ImageDocuments.document(
-                "alpine", "3.24.1", ImageDocuments.apk("zlib", "zlib", "1.3.2-r0"), ImageDocuments.npm(
+                ALPINE, RELEASE, ImageDocuments.apk("zlib", "zlib", "1.3.2-r0"), ImageDocuments.npm(
                     "glob", "13.0.6"
                 ), jar,
                 system
@@ -151,13 +153,52 @@ class ImageInventoryTest {
     }
 
     @Test
+    void keepsTheRelationAnExpressionStatesAndInventsNoneForAList() {
+        String listed = """
+            {"name": "libc6", "version": "2.41-12", "purl": "pkg:deb/debian/libc6@2.41-12?distro=debian-13.1",
+             "licenses": [{"license": {"name": "LGPL-2.1-only"}}, {"license": {"name": "GPL-2.0-only"}}]}
+            """;
+        List<ImagePackage> packages = ImageInventory.of(
+            ImageDocuments.document(
+                ALPINE, RELEASE, ImageDocuments.licensed("libgcc", "15.2.0-r9", "GPL-2.0-or-later AND MIT"),
+                ImageDocuments.licensed("freetype", "2.14.1-r0", "FTL OR GPL-2.0-or-later"),
+                ImageDocuments.licensed("mixed", "1.0-r0", "(MIT OR ISC) AND Zlib"), listed,
+                ImageDocuments.runtime("node", "26.15.1")
+            )
+        ).packages();
+        assertEquals(
+            List.of(
+                List.of("GPL-2.0-or-later AND MIT"), List.of("FTL", "GPL-2.0-or-later"),
+                List.of("MIT AND Zlib", "ISC AND Zlib"), List.of("LGPL-2.1-only, GPL-2.0-only"), List.of()
+            ), packages.stream().map(ImagePackage::alternatives).toList()
+        );
+        assertEquals(List.of("LGPL-2.1-only", "GPL-2.0-only"), packages.get(3).licenses());
+    }
+
+    @Test
+    void asksAboutEachRuntimeUnderTheNameItsAdvisoriesAreFiledBy() {
+        ImageInventory inventory = ImageInventory.of(
+            ImageDocuments.document(
+                ALPINE, RELEASE, ImageDocuments.runtime("node", "26.15.1"),
+                ImageDocuments.runtime("openjdk", "25.0.5.1%2B2")
+            )
+        );
+        assertEquals(
+            List.of(
+                new OsvQuery("pkg:generic/node@26.15.1", "Bitnami", "node", "26.15.1"),
+                new OsvQuery("pkg:generic/openjdk@25.0.5.1%2B2", "Ubuntu:26.04:LTS", "openjdk-25", "25.0.5.1+2-99")
+            ), inventory.queries(DOCKERFILE)
+        );
+    }
+
+    @Test
     void readsWhatAComponentLeavesOutAsThePackageItself() {
         String bare = """
             {"name": "musl", "version": "1.2.6-r2", "purl": "pkg:apk/alpine/musl@1.2.6-r2?arch=x86_64",
              "licenses": [{"license": {"name": ""}}]}
             """;
         String unversioned = "{\"name\": \"tool\", \"purl\": \"pkg:golang/example.com/tool\"}";
-        List<ImagePackage> packages = ImageInventory.of(ImageDocuments.document("alpine", "3.24.1", bare, unversioned))
+        List<ImagePackage> packages = ImageInventory.of(ImageDocuments.document(ALPINE, RELEASE, bare, unversioned))
             .packages();
         assertAll(
             () -> assertEquals(

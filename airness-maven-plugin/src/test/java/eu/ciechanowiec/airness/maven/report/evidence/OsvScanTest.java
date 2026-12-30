@@ -175,4 +175,27 @@ class OsvScanTest {
     private static byte[] bytes(String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
+
+    @Test
+    void refusesARuntimeItKnowsNoAdvisoryOfInAnyVersion() {
+        List<OsvQuery> queries = RuntimeQueries.all(
+            List.of("pkg:generic/openjdk@27.0.1%2B8", "pkg:generic/node@26.15.1")
+        );
+        try (OsvStub osv = new OsvStub().unaware("Ubuntu:26.04:LTS openjdk-27")) {
+            OsvScan scan = osv.scan();
+            IllegalStateException refusal = assertThrows(
+                IllegalStateException.class, () -> scan.findingsOf(queries, MODULE)
+            );
+            assertTrue(
+                String.valueOf(refusal.getMessage()).contains(
+                    "[pkg:generic/openjdk@27.0.1%2B8 as openjdk-27 of Ubuntu:26.04:LTS]"
+                ), refusal.getMessage()
+            );
+        }
+        try (OsvStub osv = new OsvStub()) {
+            assertEquals(
+                List.of(), osv.scan().findingsOf(queries, MODULE), "a covered release without findings is clean"
+            );
+        }
+    }
 }

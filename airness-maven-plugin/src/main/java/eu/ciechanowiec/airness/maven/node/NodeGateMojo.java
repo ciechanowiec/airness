@@ -2,8 +2,10 @@ package eu.ciechanowiec.airness.maven.node;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import eu.ciechanowiec.airness.maven.HarnessVersions;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
+import eu.ciechanowiec.airness.maven.image.DockerImages;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects.NodeProject;
 import eu.ciechanowiec.airness.maven.npm.NodeTools;
@@ -82,6 +84,8 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
     // The image gate lists the packages of every image it builds with the scanner image the installed harness pins,
     // which a project cannot replace.
     private static final String TRIVY_VARIABLE = "AIRNESS_TRIVY_IMAGE";
+    // It reads the files of the image with the script the installed harness carries, for what that scanner leaves out.
+    private static final String CONTENTS_VARIABLE = "AIRNESS_IMAGE_CONTENTS_SCRIPT";
     // It scans every application it boots with the engine and the commit of the templates the installed harness pins.
     private static final String NUCLEI_VARIABLE = "AIRNESS_NUCLEI_IMAGE";
     private static final String TEMPLATES_VARIABLE = "AIRNESS_NUCLEI_TEMPLATES";
@@ -197,7 +201,7 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
                     "Node gate " + bound.id() + " in " + project.key() + ": a node project to run in",
                     List.of(project.key() + " is no node project inside the module, so the gate cannot run there")
                 ),
-                project.key() + " is no node project", true
+                project.key() + " is no node project", List.of(), true
             );
         }
         Path build = Path.of(this.project().getBuild().getDirectory());
@@ -211,6 +215,9 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
                 bound.arguments(result), project.directory(), log, this.gateEnvironment(bound, log, launch)
             );
             NodeGateResult read = NodeGateResult.read(bound.id(), project.key(), result, exit);
+            read.tools().forEach(
+                image -> ContainerTools.ran(this.session().getRepositorySession().getData(), image)
+            );
             if (!read.findings().clean()) {
                 AbstractNodeMojo.replay(log, this.getLog());
             }
@@ -236,6 +243,7 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
         }
         if (IMAGE_GATE.equals(gate.id())) {
             environment.put(TRIVY_VARIABLE, ScannerTools.image("trivy"));
+            environment.put(CONTENTS_VARIABLE, DockerImages.contentsScript());
             environment.put(NUCLEI_VARIABLE, ScannerTools.image("nuclei"));
             environment.put(TEMPLATES_VARIABLE, NucleiTemplates.pinned().commit());
         }

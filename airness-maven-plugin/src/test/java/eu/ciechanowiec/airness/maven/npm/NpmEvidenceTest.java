@@ -10,9 +10,9 @@ import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
-import eu.ciechanowiec.airness.maven.ArchiveServer;
 import eu.ciechanowiec.airness.maven.NpmFixture;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
+import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -125,8 +125,8 @@ class NpmEvidenceTest {
     @Test
     void foldsTheNpmHalfIntoTheModuleEvidenceWithItsAdvisories() {
         MavenProject project = NpmFixture.module(this.directory, true);
-        try (ArchiveServer server = NpmFixture.osv()) {
-            NpmReportInputs npm = NpmReportInputs.read(project, Instant.EPOCH, OsvScan.of(server.uri("/").toString()));
+        try (OsvStub osv = findings()) {
+            NpmReportInputs npm = NpmReportInputs.read(project, Instant.EPOCH, osv.scan());
             List<String> coordinates = npm.packages(List.of()).stream().map(ReportPackage::coordinate).toList();
             assertEquals("pkg:npm/left-pad@1.3.0", coordinates.getFirst());
             ReportPackage shipped = npm.packages(List.of()).getFirst();
@@ -137,7 +137,9 @@ class NpmEvidenceTest {
                 List.of(new ReportUse(project.getId(), ReportUse.DEVELOPMENT, "Transitive")), tooling.uses(),
                 "a package only development reaches does not ship"
             );
-            assertTrue(coordinates.stream().anyMatch(coordinate -> coordinate.startsWith("pkg:generic/node@")));
+            assertTrue(
+                coordinates.stream().anyMatch(coordinate -> coordinate.startsWith("pkg:generic/toolchain/node@"))
+            );
             assertTrue(coordinates.stream().anyMatch(coordinate -> coordinate.startsWith("pkg:npm/%40pnpm/exe.")));
             assertEquals(List.of("pkg:npm/web@1.0.0"), npm.graph(Map.of()).get(project.getId()));
             assertTrue(npm.documents().contains("pkg:npm/%40scope/kit@2.0.0"));
@@ -177,12 +179,42 @@ class NpmEvidenceTest {
                 )
             )
         );
-        try (ArchiveServer server = NpmFixture.osv()) {
+        try (OsvStub osv = findings()) {
             List<ReportAdvisory> advisories = NpmReportInputs.read(
-                project, Instant.EPOCH, OsvScan.of(server.uri("/").toString())
+                project, Instant.EPOCH, osv.scan()
             ).advisories();
             assertEquals(2, advisories.size());
             assertEquals(1L, advisories.stream().filter(ReportAdvisory::open).count());
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void refusesAnEntryForAnImagesRuntimeOnlyOnceEveryImageWasListed() {
+        MavenProject project = NpmFixture.module(this.directory, true);
+        Path web = this.directory.resolve("web");
+        Files.writeString(
+            web.resolve("package.json"), ReportJson.encode(
+                Map.of(
+                    "airness", Map.of(
+                        "vulnerabilityAllowlist", List.of(
+                            Map.of(
+                                "package", "openjdk", "advisory", "CVE-2026-1", "reason", "No font is opened.",
+                                "mitigation", "Move to the next base.", "addedOn", "2026-12-30"
+                            )
+                        )
+                    )
+                )
+            )
+        );
+        try (OsvStub osv = findings()) {
+            OsvScan scan = osv.scan();
+            HeldFindings unread = new HeldFindings(Map.of(), Set.of(web));
+            HeldFindings read = new HeldFindings(Map.of(), Set.of());
+            assertEquals(1, NpmReportInputs.read(project, Instant.EPOCH, scan, unread).advisories().size());
+            assertThrows(
+                IllegalStateException.class, () -> NpmReportInputs.read(project, Instant.EPOCH, scan, read)
+            );
         }
     }
 
@@ -283,9 +315,18 @@ class NpmEvidenceTest {
         MavenProject project = NpmFixture.module(this.directory, true);
         NpmEvidence web = NpmEvidence.of(project).getFirst();
         Files.writeString(web.results().resolve("bom.cdx.json"), "{\"bomFormat\": \"CycloneDX\", \"components\": []}");
-        try (ArchiveServer server = NpmFixture.osv()) {
-            NpmReportInputs npm = NpmReportInputs.read(project, Instant.EPOCH, OsvScan.of(server.uri("/").toString()));
+        try (OsvStub osv = findings()) {
+            NpmReportInputs npm = NpmReportInputs.read(project, Instant.EPOCH, osv.scan());
             assertEquals(Map.of(), npm.graph(Map.of()));
         }
+    }
+
+    // An OSV that lists one advisory for @scope/kit and none for the other packages or the toolchain.
+    private static OsvStub findings() {
+        return new OsvStub().lists(
+            "pkg:npm/%40scope/kit@2.0.0", "GHSA-0000-0000-0001",
+            "{\"id\": \"GHSA-0000-0000-0001\", \"summary\": \"Prototype pollution\","
+                + " \"database_specific\": {\"severity\": \"HIGH\"}}"
+        );
     }
 }

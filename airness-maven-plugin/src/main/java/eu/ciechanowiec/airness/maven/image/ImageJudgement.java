@@ -159,8 +159,10 @@ public record ImageJudgement(
             entry -> new ImageRepair(
                 this.subject() + ": " + entry.getKey().purl() + " comes with the base image " + this.base.orElseThrow()
                     + ", and no newer release of it ships the fix for " + identities(entry.getValue())
-                    + "; remove it from the final stage if the image does not use it, or, for an npm package, record"
-                    + " an airness.vulnerabilityAllowlist entry.",
+                    + "; remove it from the final stage if the image does not use it, or record why it cannot be"
+                    + " exploited: for an npm package or a runtime of a node project's image in"
+                    + " airness.vulnerabilityAllowlist, and for a runtime of the module's own image in its"
+                    + " Dependency-Check suppression document.",
                 keys(entry.getValue().stream())
             )
         ).toList();

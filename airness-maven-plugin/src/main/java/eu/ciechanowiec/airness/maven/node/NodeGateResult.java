@@ -26,9 +26,10 @@ import java.util.stream.StreamSupport;
  *
  * @param findings   the verdict, clean exactly when the gate passed or did not apply and the file was sound
  * @param line       one line for the build log stating what the gate said
+ * @param tools      the images of the tools the gate ran as containers, none when the file names none
  * @param applicable whether the gate judged the project at all, false only for a sound {@code not-applicable}
  */
-record NodeGateResult(Findings findings, String line, boolean applicable) {
+record NodeGateResult(Findings findings, String line, List<String> tools, boolean applicable) {
 
     /**
      * The one schema version this Airness reads.
@@ -40,6 +41,7 @@ record NodeGateResult(Findings findings, String line, boolean applicable) {
     private static final Set<String> STATUSES = Set.of("passed", FAILED, NOT_APPLICABLE);
     private static final String FINDINGS = "findings";
     private static final String EVIDENCE = "evidence";
+    private static final String TOOLS = "tools";
     private static final Pattern PLAIN = Pattern.compile("[^/\\\\]+");
     private static final Set<String> RELATIVE = Set.of(".", "..");
 
@@ -123,6 +125,7 @@ record NodeGateResult(Findings findings, String line, boolean applicable) {
         return new NodeGateResult(
             new Findings(headline, offences),
             reading.subject() + ' ' + status.replace('-', ' ') + (summary.isBlank() ? "" : ": " + summary),
+            tools(document),
             !NOT_APPLICABLE.equals(status)
         );
     }
@@ -173,6 +176,11 @@ record NodeGateResult(Findings findings, String line, boolean applicable) {
         return PLAIN.matcher(name).matches() && !RELATIVE.contains(name);
     }
 
+    // A gate that ran no tool as a container names none.
+    private static List<String> tools(JsonNode document) throws IOException {
+        return document.has(TOOLS) ? texts(document, TOOLS) : List.of();
+    }
+
     private static String text(JsonNode document, String field) throws IOException {
         JsonNode value = document.path(field);
         if (!value.isTextual()) {
@@ -192,7 +200,7 @@ record NodeGateResult(Findings findings, String line, boolean applicable) {
     private static NodeGateResult broken(String subject, String problem) {
         return new NodeGateResult(
             new Findings(subject + ": a result the contract can read", List.of(problem)), subject + " is broken",
-            true
+            List.of(), true
         );
     }
 

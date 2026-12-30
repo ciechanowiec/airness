@@ -22,6 +22,11 @@ public record ReportPackage(
      */
     public static final String LICENSE_EVIDENCE_PREFIX = "Airness license evidence: ";
 
+    /**
+     * What the package URL of a container image starts with.
+     */
+    public static final String CONTAINER = "pkg:docker/";
+
     public ReportPackage {
         licenses = List.copyOf(licenses);
         uses = List.copyOf(uses);
@@ -48,6 +53,16 @@ public record ReportPackage(
     public String licenseIds(ReportLicensePolicy policy) {
         String normalized = this.licenses.stream().map(policy::display).distinct().collect(Collectors.joining(" OR "));
         return normalized.isBlank() ? "Not declared" : normalized;
+    }
+
+    /**
+     * Whether the license policy judges this package. It judges every one but a tool the build runs as a container: a
+     * separate program, published as an image, that no module links and no product ships.
+     *
+     * @return whether the package is no container image
+     */
+    public boolean judged() {
+        return !this.coordinate.startsWith(CONTAINER);
     }
 
     /**

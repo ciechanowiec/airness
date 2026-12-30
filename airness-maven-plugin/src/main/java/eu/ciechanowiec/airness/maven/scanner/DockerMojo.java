@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.container.ContainerDefinitions;
 import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -74,6 +75,9 @@ public final class DockerMojo extends AbstractRepositoryMojo {
 
     private List<String> lint(ScannerProcess process, Path root, List<Path> dockerfiles) throws IOException {
         process.validate(HADOLINT);
+        if (!dockerfiles.isEmpty()) {
+            ContainerTools.ran(this.session().getRepositorySession().getData(), process.image());
+        }
         List<String> findings = new ArrayList<>();
         for (int index = 0; index < dockerfiles.size(); index++) {
             Path relative = root.relativize(dockerfiles.get(index));

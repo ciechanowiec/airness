@@ -6,15 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.report.LicenseClass;
+import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.maven.InputProjects;
 import eu.ciechanowiec.airness.maven.report.evidence.MavenReportPolicy;
 import eu.ciechanowiec.airness.maven.report.evidence.ModuleArtifacts;
+import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
+import eu.ciechanowiec.airness.maven.scanner.ScannerTools;
 import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
 import eu.ciechanowiec.airness.maven.shipped.ReportMavenFixture;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -171,28 +175,16 @@ class ReportMavenInputsTest {
     @SneakyThrows
     void requiresCurrentToolEvidenceWhenTheModuleBindsTheToolScanner() {
         MavenProject project = this.project();
-        project.setResolvedArtifacts(Set.of());
-        Path build = Path.of(project.getBuild().getDirectory());
-        ReportJson.write(
-            build.resolve("airness/compliance/licenses.json"), Map.of(
-                "generatedAt", STARTED.toString(), "packages", List.of()
-            )
-        );
-        ReportJson.write(
-            build.resolve("dependency-check-report.json"), Map.of(
-                "projectInfo", Map.of("reportDate", STARTED.toString()),
-                "dependencies", List.of(), "scanInfo", Map.of()
-            )
-        );
-        ReportJson.write(build.resolve("bom.json"), Map.of("bomFormat", "CycloneDX", "components", List.of()));
+        evidence(project);
         ReportModule module = read(project);
-        assertTrue(module.packages().isEmpty());
+        assertEquals(1, module.packages().size(), "the JDK of the toolchain alone");
         assertFalse(module.evidence().getOrDefault("SBOM SHA-256", "").isBlank());
         Plugin tools = InputProjects.plugin(project, "airness-maven-plugin", "<configuration/>");
         PluginExecution execution = new PluginExecution();
         execution.addGoal("plugin-inputs");
         tools.addExecution(execution);
         assertThrows(IllegalStateException.class, () -> read(project));
+        Path build = Path.of(project.getBuild().getDirectory());
         ReportJson.write(
             build.resolve("airness/plugin-inputs/report-inventory.json"), Map.of(
                 "generatedAt", STARTED.toString(),
@@ -204,9 +196,107 @@ class ReportMavenInputsTest {
         assertThrows(IllegalStateException.class, () -> read(project));
     }
 
+    @Test
+    void refusesAModuleWhoseBillOfMaterialsIsNoCycloneDxDocument() {
+        MavenProject project = this.evidenced("spdx");
+        ReportJson.write(Path.of(project.getBuild().getDirectory()).resolve("bom.json"), Map.of("bomFormat", "SPDX"));
+        IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> this.read(project));
+        assertTrue(String.valueOf(refusal.getMessage()).startsWith("Invalid CycloneDX evidence for org.sample:spdx"));
+    }
+
+    @Test
+    void listsAndLooksUpTheToolsOfTheBuildOnceUnderItsFirstModule() {
+        String jdk = ToolchainManifest.shipped().version("jdk");
+        String query = "Ubuntu:26.04:LTS openjdk-" + jdk.split("[.+]", 2)[0] + ' ' + jdk + "-99";
+        String shellcheck = ScannerTools.image("shellcheck");
+        MavenProject root = this.evidenced("root");
+        MavenProject child = this.evidenced("child");
+        try (
+            OsvStub osv = new OsvStub().lists(
+                query, "UBUNTU-CVE-2026-1", "{\"id\": \"UBUNTU-CVE-2026-1\", \"summary\": \"Overflow\"}"
+            );
+            ReportMavenFixture maven = new ReportMavenFixture(this.directory)
+        ) {
+            List<ReportModule> modules = new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request())
+                .readAll(List.of(root, child), BuildTools.of(List.of(shellcheck), List.of(root, child)));
+            List<String> listed = modules.getFirst().packages().stream().map(ReportPackage::coordinate).toList();
+            assertEquals(2, listed.size(), listed::toString);
+            assertTrue(listed.getFirst().startsWith("pkg:generic/toolchain/openjdk@"), listed::toString);
+            assertTrue(listed.getLast().startsWith("pkg:docker/koalaman/shellcheck-alpine@"), listed::toString);
+            assertEquals(
+                List.of("UBUNTU-CVE-2026-1"),
+                modules.getFirst().advisories().stream().map(ReportAdvisory::identity).toList()
+            );
+            assertEquals(List.of(), modules.getLast().packages());
+            assertEquals(List.of(), modules.getLast().advisories());
+            assertEquals(List.of(query), osv.asked(), "the JDK alone is looked up, and once");
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void excusesTheJdkByTheDocumentOfTheAnsweringModuleWhenTheBuildLeavesItOut() {
+        String jdk = ToolchainManifest.shipped().version("jdk");
+        String query = "Ubuntu:26.04:LTS openjdk-" + jdk.split("[.+]", 2)[0] + ' ' + jdk + "-99";
+        MavenProject root = this.evidenced("answering");
+        MavenProject child = this.evidenced("selected");
+        String document = """
+            <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+            <suppress><notes>Added 2026-12-30. No font is opened. Mitigation: The next release.</notes>
+            <packageUrl>pkg:generic/toolchain/openjdk@%1$s</packageUrl><cve>UBUNTU-CVE-2026-1</cve></suppress>
+            <suppress><notes>Added 2026-12-30. No font is opened. Mitigation: The next release.</notes>
+            <packageUrl>pkg:generic/toolchain/openjdk@1</packageUrl><cve>CVE-2026-2</cve></suppress></suppressions>
+            """.formatted(jdk.replace("+", "%2B"));
+        Files.writeString(root.getBasedir().toPath().resolve("exceptions.xml"), document);
+        root.getProperties().setProperty("airness.dependency-check.suppression.file", "exceptions.xml");
+        try (
+            OsvStub osv = new OsvStub().lists(
+                query, "UBUNTU-CVE-2026-1", "{\"id\": \"UBUNTU-CVE-2026-1\", \"summary\": \"Overflow\"}"
+            );
+            ReportMavenFixture maven = new ReportMavenFixture(this.directory)
+        ) {
+            ReportInputs inputs = new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request());
+            BuildTools tools = BuildTools.of(List.of(), List.of(root, child));
+            ReportModule selected = inputs.readAll(List.of(child), tools).getFirst();
+            assertFalse(selected.advisories().getFirst().open(), "the exception of the module left out applies");
+            assertThrows(
+                IllegalStateException.class, () -> inputs.readAll(List.of(root, child), tools),
+                "the complete build still refuses the entry that excuses nothing"
+            );
+        }
+    }
+
+    @SneakyThrows
+    private MavenProject evidenced(String name) {
+        MavenProject project = InputProjects.project(Files.createDirectories(this.directory.resolve(name)));
+        project.setGroupId("org.sample");
+        project.setArtifactId(name);
+        project.setVersion("1.0");
+        evidence(project);
+        return project;
+    }
+
+    // The evidence a module without dependencies leaves in its build directory.
+    private static void evidence(MavenProject project) {
+        project.setResolvedArtifacts(Set.of());
+        Path build = Path.of(project.getBuild().getDirectory());
+        ReportJson.write(
+            build.resolve("airness/compliance/licenses.json"),
+            Map.of("generatedAt", STARTED.toString(), "packages", List.of())
+        );
+        ReportJson.write(
+            build.resolve("dependency-check-report.json"), Map.of(
+                "projectInfo", Map.of("reportDate", STARTED.toString()), "dependencies", List.of(), "scanInfo",
+                Map.of()
+            )
+        );
+        ReportJson.write(build.resolve("bom.json"), Map.of("bomFormat", "CycloneDX", "components", List.of()));
+    }
+
     private ReportModule read(MavenProject project) {
-        try (ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
-            return new ReportInputs(STARTED, maven.builder(), maven.request()).read(project);
+        try (OsvStub osv = new OsvStub(); ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
+            return new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request())
+                .readAll(List.of(project), BuildTools.of(List.of(), List.of(project))).getFirst();
         }
     }
 

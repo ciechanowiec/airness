@@ -1,5 +1,7 @@
 package eu.ciechanowiec.airness.maven.toolchain.manifest;
 
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.governance.report.ReportUse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -166,6 +168,33 @@ public record ToolchainManifest(Map<String, String> pins) {
     }
 
     /**
+     * A tool as the compliance report lists it: a build tool named by the archive the toolchain installs.
+     *
+     * @param tool     the tool
+     * @param purl     the tool's package address, without a qualifier
+     * @param platform the platform whose archive is named, such as {@code macos-arm64}
+     * @param module   the module the tool is listed under
+     * @return the package, whose address carries the SHA-256 of the archive
+     * @throws IllegalStateException when the manifest pins no archive or license of the tool for the platform
+     */
+    public ReportPackage listed(String tool, String purl, String platform, String module) {
+        return new ReportPackage(
+            purl + "?checksum=sha256:" + this.required(tool, "sha256", platform),
+            List.of(this.required(tool, "license", platform)), List.of(ReportUse.tool(module)), Map.of()
+        );
+    }
+
+    /**
+     * The platform of the machine this JVM runs on.
+     *
+     * @return the platform, such as {@code linux-x64}
+     * @throws IllegalStateException when the toolchain supports no such platform
+     */
+    public static String platform() {
+        return platform(System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
+    }
+
+    /**
      * The platform of a machine, named as the manifest suffixes its keys.
      *
      * @param system       the {@code os.name} system property
@@ -181,6 +210,12 @@ public record ToolchainManifest(Map<String, String> pins) {
                 "The Airness toolchain supports " + String.join(", ", PLATFORMS) + ", not " + system + ' '
                     + architecture
             )
+        );
+    }
+
+    private String required(String tool, String key, String platform) {
+        return this.value(tool, key, platform).orElseThrow(
+            () -> new IllegalStateException("The toolchain manifest names no " + tool + '.' + key + " for " + platform)
         );
     }
 

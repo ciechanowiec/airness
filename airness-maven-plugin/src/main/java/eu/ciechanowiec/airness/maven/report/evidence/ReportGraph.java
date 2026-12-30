@@ -73,6 +73,17 @@ public final class ReportGraph {
     }
 
     /**
+     * One graph with the edges of several.
+     *
+     * @param graphs the graphs
+     * @return the joined graph, each list sorted
+     */
+    public static Map<String, List<String>> joined(List<Map<String, List<String>>> graphs) {
+        return graphs.stream().flatMap(graph -> graph.entrySet().stream())
+            .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue, ReportGraph::union));
+    }
+
+    /**
      * The part of a graph a resolution kept: the artifacts it resolved and the edges between them.
      *
      * @param graph    the graph

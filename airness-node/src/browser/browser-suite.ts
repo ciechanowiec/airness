@@ -145,7 +145,7 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
     untilNextReading,
   )
   try {
-    return judgeRun(
+    const verdict: GateResult = judgeRun(
       await streamApp(member, [resolveTool('@playwright/test', 'playwright'), 'test', '--config', config], {
         cwd: member.root,
         onLine: (line: string): void => {
@@ -166,6 +166,7 @@ const runSuite = async (member: Member, origins: ServedOrigins, scopeFile?: stri
         },
       }),
     )
+    return { ...verdict, tools: [browsers.image] }
   } finally {
     watching.abort()
     const report: string | undefined = capacityReport(await capacity, browsers.names)

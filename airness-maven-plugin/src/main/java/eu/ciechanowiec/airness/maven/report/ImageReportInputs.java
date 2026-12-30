@@ -17,6 +17,7 @@ import eu.ciechanowiec.airness.maven.image.ImageRepair;
 import eu.ciechanowiec.airness.maven.image.ImageSource;
 import eu.ciechanowiec.airness.maven.image.ImageVerdict;
 import eu.ciechanowiec.airness.maven.image.ModuleImages;
+import eu.ciechanowiec.airness.maven.npm.HeldFindings;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
@@ -30,8 +31,8 @@ import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.maven.project.MavenProject;
@@ -48,23 +49,23 @@ import org.apache.maven.project.MavenProject;
  * for one OSV query per image.
  *
  * @param documents the images' documents for the aggregate SBOM
- * @param system    the system findings as reported, harness accounts included, and the language findings of the
- *                  module's own images, which no allowlist answers for
- * @param language  the language findings of each node project's images, by the node project's directory, which the
- *                  node project's allowlist mitigates beside its npm findings
+ * @param system    the system findings as reported, harness accounts included
+ * @param own       what the module's own images hold, which no node project's allowlist answers for
+ * @param language  the language and runtime findings of each node project's images, which the node project's allowlist
+ *                  mitigates beside its npm findings
  * @param repairs   the repairs, each printed while a finding it answers is open
  * @param packages  every package the images hold, for the report's inventory
  * @param listers   the tools that listed the images, such as {@code Trivy 0.60.0}
  */
 public record ImageReportInputs(
-    List<JsonNode> documents, List<ReportAdvisory> system, Map<Path, List<OsvAdvisory>> language,
-    List<ImageRepair> repairs, List<ReportImagePackage> packages, List<String> listers
+    List<JsonNode> documents, List<ReportAdvisory> system, Own own,
+    HeldFindings language, List<ImageRepair> repairs, List<ReportImagePackage> packages,
+    List<String> listers
 ) {
 
     public ImageReportInputs {
         documents = List.copyOf(documents);
         system = List.copyOf(system);
-        language = Map.copyOf(language);
         repairs = List.copyOf(repairs);
         packages = List.copyOf(packages);
         listers = List.copyOf(listers);
@@ -87,13 +88,20 @@ public record ImageReportInputs(
         ).toList();
         return new ImageReportInputs(
             judged.stream().map(Judged::document).toList(),
-            judged.stream().flatMap(Judged::reported).toList(),
-            judged.stream().filter(entry -> entry.source().node()).collect(
-                Collectors.groupingBy(
-                    entry -> entry.source().directory(), Collectors.flatMapping(
-                        entry -> entry.verdict().language().stream(), Collectors.toList()
+            judged.stream().flatMap(entry -> entry.verdict().system().stream()).toList(),
+            new Own(
+                judged.stream().filter(entry -> !entry.source().node())
+                    .flatMap(entry -> entry.verdict().language().stream()).toList(),
+                ImageEvidence.complete(ImageSource.of(project), !ModuleImages.dockerfiles(project).isEmpty())
+            ),
+            new HeldFindings(
+                judged.stream().filter(entry -> entry.source().node()).collect(
+                    Collectors.groupingBy(
+                        entry -> entry.source().directory(), Collectors.flatMapping(
+                            entry -> entry.verdict().language().stream(), Collectors.toList()
+                        )
                     )
-                )
+                ), unread(NpmEvidence.of(project))
             ),
             judged.stream().flatMap(entry -> entry.verdict().repairs().stream()).toList(),
             judged.stream().flatMap(entry -> entry.packages().stream()).toList(),
@@ -111,6 +119,13 @@ public record ImageReportInputs(
     static ImageReportInputs read(MavenProject project, OsvScan osv) {
         BaseReleases hub = new BaseReleases();
         return read(project, new ImageLookups(osv, DockerImages.system(), hub::newer, LocalDate.now(ZoneOffset.UTC)));
+    }
+
+    // The node projects not every image of which the image gate listed, as when it failed or never ran.
+    private static Set<Path> unread(List<NpmEvidence> projects) {
+        return projects.stream()
+            .filter(node -> !ImageEvidence.complete(ImageSource.of(node), holdsDockerfile(node.directory())))
+            .map(NpmEvidence::directory).collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -204,6 +219,19 @@ public record ImageReportInputs(
     }
 
     /**
+     * What the images of a module's own Dockerfiles hold, which no node project's allowlist answers for.
+     *
+     * @param findings the language and runtime findings
+     * @param listed   whether every image was listed, so the findings are all there are
+     */
+    public record Own(List<OsvAdvisory> findings, boolean listed) {
+
+        public Own {
+            findings = List.copyOf(findings);
+        }
+    }
+
+    /**
      * One image judged: where it was listed, its document, its verdict, and what it holds.
      *
      * @param source   where the image was listed
@@ -223,17 +251,9 @@ public record ImageReportInputs(
             return new Judged(
                 source, ImageSbom.document(module, evidence, inventory),
                 verdict(module, evidence, inventory, lookups), inventory.packages().stream().map(
-                    entry -> new ReportImagePackage(image, entry.purl(), entry.licenses(), entry.system())
+                    entry -> new ReportImagePackage(image, entry.purl(), entry.alternatives(), entry.system())
                 ).toList(), ImageReportInputs.lister(evidence.sbom())
             );
-        }
-
-        // The findings reported as they stand: the system ones, and the language ones of an image no node project's
-        // allowlist answers for.
-        Stream<ReportAdvisory> reported() {
-            Stream<ReportAdvisory> language = this.source.node() ? Stream.empty()
-                : this.verdict.language().stream().map(OsvAdvisory::advisory);
-            return Stream.concat(this.verdict.system().stream(), language);
         }
 
         // The base and its releases are listed only for a finding a newer base could answer.

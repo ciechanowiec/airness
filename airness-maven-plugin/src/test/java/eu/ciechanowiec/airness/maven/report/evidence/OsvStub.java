@@ -16,6 +16,9 @@ import lombok.SneakyThrows;
 /**
  * An OSV API that answers each batch by what each query asks: a package URL, or a source package of an ecosystem at
  * a version, so one test can hold an image, its base and the releases of its base apart.
+ *
+ * <p>Asked about any version of a runtime, it knows the package, as the real OSV knows every runtime the harness names,
+ * unless a test says otherwise. Such a question is left out of the ones a test reads back.
  */
 public final class OsvStub implements AutoCloseable {
 
@@ -44,6 +47,17 @@ public final class OsvStub implements AutoCloseable {
         return this;
     }
 
+    /**
+     * Holds no advisory about any version of a package.
+     *
+     * @param known {@code ecosystem name}
+     * @return this stub
+     */
+    public OsvStub unaware(String known) {
+        this.answers.put(known + ' ', List.of());
+        return this;
+    }
+
     public OsvScan scan() {
         return OsvScan.of(this.server.uri("/").toString());
     }
@@ -51,7 +65,7 @@ public final class OsvStub implements AutoCloseable {
     // The queries the batches asked, each as a package URL or as ecosystem, name and version.
     public List<String> asked() {
         return this.server.bodies().stream().filter(body -> body.contains(QUERIES)).flatMap(OsvStub::queries)
-            .toList();
+            .filter(query -> !query.endsWith(" ")).toList();
     }
 
     private static Stream<String> queries(String body) {
@@ -81,7 +95,9 @@ public final class OsvStub implements AutoCloseable {
     }
 
     private String answer(JsonNode query) {
-        return this.answers.getOrDefault(key(query), List.of()).stream().map(id -> "{\"id\": \"" + id + "\"}")
+        String key = key(query);
+        List<String> silent = key.endsWith(" ") ? List.of("KNOWN") : List.of();
+        return this.answers.getOrDefault(key, silent).stream().map(id -> "{\"id\": \"" + id + "\"}")
             .collect(Collectors.joining(", ", "{\"vulns\": [", "]}"));
     }
 

@@ -69,6 +69,16 @@ class NodeGateResultTest {
     }
 
     @Test
+    void namesTheImagesOfTheToolsAGateRanAndNoneWhenItNamesNone() {
+        String image = "projectdiscovery/nuclei:v3.11.1@sha256:abc";
+        String named = TEMPLATE.formatted(NodeGateResult.CONTRACT, GATE, PASSED, "", NONE, NONE)
+            .replace("\"findings\"", "\"tools\": [\"" + image + "\"], \"findings\"");
+        assertEquals(List.of(image), this.read(named, 0).tools());
+        assertEquals(List.of(), this.read(PASSED, NONE, NONE, 0).tools());
+        assertFalse(this.read(named.replace("[\"" + image + "\"]", "7"), 0).findings().clean(), "a broken list fails");
+    }
+
+    @Test
     @SneakyThrows
     void reportsEveryFindingOfAFailedGate() {
         NodeGateResult result = this.read("failed", "[\"src/a.ts:1 unused\", \"src/b.ts:2 unused\"]", NONE, 1);

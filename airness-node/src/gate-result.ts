@@ -21,6 +21,8 @@ export interface GateResult {
   readonly output?: string
   /** Files the gate wrote beside its result for the repository's rules to read, by plain file name. */
   readonly evidence?: readonly string[]
+  /** The tools the gate ran as containers, each by its pinned image, which the compliance report lists. */
+  readonly tools?: readonly string[]
   /**
    * False when the member lacks what the gate judges, such as a facet's framework; the result then reads as
    * not applicable rather than as a pass. Absent means the gate applied.
@@ -79,6 +81,8 @@ export interface ResultFile {
   readonly summary: string
   readonly findings: readonly string[]
   readonly evidence: readonly string[]
+  /** The images of the tools the gate ran as containers, whatever its verdict, absent when it ran none. */
+  readonly tools?: readonly string[]
 }
 
 /** One member's outcome, named by its path in the node project. */
@@ -112,6 +116,9 @@ const statusOf = (failing: readonly MemberOutcome[], outcomes: readonly MemberOu
 export const resultOf = (gate: string, title: string, outcomes: readonly MemberOutcome[]): ResultFile => {
   const failing: readonly MemberOutcome[] = outcomes.filter((outcome: MemberOutcome): boolean => !outcome.result.ok)
   const reported: readonly MemberOutcome[] = failing.length > 0 ? failing : outcomes
+  const tools: readonly string[] = [
+    ...new Set<string>(outcomes.flatMap((outcome: MemberOutcome): readonly string[] => outcome.result.tools ?? [])),
+  ]
   return {
     contract: RESULT_CONTRACT,
     gate,
@@ -127,6 +134,7 @@ export const resultOf = (gate: string, title: string, outcomes: readonly MemberO
       failing.length > 0
         ? []
         : outcomes.flatMap((outcome: MemberOutcome): readonly string[] => outcome.result.evidence ?? []),
+    ...(tools.length > 0 && { tools }),
   }
 }
 

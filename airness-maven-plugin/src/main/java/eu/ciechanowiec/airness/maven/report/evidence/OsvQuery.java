@@ -11,12 +11,14 @@ import java.util.Map;
  * asked by its source package and its distribution's release instead: a distribution files its advisories under the
  * source package a binary package was built from, in an ecosystem of its own per release, and OSV matches no
  * advisory to a binary package's URL. The finding is still reported against the binary package's URL, which is what
- * the image holds.
+ * the image holds. A runtime is asked the same way, under the name {@link RuntimeQueries} gives.
  *
  * @param artifact  the package URL findings are reported against
- * @param ecosystem the OSV ecosystem of a system package, such as {@code Alpine:v3.24}, empty for a package URL
+ * @param ecosystem the OSV ecosystem of a system package or a runtime, such as {@code Alpine:v3.24}, empty for a
+ *                  package
+ *                  URL
  * @param name      the source package of a system package, empty for a package URL
- * @param version   the source package's version, empty for a package URL
+ * @param version   the source package's version, empty for a package URL and for a question about any version
  */
 public record OsvQuery(String artifact, String ecosystem, String name, String version) {
 
@@ -46,6 +48,15 @@ public record OsvQuery(String artifact, String ecosystem, String name, String ve
     }
 
     /**
+     * The same question about any version, which says whether OSV knows the package at all.
+     *
+     * @return the query without a version
+     */
+    OsvQuery ofAnyVersion() {
+        return new OsvQuery(this.artifact, this.ecosystem, this.name, "");
+    }
+
+    /**
      * The body of this query in a batch.
      *
      * @param token the page token OSV returned for it, empty for its first page
@@ -57,6 +68,7 @@ public record OsvQuery(String artifact, String ecosystem, String name, String ve
             body.put("package", Map.of("purl", this.artifact));
         } else {
             body.put("package", Map.of("name", this.name, "ecosystem", this.ecosystem));
+            // OSV reads an empty version as none.
             body.put("version", this.version);
         }
         if (!token.isEmpty()) {

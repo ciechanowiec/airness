@@ -2,16 +2,24 @@ package eu.ciechanowiec.airness.governance;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.StringWriter;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerException;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
 import lombok.experimental.UtilityClass;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -61,7 +69,22 @@ public final class Xml {
      * @throws IllegalStateException when the document cannot be parsed
      */
     public static Document parse(String content) {
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        return read(content, DocumentBuilderFactory.newInstance());
+    }
+
+    /**
+     * Parses a document as {@link #parse(String)} does and resolves its namespaces, which a tree needs to be written
+     * back by {@link #written(Document)}.
+     *
+     * @param content the document text
+     * @return the parsed document
+     * @throws IllegalStateException when the document cannot be parsed or uses a prefix it doesn't declare
+     */
+    public static Document parseNamespaces(String content) {
+        return read(content, DocumentBuilderFactory.newNSInstance());
+    }
+
+    private static Document read(String content, DocumentBuilderFactory factory) {
         try {
             factory.setFeature(DISALLOW_DOCTYPE, true);
             factory.setFeature(EXTERNAL_GENERAL, false);
@@ -72,6 +95,29 @@ public final class Xml {
             return builder.parse(new InputSource(new StringReader(content)));
         } catch (ParserConfigurationException | SAXException | IOException exception) {
             throw new IllegalStateException("Could not parse XML", exception);
+        }
+    }
+
+    /**
+     * Writes a tree back as text, with every attribute it was read with.
+     *
+     * @param document the tree, read with its namespaces
+     * @return the text, without an XML declaration
+     * @throws IllegalStateException when the tree cannot be written
+     */
+    public static String written(Document document) {
+        TransformerFactory factory = TransformerFactory.newInstance();
+        StringWriter text = new StringWriter();
+        try {
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+            Transformer transformer = factory.newTransformer();
+            transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+            transformer.transform(new DOMSource(document), new StreamResult(text));
+            return text.toString();
+        } catch (TransformerException exception) {
+            throw new IllegalStateException("Could not write XML", exception);
         }
     }
 

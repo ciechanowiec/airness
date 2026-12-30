@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.report;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.ciechanowiec.airness.governance.report.LicenseExpression;
 import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageInventory;
 import eu.ciechanowiec.airness.maven.image.ImagePackage;
@@ -20,7 +21,8 @@ import lombok.experimental.UtilityClass;
  * the document is rewritten with references that stay the same for the same image: the image is a container
  * component named by its module and Dockerfile, its distribution is an operating-system component, and each package
  * is named by its package URL. The module depends on the image and the image on everything it holds. The licenses an
- * image's metadata declares are kept as written, as names. The license policy reads the Maven and npm packages alone,
+ * image's metadata declares are kept as written: an expression as an expression, and any other as names. The license
+ * policy reads the Maven and npm packages alone,
  * among them the packages an npm package carries inside itself, which the npm evidence lists. One that states a version
  * has the same package URL there and in the image, so it is one component of the aggregate SBOM.
  */
@@ -75,11 +77,19 @@ final class ImageSbom {
         component.put(VERSION, entry.version());
         component.put("purl", entry.purl());
         if (!entry.licenses().isEmpty()) {
-            component.put(
-                "licenses", entry.licenses().stream().map(license -> Map.of("license", Map.of(NAME, license))).toList()
-            );
+            component.put("licenses", licenses(entry.licenses()));
         }
         component.put("properties", List.of(Map.of(NAME, "airness:image", "value", use)));
         return Map.copyOf(component);
+    }
+
+    // CycloneDX holds an expression alone. Licenses whose relation the metadata doesn't state stay entries of their
+    // own.
+    private static List<Map<String, Object>> licenses(List<String> declared) {
+        boolean expression = declared.size() == 1 && LicenseExpression.compound(declared.getFirst());
+        return declared.stream().map(
+            license -> expression ? Map.<String, Object>of("expression", license)
+                : Map.<String, Object>of("license", Map.of(NAME, license))
+        ).toList();
     }
 }

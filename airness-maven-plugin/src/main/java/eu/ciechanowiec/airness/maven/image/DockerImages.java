@@ -7,11 +7,16 @@ import eu.ciechanowiec.airness.maven.scanner.HostDocker;
 import eu.ciechanowiec.airness.maven.scanner.ScannerProcess;
 import eu.ciechanowiec.airness.maven.scanner.ScannerTools;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 
@@ -21,7 +26,9 @@ import lombok.SneakyThrows;
  *
  * <p>The packages are listed the way the {@code image} gate lists a built image's: the image is saved to a file and
  * handed to the pinned scanner on its standard input, in a container with no network, no capability and no mount,
- * which writes Trivy's CycloneDX document and judges nothing.
+ * which writes Trivy's CycloneDX document and judges nothing. The files of the image, exported from a container that
+ * never starts, are then read in the same way for what the scanner leaves out, and each Node.js or Java found there is
+ * run once, with no network, to print its version.
  *
  * @param scanner the scanner image the installed harness pins
  * @param docker  the host's Docker client
@@ -33,6 +40,13 @@ public record DockerImages(String scanner, HostDocker docker) {
      */
     public static final String DOCKER = "docker";
     private static final String DIGEST_SEPARATOR = "@";
+    private static final String CONTENTS_SCRIPT = "/eu/ciechanowiec/airness/image/image-contents.sh";
+    private static final String IMAGE = "image";
+    private static final String INSPECT = "inspect";
+    private static final String OUTPUT = "--output";
+    private static final String NETWORK = "--network";
+    private static final String NONE = "none";
+    private static final String ENTRYPOINT = "--entrypoint";
     // What runs inside the scanner image, as the image gate runs it: no vulnerability database is read, and Java
     // archives are left to the dependency scan.
     private static final String TRIVY_SCRIPT = "cat > /tmp/image.tar && exec trivy image --quiet --skip-version-check"
@@ -70,42 +84,122 @@ public record DockerImages(String scanner, HostDocker docker) {
      * @param tag the image
      */
     void remove(String tag) {
-        this.docker.succeeds(List.of(DOCKER, "image", "rm", "--force", tag));
+        this.docker.succeeds(List.of(DOCKER, IMAGE, "rm", "--force", tag));
     }
 
     /**
-     * Lists the packages an image holds. An image this machine already holds is read as it is, since that is the one a
+     * Lists what an image holds. An image this machine already holds is read as it is, since that is the one a
      * build here used. Any other is pulled first.
      *
      * @param reference the image
-     * @return Trivy's CycloneDX document of it
+     * @return Trivy's CycloneDX document of it, completed as {@link ImageListing} describes
      * @throws IllegalStateException when the image cannot be pulled, saved or listed
      */
-    @SneakyThrows
     public JsonNode packages(String reference) {
-        List<String> inspect = List.of(DOCKER, "image", "inspect", reference);
-        if (!this.docker.succeeds(inspect)) {
+        return this.listing(reference).document();
+    }
+
+    /**
+     * Reads what an image holds: the packages the scanner lists, what the script reads from its files, and what each
+     * runtime the script found prints for its version.
+     *
+     * @param reference the image
+     * @return the listing
+     * @throws IllegalStateException when the image cannot be pulled, saved, listed or run
+     */
+    @SneakyThrows
+    ImageListing listing(String reference) {
+        if (!this.docker.succeeds(List.of(DOCKER, IMAGE, INSPECT, reference))) {
             this.docker.run(List.of(DOCKER, "pull", "--quiet", reference), Optional.empty());
         }
         Path directory = Files.createTempDirectory("airness-image-");
-        Path archive = directory.resolve("image.tar");
+        Path image = directory.resolve("image.tar");
+        Path files = directory.resolve("files.tar");
         try {
-            this.docker.run(List.of(DOCKER, "save", "--output", archive.toString(), reference), Optional.empty());
-            String listed = this.docker.run(
+            JsonNode sbom = this.scanned(reference, image);
+            Files.deleteIfExists(image);
+            String contents = this.contents(reference, files);
+            return new ImageListing(
+                sbom, contents, ImageListing.runtimes(contents).stream().distinct()
+                    .collect(Collectors.toUnmodifiableMap(path -> path, path -> this.version(reference, path)))
+            );
+        } finally {
+            delete(image, files, directory);
+        }
+    }
+
+    private JsonNode scanned(String reference, Path archive) {
+        this.docker.run(List.of(DOCKER, "save", OUTPUT, archive.toString(), reference), Optional.empty());
+        JsonNode document = ReportJson.parse(this.scanner(TRIVY_SCRIPT, archive));
+        if (!NpmEvidence.CYCLONEDX.equals(document.path(NpmEvidence.FORMAT).asText())) {
+            throw new IllegalStateException("The scanner listed no CycloneDX document for " + reference);
+        }
+        return document;
+    }
+
+    // The files of the image as a container of it would see them, exported from one that is created and never started.
+    private String contents(String reference, Path archive) {
+        // An image that names no command needs one to be created, which nothing runs.
+        String container = this.docker.run(List.of(DOCKER, "create", reference, "/airness"), Optional.empty()).strip();
+        try {
+            this.docker.run(List.of(DOCKER, "export", OUTPUT, archive.toString(), container), Optional.empty());
+            return this.scanner(contentsScript(), archive);
+        } finally {
+            this.discard(container);
+        }
+    }
+
+    private String scanner(String script, Path input) {
+        return this.docker.run(
+            Stream.concat(
+                ScannerProcess.HARDENED_RUN.stream(),
+                Stream.of("--interactive", NETWORK, NONE, ENTRYPOINT, "sh", this.scanner, "-c", script)
+            ).toList(), Optional.of(input)
+        );
+    }
+
+    // What a runtime prints for its version, run in the image that holds it, which nobody may have reviewed. So the run
+    // has no network, writes nothing and is held to a share of the machine, and its container is removed even when the
+    // run is given up. The options an image sets for its application, which can load code of the application's, are
+    // emptied.
+    private String version(String reference, String path) {
+        String name = "airness-runtime-" + UUID.randomUUID();
+        try {
+            return this.docker.run(
                 Stream.concat(
                     ScannerProcess.HARDENED_RUN.stream(),
                     Stream.of(
-                        "--interactive", "--network", "none", "--entrypoint", "sh", this.scanner, "-c", TRIVY_SCRIPT
+                        "--name", name, NETWORK, NONE, "--read-only", "--memory", "512m", "--pids-limit", "256",
+                        "--env",
+                        "NODE_OPTIONS=", "--env", "_JAVA_OPTIONS=", "--env", "JAVA_TOOL_OPTIONS=", "--env",
+                        "JDK_JAVA_OPTIONS=", ENTRYPOINT, path, reference, "--version"
                     )
-                ).toList(), Optional.of(archive)
+                ).toList(), Optional.empty()
             );
-            JsonNode document = ReportJson.parse(listed);
-            if (!NpmEvidence.CYCLONEDX.equals(document.path(NpmEvidence.FORMAT).asText())) {
-                throw new IllegalStateException("The scanner listed no CycloneDX document for " + reference);
-            }
-            return document;
         } finally {
-            delete(archive, directory);
+            this.discard(name);
+        }
+    }
+
+    // Docker answers with a failure where the container is gone already, which is what its removal is for.
+    private void discard(String container) {
+        this.docker.succeeds(List.of(DOCKER, "rm", "--force", "--volumes", container));
+    }
+
+    /**
+     * The script that reads an image's exported files in the scanner's container, which the {@code image} gate runs
+     * alike.
+     *
+     * @return the script
+     * @throws IllegalStateException when the plugin carries none
+     */
+    public static String contentsScript() {
+        URL resource = Optional.ofNullable(DockerImages.class.getResource(CONTENTS_SCRIPT))
+            .orElseThrow(() -> new IllegalStateException("The plugin jar carries no " + CONTENTS_SCRIPT));
+        try (InputStream script = resource.openStream()) {
+            return new String(script.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read " + CONTENTS_SCRIPT, exception);
         }
     }
 
@@ -120,7 +214,7 @@ public record DockerImages(String scanner, HostDocker docker) {
         this.docker.run(List.of(DOCKER, "pull", "--quiet", tagged), Optional.empty());
         JsonNode digests = ReportJson.parse(
             this.docker.run(
-                List.of(DOCKER, "image", "inspect", "--format", "{{json .RepoDigests}}", tagged), Optional.empty()
+                List.of(DOCKER, IMAGE, INSPECT, "--format", "{{json .RepoDigests}}", tagged), Optional.empty()
             )
         );
         return digests.valueStream().map(JsonNode::asText).filter(entry -> entry.contains(DIGEST_SEPARATOR))
@@ -128,12 +222,13 @@ public record DockerImages(String scanner, HostDocker docker) {
             .orElseThrow(() -> new IllegalStateException("Docker records no registry digest for " + tagged));
     }
 
-    private static void delete(Path archive, Path directory) {
-        try {
-            Files.deleteIfExists(archive);
-            Files.deleteIfExists(directory);
-        } catch (IOException exception) {
-            throw new UncheckedIOException("The saved image could not be removed: " + archive, exception);
+    private static void delete(Path... files) {
+        for (Path file : files) {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException exception) {
+                throw new UncheckedIOException("The saved image could not be removed: " + file, exception);
+            }
         }
     }
 }

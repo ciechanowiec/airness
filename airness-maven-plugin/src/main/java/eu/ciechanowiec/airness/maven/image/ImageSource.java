@@ -9,8 +9,9 @@ import org.apache.maven.project.MavenProject;
  * the closing step for the Dockerfiles in the module's own base directory.
  *
  * <p>A node project answers for the language packages of its images through its own vulnerability allowlist,
- * beside its npm packages. A module's own images have no such allowlist, so their language findings are reported
- * as they stand, the way their system findings are.
+ * beside its npm packages. A module's own images have no such allowlist. An exception for a runtime they hold is an
+ * entry of the module's suppression document, and their other language findings are reported as they stand, the way
+ * their system findings are.
  *
  * @param module    the module's id
  * @param key       the node project's key, or {@code .} for the module's own base directory

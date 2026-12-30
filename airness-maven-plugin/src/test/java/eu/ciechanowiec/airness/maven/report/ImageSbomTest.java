@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
  */
 class ImageSbomTest {
 
+    private static final String COMPONENTS = "components";
     private static final String MODULE = "com.example:shop:pom:1";
     private static final ImageEvidence EVIDENCE = new ImageEvidence(
         "web/Dockerfile", Path.of("web/Dockerfile"), ImageDocuments.document("alpine", "3.24.1")
@@ -43,13 +44,13 @@ class ImageSbomTest {
             () -> assertEquals(root, document.path("metadata").path("component").path("bom-ref").asText()),
             () -> assertEquals(
                 List.of("os:alpine@3.24.1", "pkg:apk/alpine/zlib@1.3.2-r0?distro=3.24.1", "pkg:npm/glob@13.0.6"),
-                document.path("components").valueStream().map(component -> component.path("bom-ref").asText()).toList()
+                document.path(COMPONENTS).valueStream().map(component -> component.path("bom-ref").asText()).toList()
             ),
             () -> assertEquals(
-                "Zlib", document.path("components").get(1).path("licenses").get(0).path("license").path("name").asText()
+                "Zlib", document.path(COMPONENTS).get(1).path("licenses").get(0).path("license").path("name").asText()
             ),
             () -> assertEquals(
-                MODULE + " / web/Dockerfile", document.path("components").get(1).path("properties").get(0).path("value")
+                MODULE + " / web/Dockerfile", document.path(COMPONENTS).get(1).path("properties").get(0).path("value")
                     .asText()
             ),
             () -> assertEquals(
@@ -79,6 +80,34 @@ class ImageSbomTest {
     }
 
     @Test
+    void writesAnExpressionAsAnExpressionAndAListWithoutARelationAsALicenseEach() {
+        String listed = """
+            {"name": "libc6", "version": "2.41-12", "purl": "pkg:deb/debian/libc6@2.41-12?distro=debian-13.1",
+             "licenses": [{"license": {"name": "LGPL-2.1-only"}}, {"license": {"name": "GPL-2.0-only"}}]}
+            """;
+        ImageInventory inventory = ImageInventory.of(
+            ImageDocuments.document(
+                "alpine", "3.24.1", ImageDocuments.licensed("libgcc", "15.2.0-r9", "GPL-2.0-or-later AND MIT"), listed
+            )
+        );
+        JsonNode document = ImageSbom.document(MODULE, EVIDENCE, inventory);
+        String documents = ReportJson.encode(List.of(document));
+        String aggregate = ReportSbom.assemble(
+            List.of(), List.of(
+                new ReportModule(MODULE, List.of(), List.of(), Map.of(NpmReportInputs.DOCUMENTS, documents))
+            )
+        );
+        assertAll(
+            () -> assertEquals(
+                "[{\"expression\":\"GPL-2.0-or-later AND MIT\"}]",
+                document.path(COMPONENTS).get(1).path("licenses").toString()
+            ),
+            () -> assertEquals(2, document.path(COMPONENTS).get(2).path("licenses").size()),
+            () -> assertTrue(aggregate.contains("\"expression\":\"GPL-2.0-or-later AND MIT\""), aggregate)
+        );
+    }
+
+    @Test
     void namesNoDistributionForAnImageWithoutOne() {
         String unlicensed
             = "{\"name\": \"tool\", \"version\": \"1.0.0\", \"purl\": \"pkg:golang/example.com/tool@1.0.0\"}";
@@ -87,10 +116,10 @@ class ImageSbomTest {
         assertAll(
             () -> assertEquals(
                 List.of("pkg:golang/example.com/tool@1.0.0"),
-                document.path("components").valueStream().map(component -> component.path("bom-ref").asText()).toList()
+                document.path(COMPONENTS).valueStream().map(component -> component.path("bom-ref").asText()).toList()
             ),
             () -> assertTrue(
-                document.path("components").get(0).path("licenses").isMissingNode(), "no license is invented"
+                document.path(COMPONENTS).get(0).path("licenses").isMissingNode(), "no license is invented"
             )
         );
     }

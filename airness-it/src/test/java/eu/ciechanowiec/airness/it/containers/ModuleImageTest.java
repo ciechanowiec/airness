@@ -53,6 +53,44 @@ class ModuleImageTest {
     }
 
     @Test
+    void theJavaTheImageRunsIsListedByTheVersionItStates() {
+        assertTrue(
+            Run.CONSUMER.fileMatches(
+                "target/airness-images/image-Dockerfile.json", "Runtime Environment Temurin-25[.0-9]*[+][0-9]+ "
+            ),
+            Run.REPORT::toString
+        );
+        assertReports("pkg:generic/openjdk@25[.0-9]*%2B[0-9]+");
+    }
+
+    @Test
+    void theReportNamesTheToolchainsJavaByItsArchive() {
+        assertReports("pkg:generic/toolchain/openjdk@25[.0-9]*%2B[0-9]+[?]checksum=sha256:[0-9a-f]{64}");
+    }
+
+    @Test
+    void theReportNamesEachToolTheBuildRanAsAContainerByItsDigest() {
+        assertReports("pkg:docker/aquasec/trivy@[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
+        assertReports("pkg:docker/hadolint/hadolint@v[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
+        assertReports("<span class=\"chip chip-not-judged\">Not judged</span>");
+    }
+
+    @Test
+    void theReportKeepsTheRelationOfTheLicensesAnImagePackageDeclares() {
+        assertReports("<code>MPL-2[.]0 AND MIT</code>");
+        assertReports("expression[^:]*:[^:]*MPL-2[.]0 AND MIT");
+    }
+
+    private static void assertReports(String pattern) {
+        assertTrue(
+            ConsumerSteps.anyLineMatches(
+                ContainerSteps.firstFile(Run.CONSUMER, "target", "oss-compliance-report-.*[.]html"), pattern
+            ),
+            () -> "the report holds no " + pattern + System.lineSeparator() + Run.REPORT
+        );
+    }
+
+    @Test
     void theReportIsFinalRatherThanADraft() {
         assertFalse(Run.REPORT.matches("Container image not scanned"), Run.REPORT::toString);
     }

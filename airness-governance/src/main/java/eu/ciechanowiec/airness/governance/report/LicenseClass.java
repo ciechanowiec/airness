@@ -18,7 +18,12 @@ public enum LicenseClass {
     /**
      * No declared license the policy admits.
      */
-    OUTSIDE_POLICY("Outside policy", "refused");
+    OUTSIDE_POLICY("Outside policy", "refused"),
+
+    /**
+     * The license of a tool the build runs in a container of its own, which the policy doesn't judge.
+     */
+    NOT_JUDGED("Not judged", "not-judged");
 
     private final String label;
     private final String key;

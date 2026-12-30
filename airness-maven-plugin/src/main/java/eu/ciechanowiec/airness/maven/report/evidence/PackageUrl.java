@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.report.evidence;
 
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -22,7 +23,7 @@ import java.util.stream.Stream;
  * @param text      the whole package URL
  * @param namespace the decoded namespace, such as an npm scope, empty when there is none
  * @param name      the decoded name, with the subpath of a part of a package
- * @param version   the version, empty when there is none
+ * @param version   the decoded version, empty when there is none
  * @param sha256    the SHA-256 the {@code checksum} qualifier names, empty when there is none
  */
 public record PackageUrl(String text, String namespace, String name, String version, String sha256) {
@@ -51,7 +52,9 @@ public record PackageUrl(String text, String namespace, String name, String vers
         return new PackageUrl(
             text, decoded(Optional.ofNullable(match.group("namespace")).orElse("")),
             decoded(match.group("name") + subpath),
-            Optional.ofNullable(match.group("version")).orElse(""), checksum.find() ? checksum.group("hash") : ""
+            // A plus is written as itself or encoded, and decoding would read the first as a space.
+            decoded(Optional.ofNullable(match.group("version")).orElse("").replace("+", "%2B")), checksum.find()
+                ? checksum.group("hash") : ""
         );
     }
 
@@ -65,7 +68,8 @@ public record PackageUrl(String text, String namespace, String name, String vers
     }
 
     /**
-     * The CycloneDX component this package URL names.
+     * The CycloneDX component this package URL names, a container for a container image and a library for any other
+     * package.
      *
      * @param licenses   the component's license choices
      * @param properties the component's properties
@@ -73,7 +77,7 @@ public record PackageUrl(String text, String namespace, String name, String vers
      */
     public Map<String, Object> component(List<Map<String, Object>> licenses, List<Map<String, Object>> properties) {
         Map<String, Object> component = new LinkedHashMap<>();
-        component.put("type", "library");
+        component.put("type", this.text.startsWith(ReportPackage.CONTAINER) ? "container" : "library");
         component.put("bom-ref", this.text);
         Stream.of(Map.entry("group", this.namespace), Map.entry("version", this.version))
             .filter(entry -> !entry.getValue().isEmpty())

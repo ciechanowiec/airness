@@ -8,7 +8,8 @@ import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 
 /**
- * No npm package a declared node project resolves has a known vulnerability that the project has not explained.
+ * No npm package a declared node project resolves, and neither the Node.js nor the pnpm the toolchain runs it with, has
+ * a known vulnerability that the project has not explained.
  *
  * <p>Bound at {@code package} under the extended profile, beside the scan of the Maven dependencies and fed by the
  * same inventory as {@code npm-dependencies}, so a vulnerable package fails before the browser sweep runs

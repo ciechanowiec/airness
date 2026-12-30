@@ -51,6 +51,16 @@ public record ReportUse(String module, String scope, String relation) {
     );
 
     /**
+     * The use of a tool the harness pins, which a build runs of its own accord.
+     *
+     * @param module the module the tool is listed under
+     * @return the direct build use
+     */
+    public static ReportUse tool(String module) {
+        return new ReportUse(module, BUILD, "Direct");
+    }
+
+    /**
      * Whether this use puts the artifact into what the product ships: the production classpath of a Maven module,
      * or the production dependencies of a workspace member.
      *

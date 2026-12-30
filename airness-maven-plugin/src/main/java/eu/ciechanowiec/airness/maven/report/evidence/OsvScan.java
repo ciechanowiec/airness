@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -33,6 +34,11 @@ import java.util.stream.Stream;
  * when it runs long, and reading the first page alone would pass the vulnerabilities on the pages it never asked
  * for. A withdrawn advisory is passed over. The findings retain the database's aliases so project mitigations can
  * identify the exact advisory they address.
+ *
+ * <p>A runtime no advisory names is asked about once more, without its version. OSV answers alike for a clean release
+ * and for a package it holds nothing about, such as a feature release of Java the ecosystem never packaged, so a
+ * runtime
+ * it knows no advisory of in any version fails the scan rather than reading as clean.
  *
  * @param base   the OSV API, ending in a slash
  * @param client the HTTP client every request of one scan shares
@@ -80,13 +86,14 @@ public record OsvScan(String base, HttpClient client) {
      * @param queries the packages to ask about, each with the artifact its findings are reported against
      * @param module  the module the packages belong to
      * @return one advisory per vulnerability and query, most severe first
-     * @throws IllegalStateException when OSV cannot be read
+     * @throws IllegalStateException when OSV cannot be read or knows nothing about a runtime
      */
     public List<OsvAdvisory> findingsOf(List<OsvQuery> queries, String module) {
         List<OsvQuery> queried = queries.stream().distinct().toList();
         List<Map.Entry<OsvQuery, String>> found = IntStream.range(0, (queried.size() + BATCH - 1) / BATCH)
             .mapToObj(batch -> queried.subList(batch * BATCH, Math.min(queried.size(), (batch + 1) * BATCH)))
             .flatMap(this::batch).toList();
+        this.requireKnown(queried, found.stream().map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet()));
         Map<String, JsonNode> details = found.stream().map(Map.Entry::getValue).distinct()
             .collect(Collectors.toUnmodifiableMap(id -> id, this::vulnerability));
         return found.stream()
@@ -94,6 +101,21 @@ public record OsvScan(String base, HttpClient client) {
             .filter(entry -> !entry.getValue().has("withdrawn"))
             .map(entry -> OsvAdvisory.of(entry.getValue(), entry.getKey(), module))
             .sorted(Comparator.comparing(OsvAdvisory::advisory, ReportAdvisory.TRIAGE)).toList();
+    }
+
+    private void requireKnown(List<OsvQuery> queried, Set<OsvQuery> found) {
+        List<OsvQuery> silent = queried.stream().filter(RuntimeQueries::asks).filter(query -> !found.contains(query))
+            .map(OsvQuery::ofAnyVersion).toList();
+        Set<OsvQuery> known = silent.isEmpty() ? Set.of()
+            : this.batch(silent).map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet());
+        List<String> unknown = silent.stream().filter(query -> !known.contains(query))
+            .map(query -> query.artifact() + " as " + query.name() + " of " + query.ecosystem()).toList();
+        if (!unknown.isEmpty()) {
+            throw new IllegalStateException(
+                "OSV holds no advisory about any version of " + unknown
+                    + ", so its known vulnerabilities cannot be looked up; run a release line it covers"
+            );
+        }
     }
 
     // Each query with the identifier of every vulnerability OSV lists for it.

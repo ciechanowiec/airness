@@ -52,7 +52,7 @@ class NodeToolchainTest {
         String pnpm = packages.getLast().coordinate();
         String npmPlatform = platform.replace("macos", "darwin");
         assertAll(
-            () -> assertTrue(node.matches("pkg:generic/node@[\\d.]+\\?checksum=sha256:[0-9a-f]{64}"), node),
+            () -> assertTrue(node.matches("pkg:generic/toolchain/node@[\\d.]+\\?checksum=sha256:[0-9a-f]{64}"), node),
             () -> assertTrue(
                 pnpm.matches("pkg:npm/%40pnpm/exe\\." + npmPlatform + "@[\\d.]+\\?checksum=sha256:[0-9a-f]{64}"),
                 pnpm

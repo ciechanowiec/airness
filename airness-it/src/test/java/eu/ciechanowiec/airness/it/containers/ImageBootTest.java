@@ -58,6 +58,21 @@ class ImageBootTest {
         );
     }
 
+    @Test
+    void theGateRecordsTheVersionOfTheNodeTheImageRuns() {
+        Execution run = ImageFixtures.execution(BOOTS);
+        assertTrue(
+            ConsumerSteps.anyLineMatches(ImageFixtures.bootEvidence(), "\"/usr/local/bin/node\": ?\"v26[.]8[.]2"),
+            run::toString
+        );
+    }
+
+    @Test
+    void theComplianceReportFindsTheVulnerabilitiesOfTheNodeTheImageRuns() {
+        Execution run = ImageFixtures.execution(REPORT);
+        assertTrue(run.matches("Open vulnerability: BIT-node-[0-9-]+ in pkg:generic/node@26[.]8[.]2"), run::toString);
+    }
+
     // The verdict reads OSV and Docker Hub as they are today, so only its shape is asserted.
     @Test
     void theComplianceReportJudgesWhatTheBuiltImageHolds() {

@@ -6,15 +6,19 @@
 // The list is Trivy's CycloneDX document, made by the scanner image Airness pins with no network and no
 // vulnerability database: it names packages and judges nothing. Java archives are left out, because the ones an
 // image ships are the Maven build's output, which the dependency scan already judges.
+//
+// Trivy names no Node.js and no Java an image installs from an archive, and splits the license an Alpine package
+// declares into a list without its AND and OR. So the files of the image are read too, by a script the installed
+// harness hands over, and each runtime it finds is run once to state its version. The closing step joins them.
 import path from 'node:path'
 import { type RunResult, tailOf } from '#src/exec'
 import type { GateContext } from '#src/gate-result'
 import { asRecord, parseJsonc } from '#src/json-shapes'
 import { type Member, writeJson } from '#src/project'
-import { type ImageMachine, TRIVY_IMAGE_VARIABLE } from './image-machine.js'
+import { CONTENTS_SCRIPT_VARIABLE, type ImageMachine, TRIVY_IMAGE_VARIABLE } from './image-machine.js'
 import type { ScanRequest } from './image-scan.js'
 
-const EVIDENCE_CONTRACT: number = 1
+const EVIDENCE_CONTRACT: number = 2
 const UNSAFE_NAME: RegExp = /[^A-Z0-9.]+/gi
 
 /** One run of the image gate over one member: the machine it builds on, the member, and where it writes evidence. */
@@ -30,9 +34,16 @@ export interface ImageRun {
 export interface CatalogueOutcome {
   readonly findings: readonly string[]
   readonly evidence: readonly string[]
+  /** The tools that ran as containers, each by its pinned image. */
+  readonly tools: readonly string[]
 }
 
-const NOTHING: CatalogueOutcome = { findings: [], evidence: [] }
+const NOTHING: CatalogueOutcome = { findings: [], evidence: [], tools: [] }
+
+/** What the image's own files say, or why they could not be read. */
+type Contents =
+  | { readonly contents: string; readonly versions: Readonly<Record<string, string>> }
+  | { readonly problem: readonly string[] }
 
 /**
  * The Dockerfile as the closing step reads it: relative to the node project's directory, in POSIX form.
@@ -60,6 +71,43 @@ const isCycloneDx = (text: string): boolean => {
   }
 }
 
+const RUNTIME_LINE: RegExp = /^runtime\t[^\t\n]+\t(?<runtime>\/[^\t\n]+)$/gmu
+
+// The files of the image, and the version of each runtime found among them, as the runtime itself states it. The
+// closing step reads both, and refuses a runtime that printed no version.
+const contentsOf = (machine: ImageMachine, dockerfile: string, tag: string, scanner: string): Contents => {
+  const script: string | undefined = machine.contentsScript()
+  if (script === undefined || script.length === 0) {
+    return {
+      problem: [
+        `${dockerfile}: the files of the image cannot be read, because ${CONTENTS_SCRIPT_VARIABLE} hands over no ` +
+          'script; run the gate through `mvn verify -Pextended`, which passes it',
+      ],
+    }
+  }
+  const read: RunResult = machine.contents(tag, scanner, script)
+  if (read.code !== 0) {
+    return {
+      problem: [
+        `${dockerfile}: the files of the image could not be read (exit code ${String(read.code)}):`,
+        ...tailOf(read.output),
+      ],
+    }
+  }
+  const runtimes: readonly string[] = [...read.stdout.matchAll(RUNTIME_LINE)].map(
+    (line: RegExpMatchArray): string => line.groups?.['runtime'] ?? '',
+  )
+  return {
+    contents: read.stdout,
+    versions: Object.fromEntries(
+      runtimes.map((runtime: string): readonly [string, string] => [
+        runtime,
+        machine.runtimeVersion(tag, runtime).stdout,
+      ]),
+    ),
+  }
+}
+
 /**
  * List the packages of a built image and write them beside the gate's result.
  * @param run the gate's run: the machine the image was built on, the member, and the gate's context, without whose
@@ -81,6 +129,7 @@ export const catalogue = (run: ImageRun, dockerfile: string, tag: string): Catal
           'scanner image; run the gate through `mvn verify -Pextended`, which passes the image Airness pins',
       ],
       evidence: [],
+      tools: [],
     }
   }
   const listed: RunResult = machine.catalogue(tag, scanner)
@@ -91,13 +140,20 @@ export const catalogue = (run: ImageRun, dockerfile: string, tag: string): Catal
         ...tailOf(listed.output),
       ],
       evidence: [],
+      tools: [scanner],
     }
+  }
+  const read: Contents = contentsOf(machine, dockerfile, tag, scanner)
+  if ('problem' in read) {
+    return { findings: read.problem, evidence: [], tools: [scanner] }
   }
   const name: string = imageEvidenceName(member, dockerfile)
   writeJson(path.join(context.evidenceDirectory, name), {
     contract: EVIDENCE_CONTRACT,
     dockerfile: projectDockerfile(member, dockerfile),
     sbom: parseJsonc(listed.stdout).value,
+    contents: read.contents,
+    versions: read.versions,
   })
-  return { findings: [], evidence: [name] }
+  return { findings: [], evidence: [name], tools: [scanner] }
 }

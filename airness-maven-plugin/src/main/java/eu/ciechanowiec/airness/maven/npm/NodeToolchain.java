@@ -1,14 +1,14 @@
 package eu.ciechanowiec.airness.maven.npm;
 
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.maven.report.evidence.OsvQuery;
+import eu.ciechanowiec.airness.maven.report.evidence.RuntimeQueries;
 import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
 
 /**
  * The Node and pnpm the toolchain manifest pins, as the node gates run them and the compliance report lists them.
@@ -33,10 +33,7 @@ public record NodeToolchain(ToolchainManifest manifest, String platform) {
      * @return the toolchain
      */
     public static NodeToolchain pinned() {
-        return new NodeToolchain(
-            ToolchainManifest.shipped(),
-            ToolchainManifest.platform(System.getProperty("os.name", ""), System.getProperty("os.arch", ""))
-        );
+        return new NodeToolchain(ToolchainManifest.shipped(), ToolchainManifest.platform());
     }
 
     /**
@@ -67,27 +64,27 @@ public record NodeToolchain(ToolchainManifest manifest, String platform) {
      * @return Node, then pnpm
      */
     List<ReportPackage> packages(String module) {
-        String npmPlatform = this.platform.replace("macos", "darwin");
-        return Stream.of(
-            this.tool("pkg:generic/node@" + this.manifest.version(NODE), NODE),
-            this.tool("pkg:npm/%40pnpm/exe." + npmPlatform + '@' + this.manifest.version(PNPM), PNPM)
-        ).map(
-            entry -> new ReportPackage(
-                entry.getKey(), List.of(entry.getValue()), List.of(NpmReportInputs.tool(module)), Map.of()
-            )
-        ).toList();
-    }
-
-    private Map.Entry<String, String> tool(String purl, String tool) {
-        return Map.entry(purl + "?checksum=sha256:" + this.pin(tool, "sha256"), this.pin(tool, "license"));
-    }
-
-    private String pin(String tool, String key) {
-        return this.manifest.value(tool, key, this.platform).orElseThrow(
-            () -> new IllegalStateException(
-                "The toolchain manifest names no " + tool + '.' + key + " for " + this.platform
-            )
+        return List.of(
+            this.manifest.listed(NODE, this.node(), this.platform, module),
+            this.manifest.listed(PNPM, this.pnpm(), this.platform, module)
         );
+    }
+
+    /**
+     * What OSV is asked about the pinned Node and pnpm.
+     *
+     * @return the queries, whose findings name each tool's package URL without its checksum
+     */
+    List<OsvQuery> queries() {
+        return RuntimeQueries.all(List.of(this.node(), this.pnpm()));
+    }
+
+    private String node() {
+        return RuntimeQueries.TOOLCHAIN + NODE + '@' + this.manifest.version(NODE);
+    }
+
+    private String pnpm() {
+        return RuntimeQueries.PNPM + this.platform.replace("macos", "darwin") + '@' + this.manifest.version(PNPM);
     }
 
     private Path found(String path, String executable) {

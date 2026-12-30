@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.scanner;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -38,6 +39,7 @@ public final class CheckovMojo extends AbstractRepositoryMojo {
     private List<Findings> verdicts(ScannerTree tree, ScannerInventory inventory) throws IOException {
         ScannerProcess process = new ScannerProcess(Objects.requireNonNull(this.image), tree);
         this.getLog().info("Checkov: " + inventory.files().size() + " repository file(s); " + process.image());
+        ContainerTools.ran(this.session().getRepositorySession().getData(), process.image());
         return List.of(new Findings("Checkov", this.scan(process, inventory)));
     }
 

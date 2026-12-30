@@ -1,9 +1,12 @@
 package eu.ciechanowiec.airness.governance.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import lombok.SneakyThrows;
@@ -87,6 +90,59 @@ class PackageSuppressionsTest {
                 new SuppressionEntry(Optional.of(CURL), List.of("CVE-2026-5000"), NOTES)
             ), new PackageSuppressions(document).entries()
         );
+    }
+
+    @Test
+    void dropsAnEntryFromTheDateItOrItsGroupNames() {
+        String dated = """
+            <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+                <suppress until="2026-06-30"><notes>%1$s</notes><cve>CVE-2026-1</cve></suppress>
+                <suppressionGroup until="2026-06-30+02:00">
+                    <suppress><notes>%1$s</notes><cve>CVE-2026-2</cve></suppress>
+                    <suppress until="2027-01-01"><notes>%1$s</notes><cve>CVE-2026-3</cve></suppress>
+                </suppressionGroup>
+                <suppress><notes>%1$s</notes><cve>CVE-2026-4</cve></suppress>
+            </suppressions>
+            """.formatted(NOTES);
+        PackageSuppressions document = PackageSuppressions.parsed(dated);
+        LocalDate end = LocalDate.of(2026, 6, 30);
+        assertEquals(4, document.inForce(end.minusDays(1)).size());
+        assertEquals(
+            List.of(List.of("CVE-2026-3"), List.of("CVE-2026-4")),
+            document.inForce(end).stream().map(SuppressionEntry::advisories).toList()
+        );
+    }
+
+    @Test
+    void leavesOutWithheldEntriesAndTheGroupsTheyLeaveEmpty() {
+        String grouped = """
+            <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+                <suppressionGroup>
+                    <suppress>
+                        <notes><![CDATA[%1$s]]></notes>
+                        <packageUrl>pkg:generic/openjdk@25.0.5</packageUrl>
+                        <cve>CVE-2026-6000</cve>
+                    </suppress>
+                </suppressionGroup>
+                <suppress>
+                    <notes>%1$s</notes>
+                    <packageUrl>%2$s</packageUrl>
+                    <cve>CVE-2026-7000</cve>
+                </suppress>
+            </suppressions>
+            """.formatted(NOTES, CURL);
+        PackageSuppressions document = PackageSuppressions.parsed(grouped);
+        String kept = document.without(
+            entry -> entry.packageUrl().filter(purl -> purl.startsWith("pkg:generic/")).isPresent()
+        );
+        assertEquals(
+            List.of(new SuppressionEntry(Optional.of(CURL), List.of("CVE-2026-7000"), NOTES)),
+            PackageSuppressions.parsed(kept).entries()
+        );
+        assertFalse(kept.contains("suppressionGroup"), kept);
+        assertTrue(kept.contains("xmlns=\"https://jeremylong.github.io/DependencyCheck/"), kept);
+        assertEquals(2, document.entries().size(), "the document itself keeps every entry");
+        assertEquals(List.of(), PackageSuppressions.parsed(document.without(_ -> true)).entries());
     }
 
     @SneakyThrows

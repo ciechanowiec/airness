@@ -45,7 +45,9 @@ record ReportCoordinate(String name, String version) {
     private static ReportCoordinate packageUrl(Matcher address) {
         String path = URLDecoder.decode(address.group(2), StandardCharsets.UTF_8);
         String name = MAVEN_TYPE.equals(address.group(1)) ? path.replace('/', ':') : path;
-        return new ReportCoordinate(name, Objects.requireNonNullElse(address.group(3), ""));
+        // A plus in a version is written as itself or encoded, and decoding would read the first as a space.
+        String version = Objects.requireNonNullElse(address.group(3), "").replace("+", "%2B");
+        return new ReportCoordinate(name, URLDecoder.decode(version, StandardCharsets.UTF_8));
     }
 
     // group:artifact:type[:classifier]:version, where a short form group:artifact:version has a plain jar's type.

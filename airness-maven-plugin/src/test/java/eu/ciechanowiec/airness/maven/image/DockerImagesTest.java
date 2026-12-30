@@ -6,14 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.maven.scanner.HostDocker;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
@@ -26,15 +26,17 @@ class DockerImagesTest {
     private static final String SCANNER = "aquasec/trivy:0.76.2@sha256:" + "a".repeat(64);
     private static final String BASE = "node:26.8.2-alpine@sha256:" + "b".repeat(64);
     private static final String DIGEST = "sha256:" + "c".repeat(64);
+    private static final String EXPORT = "export";
     private static final String LISTED = "{\"bomFormat\": \"CycloneDX\", \"components\": []}";
 
     @Test
     void listsAnImageThisMachineHoldsWithoutPullingIt() {
         Recording docker = new Recording(true, command -> command.contains("run") ? LISTED : "");
         new DockerImages(SCANNER, docker).packages(BASE);
-        List<String> run = docker.commands().getLast();
+        List<String> run = docker.commands().stream().filter(command -> command.contains("run")).findFirst()
+            .orElseThrow();
         assertAll(
-            () -> assertEquals(List.of("docker image inspect " + BASE), docker.asked()),
+            () -> assertEquals("docker image inspect " + BASE, docker.asked().getFirst()),
             () -> assertEquals("docker save --output", String.join(" ", docker.commands().getFirst().subList(0, 3))),
             () -> assertEquals(BASE, docker.commands().getFirst().getLast()),
             () -> assertTrue(
@@ -46,14 +48,68 @@ class DockerImagesTest {
                 run.stream().noneMatch(argument -> argument.startsWith("--mount") || "-v".equals(argument))
             ),
             () -> assertTrue(
-                docker.input().endsWith("image.tar"),
+                docker.inputs().getFirst().endsWith("image.tar"),
                 "the saved image reaches the scanner on its input"
             ),
             () -> assertFalse(
-                Files.exists(Path.of(docker.input())),
+                docker.inputs().stream().map(Path::of).anyMatch(Files::exists),
                 "the saved image is removed once listed"
             )
         );
+    }
+
+    @Test
+    void readsTheFilesOfTheImageWithoutStartingItAndRunsEachRuntimeWithoutANetwork() {
+        String node = "/usr/local/bin/node";
+        Map<String, String> answers = Map.of(
+            "docker create", "container-1\n", "--version", "v26.8.2\n", "#!/bin/sh", "runtime\tnode\t" + node + '\n'
+        );
+        Recording docker = new Recording(
+            true, command -> answers.entrySet().stream()
+                .filter(answer -> String.join(" ", command).contains(answer.getKey())).map(Map.Entry::getValue)
+                .findFirst().orElse(LISTED)
+        );
+        JsonNode document = new DockerImages(SCANNER, docker).packages(BASE);
+        List<String> commands = docker.commands().stream().map(command -> String.join(" ", command)).toList();
+        List<String> version = docker.commands().getLast();
+        assertAll(
+            () -> assertEquals("pkg:generic/node@26.8.2", document.path("components").path(0).path("purl").asText()),
+            () -> assertTrue(commands.contains("docker create " + BASE + " /airness"), commands::toString),
+            () -> assertTrue(commands.stream().noneMatch(command -> command.startsWith("docker start"))),
+            () -> assertTrue(docker.asked().contains("docker rm --force --volumes container-1")),
+            () -> assertEquals(
+                "docker rm --force --volumes " + version.get(version.indexOf("--name") + 1), docker.asked().getLast(),
+                "the container is removed even when its run is given up"
+            ),
+            () -> assertTrue(
+                version.containsAll(
+                    List.of(
+                        "--network", "none", "--cap-drop=ALL", "--read-only", "--memory", "--pids-limit",
+                        "NODE_OPTIONS=", "_JAVA_OPTIONS=", "JAVA_TOOL_OPTIONS=",
+                        "JDK_JAVA_OPTIONS="
+                    )
+                ), version::toString
+            ),
+            () -> assertEquals(
+                List.of("--entrypoint", node, BASE, "--version"), version.subList(
+                    version.size() - 4, version.size()
+                )
+            )
+        );
+    }
+
+    @Test
+    void removesTheContainerItCreatedWhenItsFilesCannotBeRead() {
+        Recording docker = new Recording(
+            true, command -> {
+                if (command.contains(EXPORT)) {
+                    throw new IllegalStateException("no space left on device");
+                }
+                return command.contains("run") ? LISTED : "container-2\n";
+            }
+        );
+        assertThrows(IllegalStateException.class, () -> new DockerImages(SCANNER, docker).packages(BASE));
+        assertTrue(docker.asked().contains("docker rm --force --volumes container-2"), docker.asked()::toString);
     }
 
     @Test
@@ -99,14 +155,14 @@ class DockerImagesTest {
         private final Function<List<String>, String> printed;
         private final List<List<String>> commands;
         private final List<String> asked;
-        private final AtomicReference<String> input;
+        private final List<String> inputs;
 
         Recording(boolean held, Function<List<String>, String> printed) {
             this.held = held;
             this.printed = printed;
             this.commands = new ArrayList<>();
             this.asked = new ArrayList<>();
-            this.input = new AtomicReference<>("");
+            this.inputs = new ArrayList<>();
         }
 
         List<List<String>> commands() {
@@ -117,14 +173,14 @@ class DockerImagesTest {
             return List.copyOf(this.asked);
         }
 
-        String input() {
-            return Objects.requireNonNull(this.input.get());
+        List<String> inputs() {
+            return List.copyOf(this.inputs);
         }
 
         @Override
         public String run(List<String> command, Optional<Path> input) {
             this.commands.add(command);
-            input.ifPresent(file -> this.input.set(file.toString()));
+            input.ifPresent(file -> this.inputs.add(file.toString()));
             return this.printed.apply(command);
         }
 

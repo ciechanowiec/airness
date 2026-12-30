@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.governance.BlocklistFiles;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -53,6 +54,7 @@ public final class ZizmorMojo extends AbstractRepositoryMojo {
         }
         try {
             ScannerTree tree = ScannerTree.create(ScannerTree.cache(), ZIZMOR, inventory);
+            ContainerTools.ran(this.session().getRepositorySession().getData(), pinned);
             return tree.conclude(this.getLog()::info, () -> audit(new ScannerProcess(pinned, tree), workflows));
         } catch (IOException exception) {
             throw new UncheckedIOException("zizmor did not complete", exception);

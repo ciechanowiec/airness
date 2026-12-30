@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { RunResult } from '@/exec.js'
 import type { GateResult } from '@/gate-result.js'
 import type { Member } from '@/project.js'
 import { image } from '@/run/gate-image.js'
@@ -42,7 +43,13 @@ describe('the packages of the images the gate builds', PROCESS_TIME, () => {
           'remove airness-image-1:verification',
         ])
         const written: unknown = JSON.parse(readFileSync(path.join(directory, 'image-web.Dockerfile.json'), 'utf8'))
-        expect(written).toEqual({ contract: 1, dockerfile: 'web.Dockerfile', sbom: LISTED_DOCUMENT })
+        expect(written).toEqual({
+          contract: 2,
+          dockerfile: 'web.Dockerfile',
+          sbom: LISTED_DOCUMENT,
+          contents: '',
+          versions: {},
+        })
       })
     })
   })
@@ -112,7 +119,50 @@ describe('the packages of the images the gate builds', PROCESS_TIME, () => {
         const written: unknown = JSON.parse(
           readFileSync(path.join(directory, 'image-apps-web-Dockerfile.json'), 'utf8'),
         )
-        expect(written).toEqual({ contract: 1, dockerfile: 'apps/web/Dockerfile', sbom: LISTED_DOCUMENT })
+        expect(written).toEqual({
+          contract: 2,
+          dockerfile: 'apps/web/Dockerfile',
+          sbom: LISTED_DOCUMENT,
+          contents: '',
+          versions: {},
+        })
+      })
+    })
+  })
+
+  it('carry the version each runtime of the image states and the licenses its packages declare', async () => {
+    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+      await withEvidence(async (directory: string): Promise<void> => {
+        const contents: string =
+          'declares\tlibgcc\t15.2.0-r9\tGPL-2.0-or-later AND LGPL-2.1-or-later\n' +
+          'runtime\tnode\t/usr/local/bin/node\nruntime\tnode\t/app/bin/node\n'
+        const { machine }: Machine = stand({
+          contents: answered(contents),
+          version: (runtime: string): RunResult => answered(runtime.startsWith('/app') ? 'v26.14.0\n' : 'v26.15.1\n'),
+        })
+        const result: GateResult = await image(memberAt(root), { evidenceDirectory: directory }, machine)
+        expect(result.ok).toBe(true)
+        expect(result.tools).toEqual([TRIVY])
+        expect(JSON.parse(readFileSync(path.join(directory, 'image-Dockerfile.json'), 'utf8'))).toMatchObject({
+          contents,
+          versions: { '/usr/local/bin/node': 'v26.15.1\n', '/app/bin/node': 'v26.14.0\n' },
+        })
+      })
+    })
+  })
+
+  it.each([
+    [{ contents: answered('tar: short read', 1) }, 'could not be read (exit code 1)'],
+    [{ script: undefined }, 'AIRNESS_IMAGE_CONTENTS_SCRIPT hands over no script'],
+  ])('fail an image whose files cannot be read: %j', async (options: Parameters<typeof stand>[0], finding: string) => {
+    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+      await withEvidence(async (directory: string): Promise<void> => {
+        const { machine, recorded }: Machine = stand(options)
+        const result: GateResult = await image(memberAt(root), { evidenceDirectory: directory }, machine)
+        expect(result.ok).toBe(false)
+        expect(result.findings[0]).toContain(finding)
+        expect(existsSync(path.join(directory, 'image-Dockerfile.json'))).toBe(false)
+        expect(recorded.removed).toEqual(['airness-image-0:verification'])
       })
     })
   })

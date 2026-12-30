@@ -5,21 +5,27 @@ import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportMitigation;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
+import eu.ciechanowiec.airness.maven.report.evidence.RuntimeQueries;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
- * One project's explanation of one npm package's advisory, never a package-wide waiver.
+ * One project's explanation of one package's advisory, never a package-wide waiver.
  *
- * @param packageName the exact npm package name
+ * @param packageName the exact npm package name, {@code toolchain/node} or {@code toolchain/pnpm} for the toolchain's
+ *                    runtimes, or {@code node} or {@code openjdk} for one an image of the project holds
  * @param identity    a literal canonical advisory identifier or alias
  * @param mitigation  the explanation, removal plan and date retained in the report
  */
 record NpmMitigation(String packageName, String identity, ReportMitigation mitigation) {
 
-    private static final Pattern PACKAGE = Pattern.compile("(?:@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*");
+    private static final String PNPM = "toolchain/pnpm";
+    private static final Pattern PACKAGE = Pattern.compile(
+        "toolchain/(?:node|pnpm)|(?:@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*"
+    );
     private static final Pattern IDENTITY = Pattern.compile("[A-Z][A-Za-z0-9-]+");
     private static final Pattern DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
@@ -53,8 +59,11 @@ record NpmMitigation(String packageName, String identity, ReportMitigation mitig
 
     boolean matches(OsvAdvisory finding) {
         String name = this.packageName.startsWith("@") ? "%40" + this.packageName.substring(1) : this.packageName;
-        return finding.advisory().artifact().startsWith("pkg:npm/" + name + '@')
-            && finding.identifiers().contains(this.identity);
+        String artifact = finding.advisory().artifact();
+        boolean pnpm = PNPM.equals(this.packageName) && artifact.startsWith(RuntimeQueries.PNPM);
+        boolean named = pnpm || Stream.of("pkg:npm/" + name, "pkg:generic/" + this.packageName)
+            .anyMatch(purl -> artifact.startsWith(purl + '@'));
+        return named && finding.identifiers().contains(this.identity);
     }
 
     ReportAdvisory apply(ReportAdvisory advisory) {

@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.report;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,6 +15,7 @@ import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageLookups;
 import eu.ciechanowiec.airness.maven.image.ImageSource;
 import eu.ciechanowiec.airness.maven.report.evidence.ImageDocuments;
+import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
@@ -27,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import lombok.SneakyThrows;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
@@ -95,9 +98,10 @@ class ImageReportInputsTest {
                 () -> assertListsEveryPackage(images),
                 () -> assertEquals(
                     List.of("GHSA-glob"),
-                    Objects.requireNonNull(images.language().get(this.directory.resolve("web"))).stream().map(
-                        finding -> finding.advisory().identity()
-                    ).toList()
+                    Objects.requireNonNull(images.language().findings().get(this.directory.resolve("web"))).stream()
+                        .map(
+                            finding -> finding.advisory().identity()
+                        ).toList()
                 ),
                 () -> assertEquals(
                     List.of(
@@ -252,9 +256,7 @@ class ImageReportInputsTest {
         Path results = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
         Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": [\"image-Dockerfile.json\"]}");
         ReportJson.write(
-            results.resolve("image-Dockerfile.json"), Map.of(
-                "contract", 1, "dockerfile", "Dockerfile", "sbom", ImageDocuments.document(ALPINE, RELEASE, GLOB)
-            )
+            results.resolve("image-Dockerfile.json"), evidence(ImageDocuments.document(ALPINE, RELEASE, GLOB))
         );
         MavenProject project = NpmFixture.module(this.directory, true);
         Images docker = new Images(
@@ -270,10 +272,12 @@ class ImageReportInputsTest {
             );
             assertAll(
                 () -> assertEquals(
-                    List.of("GHSA-glob"), images.system().stream().map(ReportAdvisory::identity).toList(),
+                    List.of("GHSA-glob"),
+                    images.own().findings().stream().map(finding -> finding.advisory().identity()).toList(),
                     "no node project's allowlist answers for a module's own image"
                 ),
-                () -> assertEquals(Map.of(), images.language()),
+                () -> assertEquals(List.of(), images.system()),
+                () -> assertEquals(Map.of(), images.language().findings()),
                 () -> assertTrue(
                     images.packages().stream().allMatch(entry -> entry.image().startsWith("Dockerfile, on Alpine")),
                     images.packages()::toString
@@ -301,6 +305,84 @@ class ImageReportInputsTest {
                 unlisted
             ),
             () -> assertEquals(List.of(), ImageReportInputs.qualifications(List.of(project)))
+        );
+    }
+
+    @Test
+    void namesTheReleaseOfTheBaseThatRunsAFixedNodeForTheNodeTheImageRuns() {
+        String query = "Bitnami node 26.8.2";
+        String advisory = """
+            {"id": "BIT-node-2026-1", "aliases": ["CVE-2026-1"], "summary": "Memory corruption",
+             "affected": [{"package": {"ecosystem": "Bitnami", "name": "node"},
+             "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "26.13.1"}]}]}]}
+            """;
+        JsonNode vulnerable = ImageDocuments.document(ALPINE, RELEASE, ImageDocuments.runtime("node", "26.8.2"));
+        MavenProject project = this.module(vulnerable);
+        Images docker = new Images(
+            Map.of(
+                BASE, vulnerable, NEWER,
+                ImageDocuments.document(ALPINE, RELEASE, ImageDocuments.runtime("node", "26.13.1"))
+            ), Map.of("node:26.8.2-alpine", BASE, "node:26.13.1-alpine", NEWER)
+        );
+        try (OsvStub osv = new OsvStub().lists(query, "BIT-node-2026-1", advisory)) {
+            ImageReportInputs images = ImageReportInputs.read(
+                project, new ImageLookups(
+                    osv.scan(), docker.images(), _ -> Optional.of("node:26.13.1-alpine"), TODAY
+                )
+            );
+            List<OsvAdvisory> found = Objects.requireNonNull(
+                images.language().findings().get(this.directory.resolve("web"))
+            );
+            assertAll(
+                () -> assertEquals("pkg:generic/node@26.8.2", found.getFirst().advisory().artifact()),
+                () -> assertTrue(
+                    images.needed(List.of(found.getFirst().advisory())).getFirst()
+                        .contains("replace FROM " + BASE + " with FROM " + NEWER),
+                    "a newer Node.js of the base is the repair"
+                ),
+                () -> assertTrue(
+                    images.packages().stream().anyMatch(entry -> "pkg:generic/node@26.8.2".equals(entry.purl()))
+                )
+            );
+        }
+    }
+
+    @Test
+    @SneakyThrows
+    void knowsWhetherEveryImageOfAModuleAndOfItsNodeProjectsWasListed() {
+        git(this.directory);
+        Files.writeString(this.directory.resolve(".gitignore"), "target/\n");
+        MavenProject project = NpmFixture.module(this.directory, true);
+        assertTrue(this.read(project).own().listed(), "a module without a Dockerfile has nothing to list");
+        Files.writeString(this.directory.resolve("Dockerfile"), "FROM " + BASE + '\n');
+        Files.writeString(this.directory.resolve("web/Dockerfile"), "FROM " + BASE + '\n');
+        ImageReportInputs never = this.read(project);
+        Path own = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
+        Path web = this.directory.resolve("target/airness/node/projects/web");
+        Files.writeString(own.resolve(ImageEvidence.RESULT), "{\"status\": \"failed\", \"evidence\": []}");
+        Files.writeString(web.resolve(ImageEvidence.RESULT), "{\"status\": \"passed\", \"evidence\": []}");
+        ImageReportInputs failed = this.read(project);
+        assertAll(
+            () -> assertFalse(never.own().listed()),
+            () -> assertEquals(Set.of(this.directory.resolve("web")), never.language().unlisted()),
+            () -> assertFalse(failed.own().listed(), "a listing that failed leaves images unread"),
+            () -> assertEquals(Set.of(), failed.language().unlisted())
+        );
+    }
+
+    private ImageReportInputs read(MavenProject project) {
+        try (OsvStub osv = new OsvStub()) {
+            return ImageReportInputs.read(
+                project, new ImageLookups(
+                    osv.scan(), new Images(Map.of(), Map.of()).images(), _ -> Optional.empty(), TODAY
+                )
+            );
+        }
+    }
+
+    private static Map<String, Object> evidence(JsonNode sbom) {
+        return Map.of(
+            "contract", 2, "dockerfile", "Dockerfile", "sbom", sbom, "contents", "", "versions", Map.of()
         );
     }
 
@@ -343,7 +425,7 @@ class ImageReportInputsTest {
         Path results = this.directory.resolve("target/airness/node/projects/web");
         Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": [\"image-Dockerfile.json\"]}");
         ReportJson.write(
-            results.resolve("image-Dockerfile.json"), Map.of("contract", 1, "dockerfile", "Dockerfile", "sbom", sbom)
+            results.resolve("image-Dockerfile.json"), evidence(sbom)
         );
     }
 

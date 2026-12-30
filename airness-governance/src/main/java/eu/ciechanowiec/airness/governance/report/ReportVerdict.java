@@ -37,7 +37,7 @@ record ReportVerdict(ComplianceReport report) {
         Map<LicenseClass, Long> classes = inventory.packages().stream()
             .collect(
                 Collectors.groupingBy(
-                    entry -> inventory.policy().classification(entry.licenses()),
+                    inventory::classification,
                     Collectors.counting()
                 )
             );
@@ -121,7 +121,10 @@ record ReportVerdict(ComplianceReport report) {
         ReportInventory inventory = this.report.inventory();
         long outside = inventory.refused().size();
         return outside == 0
-            ? statement(true, all(inventory.packages().size()) + " a license the policy allows.")
+            ? statement(
+                true, all(inventory.packages().stream().filter(ReportPackage::judged).count())
+                    + " a license the policy allows."
+            )
             : statement(
                 false, ReportCounts.plural(outside, "package version") + " "
                     + ReportCounts.agreeing(outside, "has", "have")
@@ -208,7 +211,7 @@ record ReportVerdict(ComplianceReport report) {
         return advisories.stream().map(ReportAdvisory::identity).distinct().count();
     }
 
-    private static String all(int count) {
+    private static String all(long count) {
         return count == 1 ? "The 1 package version has" : "All " + count + " package versions have";
     }
 

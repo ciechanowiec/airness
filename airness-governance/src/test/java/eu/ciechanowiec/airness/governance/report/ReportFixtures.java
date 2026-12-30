@@ -20,6 +20,7 @@ final class ReportFixtures {
         Set.of(MIT, "MPL-2.0"),
         Map.of("MIT License", MIT)
     );
+    private static final int SHA256_LENGTH = 64;
 
     static ReportAdvisory open(String identity, String severity) {
         return new ReportAdvisory(
@@ -43,6 +44,13 @@ final class ReportFixtures {
         return new ReportPackage(
             "group:library:jar:1", List.of(license),
             List.of(new ReportUse(ROOT_MODULE, "compile", DIRECT)), Map.of()
+        );
+    }
+
+    static ReportPackage container(String license) {
+        return new ReportPackage(
+            "pkg:docker/hadolint/hadolint@v2.17.0?checksum=sha256:" + "a".repeat(SHA256_LENGTH), List.of(license),
+            List.of(new ReportUse(ROOT_MODULE, ReportUse.BUILD, DIRECT)), Map.of()
         );
     }
 

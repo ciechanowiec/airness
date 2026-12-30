@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.maven.report;
 
 import eu.ciechanowiec.airness.maven.AbstractPreflightMojo;
-import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.scanner.ScannerResources;
@@ -41,7 +40,8 @@ import org.jspecify.annotations.Nullable;
  * That reports replaced versions and misses their replacements. Maven's own resolver applies those
  * overrides. The execution plan also distinguishes active tools from unused lifecycle defaults.
  *
- * <p>It also names the project's suppression documents for the scan.
+ * <p>It also names the project's suppression documents for the scan, without the entries that excuse a runtime, which
+ * the scan never reads and the compliance report applies.
  */
 @Mojo(name = "plugin-inputs", defaultPhase = LifecyclePhase.PREPARE_PACKAGE, threadSafe = true)
 public final class PluginInputsMojo extends AbstractPreflightMojo {
@@ -120,7 +120,8 @@ public final class PluginInputsMojo extends AbstractPreflightMojo {
             .anyMatch(coordinate -> coordinate.startsWith("org.springframework.boot:spring-boot-loader-tools:"));
         policy(spring, "spring-tool-suppressions.xml", directory);
         this.project().getProperties().setProperty(
-            SUPPRESSIONS, String.join(",", CommaList.entries(this.suppressionFile))
+            SUPPRESSIONS,
+            RuntimeExceptions.scanned(this.suppressionFile, this.project().getBasedir().toPath(), directory)
         );
         this.getLog().info("Plugin vulnerability inputs: " + artifacts.size() + " resolved artifact(s)");
         return List.of();

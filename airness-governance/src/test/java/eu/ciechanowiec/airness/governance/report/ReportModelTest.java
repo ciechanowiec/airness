@@ -45,6 +45,10 @@ class ReportModelTest {
         assertEquals(
             new ReportCoordinate("group:library", "1"), ReportCoordinate.of("pkg:maven/group/library@1?type=jar")
         );
+        assertEquals(
+            new ReportCoordinate("openjdk", "25.0.5.1+2"), ReportCoordinate.of("pkg:generic/openjdk@25.0.5.1%2B2")
+        );
+        assertEquals(new ReportCoordinate("kit", "1.0+2"), ReportCoordinate.of("pkg:generic/kit@1.0+2"));
         assertEquals(new ReportCoordinate("left-pad", ""), ReportCoordinate.of("pkg:npm/left-pad"));
         assertEquals(new ReportCoordinate("bundle.js", ""), ReportCoordinate.of("bundle.js"));
         assertEquals(new ReportCoordinate("a name: with spaces", ""), ReportCoordinate.of("a name: with spaces"));

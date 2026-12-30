@@ -45,6 +45,8 @@ const MILLISECONDS_PER_SECOND: number = 1000
 
 /** The browsers a run connects to, and how to remove them afterwards. */
 export interface PinnedBrowsers {
+  /** The pinned image the servers run. */
+  readonly image: string
   /** One endpoint for each browser server, which the workers share among them. */
   readonly endpoints: readonly string[]
   /** The containers of the servers, in the order of their endpoints. */
@@ -234,6 +236,7 @@ export const startPinnedBrowsers = async (
     ),
   )
   const pool: PinnedBrowsers = poolOf(
+    image,
     [
       first.server,
       ...others.filter((other: StartedServer | GateResult): other is StartedServer => 'endpoint' in other),
@@ -274,10 +277,12 @@ const startFirstServer = async (
 }
 
 const poolOf = (
+  image: string,
   servers: readonly StartedServer[],
   isHostNetwork: boolean,
   workers: WorkerDecision,
 ): PinnedBrowsers => ({
+  image,
   endpoints: servers.map((server: StartedServer): string => server.endpoint),
   names: servers.map((server: StartedServer): string => server.name),
   stop: (): void => {

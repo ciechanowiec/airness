@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
@@ -75,7 +76,7 @@ public record NpmReportInputs(
      *                               the vulnerability database cannot be read
      */
     public static NpmReportInputs read(MavenProject project, Instant started, OsvScan osv) {
-        return read(project, started, osv, Map.of());
+        return read(project, started, osv, new HeldFindings(Map.of(), Set.of()));
     }
 
     /**
@@ -85,13 +86,13 @@ public record NpmReportInputs(
      * @param project the module
      * @param started when this Maven invocation started, which every document must postdate
      * @param osv     the vulnerability database every resolved npm package is looked up in
-     * @param images  the findings of the language packages each node project's images hold, by its directory
+     * @param images  the findings of what each node project's images hold
      * @return the evidence, empty for a module that declares no node project
      * @throws IllegalStateException when a node project's inventory or SBOM is missing, malformed or stale, or
      *                               the vulnerability database cannot be read
      */
     public static NpmReportInputs read(
-        MavenProject project, Instant started, OsvScan osv, Map<Path, List<OsvAdvisory>> images
+        MavenProject project, Instant started, OsvScan osv, HeldFindings images
     ) {
         List<NpmEvidence> evidence = NpmEvidence.of(project);
         if (evidence.isEmpty()) {
@@ -113,16 +114,22 @@ public record NpmReportInputs(
     }
 
     private static List<ReportAdvisory> advisories(
-        List<NpmEvidence> evidence, OsvScan osv, String module, Map<Path, List<OsvAdvisory>> images
+        List<NpmEvidence> evidence, OsvScan osv, String module, HeldFindings images
     ) {
         NpmVulnerabilities found = NpmVulnerabilities.of(evidence, osv, module);
         return evidence.stream().flatMap(
-            entry -> NpmMitigations.read(entry.directory()).apply(
-                Stream.concat(
-                    found.of(entry).stream(), images.getOrDefault(entry.directory(), List.of()).stream()
-                ).toList()
+            entry -> judged(
+                entry.directory(), Stream.concat(
+                    found.of(entry).stream(), images.of(entry.directory()).stream()
+                ).toList(), images.listed(entry.directory())
             ).stream()
         ).toList();
+    }
+
+    // An entry that excuses nothing is refused only once every image was listed, since it may name what one holds.
+    private static List<ReportAdvisory> judged(Path directory, List<OsvAdvisory> findings, boolean listed) {
+        NpmMitigations declared = NpmMitigations.read(directory);
+        return listed ? declared.apply(findings) : declared.mitigated(findings);
     }
 
     /**
@@ -198,15 +205,5 @@ public record NpmReportInputs(
     private static boolean pending(NpmEvidence entry) {
         return Files.isRegularFile(entry.results().resolve(CarriedPackages.FILE))
             && !entry.carried().pending().isEmpty();
-    }
-
-    /**
-     * The use a build tool of the node projects records.
-     *
-     * @param module the module whose node projects it ran in
-     * @return the use
-     */
-    static ReportUse tool(String module) {
-        return new ReportUse(module, ReportUse.BUILD, DIRECT);
     }
 }

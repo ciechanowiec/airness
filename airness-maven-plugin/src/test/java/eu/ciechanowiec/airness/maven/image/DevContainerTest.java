@@ -63,6 +63,22 @@ class DevContainerTest {
     }
 
     @Test
+    void leavesOutTheRuntimesEveryBuildLooksUpAsItsToolchain() {
+        JsonNode list = ReportJson.parse(
+            DevContainer.listed(
+                IMAGE, ImageDocuments.document(
+                    "ubuntu", "26.04", ImageDocuments.runtime("node", "26.15.1"),
+                    ImageDocuments.runtime("openjdk", "25.0.5.1%2B2"), UNDICI
+                )
+            )
+        );
+        assertEquals(
+            List.of("", UNDICI_URL),
+            list.path("components").valueStream().map(component -> component.path("purl").asText()).toList()
+        );
+    }
+
+    @Test
     void readsTheListBackAsTheImageAndItsPackages() {
         assertAll(
             () -> assertEquals(IMAGE, CONTAINER.image()),

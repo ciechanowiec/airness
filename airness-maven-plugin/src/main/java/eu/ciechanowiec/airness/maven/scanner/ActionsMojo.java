@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.container.ContainerDefinitions;
 import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -44,6 +45,7 @@ public final class ActionsMojo extends AbstractRepositoryMojo {
         }
         try {
             ScannerTree tree = ScannerTree.create(ScannerTree.cache(), ACTIONLINT, new ScannerInventory(root));
+            ContainerTools.ran(this.session().getRepositorySession().getData(), pinned);
             return tree.conclude(this.getLog()::info, () -> lint(tree, pinned));
         } catch (IOException exception) {
             throw new UncheckedIOException("actionlint did not complete", exception);

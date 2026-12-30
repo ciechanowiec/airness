@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.npm;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
+import eu.ciechanowiec.airness.maven.report.evidence.OsvQuery;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
 import java.util.Collection;
 import java.util.List;
@@ -14,15 +15,17 @@ import java.util.stream.Stream;
 
 /**
  * The known vulnerabilities of the npm packages the node projects of one module resolve, each under the project that
- * resolves the package.
+ * resolves the package, and of the Node.js and pnpm the toolchain runs every one of those projects with.
  *
  * @param advisories the advisories of each node project
  */
 record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
 
     private static final String HEADLINE
-        = "Known vulnerabilities of npm packages (move to a version that fixes each, or"
-            + " record in airness.vulnerabilityAllowlist why it cannot be exploited)";
+        = "Known vulnerabilities of npm packages and of the toolchain's Node.js and pnpm (move to a version that fixes"
+            + " each, which for the toolchain is an Airness release that pins one, or record in"
+            + " airness.vulnerabilityAllowlist why it cannot be exploited, naming the toolchain's as toolchain/node or"
+            + " toolchain/pnpm)";
 
     /**
      * Copies the advisories, so they cannot change after they were read.
@@ -34,8 +37,9 @@ record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
     }
 
     /**
-     * Looks up every package the inventories of the node projects list, asking about each package once. A carried
-     * package that states no version is no release to ask about.
+     * Looks up every package the inventories of the node projects list and the toolchain that runs them, asking about
+     * each once. A carried package that states no version is no release to ask about. A finding of the toolchain is one
+     * of every node project, since each records its own exceptions.
      *
      * @param evidence the evidence of the node projects
      * @param osv      the vulnerability database
@@ -51,13 +55,21 @@ record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
                     .collect(Collectors.toUnmodifiableSet())
             )
         );
-        List<OsvAdvisory> found = osv.findings(packages.values().stream().flatMap(Set::stream).toList(), module);
+        List<OsvQuery> toolchain = NodeToolchain.pinned().queries();
+        Set<String> tools = toolchain.stream().map(OsvQuery::artifact).collect(Collectors.toUnmodifiableSet());
+        Stream<OsvQuery> resolved = packages.values().stream().flatMap(Set::stream).distinct().sorted()
+            .map(OsvQuery::purl);
+        List<OsvAdvisory> found = osv.findingsOf(
+            Stream.concat(resolved, toolchain.stream()).toList(), module
+        );
         return new NpmVulnerabilities(
             packages.entrySet().stream().collect(
                 Collectors.toUnmodifiableMap(
                     Map.Entry::getKey,
-                    entry -> found.stream()
-                        .filter(finding -> entry.getValue().contains(finding.advisory().artifact())).toList()
+                    entry -> found.stream().filter(
+                        finding -> Stream.of(entry.getValue(), tools)
+                            .anyMatch(held -> held.contains(finding.advisory().artifact()))
+                    ).toList()
                 )
             )
         );

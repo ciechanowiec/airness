@@ -53,4 +53,14 @@ describe('the evidence a result lists', PROCESS_TIME, () => {
     ])
     expect(refused.evidence).toEqual([])
   })
+
+  it('names each tool the members ran as a container once, also when the gate fails', () => {
+    const trivy: string = 'aquasec/trivy:0.77.0@sha256:abc'
+    const written: ResultFile = resultOf('image', 'images', [
+      { member: '.', result: { ...passed('built'), tools: [trivy] } },
+      { member: 'web', result: { ...failed('broken', ['it does not build']), tools: [trivy, 'nuclei'] } },
+    ])
+    expect(written.tools).toEqual([trivy, 'nuclei'])
+    expect(resultOf('types', 'types', [{ member: '.', result: passed('clean') }])).not.toHaveProperty('tools')
+  })
 })

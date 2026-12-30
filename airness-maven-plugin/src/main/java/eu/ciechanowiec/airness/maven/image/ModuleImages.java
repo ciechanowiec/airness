@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
 import java.io.IOException;
@@ -19,6 +20,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.apache.maven.project.MavenProject;
+import org.eclipse.aether.SessionData;
 
 /**
  * Lists the packages of the images a module ships from the Dockerfiles in its own base directory, which no
@@ -69,16 +71,30 @@ public record ModuleImages(DockerImages docker) {
 
     /**
      * Lists the images every module ships from its own base directory, through the host's Docker client and the
-     * pinned scanner.
+     * pinned scanner, which is recorded as a tool the build ran when it listed any.
      *
      * @param projects the modules, each packaged already
+     * @param data     session-scoped resolver data
      * @return the images that could not be listed, as one verdict
      */
-    public static Findings listEvery(Collection<MavenProject> projects) {
-        ModuleImages images = new ModuleImages(DockerImages.system());
+    public static Findings listEvery(Collection<MavenProject> projects, SessionData data) {
+        return new ModuleImages(DockerImages.system()).list(projects, data);
+    }
+
+    /**
+     * Lists the images every module ships from its own base directory.
+     *
+     * @param projects the modules, each packaged already
+     * @param data     session-scoped resolver data
+     * @return the images that could not be listed, as one verdict
+     */
+    Findings list(Collection<MavenProject> projects, SessionData data) {
+        if (projects.stream().map(ModuleImages::dockerfiles).anyMatch(files -> !files.isEmpty())) {
+            ContainerTools.ran(data, this.docker.scanner());
+        }
         return new Findings(
             "Images built from the Dockerfiles in a module's base directory that could not be listed",
-            projects.stream().flatMap(project -> images.list(project).stream()).toList()
+            projects.stream().flatMap(project -> this.list(project).stream()).toList()
         );
     }
 
@@ -102,8 +118,10 @@ public record ModuleImages(DockerImages docker) {
             listings.stream().flatMap(listing -> listing.evidence().stream()).map(JSON.getNodeFactory()::textNode)
                 .toList()
         );
+        List<String> problems = listings.stream().flatMap(listing -> listing.problem().stream()).toList();
+        result.put(ImageEvidence.STATUS, problems.isEmpty() ? "passed" : ImageEvidence.FAILED);
         write(source.results().resolve(ImageEvidence.RESULT), result);
-        return listings.stream().flatMap(listing -> listing.problem().stream()).toList();
+        return problems;
     }
 
     private Listing listing(ImageSource source, Path dockerfile) {
@@ -111,7 +129,7 @@ public record ModuleImages(DockerImages docker) {
         String tag = "airness-image-" + HexFormat.of().formatHex(bytes()) + ":verification";
         try {
             this.docker.build(dockerfile, source.directory(), tag);
-            ObjectNode document = document(relative, this.docker.packages(tag));
+            ObjectNode document = document(relative, this.docker.listing(tag));
             String name = ImageEvidence.PREFIX + UNSAFE_NAME.matcher(relative).replaceAll("-") + ".json";
             write(source.results().resolve(name), document);
             return new Listing(Optional.of(name), Optional.empty());
@@ -129,11 +147,13 @@ public record ModuleImages(DockerImages docker) {
     }
 
     // The list of one image's packages, in the contract the image gate writes it to.
-    private static ObjectNode document(String dockerfile, JsonNode sbom) {
+    private static ObjectNode document(String dockerfile, ImageListing listing) {
         ObjectNode document = JSON.createObjectNode();
         document.put(NpmEvidence.CONTRACT_FIELD, ImageEvidence.CONTRACT);
         document.put("dockerfile", dockerfile);
-        document.set("sbom", sbom);
+        document.set("sbom", listing.sbom());
+        document.put(ImageEvidence.CONTENTS, listing.contents());
+        document.set(ImageEvidence.VERSIONS, JSON.valueToTree(listing.versions()));
         return document;
     }
 

@@ -22,7 +22,8 @@ import org.junit.jupiter.api.io.TempDir;
 class ImageEvidenceTest {
 
     private static final String LISTED = """
-        {"contract": 1, "dockerfile": "web/Dockerfile", "sbom": {"bomFormat": "CycloneDX", "components": []}}
+        {"contract": 2, "dockerfile": "web/Dockerfile", "sbom": {"bomFormat": "CycloneDX", "components": []},
+         "contents": "runtime\\tnode\\t/usr/local/bin/node\\n", "versions": {"/usr/local/bin/node": "v26.15.1\\n"}}
         """;
 
     @TempDir
@@ -44,7 +45,12 @@ class ImageEvidenceTest {
             () -> assertEquals(1, images.size(), "a file the result does not name is left over from another run"),
             () -> assertEquals("web/Dockerfile", images.getFirst().dockerfile()),
             () -> assertEquals(node.directory().resolve("web/Dockerfile"), images.getFirst().file()),
-            () -> assertEquals("CycloneDX", images.getFirst().sbom().path("bomFormat").asText())
+            () -> assertEquals("CycloneDX", images.getFirst().sbom().path("bomFormat").asText()),
+            () -> assertEquals(
+                "pkg:generic/node@26.15.1",
+                images.getFirst().sbom().path("components").path(0).path("purl").asText(),
+                "the runtime the scanner leaves out joins its document"
+            )
         );
     }
 
@@ -55,7 +61,7 @@ class ImageEvidenceTest {
         IllegalStateException absent = assertThrows(
             IllegalStateException.class, () -> ImageEvidence.of(ImageSource.of(missing))
         );
-        this.write(missing, "image-Dockerfile.json", "{\"contract\": 2, \"dockerfile\": \"Dockerfile\", \"sbom\": {}}");
+        this.write(missing, "image-Dockerfile.json", LISTED.replace("\"contract\": 2", "\"contract\": 1"));
         IllegalStateException malformed = assertThrows(
             IllegalStateException.class, () -> ImageEvidence.of(ImageSource.of(missing))
         );
@@ -65,10 +71,20 @@ class ImageEvidenceTest {
                 absent.getMessage()
             ),
             () -> assertTrue(
-                Objects.requireNonNull(malformed.getMessage()).contains("is not the contract 1 list"), malformed
+                Objects.requireNonNull(malformed.getMessage()).contains("is not the contract 2 list"), malformed
                     .getMessage()
             )
         );
+    }
+
+    @Test
+    void failsOnAnImageWhoseContentsOrVersionsWereNotRead() {
+        NpmEvidence node = this.node();
+        this.write(node, ImageEvidence.RESULT, "{\"evidence\": [\"image-Dockerfile.json\"]}");
+        for (String field : List.of("contents", "versions")) {
+            this.write(node, "image-Dockerfile.json", LISTED.replace('"' + field + '"', "\"other\""));
+            assertThrows(IllegalStateException.class, () -> ImageEvidence.of(ImageSource.of(node)), field);
+        }
     }
 
     @SneakyThrows

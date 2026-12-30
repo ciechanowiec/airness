@@ -46,6 +46,32 @@ public final class ImageDocuments {
     }
 
     /**
+     * An Alpine system package that declares a license expression, as a completed document names it.
+     *
+     * @param name       the binary package, built from a source package of its name
+     * @param version    the version
+     * @param expression the expression
+     * @return the component
+     */
+    public static String licensed(String name, String version, String expression) {
+        return apk(name, name, version).replace(
+            "{\"license\": {\"id\": \"Zlib\"}}", "{\"expression\": \"" + expression + "\"}"
+        );
+    }
+
+    /**
+     * A runtime no package of the distribution holds, as a completed document names it.
+     *
+     * @param name    the runtime, such as {@code node}
+     * @param version the version, encoded as a package URL writes it
+     * @return the component
+     */
+    public static String runtime(String name, String version) {
+        return "{\"type\": \"library\", \"name\": \"%1$s\", \"version\": \"%2$s\", \"purl\": \"pkg:generic/%1$s@%2$s\"}"
+            .formatted(name, version);
+    }
+
+    /**
      * A document of an image built on a distribution.
      *
      * @param distribution the distribution, such as {@code alpine}

@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
 import eu.ciechanowiec.airness.maven.InputProjects;
+import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
@@ -186,6 +187,7 @@ class ShippedReportInputsTest {
 
     private Map<String, ReportPackage> read(MavenProject module) {
         return this.module(module).packages().stream()
+            .filter(entry -> !ReportUse.BUILD.equals(entry.uses().getFirst().scope()))
             .collect(Collectors.toMap(ReportPackage::coordinate, entry -> entry));
     }
 
@@ -199,8 +201,9 @@ class ShippedReportInputsTest {
     }
 
     private ReportModule module(MavenProject module) {
-        try (ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
-            return new ReportInputs(STARTED, maven.builder(), maven.request()).read(module);
+        try (OsvStub osv = new OsvStub(); ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
+            return new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request())
+                .readAll(List.of(module), BuildTools.of(List.of(), List.of(module))).getFirst();
         }
     }
 }

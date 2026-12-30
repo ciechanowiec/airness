@@ -13,6 +13,7 @@ import eu.ciechanowiec.airness.governance.report.ReportMitigation;
 import eu.ciechanowiec.airness.governance.report.SuppressionEntry;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
+import eu.ciechanowiec.airness.maven.report.evidence.RuntimeQueries;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -39,8 +40,11 @@ import java.util.stream.Stream;
  * Node.js bundles or a Go module a Docker executable is built from, fails like any other. A finding is answered by a
  * refresh whose image holds the fix or by an entry Airness records for it, with the same notes as every other entry.
  *
- * <p>The archives the toolchain installs, the JDK, Node.js and Chromium among them, belong to no ecosystem OSV reads,
- * and Java archives are left to the dependency scan, so the toolchain's freshness check is what holds them current.
+ * <p>The list leaves out the JDK and the Node.js the toolchain installs, because Extended verification looks them up as
+ * the toolchain the build runs on: the JDK in every repository, and Node.js, with pnpm, where a module declares node
+ * projects. pnpm stays in the list as the npm package it is published as, under a name OSV files no advisory by. Java
+ * archives are left to the dependency scan. The other archives of the toolchain, Chromium
+ * among them, belong to no ecosystem OSV reads, so the toolchain's freshness check is what holds them current.
  *
  * @param image     the image the list was made from, as the dev container configuration names it
  * @param inventory what the image holds
@@ -128,7 +132,7 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
     /**
      * The list of an image, made from the pinned scanner's document of it: the image it names, the operating
      * system, and every package with the fields its judgement reads, each package once, in the order of its URL and
-     * without the architecture, so every machine lists one image alike.
+     * without the architecture, so every machine lists one image alike. The toolchain's JDK and Node.js are left out.
      *
      * @param image the image
      * @param sbom  the scanner's document of the image
@@ -144,6 +148,7 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
                     .put(NAME, system.path(NAME).asText()).put(VERSION, system.path(VERSION).asText())
             );
         sbom.path(COMPONENTS).valueStream().filter(component -> !component.path(PURL).asText().isEmpty())
+            .filter(component -> !RuntimeQueries.runtime(component.path(PURL).asText()))
             .map(DevContainer::trimmed)
             .collect(
                 Collectors.toMap(

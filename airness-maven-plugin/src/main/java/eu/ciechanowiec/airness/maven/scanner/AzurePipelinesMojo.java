@@ -5,6 +5,7 @@ import eu.ciechanowiec.airness.governance.Located;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.action.AzureDefinitions;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import eu.ciechanowiec.airness.maven.azure.InlineScript;
 import eu.ciechanowiec.airness.maven.azure.PipelineConditions;
 import eu.ciechanowiec.airness.maven.azure.PipelineSchema;
@@ -75,6 +76,7 @@ public final class AzurePipelinesMojo extends AbstractRepositoryMojo {
     private List<String> check(List<Map.Entry<String, InlineScript>> scripts, String pinned) {
         try {
             ScannerTree tree = ScannerTree.empty(ScannerTree.cache(), TOOL);
+            ContainerTools.ran(this.session().getRepositorySession().getData(), pinned);
             return tree.conclude(this.getLog()::info, () -> List.of(new Findings(SCRIPTS, scan(tree, scripts, pinned))))
                 .getFirst().offences();
         } catch (IOException exception) {

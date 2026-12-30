@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.scanner;
 
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.container.DigestPin;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import eu.ciechanowiec.airness.maven.OncePerSession;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -98,6 +99,7 @@ abstract class AbstractDockerCheckMojo extends AbstractMojo {
         for (MountProbe probe : this.probes()) {
             requireReadable(probe.command(), probe.mount(), probe.unreadable());
         }
+        ContainerTools.ran(this.session().getRepositorySession().getData(), this.image());
         int exit = this.runCheck();
         if (exit != 0) {
             this.fail(exit);

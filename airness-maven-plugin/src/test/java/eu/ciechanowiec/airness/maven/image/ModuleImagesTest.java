@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.maven.ContainerTools;
 import eu.ciechanowiec.airness.maven.FixtureGit;
 import eu.ciechanowiec.airness.maven.NpmFixture;
 import eu.ciechanowiec.airness.maven.scanner.HostDocker;
@@ -17,6 +19,8 @@ import java.util.Objects;
 import java.util.Optional;
 import lombok.SneakyThrows;
 import org.apache.maven.project.MavenProject;
+import org.eclipse.aether.DefaultSessionData;
+import org.eclipse.aether.SessionData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -139,6 +143,25 @@ class ModuleImagesTest {
             () -> assertEquals(List.of(), problems),
             () -> assertFalse(Files.exists(stale), "a list an earlier run left cannot stand in for this run's"),
             () -> assertEquals(Optional.empty(), ImageEvidence.of(ImageSource.of(project)))
+        );
+    }
+
+    @Test
+    @SneakyThrows
+    void recordsTheScannerAsAToolTheBuildRanOnlyWhenAModuleShipsAnImage() {
+        MavenProject project = this.module();
+        ModuleImages images = new ModuleImages(new DockerImages(SCANNER, new Recording(Optional.of(BROKEN))));
+        SessionData data = new DefaultSessionData();
+        boolean none = images.list(List.of(project), data).clean();
+        List<String> before = ContainerTools.recorded(data);
+        Files.writeString(this.directory.resolve(BROKEN), "FROM missing\n");
+        Findings unlisted = images.list(List.of(project), data);
+        assertAll(
+            () -> assertTrue(none, "a module without a Dockerfile has no image to miss"),
+            () -> assertEquals(List.of(), before),
+            () -> assertEquals(List.of(SCANNER), ContainerTools.recorded(data)),
+            () -> assertEquals(1, unlisted.offences().size(), unlisted::toString),
+            () -> assertFalse(ImageEvidence.complete(ImageSource.of(project), true), "the failed listing is recorded")
         );
     }
 

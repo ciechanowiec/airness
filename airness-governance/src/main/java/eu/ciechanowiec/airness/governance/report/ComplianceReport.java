@@ -57,7 +57,7 @@ public record ComplianceReport(
     private String csv(ReportPackage entry, ReportUse use) {
         return Stream.of(
             entry.coordinate(), entry.licenseIds(this.inventory.policy()), entry.licenseSummary(),
-            this.inventory.policy().classification(entry.licenses()).label(), use.module(), use.label(),
+            this.inventory.classification(entry).label(), use.module(), use.label(),
             use.relationLabel()
         ).map(ComplianceReport::csvCell).collect(Collectors.joining(",")) + "\r\n";
     }

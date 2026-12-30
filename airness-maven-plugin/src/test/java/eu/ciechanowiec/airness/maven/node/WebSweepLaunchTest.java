@@ -123,8 +123,8 @@ class WebSweepLaunchTest {
     @Test
     void failsAWebInterfaceNoNodeProjectJudged() {
         WebInterface web = new WebInterface(List.of("Pages.java declares a @Controller"), "");
-        NodeGateResult skipped = new NodeGateResult(new Findings("e2e", List.of()), "not applicable", false);
-        NodeGateResult swept = new NodeGateResult(new Findings("e2e", List.of()), "passed", true);
+        NodeGateResult skipped = new NodeGateResult(new Findings("e2e", List.of()), "not applicable", List.of(), false);
+        NodeGateResult swept = new NodeGateResult(new Findings("e2e", List.of()), "passed", List.of(), true);
         Optional<String> unassessed = WebSweepLaunch.unassessed("shop", web, List.of(skipped));
         assertTrue(unassessed.orElseThrow().contains("the interface is unassessed"), unassessed.orElseThrow());
         assertEquals(Optional.empty(), WebSweepLaunch.unassessed("shop", web, List.of(skipped, swept)));

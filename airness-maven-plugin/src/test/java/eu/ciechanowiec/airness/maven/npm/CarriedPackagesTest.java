@@ -21,10 +21,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
-import eu.ciechanowiec.airness.maven.ArchiveServer;
 import eu.ciechanowiec.airness.maven.NpmFixture;
-import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
-import java.nio.charset.StandardCharsets;
+import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -132,14 +130,10 @@ class CarriedPackagesTest {
     @Test
     void asksTheVulnerabilityDatabaseAboutNoPackageWithoutAVersion() {
         MavenProject project = this.fixture().module(copy("ws", "8.0.0", MIT, "dist/ws"), busboy(mit()));
-        try (ArchiveServer server = new ArchiveServer()) {
-            server.serve(
-                "/v1/querybatch", "{\"results\": [{}, {}, {}, {}]}".getBytes(StandardCharsets.UTF_8)
-            );
-            NpmVulnerabilities found = NpmVulnerabilities.of(
-                NpmEvidence.of(project), OsvScan.of(server.uri("/").toString()), "module"
-            );
-            assertTrue(found.findings().getFirst().clean(), "four packages were asked about, and four answered");
+        try (OsvStub osv = new OsvStub()) {
+            NpmVulnerabilities found = NpmVulnerabilities.of(NpmEvidence.of(project), osv.scan(), "module");
+            assertTrue(found.findings().getFirst().clean());
+            assertEquals(6, osv.asked().size(), "four packages, Node.js and pnpm, and not the one without a version");
         }
     }
 

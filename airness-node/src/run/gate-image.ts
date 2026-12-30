@@ -152,6 +152,12 @@ const bootFindings = async (
 /** What judging one Dockerfile came back with: the findings, and the evidence written beside the result. */
 type ImageOutcome = CatalogueOutcome
 
+// The scanner of a booted application, by the image Airness pins, on which the one the scan runs is built.
+const scannedWith = (run: ImageRun): readonly string[] => {
+  const pins: ScannerPins | undefined = run.scan === undefined ? undefined : run.machine.scannerPins()
+  return pins === undefined ? [] : [pins.engine]
+}
+
 const imageOutcome = async (run: ImageRun, dockerfile: string): Promise<ImageOutcome> => {
   const { machine, member } = run
   const tag: string = machine.tag()
@@ -165,6 +171,7 @@ const imageOutcome = async (run: ImageRun, dockerfile: string): Promise<ImageOut
         ...tailOf(built.output),
       ],
       evidence: [],
+      tools: [],
     }
   }
   try {
@@ -177,6 +184,7 @@ const imageOutcome = async (run: ImageRun, dockerfile: string): Promise<ImageOut
           `${dockerfile}: the built image could not be inspected: ${inspected.output.trim()}`,
         ],
         evidence: listed.evidence,
+        tools: listed.tools,
       }
     }
     const metadata: ImageMetadata = metadataOf(inspected.stdout)
@@ -186,6 +194,7 @@ const imageOutcome = async (run: ImageRun, dockerfile: string): Promise<ImageOut
     return {
       findings: [...listed.findings, ...rootFindings(dockerfile, metadata.user), ...booted],
       evidence: listed.evidence,
+      tools: [...listed.tools, ...scannedWith(run)],
     }
   } finally {
     machine.remove(tag)
@@ -199,14 +208,18 @@ const judged = async (
 ): Promise<ImageOutcome> => {
   const [dockerfile, ...rest] = dockerfiles
   if (dockerfile === undefined) {
-    return { findings: [], evidence: [] }
+    return { findings: [], evidence: [], tools: [] }
   }
   if (isStopped()) {
-    return { findings: [`${dockerfile}: not judged, because the gate was stopped`], evidence: [] }
+    return { findings: [`${dockerfile}: not judged, because the gate was stopped`], evidence: [], tools: [] }
   }
   const outcome: ImageOutcome = await imageOutcome(run, dockerfile)
   const others: ImageOutcome = await judged(run, rest, isStopped)
-  return { findings: [...outcome.findings, ...others.findings], evidence: [...outcome.evidence, ...others.evidence] }
+  return {
+    findings: [...outcome.findings, ...others.findings],
+    evidence: [...outcome.evidence, ...others.evidence],
+    tools: [...new Set<string>([...outcome.tools, ...others.tools])],
+  }
 }
 
 // The verdict over every image built, carrying the evidence written for the images it could list.
@@ -219,7 +232,11 @@ const verdictOf = (member: Member, ready: readonly string[], left: string, outco
           `an image of ${member.path} does not build, cannot be listed or does not pass its boot`,
           outcome.findings,
         )
-  return outcome.evidence.length === 0 ? verdict : { ...verdict, evidence: outcome.evidence }
+  return {
+    ...verdict,
+    ...(outcome.evidence.length > 0 && { evidence: outcome.evidence }),
+    ...(outcome.tools.length > 0 && { tools: outcome.tools }),
+  }
 }
 
 const EMPTY_CONTEXT: GateContext = { evidenceDirectory: undefined }
@@ -318,7 +335,7 @@ const judgedWithScanner = async (
   const { machine, member, context } = run
   const scanner: Scanner = await scannerOf(machine, member, context)
   if ('problem' in scanner) {
-    return { findings: scanner.problem, evidence: [] }
+    return { findings: scanner.problem, evidence: [], tools: [] }
   }
   const { id } = scanner
   const scan: ScanRequest | undefined =

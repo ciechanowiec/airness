@@ -98,8 +98,8 @@ public final class ReportSample {
                 List.of(new ReportUse(MODULE, "runtime", TRANSITIVE)), Map.of()
             ),
             new ReportPackage(
-                "pkg:generic/node@26.13.0?checksum=sha256:0123456789abcdef", List.of(MIT),
-                List.of(NpmReportInputs.tool(MODULE)), Map.of()
+                "pkg:generic/toolchain/node@26.13.0?checksum=sha256:0123456789abcdef", List.of(MIT),
+                List.of(ReportUse.tool(MODULE)), Map.of()
             )
         );
     }

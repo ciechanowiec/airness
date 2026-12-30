@@ -201,13 +201,13 @@ record ReportSections(ComplianceReport report) {
         return List.of(
             "The report covers every Java (Maven) package the project&#39;s modules use, whether it ships or is used "
                 + "only for tests or the build, the tools the build runs, every JavaScript (npm) package the "
-                + "project&#39;s JavaScript applications install, and the Node.js and pnpm versions that ran their "
-                + "checks." + (images ? " It also lists the operating system packages of each scanned container "
-                    + "image." : ""),
+                + "project&#39;s JavaScript applications install, and the Java, Node.js and pnpm versions that ran the "
+                + "build and its checks." + (images ? " It also lists the operating system packages of each scanned "
+                    + "container image, and the Node.js and Java it runs." : ""),
             "A package&#39;s license is the one its published metadata declares, or the one confirmed from release "
                 + "evidence in " + ReportOutline.reference("policy-evidence") + ". The license policy covers the Java "
-                + "and JavaScript packages and the build tools, not the operating system packages of a container "
-                + "image.",
+                + "and JavaScript packages and the build tools, not the tools the build runs as containers of their "
+                + "own or the packages listed only for a container image.",
             "The software bill of materials (SBOM) embedded in the HTML edition lists every package of this report in "
                 + "one dependency graph. The per-module SBOMs published with the Java modules list only what each "
                 + "module ships. Files that reach the product other than through a package manager aren&#39;t "

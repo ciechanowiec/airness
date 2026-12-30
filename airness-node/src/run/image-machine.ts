@@ -38,6 +38,12 @@ export interface ImageMachine {
   readonly trivyImage: () => string | undefined
   /** Trivy's CycloneDX list of the packages the image holds, printed on standard output. */
   readonly catalogue: (tag: string, scanner: string) => RunResult
+  /** The script that reads an image's files, undefined when the gate runs outside `mvn verify`. */
+  readonly contentsScript: () => string | undefined
+  /** What the script printed over the image's files, exported from a container that never starts. */
+  readonly contents: (tag: string, scanner: string, script: string) => RunResult
+  /** What a runtime the image holds prints for its version, run in the image with no network. */
+  readonly runtimeVersion: (tag: string, runtime: string) => RunResult
   /** The scanner the installed harness pins, undefined when the gate runs outside `mvn verify`. */
   readonly scannerPins: () => ScannerPins | undefined
   /** Build the image a booted application is scanned with, from Docker's cache where it can, and print its ID. */
@@ -54,15 +60,44 @@ export interface ImageMachine {
 /** The variable through which `airness:node-gate` names the scanner image the installed harness pins. */
 export const TRIVY_IMAGE_VARIABLE: string = 'AIRNESS_TRIVY_IMAGE'
 
+/** The variable through which `airness:node-gate` hands over the script that reads an image's files. */
+export const CONTENTS_SCRIPT_VARIABLE: string = 'AIRNESS_IMAGE_CONTENTS_SCRIPT'
+
 const TAG_BYTES: number = 6
 const PREFIX: string = '[image]'
 const CATALOGUE_TIMEOUT_MS: number = 600_000
+const VERSION_TIMEOUT_MS: number = 120_000
+
+const versionArguments = (name: string): readonly string[] => [
+  'run',
+  '--rm',
+  '--init',
+  `--name=${name}`,
+  '--cap-drop=ALL',
+  '--security-opt=no-new-privileges',
+  '--network=none',
+  '--read-only',
+  '--memory=512m',
+  '--pids-limit=256',
+  '--env=NODE_OPTIONS=',
+  '--env=_JAVA_OPTIONS=',
+  '--env=JAVA_TOOL_OPTIONS=',
+  '--env=JDK_JAVA_OPTIONS=',
+]
 
 // The image reaches the scanner on its standard input, saved to a file of this run first, so no directory of the
 // host is mounted into the container, which runs with no network, no capability and no way to gain privileges.
 const CATALOGUE_SCRIPT: string =
   'docker save --output "$1" "$2" && docker run --rm --interactive --cap-drop=ALL ' +
   '--security-opt=no-new-privileges --network none --entrypoint sh "$3" -c "$4" < "$1"'
+
+// The files of the image reach the scanner's container the same way, exported from a container of the image that is
+// created, never started, and removed. An image that names no command needs one to be created, which nothing runs.
+const CONTENTS_SCRIPT: string =
+  'container=$(docker create "$2" /airness) && docker export --output "$1" "$container" && ' +
+  'docker run --rm --interactive --cap-drop=ALL --security-opt=no-new-privileges --network none ' +
+  '--entrypoint sh "$3" -c "$4" < "$1"; status=$?; ' +
+  '[ -z "$container" ] || docker rm --force --volumes "$container" > /dev/null; exit "$status"'
 
 // What runs inside the scanner image: the saved image is listed without a vulnerability database, and Java
 // archives are left to the dependency scan.
@@ -134,6 +169,32 @@ export const SYSTEM_IMAGE_MACHINE: ImageMachine = {
       })
     } finally {
       rmSync(directory, { recursive: true, force: true })
+    }
+  },
+  contentsScript: (): string | undefined => process.env[CONTENTS_SCRIPT_VARIABLE],
+  contents: (tag: string, scanner: string, script: string): RunResult => {
+    const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-image-'))
+    try {
+      return run('sh', ['-c', CONTENTS_SCRIPT, 'sh', path.join(directory, 'files.tar'), tag, scanner, script], {
+        cwd: process.cwd(),
+        timeoutMs: CATALOGUE_TIMEOUT_MS,
+      })
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  },
+  // Nobody may have reviewed what the image holds, so the run has no network, writes nothing and is held to a share of the
+  // machine, and its container is removed even when the run is given up. The options an image sets for its application,
+  // which can load code of the application's, are emptied.
+  runtimeVersion: (tag: string, runtime: string): RunResult => {
+    const name: string = `airness-runtime-${randomBytes(TAG_BYTES).toString('hex')}`
+    try {
+      return run('docker', [...versionArguments(name), '--entrypoint', runtime, tag, '--version'], {
+        cwd: process.cwd(),
+        timeoutMs: VERSION_TIMEOUT_MS,
+      })
+    } finally {
+      run('docker', ['rm', '--force', '--volumes', name], { cwd: process.cwd() })
     }
   },
   scannerPins: (): ScannerPins | undefined => pinsOf(process.env),

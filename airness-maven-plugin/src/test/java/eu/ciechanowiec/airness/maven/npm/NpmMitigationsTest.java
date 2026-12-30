@@ -108,6 +108,28 @@ class NpmMitigationsTest {
         assertFalse(entry.matches(finding(PURL)));
     }
 
+    @Test
+    void namesARuntimeByItsOwnNameAndNoOther() {
+        List<String> names = List.of("toolchain/node", "toolchain/pnpm", "node", "openjdk", "pnpm");
+        List<String> held = List.of(
+            "pkg:generic/toolchain/node@26.15.1", "pkg:npm/%40pnpm/exe.linux-x64@12.31.0", "pkg:generic/node@26.15.1",
+            "pkg:generic/openjdk@25.0.5.1%2B2", "pkg:npm/pnpm@12.31.0"
+        );
+        for (String name : names) {
+            NpmMitigation entry = NpmMitigation.of(JSON.valueToTree(changed("package", name)));
+            assertEquals(
+                List.of(held.get(names.indexOf(name))), held.stream().filter(purl -> entry.matches(finding(purl)))
+                    .toList(),
+                "an entry for the toolchain says nothing about what an image ships, and the reverse"
+            );
+        }
+        assertThrows(
+            IllegalStateException.class,
+            () -> NpmMitigation.of(JSON.valueToTree(changed("package", "toolchain/openjdk"))),
+            "an XML entry names the JDK"
+        );
+    }
+
     private static Map<String, String> changed(String key, String value) {
         return DECLARATION.entrySet().stream().collect(
             Collectors.toUnmodifiableMap(

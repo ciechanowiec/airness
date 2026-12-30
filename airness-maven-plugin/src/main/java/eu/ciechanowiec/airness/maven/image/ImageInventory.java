@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.image;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvQuery;
+import eu.ciechanowiec.airness.maven.report.evidence.RuntimeQueries;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,7 +16,9 @@ import java.util.stream.Stream;
  * <p>OSV keeps a distribution's advisories in an ecosystem per release, and reads Alpine, Debian and Ubuntu, which
  * the base images a Java or Node.js application ships on are built on. An image whose system packages belong to
  * another distribution cannot be judged, and is refused rather than passed unread. Of the language packages, those of
- * an ecosystem OSV reads by package URL are asked. Java archives never reach the list, since the dependency scan
+ * an ecosystem OSV reads by package URL are asked, and so is a Node.js or a Java the distribution's packages don't
+ * hold,
+ * the way {@link RuntimeQueries} asks. Java archives never reach the list, since the dependency scan
  * judges the ones the Maven build put there.
  *
  * @param distribution the distribution's identifier, such as {@code alpine}, empty for an image without one
@@ -82,7 +85,7 @@ public record ImageInventory(String distribution, String release, List<ImagePack
 
     /**
      * What OSV is asked about this image: each system package by its source package in the release's ecosystem, and
-     * each language package of an ecosystem OSV reads by package URL.
+     * each language package of an ecosystem OSV reads by package URL, then each runtime.
      *
      * @param dockerfile the Dockerfile the image was built from, which a refusal names
      * @return the queries, each reported against the package's URL
@@ -95,7 +98,9 @@ public record ImageInventory(String distribution, String release, List<ImagePack
         Stream<OsvQuery> languageQueries = this.packages.stream().filter(entry -> !entry.system())
             .filter(entry -> LANGUAGE_TYPES.stream().anyMatch(entry.purl()::startsWith))
             .map(entry -> OsvQuery.purl(entry.purl()));
-        return Stream.concat(systemQueries, languageQueries).toList();
+        Stream<OsvQuery> runtimeQueries = this.packages.stream().map(ImagePackage::purl)
+            .filter(RuntimeQueries::runtime).map(RuntimeQueries::of).flatMap(Optional::stream);
+        return Stream.of(systemQueries, languageQueries, runtimeQueries).flatMap(queries -> queries).toList();
     }
 
     /**

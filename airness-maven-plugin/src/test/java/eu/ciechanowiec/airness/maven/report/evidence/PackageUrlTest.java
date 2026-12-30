@@ -39,6 +39,24 @@ class PackageUrlTest {
     }
 
     @Test
+    void namesAContainerImageAsAContainerWithItsDigestAsItsHash() {
+        String hash = "b".repeat(SHA256_LENGTH);
+        Map<String, Object> component = PackageUrl.parse(
+            "pkg:docker/opentofu/opentofu@1.13.14?checksum=sha256:" + hash + "&repository_url=ghcr.io"
+        ).component(List.of(), List.of());
+        assertEquals("container", component.get("type"));
+        assertEquals("opentofu", component.get("group"));
+        assertEquals("1.13.14", component.get("version"));
+        assertEquals(List.of(Map.of("alg", "SHA-256", "content", hash)), component.get("hashes"));
+    }
+
+    @Test
+    void decodesAVersionWhicheverWayItsPlusIsWritten() {
+        assertEquals("25.0.5.1+2", PackageUrl.parse("pkg:generic/openjdk@25.0.5.1%2B2").version());
+        assertEquals("25.0.5.1+2", PackageUrl.parse("pkg:generic/openjdk@25.0.5.1+2").version());
+    }
+
+    @Test
     void readsACarriedPackageWithoutAVersionAndAPartOfAPackage() {
         PackageUrl carried = PackageUrl.parse(
             "pkg:npm/%40hapi/accept?carried_by=next%4016.5.3&path=dist/compiled/%40hapi/accept"

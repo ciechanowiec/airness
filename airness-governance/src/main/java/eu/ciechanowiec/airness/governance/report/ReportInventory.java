@@ -91,29 +91,41 @@ public record ReportInventory(
     }
 
     /**
+     * The class the license policy puts a package in.
+     *
+     * @param entry a listed package
+     * @return the class, {@link LicenseClass#NOT_JUDGED} for a package the policy doesn't judge
+     */
+    public LicenseClass classification(ReportPackage entry) {
+        return entry.judged() ? this.policy.classification(entry.licenses()) : LicenseClass.NOT_JUDGED;
+    }
+
+    /**
      * The artifact versions whose every admitted license carries a weak copyleft condition.
      *
      * @return weak copyleft packages
      */
     public List<ReportPackage> weakCopyleft() {
         return this.packages.stream()
-            .filter(entry -> this.policy.classification(entry.licenses()) == LicenseClass.WEAK_COPYLEFT)
+            .filter(entry -> this.classification(entry) == LicenseClass.WEAK_COPYLEFT)
             .toList();
     }
 
     /**
-     * The artifact versions no declared license of which the policy admits.
+     * The artifact versions the policy judges and admits no declared license of.
      *
      * @return refused packages
      */
     public List<ReportPackage> refused() {
-        return this.packages.stream().filter(this.policy::refuses).toList();
+        return this.packages.stream()
+            .filter(entry -> this.classification(entry) == LicenseClass.OUTSIDE_POLICY).toList();
     }
 
     /**
      * The use a reviewer reads an advisory under, worded as the inventory words the affected package's use, so one
      * package never reads as two. A package several uses reach lists each, the production use first. A system
-     * package belongs to a container image the build ships, and any other artifact, such as a file name, has no use
+     * package belongs to a container image the build ships, and any other artifact, such as a file
+     * name, has no use
      * the evidence determines.
      *
      * @param advisory a reported advisory
@@ -133,7 +145,7 @@ public record ReportInventory(
     }
 
     // A Maven package URL names a Maven coordinate in another order, and any other package URL names its package
-    // exactly, apart from qualifiers such as the architecture.
+    // exactly, apart from qualifiers such as the architecture or the checksum of a pinned tool.
     private static boolean names(ReportPackage entry, String artifact) {
         Matcher address = PACKAGE_URL.matcher(artifact);
         if (address.find()) {
@@ -141,7 +153,7 @@ public record ReportInventory(
             String suffix = ':' + address.group(3);
             return entry.coordinate().startsWith(prefix) && entry.coordinate().endsWith(suffix);
         }
-        return entry.coordinate().equals(withoutQualifiers(artifact));
+        return withoutQualifiers(entry.coordinate()).equals(withoutQualifiers(artifact));
     }
 
     private boolean inImage(String artifact) {

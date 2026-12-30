@@ -152,8 +152,9 @@ class ImageJudgementTest {
                 List.of(
                     MODULE + " Dockerfile: pkg:npm/glob@13.0.6 comes with the base image " + BASE
                         + ", and no newer release of it ships the fix for GHSA-glob; remove it from the final stage if"
-                        + " the image does not use it, or, for an npm package, record an airness.vulnerabilityAllowlist"
-                        + " entry."
+                        + " the image does not use it, or record why it cannot be exploited: for an npm package or a"
+                        + " runtime of a node project's image in airness.vulnerabilityAllowlist, and for a runtime of"
+                        + " the module's own image in its Dependency-Check suppression document."
                 ),
                 verdict.repairs().stream().map(ImageRepair::text).filter(text -> text.contains("glob")).toList()
             )

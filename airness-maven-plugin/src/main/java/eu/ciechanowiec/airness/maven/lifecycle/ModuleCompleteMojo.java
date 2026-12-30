@@ -5,8 +5,6 @@ import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.java.JavaSuppressionCeilingCheck;
 import eu.ciechanowiec.airness.governance.java.UnbuiltJavaCheck;
 import eu.ciechanowiec.airness.governance.node.NodeSuppressionCeilingCheck;
-import eu.ciechanowiec.airness.governance.report.ComplianceReport;
-import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.CompletionSession;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
@@ -14,18 +12,11 @@ import eu.ciechanowiec.airness.maven.Scope;
 import eu.ciechanowiec.airness.maven.TreeState;
 import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
-import eu.ciechanowiec.airness.maven.image.ModuleImages;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
-import eu.ciechanowiec.airness.maven.report.DevContainerReport;
-import eu.ciechanowiec.airness.maven.report.ImageReportInputs;
-import eu.ciechanowiec.airness.maven.report.ReportGeneration;
-import eu.ciechanowiec.airness.maven.report.ReportInputs;
+import eu.ciechanowiec.airness.maven.report.AbstractReportMojo;
 import eu.ciechanowiec.airness.maven.report.ReportProjects;
-import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.inject.Inject;
@@ -56,10 +47,7 @@ import org.jspecify.annotations.Nullable;
     name = "module-complete", defaultPhase = LifecyclePhase.VERIFY, requiresDependencyResolution = ResolutionScope.TEST,
     threadSafe = true
 )
-public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
-
-    @Parameter(property = "airness.compliance.output")
-    private @Nullable String output;
+public final class ModuleCompleteMojo extends AbstractReportMojo {
 
     /**
      * Repository-relative paths of further files a generator owns, comma-separated, which the node suppression
@@ -75,7 +63,6 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
     private @Nullable String unmanaged;
 
     private final LifecycleExecutionPlanCalculator plans;
-    private final ProjectBuilder builder;
 
     /**
      * Uses Maven's own execution planner, and the builder that reads every module of the repository.
@@ -85,8 +72,8 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
      */
     @Inject
     public ModuleCompleteMojo(LifecycleExecutionPlanCalculator plans, ProjectBuilder builder) {
+        super(builder);
         this.plans = plans;
-        this.builder = builder;
     }
 
     @Override
@@ -161,7 +148,7 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
     // project declares generated are left out. The files a manifest takes out of the coverage floor count.
     private List<Findings> nodeSuppressions(List<Path> directories) {
         Path root = this.repositoryRoot();
-        List<AssetSite> sites = RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root);
+        List<AssetSite> sites = RepositorySites.read(this.builder(), this.session().getProjectBuildingRequest(), root);
         List<String> excluded = OwnedFiles.generatedAndPinned(
             root, sites, CommaList.entries(this.generated), CommaList.entries(this.unmanaged)
         );
@@ -172,32 +159,10 @@ public final class ModuleCompleteMojo extends AbstractGovernanceMojo {
         return check.findings();
     }
 
-    private List<Findings> report(Collection<MavenProject> covered, List<String> uncovered) {
+    private List<Findings> report(List<MavenProject> covered, List<String> uncovered) {
         if (!ReportProjects.extended(this.project())) {
             return List.of();
         }
-        // Every module is packaged by now, so a Dockerfile that copies the archive of another builds too.
-        Findings unlisted = ModuleImages.listEvery(covered);
-        ReportInputs inputs = new ReportInputs(
-            this.session().getRequest().getStartTime().toInstant(), this.builder,
-            this.session().getProjectBuildingRequest()
-        );
-        DevContainerReport container = DevContainerReport.read(
-            this.repositoryRoot(), RepositoryProjects.selfRepository(this.session().getTopLevelProject()),
-            this.getLog()::info
-        );
-        List<ReportModule> modules = container.joined(covered.stream().map(inputs::read).toList());
-        ComplianceReport report = ReportGeneration.from(this.session(), this.project(), this.enforced()).qualified(
-            uncovered
-        ).write(
-            modules, Optional.ofNullable(this.output)
-        );
-        this.getLog().info("Compliance report and SBOM written: " + report.fileStem() + ".html and .pdf");
-        return Stream.concat(
-            Stream.of(
-                unlisted, new Findings("Dependency compliance report", report.inventory().failures()),
-                ImageReportInputs.repairs(modules)
-            ), container.findings().stream()
-        ).toList();
+        return this.written(covered, generation -> generation.qualified(uncovered));
     }
 }
