@@ -75,8 +75,8 @@ export interface LayoutNode {
   /** The element's own non-blank text nodes, each trimmed, in document order. */
   readonly ownTexts: readonly string[]
   /**
-   * The runs of letters of the element's own text the page draws in more than one box, where it lies in a table cell.
-   * Empty anywhere else, and in a measurement of geometry alone.
+   * The runs of letters of the element's own text the page draws in more than one box, where it lies in a table cell or
+   * is too narrow for a few letters. Empty anywhere else, and in a measurement of geometry alone.
    */
   readonly splitWords: readonly SplitWord[]
   /** The computed `line-height` in CSS pixels, or 0 for `normal`. */
@@ -113,6 +113,8 @@ export interface LayoutNode {
   readonly corners: LayoutCorners
   /** Whether the element is a cell of a table: a `td`, a `th`, or an element with the role of a cell or a header. */
   readonly isTableCell: boolean
+  /** Whether the element draws a line break its markup starts with, before anything it holds. */
+  readonly startsWithBreak?: boolean
   /** What the element is as a form control, or undefined for an element that is none. */
   readonly control: LayoutControl | undefined
   /** What the element says it collects, or undefined for an element that is no input a reader can fill. */

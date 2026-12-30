@@ -55,6 +55,23 @@ export const clipOf = (node: LayoutNode): LayoutRect | undefined => {
   }
 }
 
+// How much of a line's height must lie past the box before the line is lost. A font draws its glyphs in an area that may be
+// a little taller than the line it is set on, so a line that fits can overhang its box by a pixel or two, in one engine and
+// not in another, with every glyph whole.
+const LOST_LINE_SHARE: number = 0.25
+
+/**
+ * Whether an element's own clip takes away a line of its text at its foot, rather than the empty edge of one.
+ * @param node the element.
+ * @returns true where a line lies past the clip by a quarter of its height or more.
+ */
+export const hasHiddenLine = (node: LayoutNode): boolean => {
+  const foot: number = clipOf(node)?.bottom ?? Number.POSITIVE_INFINITY
+  return node.textRects.some(
+    (rect: LayoutRect): boolean => rect.bottom - foot >= (rect.bottom - rect.top) * LOST_LINE_SHARE,
+  )
+}
+
 // Which ancestors may clip an element: all of them for an element in flow, only those from its
 // containing block up for an absolute one, none for a fixed one.
 type ClipReach = 'all' | 'none' | 'positioned'

@@ -56,6 +56,7 @@ import {
 } from './layout-style.js'
 import { measuredBy } from './layout-transport.js'
 import { adoptStyle } from './page-style.js'
+import { startsWithBreak } from './tables/layout-breaks.js'
 import { digitCellsOf } from './tables/layout-digits.js'
 import { flowTextOf, textBeside, tokenAround } from './tables/layout-words.js'
 
@@ -119,6 +120,14 @@ const ownText = (element: PageElement, tools: LayoutTools): readonly PageText[] 
 const cellOf = (element: PageElement): PageElement | null =>
   element.closest('td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]')
 
+// Whether an element may draw one word over several lines in a way a rule judges: anywhere in a table cell, and elsewhere
+// where the element is too narrow for a few letters. An inline element reports no width of its own, so it counts as narrow.
+const canBreakWords = (element: PageElement, style: PageStyle, tools: LayoutTools): boolean => {
+  const narrowEms: number = 4
+  const fontSize: number = Number(style.getPropertyValue('font-size').replace('px', ''))
+  return tools.cellOf(element) !== null || element.clientWidth <= narrowEms * fontSize
+}
+
 // The runs of letters the page draws in more than one box. A text node drawn in one box holds none, so its words are
 // measured only where it takes several.
 const splitWordsOf = (texts: readonly PageText[], hyphens: string, tools: LayoutTools): readonly SplitWord[] => {
@@ -179,19 +188,15 @@ const textOf = (element: PageElement, style: PageStyle, tools: LayoutTools): Own
   return {
     textRects: words.map((word: LayoutWord): LayoutRect => word.rect),
     words,
-    splitWords:
-      tools.cellOf(element) === null
-        ? []
-        : tools.splitWordsOf(
-            texts,
-            style.getPropertyValue('hyphens') || style.getPropertyValue('-webkit-hyphens'),
-            tools,
-          ),
+    splitWords: tools.canBreakWords(element, style, tools)
+      ? tools.splitWordsOf(texts, style.getPropertyValue('hyphens') || style.getPropertyValue('-webkit-hyphens'), tools)
+      : [],
     ownTexts: texts.map((text: PageText): string => (text.textContent ?? '').trim()),
     textAlign: style.getPropertyValue('text-align'),
     textAlignLast: style.getPropertyValue('text-align-last'),
     textTransform: style.getPropertyValue('text-transform'),
     whiteSpace: style.getPropertyValue('white-space'),
+    startsWithBreak: tools.startsWithBreak(element, style.getPropertyValue('white-space')),
     textWrapStyle: CSS.supports('text-wrap-style: pretty') ? style.getPropertyValue('text-wrap-style') : '',
   }
 }
@@ -380,6 +385,8 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   ownText,
   textOf,
   cellOf,
+  canBreakWords,
+  startsWithBreak,
   splitWordsOf,
   flowTextOf,
   textBeside,
