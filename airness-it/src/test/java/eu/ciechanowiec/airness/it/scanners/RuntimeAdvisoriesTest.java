@@ -13,9 +13,9 @@ import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-// The harness looks Node.js, pnpm and the JDK up under names other ecosystems of OSV file their advisories by. A source
-// that dries up, or that never covers the next feature release of Java, answers with nothing, which reads as a clean
-// result. So each source is asked about a release everybody knows to be vulnerable, and has to say so.
+// The harness looks Node.js, pnpm, Maven and the JDK up under names other ecosystems of OSV file their advisories by.
+// A source that dries up, or that never covers the next feature release of Java, answers with nothing, which reads as
+// a clean result. So each source is asked about a release everybody knows to be vulnerable, and has to say so.
 @Tag("scanners")
 class RuntimeAdvisoriesTest {
 
@@ -30,6 +30,11 @@ class RuntimeAdvisoriesTest {
     @Test
     void npmListsAdvisoriesOfAVulnerablePnpm() {
         assertListsAdvisories("npm", "pnpm", "10.0.0");
+    }
+
+    @Test
+    void mavenCentralListsAdvisoriesOfAVulnerableMaven() {
+        assertListsAdvisories("Maven", "org.apache.maven:maven-core", "3.6.3");
     }
 
     @Test

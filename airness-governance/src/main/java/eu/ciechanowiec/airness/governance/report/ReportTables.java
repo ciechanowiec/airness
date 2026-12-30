@@ -69,8 +69,7 @@ final class ReportTables {
         "JavaScript packages from the npm registry that the project&#39;s JavaScript applications use.", TOOLS,
         "Tools the build downloads and runs, such as its plugins, code checkers and the JavaScript runtime. They "
             + "aren&#39;t distributed with the product. The license policy and the vulnerability check cover them "
-            + "too, except the tools the build runs as containers of their own, which are only listed, and Maven "
-            + "itself, which only the license policy covers."
+            + "too, except the tools the build runs as containers of their own, which are only listed."
     );
 
     static String inventory(ComplianceReport report) {

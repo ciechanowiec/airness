@@ -23,8 +23,8 @@ import org.apache.maven.project.MavenProject;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The entries of a module's suppression documents that excuse a finding of a runtime: of the JDK the toolchain pins, or
- * of the Node.js or Java an image of the module's own holds.
+ * The entries of a module's suppression documents that excuse a finding of a runtime: of the JDK or the Maven the
+ * toolchain pins, or of the Node.js or Java an image of the module's own holds.
  *
  * <p>They stand in the document Dependency-Check reads for the module's dependencies, under the same rules. But
  * Dependency-Check scans no runtime, and fails on an entry that excuses nothing it scanned. So Dependency-Check reads
@@ -93,28 +93,29 @@ record RuntimeExceptions(String module, List<SuppressionEntry> entries) {
 
     /**
      * The findings no node project's allowlist answers for, as reported: those of the module's own images, and those of
-     * the JDK where the module lists it.
+     * the toolchain's JDK and Maven where the module lists them.
      *
-     * <p>The JDK's exceptions stand in the document of one module, whichever modules a build selects. Where that module
-     * is not the one the JDK is listed under, as in a build of selected modules, its entries excuse the JDK's findings,
+     * <p>The exceptions of the two stand in the document of one module, whichever modules a build selects. Where that
+     * module is not the one they are listed under, as in a build of selected modules, its entries excuse their
+     * findings,
      * and none of them is judged unused, since the rest of what they could excuse was not looked up.
      *
      * @param project the module
      * @param images  what its own images hold
-     * @param java    the findings of the JDK, none where another module lists it
-     * @param answers the module whose documents answer for the JDK
+     * @param tools   the findings of the JDK and Maven, none where another module lists them
+     * @param answers the module whose documents answer for the two
      * @return the findings, those of the images first
      * @throws IllegalStateException when an entry excuses nothing once every image of the module was listed
      */
     static List<ReportAdvisory> judged(
-        MavenProject project, ImageReportInputs.Own images, List<OsvAdvisory> java, MavenProject answers
+        MavenProject project, ImageReportInputs.Own images, List<OsvAdvisory> tools, MavenProject answers
     ) {
         RuntimeExceptions own = of(project);
         if (project.getId().equals(answers.getId())) {
-            return own.apply(Stream.concat(images.findings().stream(), java.stream()).toList(), images.listed());
+            return own.apply(Stream.concat(images.findings().stream(), tools.stream()).toList(), images.listed());
         }
         return Stream.concat(
-            own.apply(images.findings(), images.listed()).stream(), of(answers).apply(java, false).stream()
+            own.apply(images.findings(), images.listed()).stream(), of(answers).apply(tools, false).stream()
         ).toList();
     }
 
@@ -134,7 +135,7 @@ record RuntimeExceptions(String module, List<SuppressionEntry> entries) {
             throw new IllegalStateException(
                 this.module
                     + ": unused entries of its Dependency-Check suppression document, which excuse no finding of"
-                    + " the toolchain's JDK or of a runtime its images hold: " + unused
+                    + " the toolchain's JDK or Maven or of a runtime its images hold: " + unused
             );
         }
         return findings.stream().map(this::mitigated).toList();

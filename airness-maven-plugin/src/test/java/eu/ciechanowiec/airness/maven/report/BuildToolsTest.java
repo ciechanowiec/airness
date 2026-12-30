@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The JDK, Maven and the tools a build ran as containers are listed as build tools, by what pins them and under their
  * real
- * licenses, and the JDK alone is looked up.
+ * licenses, and only the JDK and Maven are looked up.
  */
 class BuildToolsTest {
 
@@ -75,10 +75,13 @@ class BuildToolsTest {
     }
 
     @Test
-    void looksUpTheJdkAlone() {
+    void looksUpTheJdkAndMavenButNoContainerTool() {
         try (OsvStub osv = new OsvStub()) {
             assertEquals(List.of(), tools("hadolint/hadolint:v2.17.0@" + DIGEST).findings(osv.scan(), "shop"));
-            assertEquals(List.of("Ubuntu:26.04:LTS openjdk-25 25.0.5.1+2-99"), osv.asked());
+            assertEquals(
+                List.of("Ubuntu:26.04:LTS openjdk-25 25.0.5.1+2-99", "Maven org.apache.maven:maven-core 3.10.3"),
+                osv.asked()
+            );
         }
     }
 
@@ -102,7 +105,7 @@ class BuildToolsTest {
     }
 
     @Test
-    void namesTheModuleThatAnswersForTheJdkWhicheverModulesTheBuildSelected() {
+    void namesTheModuleThatAnswersForTheJdkAndMavenWhicheverModulesTheBuildSelected() {
         MavenProject plain = module("aggregator");
         plain.setExecutionRoot(true);
         MavenProject first = scanning("first");
@@ -116,7 +119,9 @@ class BuildToolsTest {
             ),
             () -> assertEquals(second.getId(), rooted.answers().getId(), "the root comes before the build order"),
             () -> assertEquals(second.getId(), rooted.owner(List.of(first, second))),
-            () -> assertEquals(first.getId(), rooted.owner(List.of(first)), "a selected module lists the JDK instead"),
+            () -> assertEquals(
+                first.getId(), rooted.owner(List.of(first)), "a selected module lists the JDK and Maven instead"
+            ),
             () -> assertEquals(plain.getId(), BuildTools.of(List.of(), List.of(plain)).answers().getId())
         );
     }

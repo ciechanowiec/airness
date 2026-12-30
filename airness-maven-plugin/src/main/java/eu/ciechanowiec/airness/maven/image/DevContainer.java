@@ -43,8 +43,10 @@ import java.util.stream.Stream;
  * <p>The list leaves out the JDK and the Node.js the toolchain installs, because Extended verification looks them up as
  * the toolchain the build runs on: the JDK in every repository, and Node.js, with pnpm, where a module declares node
  * projects. pnpm stays in the list as the npm package it is published as, under a name OSV files no advisory by. Java
- * archives are left to the dependency scan. The other archives of the toolchain, Chromium
- * among them, belong to no ecosystem OSV reads, so the toolchain's freshness check is what holds them current.
+ * archives are left to the dependency scan, and Maven to the lookup of the toolchain, which doesn't cover the
+ * libraries Maven bundles. The other archives of the toolchain, Chromium among them, belong to no ecosystem OSV reads,
+ * so the toolchain's freshness check is what holds
+ * them current.
  *
  * @param image     the image the list was made from, as the dev container configuration names it
  * @param inventory what the image holds
