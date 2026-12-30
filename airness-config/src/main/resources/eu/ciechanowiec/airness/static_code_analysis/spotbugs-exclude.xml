@@ -97,6 +97,11 @@
         <Bug pattern="REDOS"/>
     </Match>
     <Match>
+        <!--  Reports every text that is changed once a pattern has matched it, whether or not what the pattern let
+              through is what the code goes on to use, such as a number whose separators are dropped:  -->
+        <Bug pattern="MODIFICATION_AFTER_VALIDATION"/>
+    </Match>
+    <Match>
         <!--  A handler that answers both a safe and an unsafe verb is the shape of an error page, which the
               container reaches with the verb of the request that failed. A handler naming no verb at all
               is refused by Checkstyle:  -->
@@ -129,7 +134,7 @@
     <Match>
         <!--  A test takes no untrusted input: its passwords, plain sockets, commands and statements are
               fixtures. Only patterns of FindSecBugs are named, so SpotBugs itself reads tests as before:  -->
-        <Bug pattern="COMMAND_INJECTION,CRLF_INJECTION_LOGS,HARD_CODE_KEY,HARD_CODE_PASSWORD,OVERLY_PERMISSIVE_FILE_PERMISSION,PATH_TRAVERSAL_IN,PATH_TRAVERSAL_OUT,PREDICTABLE_RANDOM,SQL_INJECTION,SQL_INJECTION_HIBERNATE,SQL_INJECTION_JDBC,SQL_INJECTION_JDO,SQL_INJECTION_JPA,SQL_INJECTION_SPRING_JDBC,SQL_INJECTION_TURBINE,SQL_INJECTION_VERTX,UNENCRYPTED_SERVER_SOCKET,UNENCRYPTED_SOCKET,URLCONNECTION_SSRF_FD,XXE_DOCUMENT,XXE_DTD_TRANSFORM_FACTORY,XXE_SAXPARSER,XXE_SCHEMA_FACTORY,XXE_VALIDATOR,XXE_XMLREADER,XXE_XMLSTREAMREADER,XXE_XPATH,XXE_XSLT_TRANSFORM_FACTORY"/>
+        <Bug pattern="COMMAND_INJECTION,CRLF_INJECTION_LOGS,HARD_CODE_KEY,HARD_CODE_PASSWORD,OVERLY_PERMISSIVE_FILE_PERMISSION,PATH_TRAVERSAL_IN,PATH_TRAVERSAL_OUT,PREDICTABLE_RANDOM,SPEL_INJECTION,SQL_INJECTION,SQL_INJECTION_HIBERNATE,SQL_INJECTION_JDBC,SQL_INJECTION_JDO,SQL_INJECTION_JPA,SQL_INJECTION_SPRING_JDBC,SQL_INJECTION_TURBINE,SQL_INJECTION_VERTX,UNENCRYPTED_SERVER_SOCKET,UNENCRYPTED_SOCKET,URLCONNECTION_SSRF_FD,XXE_DOCUMENT,XXE_DTD_TRANSFORM_FACTORY,XXE_SAXPARSER,XXE_SCHEMA_FACTORY,XXE_VALIDATOR,XXE_XMLREADER,XXE_XMLSTREAMREADER,XXE_XPATH,XXE_XSLT_TRANSFORM_FACTORY"/>
         <Source name="~.*/src/test/java/.*"/>
     </Match>
 </FindBugsFilter>

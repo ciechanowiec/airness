@@ -44,6 +44,11 @@ class SpringRequestFlowTest {
         assertFalse(Run.CHECKED.matches("ERROR.*AcceptedFlows"), Run.CHECKED::toString);
     }
 
+    @Test
+    void anExpressionATestWritesIsNotReported() {
+        assertFalse(Run.CHECKED.matches("ERROR.*GuardTest"), Run.CHECKED::toString);
+    }
+
     /**
      * SpotBugs over a Spring application that holds the planted flows and their safe counterparts, compiled first
      * without enforcement, because the fixtures break rules of the compiler on purpose, run once, when the first test
@@ -52,11 +57,17 @@ class SpringRequestFlowTest {
     private static final class Run {
 
         private static final String MAIN = "src/main/java/org/sample/";
+        private static final String TEST = "src/test/java/org/sample/";
         private static final String FIXTURES = "spring/request-flow/";
         private static final String DEPENDENCY = """
                     <dependency>
                         <groupId>org.springframework</groupId>
                         <artifactId>spring-jdbc</artifactId>
+                        <scope>compile</scope>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.thymeleaf</groupId>
+                        <artifactId>thymeleaf</artifactId>
                         <scope>compile</scope>
                     </dependency>
             """;
@@ -67,6 +78,7 @@ class SpringRequestFlowTest {
             .copyFrom(Harness.fixture(FIXTURES + "ReportedFlows.java"), MAIN + "ReportedFlows.java")
             .copyFrom(Harness.fixture(FIXTURES + "AcceptedFlows.java"), MAIN + "AcceptedFlows.java")
             .copyFrom(Harness.fixture(FIXTURES + "StorageTest.java"), MAIN + "StorageTest.java")
+            .copyFrom(Harness.fixture(FIXTURES + "GuardTest.java"), TEST + "GuardTest.java")
             .prepare("request_flow_compile", "test-compile", "-Dairness.enforce=false");
         private static final Execution CHECKED = CONSUMER.maven("request_flow_checked", "spotbugs:check");
 
