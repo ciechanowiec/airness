@@ -16,6 +16,8 @@ class ExtendedProfileTest {
     private static final String CHECKSTYLE = "--- checkstyle:[^ ]+:check ";
     private static final String PMD = "--- pmd:[^ ]+:check ";
     private static final String CPD = "--- pmd:[^ ]+:cpd-check ";
+    private static final String TESTS = "--- surefire:[^ ]+:test ";
+    private static final String LAST_OF_THE_COMMITS = "--- airness:[^ ]+:linear-history ";
 
     @Test
     void aConsumerCompletesTheInstalledExtendedProfileInReportOnlyMode() {
@@ -27,8 +29,8 @@ class ExtendedProfileTest {
         assertEquals(
             4,
             Run.EXTENDED.count(
-                "airness:[^ ]+:(commit-history|commit-typography|linear-history|scan-secrets) "
-                    + "\\(airness-governance-extended\\)"
+                "airness:[^ ]+:((commit-history|commit-typography|linear-history) \\(airness-commits\\)"
+                    + "|scan-secrets \\(airness-governance-extended\\))"
             ),
             Run.EXTENDED::toString
         );
@@ -50,8 +52,13 @@ class ExtendedProfileTest {
     }
 
     @Test
-    void pmdPrecedesCpdInExtendedProfile() {
-        assertTrue(Run.EXTENDED.before(PMD, CPD), Run.EXTENDED::toString);
+    void repeatedPassagesAreReportedBeforeTheTestsRun() {
+        assertTrue(Run.EXTENDED.before(CPD, TESTS), Run.EXTENDED::toString);
+    }
+
+    @Test
+    void commitsAreJudgedBeforeTheTestsRun() {
+        assertTrue(Run.EXTENDED.before(LAST_OF_THE_COMMITS, TESTS), Run.EXTENDED::toString);
     }
 
     /**

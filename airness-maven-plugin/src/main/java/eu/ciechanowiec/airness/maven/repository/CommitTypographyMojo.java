@@ -16,7 +16,7 @@ import org.apache.maven.plugins.annotations.Mojo;
  * of prose a repository can never correct in place. That is why it gets a goal of its own rather than
  * being folded into {@code typography}.
  */
-@Mojo(name = "commit-typography", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
+@Mojo(name = "commit-typography", defaultPhase = LifecyclePhase.VALIDATE, threadSafe = true)
 public final class CommitTypographyMojo extends AbstractRepositoryMojo {
 
     @Override

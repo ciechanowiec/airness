@@ -764,6 +764,21 @@
                             </execution>
                             <execution>
                                 <!--
+                                    Right after the preflight that makes the history worth reading, and before
+                                    the build compiles or tests anything. These goals read Git alone and take a
+                                    second, and what they find is answered by rewriting commits, which a build
+                                    that has run every test by then has to verify all over again.
+                                -->
+                                <id>airness-commits</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>commit-history</goal>
+                                    <goal>commit-typography</goal>
+                                    <goal>linear-history</goal>
+                                </goals>
+                            </execution>
+                            <execution>
+                                <!--
                                     Beside the history preflight, because being offline is the other
                                     way this profile reports clean having read nothing. Maven skips a
                                     goal whose descriptor requires online mode, warns in one line, and
@@ -791,9 +806,6 @@
                                 <id>airness-governance-extended</id>
                                 <phase>package</phase>
                                 <goals>
-                                    <goal>commit-history</goal>
-                                    <goal>commit-typography</goal>
-                                    <goal>linear-history</goal>
                                     <goal>scan-secrets</goal>
                                 </goals>
                             </execution>

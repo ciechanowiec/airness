@@ -32,8 +32,8 @@ class StreamingExtendedTest {
     }
 
     @Test
-    void pmdPrecedesCpdInStreamingExtended() {
-        assertTrue(Run.EXTENDED.before(PMD, CPD), Run.EXTENDED::toString);
+    void cpdPrecedesPmdInStreamingExtended() {
+        assertTrue(Run.EXTENDED.before(CPD, PMD), Run.EXTENDED::toString);
     }
 
     @Test
