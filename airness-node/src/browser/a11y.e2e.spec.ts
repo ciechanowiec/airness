@@ -8,9 +8,10 @@
 // are recorded rather than failing it, because every pass depends on it. Each pass is split into
 // shards, one test each, and the shards run on parallel workers while the project's own specs keep to
 // one. Each shard has its own budget, derived from the work discovery found, and reports every defect
-// it finds rather than stopping at the first. The summary runs last, whatever failed before it: it
+// it finds rather than stopping at the first. The summary runs after every pass, whatever failed before it: it
 // judges discovery's problems and the exemptions no pass used, reports a shard that did not finish,
-// and prints what was covered. Under `mvn verify -Pextended` the sweep also runs in Firefox and WebKit,
+// and prints what was covered. After it, one more test asks what the crawl found with input no reader would send, once
+// nothing else reads what that writes. Under `mvn verify -Pextended` the sweep also runs in Firefox and WebKit,
 // where the engine pass covers one route per template and one story per component; `mvn verify -Pextended,delta` sweeps only the routes and stories the change reaches, in Chromium.
 // The scrolling and touch passes visit one route per template and one story per component on a touch phone,
 // so their context emulates one: a coarse pointer without hover, which a page that scrolls natively on touch
@@ -30,6 +31,7 @@ import {
   expectDisclosureStates,
   expectDiscoveredSite,
   expectEngineRules,
+  expectHostileInputRefused,
   expectInteractionStates,
   expectRendering,
   expectRestingRules,
@@ -191,6 +193,11 @@ test.describe('Airness browser sweep', () => {
 
   test('every exemption excuses something, and every pass finished', { tag: '@airness-summary' }, async () => {
     await expectSweepSummary()
+  })
+
+  // After the summary, which still asks for the session the passes shared.
+  test('no input fails the application or is obeyed by it', { tag: '@airness-summary' }, async ({ page }) => {
+    await expectHostileInputRefused(page)
   })
 })
 

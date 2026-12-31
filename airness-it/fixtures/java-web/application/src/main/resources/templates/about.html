@@ -11,6 +11,8 @@
     <main id="content">
         <h1>About</h1>
         <p>An application rendered on the server.</p>
+        <p th:text="|Page ${page}|">Page 1</p>
+        <p><a th:href="@{/about(page=2)}">Second page</a></p>
     </main>
 </body>
 </html>

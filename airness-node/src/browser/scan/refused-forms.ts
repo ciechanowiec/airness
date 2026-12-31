@@ -50,7 +50,8 @@ const VERBS: readonly string[] = ['hx-post', 'hx-put', 'hx-patch', 'hx-delete'].
   (verb: string): readonly string[] => [verb, `data-${verb}`],
 )
 
-const SUBMIT: string = 'button:not([type]), [type="submit"]'
+/** The control that sends a form, which the address htmx posts it to may stand on. */
+export const SUBMIT: string = 'button:not([type]), [type="submit"]'
 
 const BOOSTED: string = ['hx-boost', 'data-hx-boost']
   .map(

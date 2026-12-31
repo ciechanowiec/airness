@@ -8,13 +8,15 @@ import { servedByOf } from '#src/browser/browser-server-policy'
 import { cachingProblems, type Exchange } from '#src/browser/caching-headers'
 import { DOCUMENT_RULE, documentProblems } from '#src/browser/document-budget'
 import { coversRequestedRoute } from '#src/browser/routes/route-coverage'
-import { loadedFragments, requestedFragments } from '#src/browser/scan/a11y'
+import { isSkippedSweepRoute, loadedFragments, requestedFragments } from '#src/browser/scan/a11y'
 import { type BrowserFinding, findingAt } from '#src/browser/scan/browser-findings'
 import type { FragmentAnswer, FragmentVerdict } from '#src/browser/scan/htmx-fragments'
 import { engineOf, lastNavigationIndex } from '#src/browser/scan/scanner'
 import { securityHeaderProblems } from '#src/browser/security-headers'
 import { STATEMENT_RULE, statementProblems } from '#src/browser/statement-budget'
 import { projectSettings } from '#src/project-settings'
+import { NO_INPUTS, type SweepInputs, withPageInputs } from './hostile/hostile-input-policy.js'
+import { pageInputs } from './hostile/page-inputs.js'
 import { origin } from './sweep-shared.js'
 
 // The status of every redirect a navigation followed before its final answer.
@@ -181,6 +183,8 @@ export interface AnswersSoFar {
   readonly fragments: ReadonlySet<string>
   /** The answers of the application its pages loaded that were judged, each as its method and URL. */
   readonly judgedAnswers: ReadonlySet<string>
+  /** What its pages let a visitor send, which the last step of the sweep asks with hostile input. */
+  readonly inputs: SweepInputs
 }
 
 /** The crawl's fragments once one more page added its own. */
@@ -246,6 +250,7 @@ export const NO_ANSWERS: AnswersSoFar = {
   requestedFragments: new Set<string>(),
   fragments: new Set<string>(),
   judgedAnswers: new Set<string>(),
+  inputs: NO_INPUTS,
 }
 
 /** The crawl's answers once one more page added its own. */
@@ -260,6 +265,8 @@ export interface CrawledPage {
   readonly response: Response
   /** The address the crawl asked for, where the page's findings are placed. */
   readonly route: string
+  /** The addresses the page links to, as it names them. */
+  readonly hrefs: readonly string[]
   /** The page's `hx-get` values. */
   readonly fragments: readonly string[]
 }
@@ -280,6 +287,12 @@ export const pageAnswers = async (page: Page, soFar: AnswersSoFar, crawled: Craw
     requestedFragments: fragments.requestedFragments,
     fragments: fragments.fragments,
     judgedAnswers: loaded.judged,
+    inputs: withPageInputs(
+      soFar.inputs,
+      page.url(),
+      await pageInputs(page, [...crawled.hrefs, ...crawled.fragments]),
+      (address: URL): boolean => !isSkippedSweepRoute(address.pathname),
+    ),
     findings: [
       ...fragments.findings,
       ...(await headerFindings(crawled.response, crawled.route, page)),

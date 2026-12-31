@@ -154,6 +154,7 @@
     "browser:fragment-requests": "node scripts/browser/fragment-requests.ts",
     "browser:table-text": "node scripts/browser/table-text.ts",
     "browser:refused-forms": "node scripts/browser/refused-forms.ts",
+    "browser:hostile-input": "node scripts/browser/hostile-input.ts",
     "browser:field-text": "node scripts/browser/field-text.ts",
     "browser:story-loads": "node scripts/browser/story-loads.ts",
     "browser:create-a11y-page": "node scripts/browser/create-a11y-page.ts",
@@ -313,6 +314,10 @@
       {
         "pattern": "src/vitest/{vitest-setup,vitest-global-setup}.ts",
         "reason": "The host and worker bootstraps install runtime guards in the runner processes; real transport contracts prove interception, while network-policy.ts measures every policy branch."
+      },
+      {
+        "pattern": "src/browser/sweep/hostile/{hostile-requests,page-inputs,sweep-hostile-input}.ts",
+        "reason": "the hostile input is read from real pages and sent to a real application, by the browser contract in every pinned engine and by the last test of the shipped sweep; the values, and what an answer to them proves, are measured in hostile-input-policy.ts"
       },
       {
         "pattern": "src/browser/{scan/perceivable,sweep/sweep-not-found}.ts",

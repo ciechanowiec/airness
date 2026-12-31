@@ -1,7 +1,9 @@
 package org.sample;
 
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * The pages the application renders.
@@ -20,12 +22,15 @@ public final class Pages {
     }
 
     /**
-     * Renders the page about the application.
+     * Renders one page about the application.
      *
+     * @param page  the number of the page
+     * @param model what the view reads
      * @return the view
      */
     @GetMapping("/about")
-    public String about() {
+    public String about(@RequestParam(name = "page", defaultValue = "1") String page, Model model) {
+        model.addAttribute("page", Integer.parseInt(page));
         return "about";
     }
 

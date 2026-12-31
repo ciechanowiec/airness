@@ -74,6 +74,14 @@ class JavaWebSweepTest {
     }
 
     @Test
+    void aParameterThatFailsTheApplicationFailsTheSweep() {
+        assertTrue(
+            Run.UNCOVERED.matches("\\[input-fault\\] /about .*page.* with a single quote is answered 500"),
+            Run.UNCOVERED::toString
+        );
+    }
+
+    @Test
     void theScriptGatesDoNotApplyToAProjectWithNoScript() {
         assertTrue(Run.UNCOVERED.matches("types.*not applicable|not applicable.*types"), Run.UNCOVERED::toString);
     }
@@ -121,8 +129,9 @@ class JavaWebSweepTest {
 
     /**
      * The sweeps every test reads, each on what the one before it left, run once and in this order when the first
-     * test reaches them: the application as written, whose inventory holds routes no page links to, then signed in
-     * through the stand-in provider, with links to the unlinked pages, whose account page ends the session on a GET,
+     * test reaches them: the application as written, whose inventory holds routes no page links to and which fails on
+     * a page number that is none, then signed in through the stand-in provider, with links to the unlinked pages and
+     * the first page shown for such a number, whose account page ends the session on a GET,
      * and last with that page declared out of scope while another listener holds the declared port.
      */
     private static final class Run {
@@ -131,6 +140,10 @@ class JavaWebSweepTest {
         private static final String SWEEP = "node_modules/.airness/e2e/test-results/airness-sweep";
         private static final String COVERAGE_FILE = SWEEP + "/coverage.txt";
         private static final String HOME = "src/main/resources/templates/home.html";
+
+        private static final String PAGES = "src/main/java/org/sample/Pages.java";
+        private static final String NUMBER = "Integer.parseInt(page)";
+        private static final String CHECKED = "page.matches(\"[0-9]{1,9}\") ? " + NUMBER + " : 1";
 
         // The links are added at the indentation the markup formatter gave their sibling.
         private static final String ABOUT = "(?m)^( *)(<li><a th:href=\"@\\{/about}\">About</a></li>)$";
@@ -198,10 +211,11 @@ class JavaWebSweepTest {
         @SneakyThrows
         private static List<Execution> signedIn() {
             CONSUMER.edit(HOME, home -> home.replaceFirst(ABOUT, LINKED))
+                .edit(PAGES, pages -> pages.replace(NUMBER, CHECKED))
                 .copyFrom(Harness.fixture("java-web/signed-in"), ".")
                 .commit(
                     "test(it): visit the Thymeleaf application signed in",
-                    "The unlinked pages gain links, and a sign-in setup hands the sweep a session."
+                    "The unlinked pages gain links, a page number is checked, and a setup hands the sweep a session."
                 );
             Process provider = provider();
             try {

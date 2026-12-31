@@ -44,6 +44,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void hostileInputPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("hostile-input");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void tableTextPassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("table-text");
         assertEquals(0, run.status(), run::toString);

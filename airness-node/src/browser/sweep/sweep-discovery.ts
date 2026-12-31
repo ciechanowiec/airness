@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { expect, type Page, type Response, type TestInfo, test } from '@playwright/test'
 import { BROKEN_LINK_RULE } from '#src/browser/browser-health'
-import type { DeclaredRoute } from '#src/browser/routes/route-map'
+import { type DeclaredRoute, resolvedRouteOf } from '#src/browser/routes/route-map'
 import { declaredRoutes, isSkippedSweepRoute, MAX_SWEEP_ROUTES } from '#src/browser/scan/a11y'
 import {
   alternateHrefs,
@@ -14,6 +14,7 @@ import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/
 import { breakpointEdges } from '#src/browser/scan/browser-viewports'
 import { isFragmentDocument } from '#src/browser/scan/htmx-fragments'
 import { repeatedTitles, type TitledPage } from '#src/browser/scan/page-titles'
+import { formTemplate } from '#src/browser/scan/refused-forms-policy'
 import { clearCompletedScans } from '#src/browser/scan/scan-evidence'
 import { engineOf } from '#src/browser/scan/scanner'
 import {
@@ -21,8 +22,8 @@ import {
   settledUnrequested,
   type WatchedRead,
 } from '#src/browser/sweep/interaction/sweep-unrequested'
-import { writeJson } from '#src/project'
 import { projectDirectory, projectSettings } from '#src/project-settings'
+import { distinctInputs, type SweepInputs } from './hostile/hostile-input-policy.js'
 import { type StoryFinds, storyLocations } from './story/story-reads.js'
 import { type AnswersSoFar, coversItsRoute, NO_ANSWERS, type PageAnswers, pageAnswers } from './sweep-answers.js'
 import { parseUrl, sitemapPages, storiesOf } from './sweep-discovery-sources.js'
@@ -69,6 +70,7 @@ import {
   type SweepLocation,
   visitedAs,
   WHOLE_PASS,
+  wasRecorded,
 } from './sweep-shared.js'
 import { noticeUncovered } from './sweep-uncovered.js'
 import {
@@ -249,6 +251,7 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
   const answers: PageAnswers = await pageAnswers(page, settled, {
     response,
     route: queued.route,
+    hrefs: facts.hrefs,
     fragments: facts.fragments,
   })
   return enqueue(
@@ -326,15 +329,6 @@ const crawlStart = (fromSitemap: readonly string[], earlier: readonly string[]):
     'sitemap.xml',
   )
 
-const wasRecorded = (file: string, value: unknown): boolean => {
-  try {
-    writeJson(file, value)
-    return true
-  } catch {
-    return false
-  }
-}
-
 // Pages compared once: a signed-in crawl passes over two pages the anonymous one already compared.
 const titleFindings = (page: Page, crawled: CrawlState): readonly BrowserFinding[] =>
   repeatedTitles(
@@ -353,7 +347,12 @@ const problemsOf = (crawled: CrawlState): readonly string[] => [
       ]),
 ]
 
-const discoveryOf = (finds: ScopedFinds, read: StoryFinds, declared: readonly DeclaredRoute[]): Discovery => {
+const discoveryOf = (
+  finds: ScopedFinds,
+  read: StoryFinds,
+  declared: readonly DeclaredRoute[],
+  inputs: SweepInputs,
+): Discovery => {
   const routes: readonly SweepLocation[] = finds.routes.map((route: Chosen<SweepLocation>): SweepLocation => route.item)
   const names: readonly string[] = routes.map((route: SweepLocation): string => route.location)
   return {
@@ -361,6 +360,10 @@ const discoveryOf = (finds: ScopedFinds, read: StoryFinds, declared: readonly De
     stories: read.stories,
     locations: [...routes, ...read.locations],
     samples: templateSamples(names, declared),
+    inputs: distinctInputs(
+      inputs,
+      (path: string): string => resolvedRouteOf(declared, path)?.route ?? formTemplate(path),
+    ),
   }
 }
 
@@ -465,7 +468,7 @@ export const expectDiscoveredSite = async (page: Page): Promise<void> => {
     page,
     finds.stories.map((story: Chosen<DiscoveredStory>): DiscoveredStory => story.item),
   )
-  const discovery: Discovery = discoveryOf(finds, read, declared)
+  const discovery: Discovery = discoveryOf(finds, read, declared, crawled.inputs)
   const report: DiscoveryReport = {
     visitedRoutes: found.reachable.map((location: SweepLocation): string => location.location),
     answeredRoutes: [...crawled.credited],
