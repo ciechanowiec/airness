@@ -12,9 +12,9 @@ import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 
 /**
- * Runs read-only {@code git} plumbing commands in a repository working tree and returns their standard
- * output as text. The governance checks lean on this to read the commit history, the tracked file set,
- * and per-commit diffs without pulling in a third-party git library. Standard error goes to a file rather
+ * Runs {@code git} commands in a directory and returns their standard output as text. The governance checks lean
+ * on this to read the commit history, the tracked file set, and per-commit diffs of a project without pulling in
+ * a third-party git library, and change nothing in it. Standard error goes to a file rather
  * than a pipe, so a chatty command cannot deadlock on it, and its end explains a failure, because git's own
  * reason, such as a repository owned by another user or a stale index lock, is what the reader can act on.
  */

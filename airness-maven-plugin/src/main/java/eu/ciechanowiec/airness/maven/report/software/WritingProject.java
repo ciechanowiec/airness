@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.report.software;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.GitPlumbing;
 import eu.ciechanowiec.airness.governance.software.SoftwareReport;
 import eu.ciechanowiec.airness.governance.software.SoftwareReportDocument;
 import java.io.IOException;
@@ -21,6 +22,10 @@ import org.apache.maven.plugin.MojoFailureException;
  *
  * <p>The document and the files adocent needs beside it stand in a temporary directory outside the repository, because
  * adocent works on no document that Git ignores, which everything beneath a build directory is.
+ *
+ * <p>The directory is a Git repository before adocent sees it. In any other directory adocent makes one with a first
+ * commit, which needs the Git identity of a person, and a CI machine has none. That commit would also run the hooks
+ * and the signing of whoever builds the project.
  *
  * @param goals the goals of adocent
  */
@@ -78,6 +83,7 @@ public record WritingProject(AdocentGoals goals) {
             Files.createDirectories(target.getParent());
             Files.writeString(target, file.getValue());
         }
+        GitPlumbing.run(directory, List.of("init", "--quiet"));
         this.completed("init", directory, Map.of("directory", directory.toString()));
         List<String> findings = this.linted(directory);
         Path output = directory.resolve("printed");
