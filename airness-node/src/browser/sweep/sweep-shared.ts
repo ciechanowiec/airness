@@ -59,6 +59,7 @@ export {
   isDiscoveryReport,
   isPassReport,
   merged,
+  NOTHING_DISCOVERED,
   type PassReport,
   PROBE_ATTRIBUTE,
   readDiscovery,
@@ -70,6 +71,7 @@ export {
   sweepRoot,
   type Visit,
   visitedAs,
+  wasRecorded,
 } from './sweep-records.js'
 
 declare const document: DomDocument

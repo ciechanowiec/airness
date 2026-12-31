@@ -19,7 +19,7 @@ import {
   readJson,
   type SweepLocation,
 } from './sweep-shared.js'
-import { type GuardedAnswer, isOwnAnswer, opensOnlyWithSession } from './sweep-visitors.js'
+import { endedSessionProblems, type GuardedAnswer, isOwnAnswer, opensOnlyWithSession } from './sweep-visitors.js'
 import type { UnprivilegedSession } from './unprivileged-session.js'
 
 // The browser surface the page function below touches, declared for the reason `settle.ts` records.
@@ -91,6 +91,22 @@ const statusOf = async (context: APIRequestContext, route: string): Promise<numb
     return undefined
   }
 }
+
+/**
+ * Ask the route that proved the session at discovery again.
+ * @param context the request context that holds the session, with every cookie its answers changed.
+ * @param probe the route, or undefined where discovery proved no session.
+ * @returns why what was asked since proves nothing, or nothing while the session still opens the route.
+ */
+export const endedSessionIn = async (
+  context: APIRequestContext,
+  probe: string | undefined,
+): Promise<readonly string[]> =>
+  probe === undefined
+    ? []
+    : endedSessionProblems(probe, await statusOf(context, probe)).map(
+        (problem: string): string => `signed in: ${problem}`,
+      )
 
 const isSessionProbe = async (page: Page, route: string, watch: SessionWatch): Promise<boolean> => {
   const signedIn: number | undefined = await statusOf(page.request, route)

@@ -205,9 +205,9 @@ export const endedSessionProblems = (probe: string, status: number | undefined):
   status !== undefined && isOwnAnswer(status)
     ? []
     : [
-        `the signed-in session no longer opened ${probe} once the sweep finished, so a pass ended it and the ` +
-          'signed-in pages it visited afterwards were judged without it; find the control that ends the session ' +
-          'on a GET or on hover and make it a POST',
+        `the signed-in session no longer opened ${probe} once the sweep finished, so something it asked ended it, and ` +
+          'what it asked signed in afterwards was judged without it; find the control or the form that ends the ' +
+          'session on a GET or on hover and make it a POST',
       ]
 
 /** The setup a member writes to have the sweep ask every guarded page again as the account that may do least. */

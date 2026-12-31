@@ -10,6 +10,8 @@ import type { DiscoveredStory, TemplateSample } from '#src/browser/scan/browser-
 import type { DeclaredExemption, UsedExemption } from '#src/browser/scan/browser-exemptions'
 import type { BrowserFinding, Viewport } from '#src/browser/scan/browser-findings'
 import { isArray, isRecord } from '#src/json-shapes'
+import { writeJson } from '#src/project'
+import { NO_INPUTS, type SweepInputs } from './hostile/hostile-input-policy.js'
 import type { SeededRoute } from './sweep-seeds.js'
 import { SWEEP_DIRECTORY, type Visitor, visitorDirectory, visitorOfTags } from './sweep-visitors.js'
 
@@ -51,6 +53,17 @@ export interface Discovery {
   readonly stories: readonly DiscoveredStory[]
   readonly locations: readonly SweepLocation[]
   readonly samples: readonly TemplateSample[]
+  /** What the crawled pages let a visitor send, which the last step asks whatever the change scope. */
+  readonly inputs: SweepInputs
+}
+
+/** What stands in for a discovery that recorded nothing. */
+export const NOTHING_DISCOVERED: Discovery = {
+  routes: [],
+  stories: [],
+  locations: [],
+  samples: [],
+  inputs: NO_INPUTS,
 }
 
 /** What a shard of a pass leaves for the summary. */
@@ -207,6 +220,21 @@ export const readJson = <Shape>(file: string, isShape: (value: unknown) => value
   return isShape(value) ? value : undefined
 }
 
+/**
+ * Write what a later part of the sweep reads.
+ * @param file the file to write.
+ * @param value the value.
+ * @returns whether it was written.
+ */
+export const wasRecorded = (file: string, value: unknown): boolean => {
+  try {
+    writeJson(file, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
 const hasArrays = (value: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean =>
   keys.every((key: string): boolean => isArray(value[key]))
 
@@ -219,7 +247,10 @@ const hasNumbers = (value: Readonly<Record<string, unknown>>, keys: readonly str
  * @returns whether it carries every list a discovery has.
  */
 export const isDiscovery = (value: unknown): value is Discovery =>
-  isRecord(value) && hasArrays(value, ['routes', 'stories', 'locations', 'samples'])
+  isRecord(value) &&
+  hasArrays(value, ['routes', 'stories', 'locations', 'samples']) &&
+  isRecord(value['inputs']) &&
+  hasArrays(value['inputs'], ['addresses', 'forms'])
 
 /**
  * Whether a parsed value is what discovery writes for the summary.
@@ -322,5 +353,5 @@ export const visitedAs = (findings: readonly BrowserFinding[], visitor: Visitor)
 export const readDiscovery = (info: TestInfo): Discovery => {
   const discovery: Discovery | undefined = readJson(discoveryFile(info), isDiscovery)
   expect(discovery, 'discovery did not record what to scan; its own test names the reason').toBeDefined()
-  return discovery ?? { routes: [], stories: [], locations: [], samples: [] }
+  return discovery ?? NOTHING_DISCOVERED
 }

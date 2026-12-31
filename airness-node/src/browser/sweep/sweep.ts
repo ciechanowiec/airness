@@ -5,9 +5,9 @@
 // found - routes, stories, breakpoints, colour schemes, control counts - to the ignored output
 // directory. Every pass is split into shards that run as separate tests on parallel workers; each
 // reads that file instead of crawling again, and writes its own findings and coverage under its
-// engine's directory. The summary is the teardown: it runs after every part of every engine has
-// finished, whatever their outcome, judges discovery's problems and the exemptions no part used, and
-// prints the coverage. A part that did not finish is reported there too, so reduced coverage never
+// engine's directory. The teardown runs after every part of every engine has
+// finished, whatever their outcome: first the summary, which judges discovery's problems and the exemptions
+// no part used and prints the coverage, then the hostile input, which may write what a pass would read. A part that did not finish is reported there too, so reduced coverage never
 // reads as a full pass.
 //
 // Nothing here decides what a defect is. Each verdict is a the pure policy modules function over what the
@@ -15,7 +15,7 @@
 // measurements. This module is the entry point: it holds the summary and re-exports every pass.
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { type APIRequestContext, type APIResponse, expect, request, type TestInfo, test } from '@playwright/test'
+import { type APIRequestContext, expect, request, type TestInfo, test } from '@playwright/test'
 import { BROWSER_ENGINES, enginePassParts, type Shard, type SweepPass } from '#src/browser/browser-run'
 import { unsweptRoutes } from '#src/browser/scan/a11y'
 import type { TemplateSample } from '#src/browser/scan/browser-discovery'
@@ -32,6 +32,7 @@ import { type SetAsideItem, setAsideItems } from './story/set-aside.js'
 import { neverLoadedAgainLine } from './story/story-timeout.js'
 import { setAsideDirectory } from './sweep-records.js'
 import { type SeededRoute, seedAnswersOf, seededCoverageLines } from './sweep-seeds.js'
+import { endedSessionIn } from './sweep-session.js'
 import {
   type Discovery,
   type DiscoveryReport,
@@ -40,13 +41,14 @@ import {
   isDiscovery,
   isDiscoveryReport,
   isPassReport,
+  NOTHING_DISCOVERED,
   type PassReport,
   readJson,
   reportFile,
   reportName,
   sweepRoot,
 } from './sweep-shared.js'
-import { endedSessionProblems, hasSignedInVisitor, sessionFile, type Visitor } from './sweep-visitors.js'
+import { hasSignedInVisitor, sessionFile, type Visitor } from './sweep-visitors.js'
 import { SWEEP_WORKERS as SWEEP_SHARDS } from './sweep-workers.js'
 
 export { expectDialogReflow } from '#src/browser/sweep/interaction/sweep-dialog-reflow'
@@ -61,6 +63,7 @@ export {
 export { expectScrolling } from '#src/browser/sweep/interaction/sweep-scrolling'
 export { expectShortViewport } from '#src/browser/sweep/interaction/sweep-short-viewport'
 export { expectTouchResponses } from '#src/browser/sweep/touch/sweep-tap'
+export { expectHostileInputRefused } from './hostile/sweep-hostile-input.js'
 export { expectDiscoveredSite } from './sweep-discovery.js'
 export { expectRendering } from './sweep-rendering.js'
 export type { Shard } from './sweep-shared.js'
@@ -140,13 +143,6 @@ const neverLoadedAgain = (info: TestInfo, expected: ExpectedReport, visitor: Vis
       )
 
 const MS_PER_SECOND: number = 1000
-
-const NOTHING_DISCOVERED: Discovery = {
-  routes: [],
-  stories: [],
-  locations: [],
-  samples: [],
-}
 
 const NO_DISCOVERY_REPORT: DiscoveryReport = {
   visitedRoutes: [],
@@ -322,30 +318,17 @@ const coverageProblems = (records: readonly SweepRecord[], info: TestInfo): read
     ),
   })
 
-const probeStatus = async (context: APIRequestContext, probe: string): Promise<number | undefined> => {
-  try {
-    const response: APIResponse<unknown> = await context.get(new URL(probe, projectSettings.serverUrl).href, {
-      maxRedirects: 0,
-    })
-    return response.status()
-  } catch {
-    return undefined
-  }
-}
-
 // The signed-in passes share one session, so one that ended it left every later signed-in visit without it.
-// The route that proved the session at discovery is asked again in the stored session once every pass ran.
 const endedSession = async (records: readonly SweepRecord[], info: TestInfo): Promise<readonly string[]> => {
-  const probe: string | undefined = records.find((record: SweepRecord): boolean => record.visitor === 'signed-in')
-    ?.discoveryReport?.probeRoute
-  if (probe === undefined) {
+  const signedIn: SweepRecord | undefined = records.find(
+    (record: SweepRecord): boolean => record.visitor === 'signed-in',
+  )
+  if (signedIn?.discoveryReport?.probeRoute === undefined) {
     return []
   }
   const context: APIRequestContext = await request.newContext({ storageState: sessionFile(info.project.outputDir) })
   try {
-    return endedSessionProblems(probe, await probeStatus(context, probe)).map(
-      (problem: string): string => `signed in: ${problem}`,
-    )
+    return await endedSessionIn(context, signedIn.discoveryReport.probeRoute)
   } finally {
     await context.dispose()
   }
