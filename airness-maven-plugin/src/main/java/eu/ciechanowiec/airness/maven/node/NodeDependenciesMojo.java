@@ -23,7 +23,8 @@ import org.apache.maven.plugins.annotations.Mojo;
  * <p>Bound at {@code initialize}, so dependencies are present before any phase in which a
  * project could build its frontend with airness:node-run. A declared project with a {@code package.json} but
  * without its own lockfile fails here, naming the command that writes one: nothing could be installed in it,
- * so the gates, which run through the harness package installed there, could not even start and report it.
+ * so the gates, which run through the harness package installed there, could not even start and report it. A project
+ * whose {@code node_modules} is a symbolic link fails here too, before anything is installed through the link.
  *
  * <p>Before the first install, a line of the module's or a project's {@code .npmrc} that routes the harness packages
  * to a registry on this machine that no longer runs is removed, as {@link StaleHarnessRoutes} describes, so a project
@@ -43,6 +44,7 @@ public final class NodeDependenciesMojo extends AbstractNodeMojo {
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         this.refuseUnlocked();
+        this.refuseLinked();
         List<NodeProject> locked = this.locked();
         if (locked.isEmpty()) {
             this.getLog().debug("No node project with its own lockfile to install dependencies for here");
@@ -80,6 +82,19 @@ public final class NodeDependenciesMojo extends AbstractNodeMojo {
             throw new MojoFailureException(
                 "pnpm-lock.yaml is missing in the node project " + String.join(", ", unlocked)
                     + "; run pnpm install there to write it, and commit it"
+            );
+        }
+    }
+
+    private void refuseLinked() throws MojoFailureException {
+        List<String> linked = this.prepares()
+            ? this.nodeProjects().linked().stream().map(NodeProject::key).toList()
+            : List.of();
+        if (!linked.isEmpty()) {
+            throw new MojoFailureException(
+                "node_modules is a symbolic link in the node project " + String.join(", ", linked)
+                    + "; an install through it would change the packages of the checkout it leads to, so remove the"
+                    + " link, and the build installs the project's own"
             );
         }
     }

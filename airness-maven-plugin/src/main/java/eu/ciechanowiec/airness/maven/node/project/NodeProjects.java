@@ -102,6 +102,18 @@ public record NodeProjects(List<NodeProject> projects) {
     }
 
     /**
+     * The declared projects inside the module whose {@code node_modules} is a symbolic link. pnpm would install through
+     * it and rewrite the packages of the checkout it leads to, which a build or a developer may be using.
+     *
+     * @return the projects with linked dependencies, in declaration order
+     */
+    public List<NodeProject> linked() {
+        return this.projects.stream()
+            .filter(project -> !project.outside() && project.hasLinkedDependencies())
+            .toList();
+    }
+
+    /**
      * The declared project an entry names, written however the declaration wrote it.
      *
      * @param basedir the module directory
@@ -205,6 +217,15 @@ public record NodeProjects(List<NodeProject> projects) {
          */
         public boolean hasLockfile() {
             return Files.isRegularFile(this.directory.resolve("pnpm-lock.yaml"));
+        }
+
+        /**
+         * Whether {@code node_modules} is a symbolic link rather than a directory of the project's own.
+         *
+         * @return whether the installed dependencies lie elsewhere
+         */
+        boolean hasLinkedDependencies() {
+            return Files.isSymbolicLink(this.directory.resolve("node_modules"));
         }
 
         /**

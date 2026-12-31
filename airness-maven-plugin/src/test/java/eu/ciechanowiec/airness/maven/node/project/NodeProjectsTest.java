@@ -85,6 +85,24 @@ class NodeProjectsTest {
 
     @Test
     @SneakyThrows
+    void namesTheProjectsWhoseDependenciesAreALinkToAnotherCheckout() {
+        Path elsewhere = Files.createDirectories(this.module.resolve("elsewhere"));
+        Files.createDirectories(this.module.resolve("own").resolve("node_modules"));
+        Files.createSymbolicLink(
+            Files.createDirectories(this.module.resolve("borrowed")).resolve("node_modules"), elsewhere
+        );
+        Files.createSymbolicLink(
+            Files.createDirectories(this.module.resolve("gone")).resolve("node_modules"), this.module.resolve("missing")
+        );
+        NodeProjects projects = NodeProjects.of(this.module, "own, borrowed, gone, new, ../web");
+        assertEquals(
+            List.of("borrowed", "gone"), projects.linked().stream().map(NodeProject::key).toList(),
+            "a directory of the project's own, and one not installed yet, pass"
+        );
+    }
+
+    @Test
+    @SneakyThrows
     void letsNodeRunRunOnlyADeclaredScriptOfADeclaredProject() {
         NodeProjects projects = NodeProjects.of(this.module, FRONTEND);
         IllegalArgumentException missing = assertThrows(
