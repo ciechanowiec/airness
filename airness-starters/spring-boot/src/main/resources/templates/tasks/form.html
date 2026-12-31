@@ -96,7 +96,7 @@
                         >
                             <th:block th:if="${attachment.rendering().drawable()}">
                                 <picture
-                                    th:replace="~{components/media :: thumbnail(${attachment}, '(min-width: 40rem) 12.5rem, calc(50vw - 3.25rem)', '', 'size-full object-cover')}"
+                                    th:replace="~{components/media :: thumbnail(${attachment}, ${(row.index lt 3 ? '' : 'auto, ') + '(min-width: 40rem) 12.5rem, calc(50vw - 3.25rem)'}, '', 'size-full object-cover')}"
                                 ></picture>
                             </th:block>
                             <th:block th:unless="${attachment.rendering().drawable()}">
