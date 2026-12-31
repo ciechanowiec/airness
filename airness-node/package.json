@@ -270,7 +270,7 @@
         "reason": "the TCP probe of the browser endpoint, which opens sockets and resolves hostnames; the decisions it feeds are measured in browser-server-policy.ts"
       },
       {
-        "pattern": "src/browser/{scan/scanner,scan/axe-probe,page-health,scan/browser-scope,scan/focus-region,scan/region-pixels,scan/sweep-screenshot,scan/sweep-text-contrast,scan/text-contrast-page,font-settle,layout/page-style}.ts",
+        "pattern": "src/browser/{scan/scanner,scan/axe-probe,scan/picture-choice,page-health,scan/browser-scope,scan/focus-region,scan/region-pixels,scan/sweep-screenshot,scan/sweep-text-contrast,scan/text-contrast-page,font-settle,layout/page-style}.ts",
         "reason": "browser measurements, the sweep's own screenshots, the pixel measurement of text axe left undecided and trusted view scoping execute inside the real Playwright contracts; pure snapshot policies, text-contrast-policy.ts among them, have their own measured unit suites"
       },
       {
