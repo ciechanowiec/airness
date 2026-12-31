@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.image;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.governance.report.LicenseExpression;
+import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -31,7 +32,6 @@ public record ImagePackage(
 ) {
 
     private static final String PROPERTY = "aquasecurity:trivy:";
-    private static final List<String> SYSTEM_TYPES = List.of("pkg:apk/", "pkg:deb/", "pkg:rpm/");
     private static final Pattern ARCHITECTURE = Pattern.compile("(?<=[?&])arch=[^&]*&?");
     private static final Pattern DANGLING = Pattern.compile("[?&]$");
 
@@ -53,7 +53,7 @@ public record ImagePackage(
         String purl = withoutArchitecture(raw);
         String name = component.path("name").asText();
         String version = component.path("version").asText();
-        boolean system = SYSTEM_TYPES.stream().anyMatch(raw::startsWith);
+        boolean system = ReportImagePackage.systemPackage(raw);
         String source = property(component, "SrcName").orElse(name);
         String sourceVersion = system ? sourceVersion(component, version) : version;
         List<String> licenses = component.path("licenses").valueStream()

@@ -60,7 +60,7 @@ public abstract class AbstractReportMojo extends AbstractGovernanceMojo {
         Findings unlisted = ModuleImages.listEvery(projects, data);
         ReportInputs inputs = new ReportInputs(
             this.session().getRequest().getStartTime().toInstant(), this.builder,
-            this.session().getProjectBuildingRequest()
+            this.session().getProjectBuildingRequest(), this.getLog()::warn
         );
         DevContainerReport container = DevContainerReport.read(
             this.repositoryRoot(), RepositoryProjects.selfRepository(this.session().getTopLevelProject()),

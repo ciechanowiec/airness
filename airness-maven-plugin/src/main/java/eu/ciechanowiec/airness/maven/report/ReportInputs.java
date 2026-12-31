@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
@@ -51,9 +52,17 @@ public final class ReportInputs {
      * @param started when this Maven invocation started
      * @param builder Maven's model builder, which reads the published POM of an archive nested in a dependency
      * @param request the active model-building settings
+     * @param log     where the findings of each image that await a fix are counted
      */
-    public ReportInputs(Instant started, ProjectBuilder builder, ProjectBuildingRequest request) {
-        this(started, OsvScan.of(OsvScan.PUBLIC), builder, request);
+    public ReportInputs(
+        Instant started, ProjectBuilder builder, ProjectBuildingRequest request, Consumer<String> log
+    ) {
+        this(
+            started, OsvScan.of(OsvScan.PUBLIC), project -> ImageReportInputs.read(
+                project, OsvScan.of(OsvScan.PUBLIC), log
+            ),
+            new MavenLicenseMetadata(builder, request)
+        );
     }
 
     /**
@@ -66,7 +75,11 @@ public final class ReportInputs {
      */
     public ReportInputs(Instant started, OsvScan osv, ProjectBuilder builder, ProjectBuildingRequest request) {
         this(
-            started, osv, project -> ImageReportInputs.read(project, osv), new MavenLicenseMetadata(builder, request)
+            started, osv, project -> ImageReportInputs.read(
+                project, osv, _ -> {
+                    // The caller reads the report itself.
+                }
+            ), new MavenLicenseMetadata(builder, request)
         );
     }
 
@@ -125,7 +138,7 @@ public final class ReportInputs {
             scan, this.started, project.getId(),
             ReportVulnerabilities.harnessNotes(inputs)
         );
-        List<ReportAdvisory> runtimes = RuntimeExceptions.judged(
+        List<ReportAdvisory> runtimes = PackageExceptions.judged(
             project, shipped.own(), owner ? tools.findings(this.osv, project.getId()) : List.of(), tools.answers()
         );
         List<ReportAdvisory> all = Stream.of(advisories, npm.advisories(), shipped.system(), runtimes)

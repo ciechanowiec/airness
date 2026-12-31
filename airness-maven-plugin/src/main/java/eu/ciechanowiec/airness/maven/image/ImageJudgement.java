@@ -1,12 +1,13 @@
 package eu.ciechanowiec.airness.maven.image;
 
+import eu.ciechanowiec.airness.governance.report.FixDeadline;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.SuppressionEntry;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,17 +23,18 @@ import java.util.stream.Stream;
  * own build may not upgrade it. So its finding fails only once a newer release of the base ships the fix, and the
  * failure names that release. Until then the finding is reported with the harness's own account of why it does not
  * fail, which is either that the distribution has published no fixed version or that no release of the base carries
- * the one it published. A system package the image's build installed itself fails once its distribution publishes a
- * fixed version, which the build then installs by raising the version it pins. A language package the base holds is
- * open like any other, and its repair is a newer base that drops it or, failing that, removing it or recording the
- * project's own mitigation.
+ * the one it published. A severe one of the latter is accepted only until its {@link FixDeadline}, and then fails with
+ * the ways out that are left: another base, an image without the package, or a recorded exception. A system package
+ * the image's build installed itself fails once its distribution publishes a fixed version, which the build then
+ * installs by raising the version it pins. A language package the base holds is open like any other, and its repair is
+ * a newer base that drops it or, failing that, removing it or recording the project's own mitigation.
  *
  * @param module   the module whose node project holds the Dockerfile
  * @param evidence the image the Dockerfile built
  * @param image    what the image holds
  * @param base     the base the last stage ships on, empty when it starts from {@code scratch} or cannot be read
  * @param inBase   what the base holds, empty without a base
- * @param today    the date the harness records its accounts on
+ * @param today    the date the harness records its accounts on and holds the time limit of a finding to
  */
 public record ImageJudgement(
     String module, ImageEvidence evidence, ImageInventory image, Optional<String> base,
@@ -52,36 +54,42 @@ public record ImageJudgement(
     }
 
     /**
-     * Judges every finding of the image against the releases of its base that were listed.
+     * Judges every finding of the image against the releases of its base that were listed. A finding any of them
+     * answers
+     * is open, and never one an exception can excuse.
      *
      * @param findings   every finding of the image
      * @param candidates the newer releases of the base, in the order they are preferred on a tie
-     * @return the system findings as reported, the language findings for the node project's allowlist, and the
-     *         repairs
+     * @return the system findings as reported, those the module's recorded exceptions can still excuse, the language
+     *         findings for the node project's allowlist, and the repairs
      */
     public ImageVerdict judge(List<OsvAdvisory> findings, List<ImageCandidate> candidates) {
-        List<OsvAdvisory> answerable = this.answerable(findings);
-        Comparator<ImageCandidate> answering = Comparator.comparingLong(
-            candidate -> this.answered(candidate, answerable)
+        Map<ImageCandidate, Set<OsvAdvisory>> releases = AnsweringReleases.of(
+            this.answerable(findings), candidates, (candidate, finding) -> candidate.answers(
+                this.held(finding), finding
+            )
         );
-        Optional<ImageCandidate> best = candidates.stream()
-            .filter(candidate -> this.answered(candidate, answerable) > 0).max(answering);
-        Set<OsvAdvisory> answered = best.map(
-            candidate -> answerable.stream().filter(finding -> candidate.answers(this.held(finding), finding))
-                .collect(Collectors.toUnmodifiableSet())
-        ).orElse(Set.of());
-        List<ReportAdvisory> system = findings.stream().filter(finding -> this.held(finding).system())
-            .map(finding -> this.system(finding, answered.contains(finding))).toList();
-        List<OsvAdvisory> language = findings.stream().filter(finding -> !this.held(finding).system()).toList();
-        List<ImageRepair> repairs = new ArrayList<>();
-        best.filter(_ -> !answered.isEmpty()).ifPresent(candidate -> repairs.add(this.newerBase(candidate, answered)));
+        Set<OsvAdvisory> answered = releases.values().stream().flatMap(Set::stream)
+            .collect(Collectors.toUnmodifiableSet());
+        Map<Boolean, List<OsvAdvisory>> kinds = findings.stream()
+            .collect(Collectors.partitioningBy(finding -> this.held(finding).system()));
+        Map<Boolean, List<OsvAdvisory>> system = kinds.getOrDefault(true, List.of()).stream()
+            .collect(Collectors.partitioningBy(finding -> this.overdue(finding, answered)));
+        List<OsvAdvisory> overdue = system.getOrDefault(true, List.of());
+        List<ImageRepair> repairs = new ArrayList<>(this.newerBase(releases));
         repairs.addAll(this.installed(findings));
+        repairs.addAll(this.waited(overdue));
+        List<OsvAdvisory> language = kinds.getOrDefault(false, List.of());
         repairs.addAll(this.unanswered(language, answered));
-        return new ImageVerdict(system, language, repairs);
+        List<ReportAdvisory> reported = system.getOrDefault(false, List.of()).stream()
+            .map(finding -> this.system(finding, answered.contains(finding))).toList();
+        return new ImageVerdict(reported, overdue, language, repairs);
     }
 
-    private long answered(ImageCandidate candidate, List<OsvAdvisory> answerable) {
-        return answerable.stream().filter(finding -> candidate.answers(this.held(finding), finding)).count();
+    // A fixed finding of the base no release answers, which waited for one as long as the build accepts it.
+    private boolean overdue(OsvAdvisory finding, Set<OsvAdvisory> answered) {
+        return finding.fixed() && this.fromBase(finding) && !answered.contains(finding)
+            && deadline(finding).filter(this.today::isAfter).isPresent();
     }
 
     private ReportAdvisory system(OsvAdvisory finding, boolean answered) {
@@ -99,8 +107,23 @@ public record ImageJudgement(
                 + ", but no newer release of " + pinned + " ships it yet, and the image's own build may not upgrade"
                 + " what its base holds.",
             "The check fails once a newer release of " + pinned + " ships the fixed version, and names that release"
-                + " as the repair."
+                + " as the repair." + this.limit(finding, "It")
         );
+    }
+
+    private static Optional<LocalDate> deadline(OsvAdvisory finding) {
+        return FixDeadline.of(finding.advisory().level(), finding.published());
+    }
+
+    // What the account of a finding of the base adds when the finding has a time limit: from when the check fails
+    // without a release that ships the fix.
+    private String limit(OsvAdvisory finding, String failing) {
+        return deadline(finding).map(
+            last -> ' ' + failing + (this.today.isAfter(last) ? " also fails at once without such a release"
+                : " also fails without such a release after " + last)
+                + ", because no vulnerability that is " + FixDeadline.SEVERITIES + " is accepted for longer than "
+                + FixDeadline.DAYS + " days after it became public once its fix is published."
+        ).orElse("");
     }
 
     // A finding the distribution has not fixed waits for the distribution, and then for the base or the build's pin.
@@ -109,6 +132,7 @@ public record ImageJudgement(
         String plan = this.fromBase(finding)
             ? "The check fails once " + distribution + " publishes a fixed version and a newer release of "
                 + this.base.orElseThrow() + " ships it, and names that release as the repair."
+                + this.limit(finding, "Once the fixed version is published, it")
             : "The check fails once " + distribution + " publishes a fixed version, which "
                 + this.evidence.dockerfile() + " then installs by raising the version it pins.";
         return this.accounted(
@@ -126,13 +150,21 @@ public record ImageJudgement(
         );
     }
 
-    private ImageRepair newerBase(ImageCandidate candidate, Set<OsvAdvisory> answered) {
-        return new ImageRepair(
-            this.subject() + ": replace FROM " + this.base.orElseThrow() + " with FROM " + candidate.reference()
-                + ", which ships the fix for " + identities(answered) + ". Upgrading packages inside the Dockerfile is"
-                + " refused; a newer release of the base is the repair.",
-            keys(answered.stream())
-        );
+    // One repair, since one FROM line takes one release: the release that answers the most, and what another answers.
+    private List<ImageRepair> newerBase(Map<ImageCandidate, Set<OsvAdvisory>> releases) {
+        String others = releases.entrySet().stream().skip(1).map(
+            other -> " It leaves " + identities(other.getValue()) + ", whose fix " + other.getKey().reference()
+                + " ships instead."
+        ).collect(Collectors.joining());
+        return releases.entrySet().stream().limit(1).map(
+            first -> new ImageRepair(
+                this.subject() + ": replace FROM " + this.base.orElseThrow() + " with FROM "
+                    + first.getKey().reference() + ", which ships the fix for " + identities(first.getValue()) + '.'
+                    + others + " Upgrading packages inside the Dockerfile is refused; a newer release of the base is"
+                    + " the repair.",
+                keys(releases.values().stream().flatMap(Set::stream))
+            )
+        ).toList();
     }
 
     // One repair per package the image's own build installed whose distribution has published a fixed version.
@@ -145,6 +177,26 @@ public record ImageJudgement(
                 this.subject() + ": " + entry.getKey().name() + ' ' + entry.getKey().version()
                     + ", which the Dockerfile installs itself, has a fixed version in " + this.image.distributionName()
                     + " for " + identities(entry.getValue()) + "; raise the version its install line pins.",
+                keys(entry.getValue().stream())
+            )
+        ).toList();
+    }
+
+    // One repair per package of the base whose fix no release shipped in time.
+    private List<ImageRepair> waited(List<OsvAdvisory> overdue) {
+        Map<ImagePackage, List<OsvAdvisory>> packages = overdue.stream()
+            .collect(Collectors.groupingBy(this::held, LinkedHashMap::new, Collectors.toList()));
+        return packages.entrySet().stream().map(
+            entry -> new ImageRepair(
+                this.subject() + ": " + entry.getKey().name() + ' ' + entry.getKey().version()
+                    + " comes with the base image " + this.base.orElseThrow() + ", and no release of it ships the fix "
+                    + this.image.distributionName() + " has published for " + identities(entry.getValue())
+                    + ", public for more than " + FixDeadline.DAYS
+                    + " days; build FROM another base image that ships the fix or doesn't hold the"
+                    + " package, remove the package from the final stage if the image does"
+                    + " not use it, or record why it cannot be exploited in the module's Dependency-Check suppression"
+                    + " document, in an entry with an until date at most 90 days ahead that names the packageUrl "
+                    + SuppressionEntry.unqualified(entry.getKey().purl()) + '.',
                 keys(entry.getValue().stream())
             )
         ).toList();

@@ -10,8 +10,12 @@ import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.maven.ArchiveServer;
 import eu.ciechanowiec.airness.maven.NpmFixture;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -72,6 +76,53 @@ class OsvScanTest {
                 .advisory();
             assertEquals("HIGH", advisory.severity());
             assertEquals(List.of("CVE-2026-2"), advisory.aliases());
+        }
+    }
+
+    @Test
+    void takesTheMostSevereRatingOfVectorsOfSeveralVersionsAndTheDayTheAdvisoryBecamePublic() {
+        OsvAdvisory finding = OsvAdvisory.of(
+            ReportJson.parse(
+                """
+                    {"id": "ALPINE-CVE-2026-3", "summary": "A defect.", "published": "2026-11-01T23:30:00.120Z",
+                     "severity": [
+                         {"type": "CVSS_V3", "score": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N"},
+                         {"type": "CVSS_V4",
+                          "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"}]}
+                    """
+            ), KIT, MODULE
+        );
+        assertAll(
+            () -> assertEquals("CRITICAL", finding.advisory().severity()),
+            () -> assertEquals(Optional.of(LocalDate.of(2026, 11, 1)), finding.published())
+        );
+    }
+
+    @Test
+    void ratesADistributionsNoticeAsTheMostSevereVulnerabilityItAnswersInThatPackage() {
+        String notice = """
+            {"id": "USN-1", "upstream": ["CVE-2026-1", "CVE-2026-2"], "summary": "Two defects."}
+            """;
+        String rated = """
+            {"id": "UBUNTU-%1$s", "upstream": ["%1$s"], "summary": "A defect.",
+             "severity": [{"type": "Ubuntu", "score": "%2$s"}]}
+            """;
+        try (
+            OsvStub osv = new OsvStub().lists(KIT, "USN-1", notice)
+                .lists(KIT, "UBUNTU-CVE-2026-1", rated.formatted("CVE-2026-1", "low"))
+                .lists(KIT, "UBUNTU-CVE-2026-2", rated.formatted("CVE-2026-2", "medium"))
+                .lists(KIT, "UBUNTU-CVE-2026-3", rated.formatted("CVE-2026-3", "high"))
+                .lists(KIT, "USN-2", "{\"id\": \"USN-2\", \"upstream\": [\"CVE-2026-9\"], \"summary\": \"New.\"}")
+        ) {
+            Map<String, String> severities = osv.scan().findings(List.of(KIT), MODULE).stream()
+                .map(OsvAdvisory::advisory).collect(
+                    Collectors.toMap(ReportAdvisory::identity, ReportAdvisory::severity)
+                );
+            assertAll(
+                () -> assertEquals("MEDIUM", severities.get("USN-1")),
+                () -> assertEquals("Unknown", severities.get("USN-2"), "nothing rates what it answers"),
+                () -> assertEquals("LOW", severities.get("UBUNTU-CVE-2026-1"), "a rating of its own stays")
+            );
         }
     }
 

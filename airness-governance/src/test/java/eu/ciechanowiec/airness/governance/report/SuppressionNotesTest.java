@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
@@ -59,7 +61,7 @@ class SuppressionNotesTest {
                 "Dependency-Check suppression for CVE-2020-27225: state a mitigation plan in notes after a "
                     + "Mitigation: marker, saying what limits the risk now and what will remove the vulnerable package"
             ),
-            new SuppressionDocument(this.write(document)).problems(),
+            new SuppressionDocument(this.write(document)).problems(LocalDate.now(ZoneOffset.UTC)),
             "a reviewer reads the plan beside the advisory, so a marker with nothing after it is no plan"
         );
     }

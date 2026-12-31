@@ -9,6 +9,8 @@ import eu.ciechanowiec.airness.governance.report.SuppressionDocument;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -42,13 +44,13 @@ class ScannerResourcesTest {
     @SneakyThrows
     void bundlesDatedExceptionsForNamedAdvisories(@TempDir Path directory) {
         Path eclipse = ScannerResources.copy("eclipse-suppressions.xml", directory);
-        assertTrue(new SuppressionDocument(eclipse).problems().isEmpty());
+        assertTrue(new SuppressionDocument(eclipse).problems(LocalDate.now(ZoneOffset.UTC)).isEmpty());
         Path tools = ScannerResources.copy("tool-suppressions.xml", directory);
-        assertTrue(new SuppressionDocument(tools).problems().isEmpty());
+        assertTrue(new SuppressionDocument(tools).problems(LocalDate.now(ZoneOffset.UTC)).isEmpty());
         Path self = ScannerResources.copy("self-tool-suppressions.xml", directory);
-        assertTrue(new SuppressionDocument(self).problems().isEmpty());
+        assertTrue(new SuppressionDocument(self).problems(LocalDate.now(ZoneOffset.UTC)).isEmpty());
         Path spring = ScannerResources.copy("spring-tool-suppressions.xml", directory);
-        assertTrue(new SuppressionDocument(spring).problems().isEmpty());
+        assertTrue(new SuppressionDocument(spring).problems(LocalDate.now(ZoneOffset.UTC)).isEmpty());
     }
 
     @Test
@@ -69,7 +71,7 @@ class ScannerResourcesTest {
         );
         String none = Files.readString(written);
         assertFalse(none.contains("<suppress>"), "a module on airness-parent resolves neither wrapper: " + none);
-        assertTrue(new SuppressionDocument(written).problems().isEmpty());
+        assertTrue(new SuppressionDocument(written).problems(LocalDate.now(ZoneOffset.UTC)).isEmpty());
         Path partial = Files.createDirectories(directory.resolve("partial"));
         String checkstyleOnly = Files.readString(
             ScannerResources.copyApplicable(partial, List.of(checkstyle))

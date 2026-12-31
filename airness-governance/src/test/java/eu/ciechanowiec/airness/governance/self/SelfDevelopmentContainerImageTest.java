@@ -7,6 +7,8 @@ import eu.ciechanowiec.airness.governance.report.SuppressionDocument;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -66,7 +68,7 @@ class SelfDevelopmentContainerImageTest {
     void recordsEveryAssessedFindingWithTheNotesEveryEntryCarries() {
         assertEquals(
             List.of(),
-            new SuppressionDocument(SelfModules.repository().resolve(ASSESSED)).problems(),
+            new SuppressionDocument(SelfModules.repository().resolve(ASSESSED)).problems(LocalDate.now(ZoneOffset.UTC)),
             "the entries Airness records for its dev container answer to the rules a project's entries answer to"
         );
     }

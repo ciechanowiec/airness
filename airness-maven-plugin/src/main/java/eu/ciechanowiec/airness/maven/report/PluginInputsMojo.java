@@ -40,8 +40,8 @@ import org.jspecify.annotations.Nullable;
  * That reports replaced versions and misses their replacements. Maven's own resolver applies those
  * overrides. The execution plan also distinguishes active tools from unused lifecycle defaults.
  *
- * <p>It also names the project's suppression documents for the scan, without the entries that excuse a runtime, which
- * the scan never reads and the compliance report applies.
+ * <p>It also names the project's suppression documents for the scan, without the entries that excuse a runtime or
+ * a system package of an image, which the scan never reads and the compliance report applies.
  */
 @Mojo(name = "plugin-inputs", defaultPhase = LifecyclePhase.PREPARE_PACKAGE, threadSafe = true)
 public final class PluginInputsMojo extends AbstractPreflightMojo {
@@ -121,7 +121,7 @@ public final class PluginInputsMojo extends AbstractPreflightMojo {
         policy(spring, "spring-tool-suppressions.xml", directory);
         this.project().getProperties().setProperty(
             SUPPRESSIONS,
-            RuntimeExceptions.scanned(this.suppressionFile, this.project().getBasedir().toPath(), directory)
+            PackageExceptions.scanned(this.suppressionFile, this.project().getBasedir().toPath(), directory)
         );
         this.getLog().info("Plugin vulnerability inputs: " + artifacts.size() + " resolved artifact(s)");
         return List.of();

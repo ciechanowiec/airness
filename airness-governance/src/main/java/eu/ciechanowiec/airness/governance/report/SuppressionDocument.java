@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -38,7 +39,10 @@ import org.w3c.dom.NodeList;
  * nobody has looked at yet, which is the opposite of what a recorded exception is. Advisory names
  * are literal and non-empty. A product, weakness, score threshold or advisory pattern can excuse
  * findings the author never named, so those selectors are refused even beside a specific advisory.
- * Entries inside groups and namespace-prefixed entries carry the same obligations, including their
+ *
+ * <p>An entry for a system package of a container image also ends soon, as {@link SuppressionEnd} describes.
+ *
+ * <p>Entries inside groups and namespace-prefixed entries carry the same obligations, including their
  * own explanation and date.
  */
 public final class SuppressionDocument {
@@ -68,11 +72,13 @@ public final class SuppressionDocument {
     /**
      * Every way an entry falls short of recording a decision.
      *
+     * @param today the date, from which an entry for a system package may last 90 days at most
      * @return problems ordered by their message
      */
-    public List<String> problems() {
-        return Stream.of(this.unexplained(), this.unplanned(), this.undated(), this.unnamed(), this.selectors())
-            .flatMap(List::stream)
+    public List<String> problems(LocalDate today) {
+        return Stream.of(
+            this.unexplained(), this.unplanned(), this.undated(), this.unnamed(), this.selectors(), this.misended(today)
+        ).flatMap(List::stream)
             .sorted()
             .toList();
     }
@@ -137,6 +143,17 @@ public final class SuppressionDocument {
         return this.entries.stream().flatMap(
             entry -> children(entry).flatMap(element -> issue(element).stream().map(reason -> problem(entry, reason)))
         ).toList();
+    }
+
+    private List<String> misended(LocalDate today) {
+        return this.entries.stream().flatMap(
+            entry -> SuppressionEnd.fault(entry, systemPackage(entry), today).map(fault -> problem(entry, fault))
+                .stream()
+        ).toList();
+    }
+
+    private static boolean systemPackage(Element entry) {
+        return PackageSuppressions.entry(entry).packageUrl().filter(ReportImagePackage::systemPackage).isPresent();
     }
 
     private static Optional<String> issue(Element element) {

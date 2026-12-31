@@ -1,9 +1,6 @@
 package eu.ciechanowiec.airness.governance.report;
 
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -143,7 +140,7 @@ record ReportVerdict(ComplianceReport report) {
         String openStatement = open.isEmpty()
             ? statement(true, noneOpen(inventory))
             : statement(
-                false, vulnerabilities(open) + " " + ReportCounts.agreeing(distinct(open), "is", "are")
+                false, ReportCounts.vulnerabilities(open) + " " + ReportCounts.agreeing(distinct(open), "is", "are")
                     + " open: nothing recorded explains why " + ReportCounts.agreeing(distinct(open), "it", "they")
                     + " can&#39;t be exploited here, so each must be fixed or explained. Each is listed in "
                     + ReportOutline.reference("advisories-all") + "."
@@ -164,13 +161,13 @@ record ReportVerdict(ComplianceReport report) {
 
     private static Stream<String> waiting(List<ReportAdvisory> awaiting) {
         return awaiting.isEmpty() ? Stream.empty() : Stream.of(
-            "<li class=\"warn\">" + vulnerabilities(awaiting) + " "
+            "<li class=\"warn\">" + ReportCounts.vulnerabilities(awaiting) + " "
                 + ReportCounts.agreeing(distinct(awaiting), "waits", "wait") + " for a fix that no release of the "
                 + "container image&#39;s base includes yet. " + ReportCounts.agreeing(
                     distinct(awaiting), "It isn&#39;t", "They "
                         + "aren&#39;t"
                 ) + " mitigated, and " + ReportCounts.agreeing(distinct(awaiting), "is", "are")
-                + " accepted only until such a release exists. Each is listed in "
+                + " accepted only for now. Each is listed in "
                 + ReportOutline.reference("advisories-awaiting") + ".</li>"
         );
     }
@@ -178,33 +175,15 @@ record ReportVerdict(ComplianceReport report) {
     private static Stream<String> planned(List<ReportAdvisory> mitigated) {
         return mitigated.isEmpty() ? Stream.empty() : Stream.of(
             statement(
-                true, vulnerabilities(mitigated) + " " + ReportCounts.agreeing(distinct(mitigated), "is", "are")
+                true, ReportCounts.vulnerabilities(mitigated) + " " + ReportCounts.agreeing(
+                    distinct(mitigated), "is", "are"
+                )
                     + " mitigated: a recorded reason explains why "
                     + ReportCounts.agreeing(distinct(mitigated), "it", "each") + " can&#39;t be exploited in this "
                     + "product, with "
                     + "a plan for removing the exception, in " + ReportOutline.reference("advisories-plans") + "."
             )
         );
-    }
-
-    // "2 vulnerabilities (1 high, 1 low), in 5 package versions", most severe first, which is the order the
-    // advisories are listed in. One vulnerability often reaches several packages, so it is counted once, at the
-    // severity it is listed under, and the packages it reaches are counted beside it.
-    private static String vulnerabilities(List<ReportAdvisory> advisories) {
-        Map<String, ReportSeverity> levels = new LinkedHashMap<>();
-        advisories.forEach(advisory -> levels.putIfAbsent(advisory.identity(), advisory.level()));
-        Map<ReportSeverity, Long> counts = levels.values().stream().collect(
-            Collectors.groupingBy(
-                severity -> severity, () -> new EnumMap<>(ReportSeverity.class), Collectors.counting()
-            )
-        );
-        String breakdown = counts.entrySet().stream()
-            .map(entry -> entry.getValue() + " " + entry.getKey().label().toLowerCase(Locale.ROOT))
-            .collect(Collectors.joining(", "));
-        long packages = advisories.stream().map(ReportAdvisory::artifact).distinct().count();
-        String reach = packages == levels.size() ? ""
-            : ", in " + ReportCounts.plural(packages, "package version") + ",";
-        return ReportCounts.plural(levels.size(), "vulnerability", "vulnerabilities") + " (" + breakdown + ")" + reach;
     }
 
     private static long distinct(List<ReportAdvisory> advisories) {

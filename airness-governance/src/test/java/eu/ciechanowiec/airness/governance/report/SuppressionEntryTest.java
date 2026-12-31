@@ -17,6 +17,9 @@ class SuppressionEntryTest {
 
     private static final String CURL = "pkg:deb/ubuntu/curl@8.18.0-1ubuntu2.8";
     private static final String ADVISORY = "CVE-2026-1000";
+    private static final String UBUNTU = "UBUNTU-CVE-2026-1000";
+    private static final String SECOND = "CVE-2026-1001";
+    private static final String NOTICE = "USN-1-1";
     private static final SuppressionEntry ENTRY = new SuppressionEntry(
         Optional.of(CURL + "?arch=amd64&distro=ubuntu-26.04"), List.of(ADVISORY), "notes"
     );
@@ -24,13 +27,25 @@ class SuppressionEntryTest {
     @Test
     void excusesTheNamedAdvisoryInTheNamedPackageWhateverItsQualifiers() {
         assertAll(
-            () -> assertTrue(ENTRY.excuses(CURL + "?distro=ubuntu-26.04", List.of("UBUNTU-CVE-2026-1000", ADVISORY))),
-            () -> assertTrue(ENTRY.excuses(CURL + "#subpath", List.of(ADVISORY))),
-            () -> assertFalse(ENTRY.excuses(CURL, List.of("CVE-2026-1001"))),
-            () -> assertFalse(ENTRY.excuses("pkg:deb/ubuntu/curl@8.18.0-1ubuntu2.9", List.of(ADVISORY))),
+            () -> assertTrue(ENTRY.excuses(CURL + "?distro=ubuntu-26.04", UBUNTU, List.of(UBUNTU, ADVISORY))),
+            () -> assertTrue(ENTRY.excuses(CURL + "#subpath", ADVISORY, List.of(ADVISORY))),
+            () -> assertFalse(ENTRY.excuses(CURL, SECOND, List.of(SECOND))),
+            () -> assertFalse(ENTRY.excuses("pkg:deb/ubuntu/curl@8.18.0-1ubuntu2.9", ADVISORY, List.of(ADVISORY))),
             () -> assertFalse(
-                new SuppressionEntry(Optional.empty(), List.of(ADVISORY), "notes").excuses(CURL, List.of(ADVISORY))
+                new SuppressionEntry(Optional.empty(), List.of(ADVISORY), "notes").excuses(
+                    CURL, ADVISORY, List.of(ADVISORY)
+                )
             )
+        );
+    }
+
+    @Test
+    void excusesANoticeOfSeveralVulnerabilitiesOnlyByItsNameOrAllOfThem() {
+        List<String> answered = List.of(NOTICE, ADVISORY, UBUNTU, SECOND);
+        assertAll(
+            () -> assertFalse(ENTRY.excuses(CURL, NOTICE, answered), "one reason says nothing about the other"),
+            () -> assertTrue(naming(NOTICE).excuses(CURL, NOTICE, answered)),
+            () -> assertTrue(naming(ADVISORY, SECOND).excuses(CURL, NOTICE, answered))
         );
     }
 
@@ -41,5 +56,9 @@ class SuppressionEntryTest {
             () -> assertEquals(CURL, SuppressionEntry.unqualified(CURL + "#lib?x")),
             () -> assertEquals(CURL, SuppressionEntry.unqualified(CURL))
         );
+    }
+
+    private static SuppressionEntry naming(String... advisories) {
+        return new SuppressionEntry(Optional.of(CURL), List.of(advisories), "notes");
     }
 }

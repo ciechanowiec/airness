@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.governance.report;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,22 +13,35 @@ import java.util.Optional;
  */
 public record SuppressionEntry(Optional<String> packageUrl, List<String> advisories, String notes) {
 
+    private static final String CVE = "CVE-";
+
     public SuppressionEntry {
         advisories = List.copyOf(advisories);
     }
 
     /**
-     * Whether the entry excuses an advisory, named by any of its identifiers, in the package a package URL names.
+     * Whether the entry excuses an advisory in the package a package URL names: it names the advisory itself, or an
+     * identifier the advisory shares with it. An advisory that answers several CVEs, as a distribution's notice does,
+     * is
+     * excused only by its own name or by all of them, since the reason for one says nothing about the others.
      * Package URLs are compared without their qualifiers, which say where a package was built rather than which
      * package it is.
      *
      * @param purl        the package URL of the package the advisory reaches
-     * @param identifiers the advisory's identifier and aliases
+     * @param identity    the advisory's own identifier
+     * @param identifiers the advisory's identifier and aliases, those of the vulnerabilities it answers included
      * @return whether the entry names both
      */
-    public boolean excuses(String purl, List<String> identifiers) {
+    public boolean excuses(String purl, String identity, Collection<String> identifiers) {
         return this.packageUrl.map(SuppressionEntry::unqualified).filter(unqualified(purl)::equals).isPresent()
-            && identifiers.stream().anyMatch(this.advisories::contains);
+            && this.names(identity, identifiers);
+    }
+
+    private boolean names(String identity, Collection<String> identifiers) {
+        List<String> answered = identifiers.stream().filter(name -> name.startsWith(CVE)).distinct().toList();
+        boolean several = answered.size() > 1;
+        return this.advisories.contains(identity) || (several ? this.advisories.containsAll(answered)
+            : identifiers.stream().anyMatch(this.advisories::contains));
     }
 
     /**

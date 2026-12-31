@@ -60,8 +60,8 @@ final class ReportGuide {
         List.of(
             "Vulnerability status", "Open: nothing recorded explains why the vulnerability can&#39;t be exploited "
                 + "here, so it needs action. Awaiting fix: it is in a container image and no release of the "
-                + "image&#39;s base includes a fix yet. Mitigated: a recorded reason explains why it can&#39;t be "
-                + "exploited in this product, with a plan for removing the exception."
+                + "image&#39;s base includes a fix yet, so it is accepted only for now. Mitigated: a recorded reason "
+                + "explains why it can&#39;t be exploited in this product, with a plan for removing the exception."
         ),
         List.of(
             "Severity", "Critical, high, medium or low, as the vulnerability databases rate it. Unrated means no "

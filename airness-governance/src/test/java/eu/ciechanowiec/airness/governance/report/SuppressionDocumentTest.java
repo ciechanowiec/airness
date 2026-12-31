@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import lombok.SneakyThrows;
@@ -277,6 +279,6 @@ class SuppressionDocumentTest {
     private List<String> problems(CharSequence content) {
         Path document = this.directory.resolve("suppressions.xml");
         Files.writeString(document, content);
-        return new SuppressionDocument(document).problems();
+        return new SuppressionDocument(document).problems(LocalDate.now(ZoneOffset.UTC));
     }
 }

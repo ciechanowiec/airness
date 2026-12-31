@@ -5,6 +5,7 @@ import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -14,10 +15,12 @@ import java.util.stream.Stream;
  * @param osv      the vulnerability database
  * @param images   the host's Docker client with the pinned scanner
  * @param releases the newer releases of a base on Docker Hub
- * @param today    the date the harness records its accounts on
+ * @param today    the date the harness records its accounts on and holds the time limit of a finding to
+ * @param log      where the findings of an image that await a fix are counted
  */
 public record ImageLookups(
-    OsvScan osv, DockerImages images, Function<String, Optional<String>> releases, LocalDate today
+    OsvScan osv, DockerImages images, Function<String, Optional<String>> releases, LocalDate today,
+    Consumer<String> log
 ) {
 
     private static final char PATH_SEPARATOR = '/';

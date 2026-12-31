@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -102,7 +103,8 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
         try {
             DevContainer listed = of(JSON.readTree(resource(RESOURCE)));
             return new DevContainer(
-                listed.image(), withJq(listed.inventory()), PackageSuppressions.parsed(resource(ASSESSED)).entries()
+                listed.image(), withJq(listed.inventory()), PackageSuppressions.parsed(resource(ASSESSED))
+                    .inForce(LocalDate.now(ZoneOffset.UTC))
             );
         } catch (JsonMappingException exception) {
             throw new IllegalStateException("The list of the dev container holds no JSON tree: " + RESOURCE, exception);
@@ -258,7 +260,7 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
     }
 
     private static boolean excuses(SuppressionEntry entry, OsvAdvisory finding) {
-        return entry.excuses(finding.advisory().artifact(), List.copyOf(finding.identifiers()));
+        return entry.excuses(finding.advisory().artifact(), finding.advisory().identity(), finding.identifiers());
     }
 
     private static JsonNode trimmed(JsonNode component) {

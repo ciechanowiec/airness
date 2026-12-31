@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -17,14 +16,13 @@ import org.w3c.dom.Node;
  * The entries of a suppression document read as the package URLs and advisories they name.
  *
  * <p>Dependency-Check reads a suppression document for the dependencies of a module, while the entries Airness
- * records for its dev container, and a module's entries for a runtime of its build or its images, excuse findings
- * in packages no module depends on. Those entries are judged apart from the scan.
+ * records for its dev container, and a module's entries for a runtime of its build or its images or for a system
+ * package of its images, excuse findings in packages no module depends on. Those entries are judged apart from the
+ * scan.
  */
 public final class PackageSuppressions {
 
     private static final String SUPPRESS = "suppress";
-    private static final String UNTIL = "until";
-    private static final int DATE_LENGTH = 10;
 
     private final Document document;
 
@@ -69,16 +67,9 @@ public final class PackageSuppressions {
      */
     public List<SuppressionEntry> inForce(LocalDate today) {
         return suppressions(this.document).stream().filter(
-            element -> until(element).filter(end -> !today.isBefore(end))
+            element -> SuppressionEnd.of(element).filter(end -> !today.isBefore(end))
                 .isEmpty()
         ).map(PackageSuppressions::entry).toList();
-    }
-
-    private static Optional<LocalDate> until(Element element) {
-        // A schema date may end in a time zone, which no date is told apart by here.
-        return Stream.of(element, element.getParentNode()).filter(Element.class::isInstance).map(Element.class::cast)
-            .map(holder -> holder.getAttribute(UNTIL).strip()).filter(date -> !date.isEmpty())
-            .map(date -> LocalDate.parse(date.substring(0, Math.min(DATE_LENGTH, date.length())))).findFirst();
     }
 
     /**
@@ -109,7 +100,7 @@ public final class PackageSuppressions {
             .filter(element -> SUPPRESS.equals(SuppressionDocument.name(element))).toList();
     }
 
-    private static SuppressionEntry entry(Element entry) {
+    static SuppressionEntry entry(Element entry) {
         Optional<String> packageUrl = SuppressionDocument.children(entry)
             .filter(element -> "packageUrl".equals(SuppressionDocument.name(element)))
             .filter(element -> !SuppressionDocument.regex(element)).map(SuppressionDocument::text)
