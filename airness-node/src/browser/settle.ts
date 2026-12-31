@@ -90,6 +90,9 @@ const QUIET_FRAMES: number = 2
 // The wait is bounded separately because it is for a server rather than a frame: a cold application
 // compiling its first request takes seconds, while a region that is busy forever is a defect the scan
 // that follows should see rather than one this wait should hide by hanging.
+//
+// A part htmx is still putting in place is busy too, and htmx says so by a class of its own: for a moment after the swap
+// it holds the attributes of what it replaced, so what is measured then moves an instant later.
 const BUSY_BUDGET_MS: number = 30_000
 
 // The browser surface the page function touches, declared rather than pulled in with lib.dom. This
@@ -239,7 +242,7 @@ interface BusyOutcome {
 // revealed between two checks is seen on the next. Answers whether anything was busy at all, so a page
 // that never was is not settled a second time.
 const busyInPage = async (budgetMs: number): Promise<BusyOutcome> => {
-  const busySelector: string = '[aria-busy="true"]'
+  const busySelector: string = '[aria-busy="true"], .htmx-added, .htmx-settling, .htmx-swapping'
   const isBusy = (): boolean =>
     Array.from(document.querySelectorAll(busySelector)).some((element: PageElement): boolean =>
       element.checkVisibility(),
