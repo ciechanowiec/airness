@@ -1,5 +1,5 @@
 // The element rules on what a page tells a reader and a browser: labels, placeholders, where links lead, the picture
-// the page is waited for, emoji used as icons, and the space between lines and around headings.
+// the page is waited for, emoji used as icons, the space between lines and around headings, and labels with round ends.
 import type { CandidateFinding } from '#src/browser/scan/browser-exemptions'
 import { EMOJI_ICON_RULE, findEmojiIcons } from './layout-emoji.js'
 import {
@@ -12,6 +12,7 @@ import { findLazyLargest, LAZY_IMAGE_RULE } from './layout-lazy.js'
 import { DEAD_LINK_RULE, findDeadLinks } from './layout-links.js'
 import type { LayoutSnapshot } from './layout-snapshot.js'
 import { findCrampedLines, findDetachedHeadings, HEADING_DETACHED_RULE, LINE_CRAMPED_RULE } from './layout-spacing.js'
+import { findWrappedPills, PILL_WRAPPED_RULE } from './shapes/layout-pills.js'
 
 /** The rules, by their names. */
 export const DESIGN_RULES: readonly string[] = [
@@ -22,6 +23,7 @@ export const DESIGN_RULES: readonly string[] = [
   EMOJI_ICON_RULE,
   LINE_CRAMPED_RULE,
   HEADING_DETACHED_RULE,
+  PILL_WRAPPED_RULE,
 ]
 
 /**
@@ -37,4 +39,5 @@ export const designCandidates = (snapshot: LayoutSnapshot): readonly CandidateFi
   ...findEmojiIcons(snapshot),
   ...findCrampedLines(snapshot),
   ...findDetachedHeadings(snapshot),
+  ...findWrappedPills(snapshot),
 ]

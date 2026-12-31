@@ -118,6 +118,10 @@ export const DESIGN_PAGES: Readonly<Record<string, DesignVariant>> = {
     valid: `<p>${NOTICE} ${NOTICE}</p>`,
   },
   'heading-detached': { defect: chapter('chapter adrift'), valid: chapter('chapter') },
+  'pill-wrapped': {
+    defect: '<p><span className="pill squeezed-pill">Awaiting payment</span></p>',
+    valid: '<p><span className="pill">Awaiting payment</span></p>',
+  },
   // Repaired, the link grows by a transform, which moves nothing beside it.
   'hover-shift': { defect: teams('widens'), valid: teams('swells') },
   'digits-misaligned': { defect: prices(NARROW_ONE), valid: prices('1') },
@@ -169,6 +173,8 @@ html:has(.tour.scrolls-behind) { overflow: visible; }
 .chapter p { margin: 0; }
 .chapter h2 { margin: 40px 0 12px; }
 .chapter.adrift h2 { margin: 4px 0 40px; }
+.pill { display: inline-block; padding: 4px 12px; border-radius: 9999px; background: #e0e7ff; color: #1e1b4b; }
+.squeezed-pill { width: 100px; }
 .teams { display: flex; gap: 16px; }
 @media (hover: hover) { .widens:hover { padding-inline: 24px; } .swells:hover { transform: scale(1.05); } }
 .progress { width: 220px; min-height: 44px; font-size: 13px; }

@@ -5,7 +5,7 @@ import { findReorderedText } from '@/browser/layout/layout-order'
 import type { FlowStyle, LayoutNode, LayoutRect, LayoutSnapshot } from '@/browser/layout/layout-snapshot'
 import { applyExemptions, type CandidateFinding, type ExemptedFindings } from '@/browser/scan/browser-exemptions'
 import { restingCandidates } from '@/browser/scan/browser-rules'
-import { BODY, FLOW, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
+import { BODY, FLOW, messages, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
 
 const READ_IN_DOCUMENT_ORDER: string =
   'a screen reader reads them in document order, so order the markup as it is shown'
@@ -61,9 +61,6 @@ const LEFT: LayoutRect = TOP
 const RIGHT: LayoutRect = rect(120, 0, 220, 20)
 
 const pageOf = (...nodes: readonly LayoutNode[]): LayoutSnapshot => snapshotOf([BODY, ...nodes])
-
-const messages = (candidates: readonly CandidateFinding[]): readonly string[] =>
-  candidates.map((candidate: CandidateFinding): string => `${candidate.rule}: ${candidate.message}`)
 
 const swapped = (causes: string): string =>
   `reading-order: div.stat shows p "Second" before p "First", which comes first in the document, through ` +

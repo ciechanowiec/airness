@@ -1,4 +1,4 @@
-// The table cells, and the few lines outside a table, the rules over text and controls are proved on in every pinned
+// The table cells, and the few lines and labels outside a table, the rules over text and controls are proved on in every pinned
 // engine: each case that holds a defect beside the look-alikes that must stay silent. The names are invented.
 
 import type { PlantedCase } from '#browser/planted-cases'
@@ -94,6 +94,47 @@ const TRUNCATIONS: readonly PlantedCase[] = [
     body: '<p class="ellipsis" style="width: 300px">Conference</p>',
     rules: [],
   },
+]
+
+const PILL_WRAPPED: readonly string[] = ['pill-wrapped']
+
+// A tinted label with round ends, as wide as asked.
+const pill = (width: string, text: string, style: string = ''): string =>
+  `<p><span class="pill" style="width: ${width}; ${style}">${text}</span></p>`
+
+const PILLS: readonly PlantedCase[] = [
+  { name: 'a pill of two lines', body: pill('90px', 'Awaiting payment'), rules: PILL_WRAPPED },
+  { name: 'a pill of a percentage', body: pill('90px', 'Awaiting payment', 'border-radius: 50%'), rules: PILL_WRAPPED },
+  {
+    name: 'a pill of a frame',
+    body: pill('90px', 'Awaiting payment', 'background: none; border: 1px solid'),
+    rules: PILL_WRAPPED,
+  },
+  {
+    name: 'a pill round on one line alone',
+    body: pill('90px', 'Awaiting payment', 'border-radius: 16px'),
+    rules: PILL_WRAPPED,
+  },
+  {
+    name: 'a pill around a sentence',
+    body: pill('220px', 'The invoice waits for the payment of the guest'),
+    rules: PILL_WRAPPED,
+  },
+  { name: 'a pill of one line', body: pill('180px', 'Awaiting payment'), rules: [] },
+  { name: 'a label of small corners', body: pill('90px', 'Awaiting payment', 'border-radius: 6px'), rules: [] },
+  {
+    name: 'a speech bubble',
+    body: pill('220px', 'The invoice waits for the payment of the guest', 'border-radius: 16px'),
+    rules: [],
+  },
+  { name: 'a pill of a written break', body: pill('140px', '12<br>December'), rules: [] },
+  { name: 'a linked pill', body: `<a href="/e">${pill('90px', 'Awaiting payment')}</a>`, rules: [] },
+  {
+    name: 'a round button of two lines',
+    body: '<button type="button" class="pill" style="width: 90px">Await payment</button>',
+    rules: [],
+  },
+  { name: 'a name above a role', body: pill('140px', '<b class="row">Anna</b><i class="row">Host</i>'), rules: [] },
 ]
 
 const WHOLE_WORDS: readonly PlantedCase[] = [
@@ -348,6 +389,8 @@ export const TABLE_STYLES: string = `
 body { margin: 0; font: 16px/1.4 sans-serif; text-wrap: pretty; background: #ffffff; color: #111827; }
 main { padding: 16px; }
 p { margin: 0; }
+.pill { display: inline-block; box-sizing: border-box; padding: 4px 12px; border-radius: 9999px; background: #e0e7ff; }
+.row { display: block; }
 table { border-collapse: collapse; }
 .fixed { table-layout: fixed; width: 320px; }
 .events { margin: 0; padding: 0; list-style: none; }
@@ -379,6 +422,7 @@ export const TABLE_CASES: readonly PlantedCase[] = [
   ...SQUEEZED_WORDS,
   ...LINE_BREAKS,
   ...TRUNCATIONS,
+  ...PILLS,
   ...WHOLE_WORDS,
   ...OVER_NEIGHBOURS,
   ...APART,

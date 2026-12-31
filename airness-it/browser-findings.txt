@@ -129,6 +129,7 @@ size-large has no effect: size-small on the same element sets font-size under th
 [emoji-icon] /emoji-icon @390x844 (chromium, resting): "🏆 Fixtures" uses an emoji as an icon
 [line-cramped] /line-cramped @390x844 (chromium, resting): lines of running text stand 1.1
 [heading-detached] /heading-detached @390x844 (chromium, resting): a heading stands
+[pill-wrapped] /pill-wrapped @390x844 (chromium, resting): a label with round ends broken over 2 lines
 [hover-shift] /hover-shift @1280x800 (chromium, hover): a.widens "Rovers" pushes
 [hover-dismissible] /hover-dismissible @1280x800 (chromium, hover): a "Offside" opens "Nearer the goal than the ball" over other text
 [change-navigates] /change-navigates @1280x800 (chromium, field change): select#season
