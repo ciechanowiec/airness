@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { INHERITED_ACCESS_REPORT_MARKER } from '@/payload-defaults.js'
 import {
   findMissingLivePreview,
   findUploadLivePreview,
@@ -7,13 +6,11 @@ import {
   livePreviewOf,
   parseLivePreviewReport,
 } from '@/payload-live-preview.js'
+import { printed } from './helpers/access-reports.js'
 
 const DRAFTS: { readonly drafts: true } = { drafts: true }
 
 const pageUrl = (): string => '/preview/posts/a-post'
-
-const printed = (report: unknown): string =>
-  `plugin chatter\n${INHERITED_ACCESS_REPORT_MARKER}${JSON.stringify(report)}\n`
 
 const findingsOf = (config: unknown): readonly string[] => findMissingLivePreview(livePreviewOf(config))
 

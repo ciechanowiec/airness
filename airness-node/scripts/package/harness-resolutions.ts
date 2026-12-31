@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { RESOLUTIONS_FILE } from '#src/install/harness-resolutions'
 import {
+  byText,
   type Coordinate,
   LOCKFILE,
   type Lockfile,
@@ -13,8 +14,6 @@ import {
   splitPackageKey,
 } from '#src/install/lockfile'
 import { writeJson } from '#src/project'
-
-const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
 
 /**
  * What the harness installs into a project, read from its own lockfile: every package its production

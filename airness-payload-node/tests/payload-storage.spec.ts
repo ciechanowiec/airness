@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { INHERITED_ACCESS_REPORT_MARKER } from '@/payload-defaults.js'
 import {
   findLocalUploadStorage,
   parseUploadStorageReport,
   type UploadStorageReport,
   uploadStorageOf,
 } from '@/payload-storage.js'
+import { printed } from './helpers/access-reports.js'
 
 const reportOf = (collections: readonly unknown[]): UploadStorageReport => uploadStorageOf({ collections })
-
-const printed = (report: unknown): string =>
-  `plugin chatter\n${INHERITED_ACCESS_REPORT_MARKER}${JSON.stringify(report)}\n`
 
 describe('uploadStorageOf', () => {
   it('reads every spelling of an upload collection that keeps Payload storing on the local disk', () => {

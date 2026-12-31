@@ -15,6 +15,14 @@ export const LOCKFILE: string = 'pnpm-lock.yaml'
  */
 export const lockfileDigest = (text: string): string => createHash('sha256').update(text).digest('hex')
 
+/**
+ * The order packages are listed in, the same on every machine whatever its language.
+ * @param left one name.
+ * @param right the other.
+ * @returns a negative number where the first comes first.
+ */
+export const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
+
 /** The package.json block an importer declares a direct dependency in. */
 export type DependencyBlock = 'dependencies' | 'devDependencies' | 'optionalDependencies'
 

@@ -6,9 +6,10 @@
 //
 // Run after `create-a11y-page.ts`, which gives the case its server address, root layout and Next
 // configuration.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import path from 'node:path'
+import { writeModule } from '#browser/page-files'
 import { writeTitle } from '#browser/page-title'
 import { asRecord } from '#harness/json-shapes'
 
@@ -37,11 +38,6 @@ const freePort = async (): Promise<number> => {
     })
   })
   return address.port
-}
-
-const writeModule = (file: string, source: string): void => {
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, source)
 }
 
 const page = (heading: string, body: string, imports: readonly string[] = []): string =>

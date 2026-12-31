@@ -14,7 +14,7 @@ import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/
 import { PHONE } from '#src/browser/scan/browser-viewports'
 import { settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
-import { hitTargetInPage } from '#src/browser/sweep/interaction/sweep-hit-target'
+import { probeOf } from '#src/browser/sweep/interaction/sweep-hit-target'
 import { carried } from '#src/browser/sweep/interaction/sweep-interaction'
 import { revealInWindowInPage } from '#src/browser/sweep/interaction/sweep-pointer-only'
 import {
@@ -58,9 +58,6 @@ const MAX_TAPPED: number = 20
 
 /** How long a loaded page may keep the network busy before it is pressed regardless, in milliseconds. */
 const IDLE_MS: number = 3000
-
-/** How long reading a marked element may take before the element is taken to be gone. */
-const PROBE_TIMEOUT_MS: number = 5000
 
 /** An element a tap may be aimed at: its index among all the document's elements, and what it shows. */
 interface TapCandidate {
@@ -143,15 +140,6 @@ const tapPointInPage = (selector: string): TapPoint | undefined => {
       const answer: Element | null = document.elementFromPoint(point.x, point.y)
       return answer !== null && element.contains(answer)
     })
-}
-
-// An element the page removed since it was marked has nothing to probe.
-const probeOf = async (page: Page, selector: string): Promise<HitTargetProbe | undefined> => {
-  try {
-    return await page.locator(selector).evaluate(hitTargetInPage, undefined, { timeout: PROBE_TIMEOUT_MS })
-  } catch {
-    return undefined
-  }
 }
 
 /** How an element took a press: out of a pointer's reach, answered, or ignored. */

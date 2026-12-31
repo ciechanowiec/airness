@@ -27,7 +27,7 @@ import {
   type Visit,
 } from '#src/browser/sweep/sweep-shared'
 import { OPERABLE_SELECTOR } from './pointer-only-policy.js'
-import { hitTargetInPage } from './sweep-hit-target.js'
+import { probeOf } from './sweep-hit-target.js'
 import { type CarryFinding, revealInWindowInPage } from './sweep-pointer-only.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
@@ -49,9 +49,6 @@ const HIDING_STYLE: string =
 // A page full of icon buttons reports its first few; each costs two screenshots, and the rest add nothing an
 // agent repairing the first would not find.
 const MAX_SHOT: number = 20
-
-/** How long reading a marked element may take before the element is taken to be gone. */
-const PROBE_TIMEOUT_MS: number = 5000
 
 // Every operable element, marked with its index in document order, with what decides whether its graphics
 // are judged. Text counts only where a reader can see it: a visually hidden label - a one-pixel box, or one
@@ -149,15 +146,6 @@ const blurInPage = (): void => {
   const active: Element | null = document.activeElement
   if (active instanceof HTMLElement) {
     active.blur()
-  }
-}
-
-// An element the page removed since it was marked has nothing to probe.
-const probeOf = async (page: Page, selector: string): Promise<HitTargetProbe | undefined> => {
-  try {
-    return await page.locator(selector).evaluate(hitTargetInPage, undefined, { timeout: PROBE_TIMEOUT_MS })
-  } catch {
-    return undefined
   }
 }
 

@@ -4,7 +4,7 @@
 // and installation always give the same document. Its package URLs are what an advisory scan matches.
 import { createHash } from 'node:crypto'
 import { inventoriedPackages } from './inventory.js'
-import { isLink, type Lockfile, splitPackageKey } from './lockfile.js'
+import { byText, isLink, type Lockfile, splitPackageKey } from './lockfile.js'
 import type { ResolvedSet } from './resolved-set.js'
 
 /** The evidence file the SBOM gate writes beside its result. */
@@ -54,8 +54,6 @@ const referenceOf = (key: string): string => {
   const { name, version } = splitPackageKey(key)
   return npmPackageUrl(name, version)
 }
-
-const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
 
 // A link to another importer is a workspace member, which is no component of the bill, so no edge names it.
 const referencesOf = (keys: readonly string[]): readonly string[] =>

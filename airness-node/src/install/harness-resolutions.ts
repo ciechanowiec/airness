@@ -12,6 +12,7 @@ import { asRecord, asText, isArray } from '#src/json-shapes'
 import { readJson } from '#src/project'
 import type { InstalledPackage } from './installed-packages.js'
 import {
+  byText,
   type Coordinate,
   coordinateText,
   type DirectDependency,
@@ -30,8 +31,6 @@ export type HarnessResolutions = ReadonlyMap<string, readonly string[]>
 
 // Whether a version is a plain release; a prerelease or anything else is never judged stale.
 const isRelease = (version: string): boolean => valid(version) !== null && prerelease(version) === null
-
-const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
 
 // The versions of each package, read from the parsed contents of the resolutions file.
 const readResolutions = (value: unknown): HarnessResolutions =>

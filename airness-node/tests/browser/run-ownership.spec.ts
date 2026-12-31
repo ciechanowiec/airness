@@ -9,6 +9,7 @@ import {
   type RunOwner,
 } from '@/browser/run-ownership.js'
 import { type RunResult, run } from '@/exec.js'
+import { answered } from '../helpers/run-result.js'
 
 const OWNER: RunOwner = {
   pid: 4321,
@@ -25,8 +26,6 @@ describe('the owner a run records on its containers', () => {
     ])
   })
 })
-
-const answered = (stdout: string, code: number = 0): RunResult => ({ code, output: stdout, stdout })
 
 // A machine on which this process started at RUN_START, one other live run owns `airness-browsers-1`, and
 // the runs that owned the other two are gone. `removable` names the containers `docker rm` can remove, and

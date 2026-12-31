@@ -29,7 +29,7 @@ import {
   pointerOnlySignal,
   type StandInFacts,
 } from './pointer-only-policy.js'
-import { hitTargetInPage } from './sweep-hit-target.js'
+import { probeOf } from './sweep-hit-target.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
 declare const document: DomDocument
@@ -216,22 +216,10 @@ export const revealInWindowInPage = (selector: string): void => {
   }
 }
 
-/** How long reading a marked element's hit target may take before the element is taken to be gone. */
-const PROBE_TIMEOUT_MS: number = 5000
-
 /** An element that presents as operable and that nothing the keyboard reached stands in for. */
 interface MarkedCandidate {
   readonly index: number
   readonly signal: string
-}
-
-// An element the page removed since it was marked has nothing to probe.
-const probeOf = async (page: Page, selector: string): Promise<HitTargetProbe | undefined> => {
-  try {
-    return await page.locator(selector).evaluate(hitTargetInPage, undefined, { timeout: PROBE_TIMEOUT_MS })
-  } catch {
-    return undefined
-  }
 }
 
 const pointerOnlyAt = async (

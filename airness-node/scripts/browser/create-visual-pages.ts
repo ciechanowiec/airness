@@ -5,7 +5,7 @@
 // configuration. Beside the pages this writes a sitemap listing a page nothing links to, a page reached
 // only through an `hreflang` alternate, and an auxiliary server answering the Storybook contract the
 // sweep reads - `/index.json` and a preview that reports its render phase - with one story.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import path from 'node:path'
 import { ANSWER_COMPONENTS, ANSWER_PAGES, writeAnswerRoutes } from '#browser/answer-pages'
@@ -16,6 +16,7 @@ import { AXE_ECHO, COMPLAINT, GLIDE, GUARD, MENU } from '#browser/client-compone
 import { DESIGN_PAGES, DESIGN_STYLES } from '#browser/design-pages'
 import { FOCUS_ROUTES, focusModules, PINNED_STYLES } from '#browser/focus-pages'
 import { INTERACTION_COMPONENTS, INTERACTION_PAGES, INTERACTION_STYLES } from '#browser/interaction-components'
+import { writeModule } from '#browser/page-files'
 import { writeTitle } from '#browser/page-title'
 import { RENDER_COMPONENTS, RENDER_PAGES, RENDER_STYLES } from '#browser/render-components'
 import { SCROLL_COMPONENTS, SCROLL_PAGES, SCROLL_STYLES } from '#browser/scroll-components'
@@ -366,11 +367,6 @@ createServer((request, response) => {
   }
 }).listen(Number(process.env.PORT), '127.0.0.1')
 `
-}
-
-const writeModule = (file: string, source: string | Buffer): void => {
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, source)
 }
 
 const COMPONENTS: readonly string[] = [

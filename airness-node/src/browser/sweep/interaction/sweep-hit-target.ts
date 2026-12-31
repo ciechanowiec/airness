@@ -1,7 +1,11 @@
 // The page function that reads where a control is and what answers a pointer at its centre, shared by the
 // interaction pass's hover and by its pointer-only check, which bring the control into view differently, and by
 // the scanner, which excuses from target size what the visually-hidden pattern clips away.
+import type { Page } from '@playwright/test'
 import type { HitTargetProbe } from '#src/browser/scan/a11y-hit-target'
+
+/** How long reading a marked element may take before the element is taken to be gone. */
+const PROBE_TIMEOUT_MS: number = 5000
 
 /** A box in the viewport, in CSS pixels, as the page reports one. */
 interface PageBox {
@@ -78,5 +82,19 @@ export const hitTargetInPage = (element: HitTargetElement): HitTargetProbe => {
     visibility: style.getPropertyValue('visibility'),
     isInert: element.closest('[inert]') !== null,
     isOutsidePage: isOutsidePage(),
+  }
+}
+
+/**
+ * The hit target of a marked element.
+ * @param page the page that holds it.
+ * @param selector the selector of its mark.
+ * @returns what the classification reads, or undefined for an element the page removed since it was marked.
+ */
+export const probeOf = async (page: Page, selector: string): Promise<HitTargetProbe | undefined> => {
+  try {
+    return await page.locator(selector).evaluate(hitTargetInPage, undefined, { timeout: PROBE_TIMEOUT_MS })
+  } catch {
+    return undefined
   }
 }

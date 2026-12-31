@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RunResult } from '@/exec.js'
 import { joinNetworks } from '@/run/image-networks.js'
 import type { ServicesDescription } from '@/run/services-description.js'
+import { answered } from '../helpers/run-result.js'
 
 const RUN: ServicesDescription = {
   prefix: 'shop-ab12',
@@ -10,8 +11,6 @@ const RUN: ServicesDescription = {
   variables: [],
   published: [],
 }
-
-const answered = (stdout: string, code: number = 0): RunResult => ({ code, output: stdout, stdout })
 
 interface Joined {
   readonly failure: string | undefined
