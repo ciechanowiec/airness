@@ -4,6 +4,8 @@
 # The design skill is a node file because a node project is where a repository keeps its interface. It stands at
 # the root, where agents look for skills, and assets-sync links it for Claude Code as it links every skill.
 # The Node version file stands at the root alone, since the tools that read it look in the directories above.
+# The registry script is retired because the harness-registry goal serves the packages, and leaves a project to the
+# registry the script starts, its lockfile included.
 
 AGENTS.md	SECTION
 .tool-versions	SECTION
@@ -15,6 +17,7 @@ AGENTS.md	SECTION
 AGENTS.md	SECTION	NODE_PROJECT
 eslint.config.mjs	PINNED	NODE_PROJECT
 vitest.config.mts	PINNED	NODE_PROJECT
+.airness/npm-registry.py	RETIRED	NODE_PROJECT
 src/proxy.ts	SEED	NEXT_PROJECT
 
 # Optional CI bootstrap, never required or restored by ordinary verification and sync.

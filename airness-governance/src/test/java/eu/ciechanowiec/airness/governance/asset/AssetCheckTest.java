@@ -30,6 +30,7 @@ class AssetCheckTest {
         .airness/agent-guide.md\tPINNED
         .gitignore\tSEED
         rewrite.yml\tFORBIDDEN
+        old.py\tRETIRED
         """;
 
     private static final String CANONICAL = "root = true\n";
@@ -56,7 +57,8 @@ class AssetCheckTest {
                 new ManagedAsset(EDITORCONFIG, AssetPolicy.PINNED),
                 new ManagedAsset(GUIDE, AssetPolicy.PINNED),
                 new ManagedAsset(".gitignore", AssetPolicy.SEED),
-                new ManagedAsset("rewrite.yml", AssetPolicy.FORBIDDEN)
+                new ManagedAsset("rewrite.yml", AssetPolicy.FORBIDDEN),
+                new ManagedAsset("old.py", AssetPolicy.RETIRED)
             ),
             this.catalogue().assets(),
             "the manifest states a path and a policy, and the comment line is not one of them"
@@ -140,6 +142,16 @@ class AssetCheckTest {
         assertEquals(
             1, Verdicts.offences(this.findings(root), "must not be in the tree").size(),
             "a copy nothing reads looks authoritative, which is worse than no copy"
+        );
+    }
+
+    @Test
+    void reportsARetiredFileThatIsInTheTreeWhetherOrNotItIsOptedOut() {
+        Path root = new GitFixture("assets-retired").write("old.py", "print()\n").write("rewrite.yml", "own\n").root();
+        List<String> reported = List.of("old.py (delete it, with whatever in the project runs or reads it)");
+        assertEquals(
+            reported, Verdicts.offences(this.findings(root, "old.py", "rewrite.yml"), "must not be in the tree"),
+            "an opt-out hands over a forbidden file, and never one the harness has retired"
         );
     }
 

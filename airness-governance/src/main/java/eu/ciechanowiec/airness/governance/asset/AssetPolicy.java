@@ -38,6 +38,13 @@ public enum AssetPolicy {
     FORBIDDEN,
 
     /**
+     * The file must not exist in the project, and no opt-out hands it over. The harness once shipped it and
+     * no longer does, so a copy in the tree is one no release repairs, and what still runs it stands in the way
+     * of what does its work now.
+     */
+    RETIRED,
+
+    /**
      * The file carries one marked block for each layer that claims it, and the blocks lead the file
      * in layer order. Every line below them belongs to the project. The layers that claim it
      * share it rather than override each other, which is how a root file serves a whole repository.

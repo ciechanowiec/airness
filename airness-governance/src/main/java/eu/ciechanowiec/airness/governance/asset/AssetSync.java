@@ -85,12 +85,16 @@ public final class AssetSync {
     }
 
     /**
-     * Every file the harness forbids here, whether or not the tree holds it.
+     * Every file the harness forbids or has retired here, whether or not the tree holds it.
      *
-     * @return the repository-relative paths, in site order, without those this project has taken over
+     * @return the repository-relative paths, forbidden files first, without the forbidden ones this project has
+     *         taken over
      */
     public List<String> forbidden() {
-        return this.placed(AssetPolicy.FORBIDDEN);
+        return Stream.concat(
+            this.placed(AssetPolicy.FORBIDDEN).stream(),
+            this.plan.placements(AssetPolicy.RETIRED).map(AssetPlan.Placement::file)
+        ).toList();
     }
 
     /**

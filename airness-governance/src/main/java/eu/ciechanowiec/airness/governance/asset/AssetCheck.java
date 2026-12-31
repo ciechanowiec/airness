@@ -41,9 +41,11 @@ import java.util.stream.Stream;
 public final class AssetCheck {
 
     private static final String REDUCTION = " (reduce it to a line that points at " + EntryFileRules.INSTRUCTIONS + ")";
+    private static final String SUPPLIED = " (delete it, the harness supplies this file already)";
+    private static final String RETIREMENT = " (delete it, with whatever in the project runs or reads it)";
     private static final String DRIFTED = "Files the harness owns that this project changed or is missing";
     private static final String MISSING = "Seeded files that must exist but are missing";
-    private static final String PRESENT = "Files that must not be in the tree, since the harness supplies them";
+    private static final String PRESENT = "Files that must not be in the tree, since the harness needs no copy there";
     private static final String STATED = "Agent instruction files that state rules instead of pointing at AGENTS.md";
     private static final String SETTLED = "Opt-outs that no longer differ from canonical, so delete these";
     private static final String UNKNOWN = "Opt-outs naming a path the harness does not own, which is a typo";
@@ -135,9 +137,9 @@ public final class AssetCheck {
     }
 
     private List<String> present() {
-        return this.managed(AssetPolicy.FORBIDDEN)
+        return Stream.concat(this.managed(AssetPolicy.FORBIDDEN), this.plan.placements(AssetPolicy.RETIRED))
             .filter(placement -> Files.exists(this.path(placement.file()), LinkOption.NOFOLLOW_LINKS))
-            .map(placement -> placement.file() + " (delete it, the harness supplies this file already)")
+            .map(found -> found.file() + (found.asset().policy() == AssetPolicy.RETIRED ? RETIREMENT : SUPPLIED))
             .toList();
     }
 
