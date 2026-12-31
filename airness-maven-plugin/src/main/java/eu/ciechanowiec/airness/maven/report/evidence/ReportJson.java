@@ -23,7 +23,7 @@ public final class ReportJson {
     private static final int ABBREVIATION = 200;
 
     /**
-     * Reads a compliance evidence document, which must be a regular file that holds a JSON object.
+     * Reads a report evidence document, which must be a regular file that holds a JSON object.
      *
      * @param file the evidence file
      * @return the document
@@ -32,12 +32,12 @@ public final class ReportJson {
     @SneakyThrows
     public static JsonNode read(Path file) {
         if (!Files.isRegularFile(file) || Files.isSymbolicLink(file)) {
-            throw new IllegalStateException("Missing or unsafe compliance evidence: " + file);
+            throw new IllegalStateException("Missing or unsafe report evidence: " + file);
         }
         JsonNode document = Optional.ofNullable(new ObjectMapper().readTree(file.toFile()))
-            .orElseThrow(() -> new IllegalStateException("Empty compliance evidence: " + file));
+            .orElseThrow(() -> new IllegalStateException("Empty report evidence: " + file));
         if (!document.isObject()) {
-            throw new IllegalStateException("Malformed compliance evidence: " + file);
+            throw new IllegalStateException("Malformed report evidence: " + file);
         }
         return document;
     }
@@ -116,7 +116,7 @@ public final class ReportJson {
     public static String required(JsonNode object, String name) {
         JsonNode value = object.path(name);
         if (!value.isTextual() || value.asText().isBlank()) {
-            throw new IllegalStateException("Compliance evidence has no " + name);
+            throw new IllegalStateException("Report evidence has no " + name);
         }
         return value.asText();
     }

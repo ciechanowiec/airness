@@ -1,16 +1,21 @@
 package eu.ciechanowiec.airness.maven.report;
 
 import eu.ciechanowiec.airness.governance.Findings;
-import eu.ciechanowiec.airness.governance.report.ComplianceReport;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
-import eu.ciechanowiec.airness.maven.ContainerTools;
+import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
+import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
+import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import eu.ciechanowiec.airness.maven.image.ModuleImages;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
+import eu.ciechanowiec.airness.maven.report.software.SoftwareReportModel;
+import eu.ciechanowiec.airness.maven.report.software.WritingProject;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
+import org.apache.maven.plugin.BuildPluginManager;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
@@ -18,23 +23,42 @@ import org.eclipse.aether.SessionData;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A goal that writes the compliance report of a build whose every module is packaged: the closing step of Extended
+ * A goal that writes the software report of a build whose every module is packaged: the closing step of Extended
  * verification, or the goal that writes the report on its own.
  */
 public abstract class AbstractReportMojo extends AbstractGovernanceMojo {
 
     private final ProjectBuilder builder;
+    private final BuildPluginManager plugins;
 
     @Parameter(property = "airness.compliance.output")
     private @Nullable String output;
 
     /**
-     * Uses Maven's model builder, which reads the published POM of an archive a dependency nests.
+     * Repository-relative paths of further files a generator owns, comma-separated.
+     */
+    @Parameter(property = "airness.generated.files")
+    private @Nullable String generated;
+
+    /**
+     * Uses Maven's model builder, which reads the published POM of an archive a dependency nests, and its plugin
+     * manager, which runs adocent.
      *
      * @param builder the Maven project builder
+     * @param plugins the plugin manager
      */
-    protected AbstractReportMojo(ProjectBuilder builder) {
+    protected AbstractReportMojo(ProjectBuilder builder, BuildPluginManager plugins) {
         this.builder = builder;
+        this.plugins = plugins;
+    }
+
+    /**
+     * The files the project declares generated.
+     *
+     * @return their repository-relative paths
+     */
+    protected final List<String> generated() {
+        return CommaList.entries(this.generated);
     }
 
     /**
@@ -68,20 +92,33 @@ public abstract class AbstractReportMojo extends AbstractGovernanceMojo {
         );
         List<ReportModule> modules = container.joined(
             inputs.readAll(
-                projects, BuildTools.of(
-                    ContainerTools.recorded(data), ReportProjects.required(this.session().getAllProjects())
-                )
+                projects, BuildTools.of(data, ReportProjects.required(this.session().getAllProjects()))
             )
         );
-        ComplianceReport report = qualified.apply(
+        Path root = this.repositoryRoot();
+        SoftwareReportModel model = SoftwareReportModel.of(
+            root, this.reactor(), projects, OwnedFiles.generated(
+                root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
+                this.generated()
+            )
+        );
+        ReportGeneration.Written report = qualified.apply(
             ReportGeneration.from(this.session(), this.project(), this.enforced())
-        ).write(modules, Optional.ofNullable(this.output));
-        this.getLog().info("Compliance report and SBOM written: " + report.fileStem() + ".html and .pdf");
+        ).write(
+            modules, model, WritingProject.of(this.plugins, this.session()), Optional.ofNullable(this.output)
+        );
+        this.getLog().info("Software report and SBOM written: " + report.report());
         return Stream.concat(
             Stream.of(
-                unlisted, new Findings("Dependency compliance report", report.inventory().failures()),
-                ImageReportInputs.repairs(modules)
+                unlisted, new Findings("Licenses and vulnerabilities in the software report", report.failures()),
+                report.text(), ImageReportInputs.repairs(modules)
             ), container.findings().stream()
         ).toList();
+    }
+
+    private List<MavenProject> reactor() {
+        List<MavenProject> all = this.session().getAllProjects();
+        MavenProject root = ReportProjects.root(all);
+        return Stream.concat(Stream.of(root), all.stream().filter(project -> !project.equals(root))).toList();
     }
 }

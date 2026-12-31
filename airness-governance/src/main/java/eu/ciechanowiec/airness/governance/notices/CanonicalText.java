@@ -1,6 +1,5 @@
 package eu.ciechanowiec.airness.governance.notices;
 
-import eu.ciechanowiec.airness.governance.report.NoticeLines;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;

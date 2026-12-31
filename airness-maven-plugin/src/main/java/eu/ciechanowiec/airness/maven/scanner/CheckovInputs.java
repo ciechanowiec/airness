@@ -16,7 +16,7 @@ import lombok.experimental.UtilityClass;
  * Routes infrastructure to its native framework and requires evidence that the framework actually ran.
  */
 @UtilityClass
-final class CheckovInputs {
+public final class CheckovInputs {
 
     private static final String TERRAFORM_KIND = "terraform";
     private static final String KUBERNETES_KIND = "kubernetes";
@@ -57,7 +57,14 @@ final class CheckovInputs {
         }
     }
 
-    static String required(Path relative, String text) {
+    /**
+     * The framework that reads a file.
+     *
+     * @param relative the path of the file within the repository
+     * @param text     its content
+     * @return the name Checkov knows the framework by, empty for a file it has no framework for
+     */
+    public static String required(Path relative, String text) {
         String name = relative.getFileName().toString();
         String named = NAMED.getOrDefault(name, "");
         if (!named.isEmpty()) {
@@ -98,7 +105,13 @@ final class CheckovInputs {
         return readable && belongsTo(framework, root, file);
     }
 
-    static boolean candidate(Path file) {
+    /**
+     * Whether a file could be read by a framework, going by its name alone.
+     *
+     * @param file the file
+     * @return whether its content has to decide
+     */
+    public static boolean candidate(Path file) {
         String name = file.getFileName().toString();
         return NAMED.containsKey(name) || name.matches(".+\\.(?:ya?ml|json|tf|tfvars|bicep)")
             || DOCKER.matcher(name).matches();

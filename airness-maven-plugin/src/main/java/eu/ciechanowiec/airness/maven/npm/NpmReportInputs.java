@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
+import eu.ciechanowiec.airness.governance.software.AsciiDocText;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
@@ -24,7 +25,7 @@ import lombok.SneakyThrows;
 import org.apache.maven.project.MavenProject;
 
 /**
- * The npm half of one module's compliance evidence, read beside its Maven half.
+ * The npm half of one module's report evidence, read beside its Maven half.
  *
  * <p>Every declared node project contributes its packages to the license inventory, judged by the same
  * allowlist as a Maven artifact, and its CycloneDX document to the aggregate SBOM, which the closing step
@@ -48,6 +49,7 @@ public record NpmReportInputs(
      */
     public static final String DOCUMENTS = "npm SBOM";
 
+    private static final AsciiDocText CODE = new AsciiDocText();
     private static final String DIRECT = "Direct";
     private static final String TRANSITIVE = "Transitive";
 
@@ -109,14 +111,14 @@ public record NpmReportInputs(
         ).toList();
         return new NpmReportInputs(
             packages, roots.isEmpty() ? Map.of() : Map.of(project.getId(), roots), ReportJson.encode(documents),
-            advisories(evidence, osv, project.getId(), images)
+            advisories(evidence, osv, images)
         );
     }
 
     private static List<ReportAdvisory> advisories(
-        List<NpmEvidence> evidence, OsvScan osv, String module, HeldFindings images
+        List<NpmEvidence> evidence, OsvScan osv, HeldFindings images
     ) {
-        NpmVulnerabilities found = NpmVulnerabilities.of(evidence, osv, module);
+        NpmVulnerabilities found = NpmVulnerabilities.of(evidence, osv);
         return evidence.stream().flatMap(
             entry -> judged(
                 entry.directory(), Stream.concat(
@@ -191,14 +193,20 @@ public record NpmReportInputs(
     public static List<String> qualifications(Collection<MavenProject> projects) {
         List<NpmEvidence> evidence = projects.stream().flatMap(project -> NpmEvidence.of(project).stream()).toList();
         Stream<String> unwired = evidence.stream().filter(NpmEvidence::wiringFailed).map(
-            entry -> entry.subject() + " wrote its npm evidence past a failing wiring gate, so it describes packages"
-                + " the harness does not vouch for."
+            entry -> "The setup of the checks for the npm packages of " + place(entry)
+                + " has an error, so the components listed for it can be incomplete."
         );
         Stream<String> pending = evidence.stream().filter(NpmReportInputs::pending).map(
-            entry -> entry.subject() + " has no production build that says which packages its dependencies carry inside"
-                + " themselves the product ships, so the report does not list them."
+            entry -> "The build of " + place(entry)
+                + " didn't finish, so its bundled components are missing."
         );
         return Stream.concat(unwired, pending).toList();
+    }
+
+    // A reader knows a module by its name, not by its coordinates.
+    private static String place(NpmEvidence entry) {
+        String module = "the module " + CODE.code(entry.module().split(":", -1)[1]);
+        return ".".equals(entry.key()) ? module : CODE.code(entry.key()) + " in " + module;
     }
 
     // A project without current evidence is refused where the report reads it, so it is no matter of this one.

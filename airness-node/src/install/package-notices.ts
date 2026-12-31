@@ -1,5 +1,5 @@
 // The license, notice and copying files a directory of an installed npm package holds, read as text for the third-party
-// notices of the compliance report: a bounded size, no NUL, and no name that suggests a secret.
+// notices of the software report: a bounded size, no NUL, and no name that suggests a secret.
 import { type Dirent, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 

@@ -24,16 +24,6 @@ class FixDeadlineTest {
     }
 
     @Test
-    void namesEverySeverityWithALimit() {
-        List.of(ReportSeverity.values()).forEach(
-            severity -> assertEquals(
-                FixDeadline.of(severity, Optional.of(PUBLISHED)).isPresent(),
-                FixDeadline.SEVERITIES.contains(severity.key())
-            )
-        );
-    }
-
-    @Test
     void hasNoLimitForAMilderVulnerability() {
         List.of(ReportSeverity.MEDIUM, ReportSeverity.LOW).forEach(
             severity -> assertEquals(Optional.empty(), FixDeadline.of(severity, Optional.of(PUBLISHED)))

@@ -60,9 +60,13 @@ class RepositoryWalkTest {
         Map.entry(PLUGIN + "node/project/NodeManifests.java", "one module" + GIT_FALLBACK),
         Map.entry(PLUGIN + "lifecycle/PackageRoots.java", SOURCE_ROOTS_OF_A_MODULE),
         Map.entry(PLUGIN + "cloud/ModuleSources.java", "the modules of a root module in the scanner's staged tree"),
-        Map.entry(PLUGIN + "report/ReportPublication.java", "the report directory, for earlier report pairs"),
+        Map.entry(PLUGIN + "report/ReportPublication.java", "the report directory, for earlier reports"),
         Map.entry(
             PLUGIN + "scanner/ScannerTree.java", "the scanner cache beneath the home directory and a staged tree in it"
+        ),
+        Map.entry(
+            PLUGIN + "report/software/WritingProject.java",
+            "the temporary directory it wrote the report in, to remove it"
         ),
         Map.entry(PLUGIN + "java/SourceFormattingMojo.java", SOURCE_ROOTS_OF_A_MODULE),
         Map.entry(PLUGIN + "starter/StarterCopy.java", "a starter project the plugin carries"),
@@ -75,7 +79,7 @@ class RepositoryWalkTest {
             GOVERNANCE + "artifact/ArtifactContentCheck.java", "a module's build output, compared with its archive"
         ),
         Map.entry(GOVERNANCE + "ModuleOutput.java", "a module's Java source and class directories"),
-        Map.entry(GOVERNANCE + "report/ReportDestination.java", "the compliance report directory"),
+        Map.entry(GOVERNANCE + "report/ReportDestination.java", "the software report directory"),
         Map.entry(
             GOVERNANCE + "metadata/RootLicenseCheck.java", "the top of the root, for its license file, never below it"
         )

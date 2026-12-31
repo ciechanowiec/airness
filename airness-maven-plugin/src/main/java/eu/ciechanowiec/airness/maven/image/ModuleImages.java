@@ -26,11 +26,11 @@ import org.eclipse.aether.SessionData;
  * Lists the packages of the images a module ships from the Dockerfiles in its own base directory, which no
  * {@code image} gate builds because no node project holds them, such as the image of a Java service.
  *
- * <p>It runs in the closing step of Extended verification, and before a compliance report written on its own, once
+ * <p>It runs in the closing step of Extended verification, and before a software report written on its own, once
  * every module is packaged, so a Dockerfile that copies the archive of another module builds too. Each image is built
  * with the module's base directory as its context,
  * listed by the pinned scanner the way the {@code image} gate lists one, and removed. The lists are written where the
- * compliance report reads the gate's, so the same lookup judges every shipped image.
+ * software report reads the gate's, so the same lookup judges every shipped image.
  *
  * <p>Only the base directory is read. A Dockerfile deeper in a module is a fixture or a template rather than an image
  * the module ships, and a base directory that is itself a node project is left to its {@code image} gate.

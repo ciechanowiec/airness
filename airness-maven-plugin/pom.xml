@@ -67,7 +67,7 @@
             moves with this pin so a consumer cannot load it under Maven 3.9's Resolver 1.x.
         -->
         <maven-resolver.version>2.0.27</maven-resolver.version>
-        <pdfbox.version>3.0.8</pdfbox.version>
+        <sisu-plexus.version>1.1.2</sisu-plexus.version>
         <!--
             Held on the 3.x line because the 4.x line was rebuilt on Maven 4's maven-xml-api and functions
             only under Maven 4, which the
@@ -79,7 +79,8 @@
         <plexus-xml.version>3.1.2</plexus-xml.version>
         <cvss-calculator.version>1.5.1</cvss-calculator.version>
         <commons-compress.version>1.28.0</commons-compress.version>
-        <sisu-plexus.version>1.1.2</sisu-plexus.version>
+        <!-- What Maven 3.10.3 itself ships, so this pin moves when the Maven prerequisite does. -->
+        <plexus-classworlds.version>2.12.2</plexus-classworlds.version>
         <jtidy.version>1.0.5</jtidy.version>
     </properties>
 
@@ -192,11 +193,12 @@
             <artifactId>javaparser-core</artifactId>
             <scope>compile</scope>
         </dependency>
+        <!-- Its driver lists the browser builds the toolchain pins, which the toolchain goals read. No code calls it. -->
         <dependency>
             <groupId>com.microsoft.playwright</groupId>
             <artifactId>playwright</artifactId>
             <version>${playwright.version}</version>
-            <scope>compile</scope>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>eu.ciechanowiec</groupId>
@@ -402,12 +404,6 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>org.apache.pdfbox</groupId>
-            <artifactId>pdfbox</artifactId>
-            <version>${pdfbox.version}</version>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
             <groupId>org.codehaus.plexus</groupId>
             <artifactId>plexus-utils</artifactId>
             <scope>compile</scope>
@@ -417,6 +413,23 @@
             <groupId>org.ec4j.linters</groupId>
             <artifactId>editorconfig-lint-api</artifactId>
             <scope>compile</scope>
+        </dependency>
+        <!--
+            Holds the type a goal's defaults are read as when the closing step runs a goal of adocent, and the
+            container the tests build their components in. Maven supplies it at runtime, at the 1.1.2 that Maven
+            3.10.3 itself ships, so this pin moves when the Maven prerequisite does.
+        -->
+        <dependency>
+            <groupId>org.eclipse.sisu</groupId>
+            <artifactId>org.eclipse.sisu.plexus</artifactId>
+            <version>${sisu-plexus.version}</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>javax.inject</groupId>
+                    <artifactId>javax.inject</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.codehaus.plexus</groupId>
@@ -469,22 +482,12 @@
             <version>${commons-compress.version}</version>
             <scope>test</scope>
         </dependency>
-        <!--
-            The container the tests build their components in, at the 1.1.2 Maven 3.10.3 itself ships, so
-            a test wires a component exactly as the runtime that loads this plugin does. This pin moves when
-            the Maven prerequisite does.
-        -->
         <dependency>
-            <groupId>org.eclipse.sisu</groupId>
-            <artifactId>org.eclipse.sisu.plexus</artifactId>
-            <version>${sisu-plexus.version}</version>
+            <!-- Names a type of the plugin manager that a test double of it has to mention. -->
+            <groupId>org.codehaus.plexus</groupId>
+            <artifactId>plexus-classworlds</artifactId>
+            <version>${plexus-classworlds.version}</version>
             <scope>test</scope>
-            <exclusions>
-                <exclusion>
-                    <groupId>javax.inject</groupId>
-                    <artifactId>javax.inject</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * No Dockerfile upgrades the system packages its base image holds.
  *
  * <p>A newer release of the base is the repair for a package a shipped image holds vulnerable, and the
- * compliance check names that release when one carries the fix. An upgrade inside the image patches whatever
+ * software report names that release when one carries the fix. An upgrade inside the image patches whatever
  * one build happened to fetch instead, so the image no longer is the release its Dockerfile names. Every
  * tracked Dockerfile is read, the starters' and test fixtures' included, because an image anybody builds from
  * the repository is held to the same base.
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public final class DockerfileUpgradeCheck {
 
     private static final String HEADLINE = "Dockerfiles that upgrade the system packages of their base image (remove"
-        + " the upgrade and move FROM to a newer release of the base image, which the compliance report names when"
+        + " the upgrade and move FROM to a newer release of the base image, which the software report names when"
         + " one fixes a vulnerability)";
 
     // The dev container's Dockerfile, and its asset in Airness, by the path the findings name it with.

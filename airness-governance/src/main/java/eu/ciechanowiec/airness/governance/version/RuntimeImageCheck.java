@@ -15,7 +15,7 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
  * Every Dockerfile runs the Node.js and the Java the build tests with.
  *
  * <p>A Node.js image names the release the toolchain pins, or a newer one of the same major version. The newer one is
- * allowed because the compliance report asks for it: a fix for a system package of the image often ships only in an
+ * allowed because the software report asks for it: a fix for a system package of the image often ships only in an
  * image of a later Node.js release, which a project must be able to take before Airness moves its toolchain. A moving
  * tag such as {@code 26-alpine} is refused, since it says nothing about the release that runs.
  *

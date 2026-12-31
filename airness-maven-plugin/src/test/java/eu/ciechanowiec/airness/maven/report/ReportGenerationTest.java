@@ -6,29 +6,31 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.governance.report.ComplianceReport;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportInventory;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import eu.ciechanowiec.airness.governance.report.ReportMitigation;
+import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportSource;
+import eu.ciechanowiec.airness.governance.report.ReportUse;
 import eu.ciechanowiec.airness.governance.report.TreeFingerprint;
 import eu.ciechanowiec.airness.maven.InputProjects;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
+import eu.ciechanowiec.airness.maven.report.software.SoftwareReportModel;
+import eu.ciechanowiec.airness.maven.report.software.WritingProject;
 import java.lang.reflect.Method;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
-import org.apache.maven.model.Plugin;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.DefaultSessionData;
 import org.eclipse.aether.SessionData;
@@ -37,8 +39,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ReportGenerationTest {
 
-    private static final int COMMIT_LENGTH = 40;
-
+    private static final int SHORT_COMMIT = 12;
     private static final int GIT_TIMEOUT = 10;
 
     @TempDir
@@ -46,51 +47,43 @@ class ReportGenerationTest {
 
     @Test
     @SneakyThrows
-    void writesThePairWithTheExactDownloadBytesAndTheirHash() {
+    void writesTheReportAndTheSbomItNamesByItsChecksum() {
         Path root = this.repository();
-        ReportProject project = project(root);
         SessionData data = new DefaultSessionData();
         ReportSession.begin(data, root);
-        ReportGeneration generation = new ReportGeneration(ReportSession.source(data), project, List.of());
-        ReportModule module = module();
-        ComplianceReport report = generation.write(List.of(module), Optional.empty());
+        ReportGeneration generation = new ReportGeneration(ReportSession.source(data), project(root), List.of());
+        PrintingPlugins adocent = new PrintingPlugins();
+        ReportGeneration.Written written = generation.write(
+            List.of(tooled()), model(root), WritingProject.of(adocent, adocent.session()), Optional.empty()
+        );
+        String stem = "fixture-" + ReportSession.source(data).commit().substring(0, SHORT_COMMIT);
+        String sbom = Files.readString(root.resolve("target/compliance/sbom-" + stem + ".json"));
+        assertEquals(root.resolve("target/compliance/software-report-" + stem + ".pdf"), written.report());
+        assertEquals(PrintingPlugins.PDF, Files.readString(written.report()));
         assertTrue(
-            generation.reportOnly().assemble(List.of(module)).draftReasons().stream()
-                .anyMatch(reason -> reason.startsWith("Checks not run:"))
+            adocent.document().contains("the following:\n+\n....\n" + ReportJson.hash(sbom) + "\n...."), adocent
+                .document()
         );
-        Path htmlFile = project.build().resolve("compliance/" + report.fileStem() + ".html");
-        String html = Files.readString(htmlFile);
-        assertTrue(html.contains(report.source().commit()));
-        assertEquals(
-            report.evidence().sbom(), new ObjectMapper().readTree(report.evidence().downloads()).path("sbom").asText()
-        );
-        assertEquals(
-            ReportJson.hash(report.evidence().sbom()), report.evidence().facts().get("Aggregate SBOM SHA-256")
-        );
-        assertTrue(Files.size(htmlFile.resolveSibling(report.fileStem() + ".pdf")) > 0);
+        assertTrue(adocent.document().contains("`+sbom-" + stem + ".json+`"), adocent.document());
+        assertTrue(adocent.document().contains("\nDo what you like.\n"), adocent.document());
+        assertTrue(adocent.document().contains("Copyright 2026 Ada"), adocent.document());
+        assertEquals(List.of(), written.text().offences());
+        assertEquals(List.of("init", "lint", "convert"), adocent.goals());
     }
 
     @Test
-    void namesTheToolsThatListedTheShippedImagesOnce() {
+    void reportsWhatAdocentFindsInTheText() {
+        Path root = this.repository();
         ReportGeneration generation = new ReportGeneration(
-            new ReportSource("a".repeat(COMMIT_LENGTH), "fingerprint", "2026-10-13T12:00:00Z", List.of()),
-            project(this.repository()), List.of()
+            ReportSource.read(root, "2026-10-28T00:00:00Z"), project(root), List.of()
         );
-        Map<String, String> listed = new HashMap<>(module().evidence());
-        listed.put(ReportInputs.IMAGE_LISTER, "Trivy 0.60.0");
-        Map<String, String> none = new HashMap<>(module().evidence());
-        none.put(ReportInputs.IMAGE_LISTER, "");
-        ComplianceReport report = generation.assemble(
-            List.of(
-                new ReportModule("example:root:pom:1", List.of(), List.of(), listed),
-                new ReportModule("example:other:pom:1", List.of(), List.of(), none)
-            )
+        PrintingPlugins adocent = new PrintingPlugins("lint");
+        ReportGeneration.Written written = generation.write(
+            List.of(tooled()), model(root), WritingProject.of(adocent, adocent.session()), Optional.of("target/own")
         );
-        assertEquals("Trivy 0.60.0", report.evidence().facts().get(ReportInputs.IMAGE_LISTER));
-        ComplianceReport plain = generation.assemble(
-            List.of(new ReportModule("example:root:pom:1", List.of(), List.of(), none))
-        );
-        assertFalse(plain.evidence().facts().containsKey(ReportInputs.IMAGE_LISTER));
+        assertEquals(1, written.text().offences().size());
+        assertTrue(Files.isRegularFile(written.report()), "a reader can still see what adocent refused");
+        assertTrue(written.report().startsWith(root.resolve("target/own")));
     }
 
     @Test
@@ -104,9 +97,11 @@ class ReportGenerationTest {
         ReportSession.begin(data, root);
         assertEquals(before, ReportSession.source(data));
         ReportGeneration generation = new ReportGeneration(before, project(root), List.of("Partial reactor"));
-        assertTrue(generation.assemble(List.of(module())).draftReasons().contains("Partial reactor"));
+        PrintingPlugins adocent = new PrintingPlugins();
         assertThrows(
-            IllegalStateException.class, () -> generation.write(List.of(module()), Optional.of("target/custom"))
+            IllegalStateException.class, () -> generation.write(
+                List.of(tooled()), model(root), WritingProject.of(adocent, adocent.session()), Optional.empty()
+            )
         );
     }
 
@@ -152,22 +147,22 @@ class ReportGenerationTest {
         List<ReportModule> modules = List.of(
             advisoryModule("open", Optional.empty()),
             advisoryModule(
-                "first", Optional.of(new ReportMitigation("First scope.", "First plan.", "2026-10-28", false))
+                "first", Optional.of(new ReportMitigation("First scope.", "2026-10-28"))
             ),
             advisoryModule(
-                "second", Optional.of(new ReportMitigation("Second scope.", "Second plan.", "2026-10-28", false))
+                "second", Optional.of(new ReportMitigation("Second scope.", "2026-10-28"))
             )
         );
-        ComplianceReport report = generation.assemble(modules);
-        assertEquals(1, report.inventory().open().size());
-        assertEquals(2, report.inventory().mitigated().size());
-        assertFalse(report.inventory().withinPolicy());
+        ReportInventory inventory = generation.inventory(modules, List.of());
+        assertEquals(1, inventory.open().size());
+        assertEquals(2, inventory.advisories().stream().filter(ReportAdvisory::mitigated).count());
+        assertEquals(1, inventory.failures().size());
     }
 
     private static ReportModule advisoryModule(String name, Optional<ReportMitigation> mitigation) {
         String coordinate = "example:" + name + ":pom:1";
         ReportAdvisory advisory = new ReportAdvisory(
-            "GHSA-0000-0000-0001", "HIGH", "pkg:npm/kit@1.0.0", List.of(coordinate), "A finding.", mitigation, List.of()
+            "GHSA-0000-0000-0001", "HIGH", "pkg:npm/kit@1.0.0", "A finding.", mitigation, List.of()
         );
         return new ReportModule(coordinate, List.of(), List.of(advisory), module().evidence());
     }
@@ -176,16 +171,7 @@ class ReportGenerationTest {
     void derivesTheRootDestinationAndPolicyFromRealMavenModels() {
         Path root = this.repository();
         MavenProject model = InputProjects.project(root);
-        model.getProperties().setProperty("airness.version", "1.0.7-SNAPSHOT");
-        model.getProperties().setProperty("dependency-check-maven.version", "13.0.0");
-        model.getProperties().setProperty("cyclonedx-maven-plugin.version", "2.9.3");
-        Plugin license = InputProjects.plugin(
-            model, "license-maven-plugin", """
-                <configuration><includedLicenses><includedLicense>MIT</includedLicense></includedLicenses>
-                <licenseMerges><licenseMerge>MIT|MIT License</licenseMerge></licenseMerges></configuration>
-                """
-        );
-        license.setGroupId("org.codehaus.mojo");
+        InputProjects.license(model);
         ReportProject project = ReportProject.from(model, model);
         assertEquals(root, project.root());
         assertEquals(root.resolve("target"), project.build());
@@ -201,15 +187,41 @@ class ReportGenerationTest {
         model.setInjectedProfileIds("parent", List.of("extended", "delta"));
         List<String> reasons = ReportProjects.qualifications(List.of(model), false, true);
         assertEquals(1, reasons.size());
-        SessionData data = new DefaultSessionData();
-        ReportSession.begin(data, root);
-        ReportGeneration generation = new ReportGeneration(ReportSession.source(data), project(root), List.of());
-        ComplianceReport report = generation.qualified(reasons).assemble(List.of(module()));
-        assertTrue(
-            report.draftReasons().stream().anyMatch(
-                reason -> reason.startsWith("Partial browser checks:")
-            )
+        assertTrue(reasons.getFirst().startsWith("The browser tests covered only the pages"), reasons.getFirst());
+        ReportGeneration generation = new ReportGeneration(
+            ReportSource.read(root, "2026-10-28T00:00:00Z"), project(root), List.of("First.")
         );
+        assertEquals(List.of("First.", reasons.getFirst()), generation.qualified(reasons).qualifications());
+        assertEquals(2, generation.reportOnly().qualifications().size());
+    }
+
+    @Test
+    void qualifiesTheReportOfABuildByWhatThatBuildLeftOut() {
+        Path root = this.repository();
+        MavenProject top = InputProjects.project(root);
+        InputProjects.license(top);
+        MavenSession session = new PrintingPlugins().session();
+        session.setAllProjects(List.of(top));
+        session.setProjects(List.of(top));
+        SessionData data = session.getRepositorySession().getData();
+        ReportSession.begin(data, root);
+        ReportGeneration enforced = ReportGeneration.from(session, top, true);
+        assertEquals(ReportSession.source(data), enforced.initial());
+        assertEquals(root, enforced.project().root());
+        assertTrue(
+            ReportGeneration.from(session, top, false).qualifications().size() > enforced.qualifications().size(),
+            "a build that didn't enforce its checks makes a draft"
+        );
+    }
+
+    @Test
+    void refusesToDateTheVulnerabilityDataOfNoModule() {
+        Path root = this.repository();
+        SoftwareReportModel model = model(root);
+        ReportInventory inventory = new ReportInventory(List.of(), List.of(), project(root).policy());
+        ReportSource source = ReportSource.read(root, "2026-10-28T00:00:00Z");
+        SoftwareReportModel.Sbom sbom = new SoftwareReportModel.Sbom("sbom.json", "{\"components\": []}");
+        assertThrows(IllegalStateException.class, () -> model.of(List.of(), inventory, source, sbom));
     }
 
     @SneakyThrows
@@ -242,7 +254,7 @@ class ReportGenerationTest {
 
     private static ReportProject project(Path root) {
         return new ReportProject(
-            root, root.resolve("target"), new ReportIdentity("fixture", Map.of()), new ReportLicensePolicy(
+            root, root.resolve("target"), "fixture", new ReportLicensePolicy(
                 Set.of("MIT"), Map.of()
             )
         );
@@ -251,9 +263,31 @@ class ReportGenerationTest {
     private static ReportModule module() {
         return new ReportModule(
             "example:root:pom:1", List.of(), List.of(), Map.of(
-                "SBOM SHA-256", ReportJson.hash("{}"),
-                "Scanner SHA-256", ReportJson.hash("scanner"), "Scan date", "2026-10-13T12:00:00Z", "Graph", "{}"
+                ReportModule.NVD_STATE, "2026-10-13T12:00:00Z", "Graph", "{}"
             )
         );
+    }
+
+    // A module that ships one library and whose build used one tool, so the report has components to describe.
+    private static ReportModule tooled() {
+        return new ReportModule(
+            "example:root:pom:1", List.of(
+                new ReportPackage(
+                    "pkg:npm/kit@1.0.0", List.of("MIT"), List.of(ReportUse.tool("example:root:pom:1")), Map.of()
+                ),
+                new ReportPackage(
+                    "pkg:npm/library@2.0.0", List.of("MIT"),
+                    List.of(new ReportUse("example:root:pom:1", ReportUse.PRODUCTION, "Direct")),
+                    Map.of("LICENSE", "Copyright 2026 Ada\n\nDo what you like.", "NOTICE", " \n")
+                )
+            ), List.of(), module().evidence()
+        );
+    }
+
+    private static SoftwareReportModel model(Path root) {
+        MavenProject project = InputProjects.project(root);
+        project.setGroupId("example");
+        project.setArtifactId("root");
+        return SoftwareReportModel.of(root, List.of(project), List.of(), List.of());
     }
 }

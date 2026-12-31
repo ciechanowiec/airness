@@ -22,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * An entry of a module's suppression document that names a runtime or a system package is kept from Dependency-Check,
- * which would refuse it as unused, and excuses that package's finding in the compliance report under the same rules.
+ * which would refuse it as unused, and excuses that package's finding in the software report under the same rules.
  */
 class PackageExceptionsTest {
 
@@ -171,7 +171,7 @@ class PackageExceptionsTest {
         return OsvAdvisory.of(
             ReportJson.parse(
                 ReportJson.encode(Map.of("id", "UBUNTU-" + alias, "upstream", List.of(alias), "summary", "Overflow"))
-            ), purl, "shop"
+            ), purl
         );
     }
 }

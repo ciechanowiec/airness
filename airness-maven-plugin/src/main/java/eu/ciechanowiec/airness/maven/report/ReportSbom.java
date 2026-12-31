@@ -39,6 +39,11 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 final class ReportSbom {
 
+    /**
+     * The property that names a module's use of a component.
+     */
+    static final String USE = "airness:use";
+
     private static final int VERSION = 1;
     private static final String PACKAGE_URL = "pkg:";
 
@@ -75,17 +80,16 @@ final class ReportSbom {
     }
 
     /**
-     * Reads the SBOM a module's build wrote.
+     * Requires a current and complete SBOM from a module's build.
      *
      * @param module       the module's id
      * @param build        the module's build directory
      * @param started      when this Maven invocation started, which the SBOM must postdate
      * @param dependencies the module's resolved dependencies, each of which the SBOM must list
-     * @return the document
      * @throws IllegalStateException when the document is stale, is no CycloneDX one or leaves a dependency out
      */
     @SneakyThrows
-    static String read(String module, Path build, Instant started, Collection<ReportPackage> dependencies) {
+    static void require(String module, Path build, Instant started, Collection<ReportPackage> dependencies) {
         Path bom = build.resolve("bom.json");
         JsonNode parsed = ReportJson.read(bom);
         ReportLicenses.current(
@@ -95,7 +99,6 @@ final class ReportSbom {
             throw new IllegalStateException("Invalid CycloneDX evidence for " + module);
         }
         validate(parsed, dependencies);
-        return Files.readString(bom);
     }
 
     static void validate(JsonNode sbom, Collection<ReportPackage> dependencies) {
@@ -215,7 +218,7 @@ final class ReportSbom {
     private static List<Map<String, Object>> properties(ReportPackage entry) {
         return entry.uses().stream().map(
             use -> Map.<String, Object>of(
-                "name", "airness:use",
+                "name", USE,
                 "value", use.module() + " / " + use.scope() + " / " + use.relation()
             )
         ).toList();

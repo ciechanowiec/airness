@@ -51,7 +51,7 @@ class ParentPlacementTest {
                     "npm-vulnerabilities", "opentofu",
                     "owned-file-denial", "plugin-inputs", "project-settings",
                     "publication-content", "publication-metadata", "repository-policy", "require-full-history",
-                    "require-online", "require-report-browser", "required-profiles", "runner-images", "scan-secrets",
+                    "require-online", "required-profiles", "runner-images", "scan-secrets",
                     "shellcheck", "shipped-packages", "skills", "provenance", "third-party-notices", "toolchain",
                     "tree-snapshot", "tree-verify", "typography", "version-agreement", "zizmor",
                     /*

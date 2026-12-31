@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  * A finding of a shipped image fails only where the project can repair it: a system package of the base once a newer
  * release of the base ships the fix, which the failure names, a package the image's build installed once its
  * distribution publishes a fix, and a language package of the base like any other package. Every other finding is
- * reported with the harness's account of why it does not fail.
+ * reported as awaiting a fix.
  */
 class ImageJudgementTest {
 
@@ -99,26 +99,9 @@ class ImageJudgementTest {
         ReportMitigation awaiting = reported(verdict.system(), "CVE-2026-85091").mitigation().orElseThrow();
         ReportMitigation unfixed = reported(verdict.system(), "CVE-2026-4738").mitigation().orElseThrow();
         assertAll(
-            () -> assertEquals(
-                "Alpine has published a fixed version of zlib, but no newer release of " + BASE
-                    + " ships it yet, and the"
-                    + " image's own build may not upgrade what its base holds.",
-                awaiting.reason()
-            ),
-            () -> assertEquals(
-                "The check fails once a newer release of " + BASE
-                    + " ships the fixed version, and names that release as the"
-                    + " repair. It also fails without such a release after 2026-12-01, because no vulnerability that is"
-                    + " critical, high or unrated is accepted for longer than 30 days after it became public once its"
-                    + " fix is published.",
-                awaiting.plan()
-            ),
-            () -> assertEquals(
-                "Alpine has published no fixed version of zlib, so no image built on it can ship one.", unfixed.reason()
-            ),
-            () -> assertTrue(unfixed.plan().contains("a newer release of " + BASE + " ships it"), unfixed.plan()),
             () -> assertEquals("2026-11-15", awaiting.addedOn()),
-            () -> assertTrue(awaiting.harness() && unfixed.harness(), "the harness answers for its own accounts"),
+            () -> assertEquals(BASE, awaiting.base(), "only a release of the base can ship the fix"),
+            () -> assertTrue(awaiting.fixed() && !unfixed.fixed()),
             () -> assertEquals(ReportMitigation.Kind.AWAITING_FIX, awaiting.kind(), "no fix is a mitigation"),
             () -> assertEquals(ReportMitigation.Kind.AWAITING_FIX, unfixed.kind())
         );
@@ -129,10 +112,8 @@ class ImageJudgementTest {
         ImageVerdict verdict = judgement(Optional.of(IN_BASE)).judge(FINDINGS, List.of());
         assertAll(
             () -> assertTrue(reported(verdict.system(), "CVE-2026-1000").open()),
-            () -> assertTrue(
-                reported(verdict.system(), "CVE-2026-1001").mitigation().orElseThrow().plan().contains(
-                    "Dockerfile then installs by raising"
-                ),
+            () -> assertEquals(
+                "", reported(verdict.system(), "CVE-2026-1001").mitigation().orElseThrow().base(),
                 "an unfixed package the build installed waits for its distribution, not for the base"
             ),
             () -> assertEquals(
@@ -255,14 +236,14 @@ class ImageJudgementTest {
                     + " \"Alpine:v3.24\", \"name\": \"" + source
                     + "\"}, \"ranges\": [{\"type\": \"ECOSYSTEM\", \"events\":"
                     + " [{\"introduced\": \"0\"}" + event + "]}]}]}"
-            ), query, MODULE
+            ), query
         );
     }
 
     private static OsvAdvisory language(String name, String version, String id) {
         return OsvAdvisory.of(
             ReportJson.parse("{\"id\": \"" + id + "\", \"summary\": \"" + name + " defect\"}"),
-            "pkg:npm/" + name + '@' + version, MODULE
+            "pkg:npm/" + name + '@' + version
         );
     }
 }

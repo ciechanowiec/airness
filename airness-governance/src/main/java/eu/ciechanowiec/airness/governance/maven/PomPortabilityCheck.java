@@ -17,7 +17,7 @@ import org.w3c.dom.Element;
  * <p>A profile active by default turns itself off as soon as any other profile is selected, so the build depends
  * on which unrelated profile somebody names. A profile activated by the operating system, the JDK or an environment
  * variable builds differently on each machine. Site reporting runs plugins no Airness check governs, beside the
- * compliance report that already says what a release carries. Maven reads prerequisites only in a plugin, and
+ * software report that already says what a release carries. Maven reads prerequisites only in a plugin, and
  * warns about them elsewhere. A distribution status is Maven's to write, and a relocation belongs only in a pom
  * that has moved and builds nothing. A moved source or output directory leaves every analyzer reading the
  * convention looking at nothing. A module or parent pom outside the repository builds with no check reading it.
@@ -67,7 +67,7 @@ public final class PomPortabilityCheck {
                 "Activate no profile by default, by operating system, by JDK or by an environment variable",
                 profiles.stream().flatMap(PomPortabilityCheck::activations).toList()
             ),
-            new Findings("Leave site reporting to the compliance report", reporting(project, profiles)),
+            new Findings("Leave site reporting to the software report", reporting(project, profiles)),
             new Findings("Declare prerequisites only in a Maven plugin", prerequisites(project)),
             new Findings(
                 "Leave the distribution status and relocation to Maven", distribution(project, profiles)

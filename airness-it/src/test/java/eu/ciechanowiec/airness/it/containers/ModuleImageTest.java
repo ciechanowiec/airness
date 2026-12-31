@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
-// The image of a Java module that holds no node project: no image gate builds it, so the compliance report lists it
+// The image of a Java module that holds no node project: no image gate builds it, so the software report lists it
 // itself, once the module is packaged, by the same pinned scanner, and judges it beside the module's dependencies.
 // Report-only mode lets the run finish whatever the scanners say of the fixture's Dockerfile.
 @Tag("containers")
@@ -29,7 +29,7 @@ class ModuleImageTest {
         """;
 
     @Test
-    void theComplianceReportListsTheImageOfAJavaModule() {
+    void theSoftwareReportListsTheImageOfAJavaModule() {
         assertEquals(0, Run.REPORT.status(), Run.REPORT::toString);
     }
 
@@ -43,13 +43,7 @@ class ModuleImageTest {
 
     @Test
     void theReportNamesTheImageBesideTheDependencies() {
-        assertTrue(
-            ConsumerSteps.anyLineMatches(
-                ContainerSteps.firstFile(Run.CONSUMER, "target", "oss-compliance-report-.*[.]html"),
-                "Dockerfile, on Alpine"
-            ),
-            Run.REPORT::toString
-        );
+        assertLists("\"airness:image\",\"value\":\"Dockerfile\"");
     }
 
     @Test
@@ -60,41 +54,40 @@ class ModuleImageTest {
             ),
             Run.REPORT::toString
         );
-        assertReports("pkg:generic/openjdk@25[.0-9]*%2B[0-9]+");
-        assertReports("<code>GPL-2[.]0-only WITH Classpath-exception-2[.]0</code>");
+        assertLists("pkg:generic/openjdk@25[.0-9]*%2B[0-9]+");
+        assertLists("GPL-2[.]0-only WITH Classpath-exception-2[.]0");
     }
 
     @Test
     void theReportNamesTheToolchainsJavaAndMavenByTheirArchives() {
-        assertReports("pkg:generic/toolchain/openjdk@25[.0-9]*%2B[0-9]+[?]checksum=sha256:[0-9a-f]{64}");
-        assertReports("pkg:generic/toolchain/maven@[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
+        assertLists("pkg:generic/toolchain/openjdk@25[.0-9]*%2B[0-9]+[?]checksum=sha256:[0-9a-f]{64}");
+        assertLists("pkg:generic/toolchain/maven@[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
     }
 
     @Test
     void theReportNamesEachToolTheBuildRanAsAContainerByItsDigest() {
-        assertReports("pkg:docker/aquasec/trivy@[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
-        assertReports("pkg:docker/hadolint/hadolint@v[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
-        assertReports("<span class=\"chip chip-not-judged\">Not judged</span>");
+        assertLists("pkg:docker/aquasec/trivy@[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
+        assertLists("pkg:docker/hadolint/hadolint@v[0-9.]+[?]checksum=sha256:[0-9a-f]{64}");
     }
 
     @Test
     void theReportKeepsTheRelationOfTheLicensesAnImagePackageDeclares() {
-        assertReports("<code>MPL-2[.]0 AND MIT</code>");
-        assertReports("expression[^:]*:[^:]*MPL-2[.]0 AND MIT");
+        assertLists("expression[^:]*:[^:]*MPL-2[.]0 AND MIT");
     }
 
-    private static void assertReports(String pattern) {
+    private static void assertLists(String pattern) {
         assertTrue(
             ConsumerSteps.anyLineMatches(
-                ContainerSteps.firstFile(Run.CONSUMER, "target", "oss-compliance-report-.*[.]html"), pattern
+                ContainerSteps.firstFile(Run.CONSUMER, "target/compliance", "sbom-.*[.]json"), pattern
             ),
-            () -> "the report holds no " + pattern + System.lineSeparator() + Run.REPORT
+            () -> "the SBOM of the report holds no " + pattern + System.lineSeparator() + Run.REPORT
         );
     }
 
     @Test
-    void theReportIsFinalRatherThanADraft() {
-        assertFalse(Run.REPORT.matches("Container image not scanned"), Run.REPORT::toString);
+    void adocentFindsNoErrorInTheTextOfTheReport() {
+        assertFalse(Run.REPORT.matches("adocent found the errors"), Run.REPORT::toString);
+        assertTrue(Run.REPORT.matches("Software report and SBOM written: .*[.]pdf"), Run.REPORT::toString);
     }
 
     @Test
@@ -103,7 +96,7 @@ class ModuleImageTest {
     }
 
     /**
-     * The compliance report of a consumer that ships in an image, in report-only mode, and the images the gate
+     * The software report of a consumer that ships in an image, in report-only mode, and the images the gate
      * tagged that are left once it is over, run once, when the first test reaches them.
      */
     private static final class Run {

@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.report;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,12 +32,14 @@ class BuildToolsTest {
     private static final Pattern PINNED = Pattern.compile(
         "(?<=[.]image>|\"browserImage\": \")[^<\"$]+@sha256:[0-9a-f]{64}"
     );
+    private static final String OWNER = "shop";
     private static final String DIGEST = "sha256:" + "a".repeat(64);
     private static final ToolchainManifest MANIFEST = new ToolchainManifest(
         Map.of(
             "jdk.version", "25.0.5.1+2", "jdk.license", "GPL-2.0-only WITH Classpath-exception-2.0",
             "jdk.sha256.linux-x64", "c".repeat(64),
-            "maven.version", "3.10.3", "maven.license", "Apache-2.0", "maven.sha256", "d".repeat(64)
+            "maven.version", "3.10.3", "maven.license", "Apache-2.0", "maven.sha256", "d".repeat(64),
+            "jq.version", "1.8.2", "jq.license", "MIT AND ICU", "jq.sha256.linux-x64", "e".repeat(64)
         )
     );
 
@@ -45,7 +48,7 @@ class BuildToolsTest {
         List<ReportPackage> packages = tools(
             "hadolint/hadolint:v2.17.0@" + DIGEST, "ghcr.io/opentofu/opentofu:1.13.14@" + DIGEST,
             "mcr.microsoft.com/playwright:v1.66.1-resolute@" + DIGEST
-        ).packages("shop");
+        ).packages(OWNER);
         assertAll(
             () -> assertEquals(
                 List.of(
@@ -68,16 +71,46 @@ class BuildToolsTest {
             () -> assertTrue(packages.stream().skip(2).noneMatch(ReportPackage::judged)),
             () -> assertTrue(
                 packages.stream().allMatch(
-                    entry -> List.of(new ReportUse("shop", ReportUse.BUILD, "Direct")).equals(entry.uses())
+                    entry -> List.of(new ReportUse(OWNER, ReportUse.BUILD, "Direct")).equals(entry.uses())
                 )
             )
         );
     }
 
     @Test
+    void listsAndLooksUpJqOnlyWhereTheBuildRanIt() {
+        BuildTools filtering = new BuildTools(MANIFEST, "linux-x64", true, List.of(), module("root"));
+        ReportPackage jq = filtering.packages(OWNER).getLast();
+        try (OsvStub osv = new OsvStub()) {
+            assertEquals(List.of(), filtering.findings(osv.scan()));
+            assertAll(
+                () -> assertEquals(
+                    "pkg:generic/toolchain/jq@1.8.2?checksum=sha256:" + "e".repeat(64), jq.coordinate()
+                ),
+                () -> assertEquals(List.of("MIT AND ICU"), jq.licenses()),
+                () -> assertTrue(jq.judged()),
+                () -> assertTrue(osv.asked().contains("GIT https://github.com/jqlang/jq jq-1.8.2"), osv::toString),
+                () -> assertEquals(2, tools().packages(OWNER).size(), "a build without filters runs no jq")
+            );
+        }
+    }
+
+    @Test
+    void readsTheToolsTheGoalsRecorded() {
+        List<MavenProject> reactor = List.of(module("root"));
+        BuildTools none = BuildTools.of(RecordedTools.of(), reactor);
+        BuildTools one = BuildTools.of(RecordedTools.of("hadolint/hadolint:v2.17.0@" + DIGEST), reactor);
+        assertAll(
+            () -> assertEquals(List.of(), none.images()),
+            () -> assertFalse(none.filters()),
+            () -> assertEquals(List.of("hadolint/hadolint:v2.17.0@" + DIGEST), one.images())
+        );
+    }
+
+    @Test
     void looksUpTheJdkAndMavenButNoContainerTool() {
         try (OsvStub osv = new OsvStub()) {
-            assertEquals(List.of(), tools("hadolint/hadolint:v2.17.0@" + DIGEST).findings(osv.scan(), "shop"));
+            assertEquals(List.of(), tools("hadolint/hadolint:v2.17.0@" + DIGEST).findings(osv.scan()));
             assertEquals(
                 List.of("Ubuntu:26.04:LTS openjdk-25 25.0.5.1+2-99", "Maven org.apache.maven:maven-core 3.10.3"),
                 osv.asked()
@@ -88,8 +121,8 @@ class BuildToolsTest {
     @Test
     void refusesAnImageWithoutADigestOrARecordedLicense() {
         assertAll(
-            () -> assertThrows(IllegalStateException.class, () -> tools("aquasec/trivy:0.77.0").packages("shop")),
-            () -> assertThrows(IllegalStateException.class, () -> tools("example/kit:1@" + DIGEST).packages("shop"))
+            () -> assertThrows(IllegalStateException.class, () -> tools("aquasec/trivy:0.77.0").packages(OWNER)),
+            () -> assertThrows(IllegalStateException.class, () -> tools("example/kit:1@" + DIGEST).packages(OWNER))
         );
     }
 
@@ -100,7 +133,7 @@ class BuildToolsTest {
             .flatMap(text -> PINNED.matcher(text).results()).map(MatchResult::group).toArray(String[]::new);
         assertAll(
             () -> assertEquals(10, pinned.length, "nine scanners of the root pom and the browser image"),
-            () -> assertEquals(pinned.length + 2, tools(pinned).packages("shop").size())
+            () -> assertEquals(pinned.length + 2, tools(pinned).packages(OWNER).size())
         );
     }
 
@@ -110,9 +143,9 @@ class BuildToolsTest {
         plain.setExecutionRoot(true);
         MavenProject first = scanning("first");
         MavenProject second = scanning("second");
-        BuildTools aggregated = BuildTools.of(List.of(), List.of(plain, first, second));
+        BuildTools aggregated = BuildTools.of(RecordedTools.of(), List.of(plain, first, second));
         second.setExecutionRoot(true);
-        BuildTools rooted = BuildTools.of(List.of(), List.of(first, second));
+        BuildTools rooted = BuildTools.of(RecordedTools.of(), List.of(first, second));
         assertAll(
             () -> assertEquals(
                 first.getId(), aggregated.answers().getId(), "a root that scans nothing reads no document"
@@ -122,7 +155,7 @@ class BuildToolsTest {
             () -> assertEquals(
                 first.getId(), rooted.owner(List.of(first)), "a selected module lists the JDK and Maven instead"
             ),
-            () -> assertEquals(plain.getId(), BuildTools.of(List.of(), List.of(plain)).answers().getId())
+            () -> assertEquals(plain.getId(), BuildTools.of(RecordedTools.of(), List.of(plain)).answers().getId())
         );
     }
 
@@ -147,6 +180,6 @@ class BuildToolsTest {
     }
 
     private static BuildTools tools(String... images) {
-        return new BuildTools(MANIFEST, "linux-x64", List.of(images), module("root"));
+        return new BuildTools(MANIFEST, "linux-x64", false, List.of(images), module("root"));
     }
 }

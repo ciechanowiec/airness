@@ -1,5 +1,5 @@
 /**
- * The compliance report: the model it is built from and the HTML it is rendered to.
+ * The evidence the software report is built from, and the rules that judge it.
  */
 @NullMarked
 package eu.ciechanowiec.airness.governance.report;

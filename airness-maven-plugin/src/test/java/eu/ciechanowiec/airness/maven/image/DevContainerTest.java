@@ -104,9 +104,6 @@ class DevContainerTest {
                     List.of(OPENSSL_CVE, UNDICI_ADVISORY),
                     findings.stream().map(finding -> finding.advisory().identity()).sorted().toList()
                 ),
-                () -> assertTrue(
-                    findings.stream().allMatch(finding -> finding.advisory().modules().equals(List.of("dev container")))
-                ),
                 () -> assertTrue(osv.asked().contains("Alpine:v3.24 zlib 1.3.2-r0"))
             );
         }
@@ -126,15 +123,12 @@ class DevContainerTest {
         assertAll(
             () -> assertTrue(open.getFirst().open()),
             () -> assertTrue(open.get(1).awaitingFix()),
-            () -> assertEquals(
-                "Alpine has published no fixed version of zlib, so no dev container can hold one.", awaiting.reason()
-            ),
             () -> assertEquals(TODAY.toString(), awaiting.addedOn()),
             () -> assertTrue(open.get(2).open()),
             () -> assertTrue(excused.getFirst().open()),
             () -> assertTrue(excused.get(1).mitigated()),
             () -> assertTrue(excused.get(2).mitigated()),
-            () -> assertEquals(ReportMitigation.Kind.HARNESS, excused.get(2).mitigation().orElseThrow().kind())
+            () -> assertEquals(ReportMitigation.Kind.RECORDED, excused.get(2).mitigation().orElseThrow().kind())
         );
     }
 
@@ -187,15 +181,13 @@ class DevContainerTest {
     private static OsvAdvisory system(String purl, String source, String id, boolean fixed) {
         String version = CONTAINER.inventory().held(purl).orElseThrow().sourceVersion();
         return OsvAdvisory.of(
-            ReportJson.parse(advisory(id, source, fixed)), OsvQuery.system(purl, "Alpine:v3.24", source, version),
-            DevContainer.MODULE
+            ReportJson.parse(advisory(id, source, fixed)), OsvQuery.system(purl, "Alpine:v3.24", source, version)
         );
     }
 
     private static OsvAdvisory undici() {
         return OsvAdvisory.of(
-            ReportJson.parse("{\"id\": \"" + UNDICI_ADVISORY + "\", \"summary\": \"defect\"}"), UNDICI_URL,
-            DevContainer.MODULE
+            ReportJson.parse("{\"id\": \"" + UNDICI_ADVISORY + "\", \"summary\": \"defect\"}"), UNDICI_URL
         );
     }
 

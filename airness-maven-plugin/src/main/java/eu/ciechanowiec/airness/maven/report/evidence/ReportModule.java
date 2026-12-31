@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.report.evidence;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
+import eu.ciechanowiec.airness.governance.software.SoftwareImage;
 import java.util.List;
 import java.util.Map;
 
@@ -15,11 +16,18 @@ import java.util.Map;
  * @param evidence   exact per-module SBOM and scanner provenance
  * @param repairs    what the module does about the open findings its shipped images hold
  * @param images     every package the module's shipped images hold
+ * @param shipped    the images the module ships
  */
 public record ReportModule(
     String coordinate, List<ReportPackage> packages, List<ReportAdvisory> advisories,
-    Map<String, String> evidence, List<String> repairs, List<ReportImagePackage> images
+    Map<String, String> evidence, List<String> repairs, List<ReportImagePackage> images,
+    List<SoftwareImage> shipped
 ) {
+
+    /**
+     * The evidence key of the state of the National Vulnerability Database that the scan read.
+     */
+    public static final String NVD_STATE = "NVD state";
 
     public ReportModule {
         packages = List.copyOf(packages);
@@ -27,6 +35,7 @@ public record ReportModule(
         evidence = Map.copyOf(evidence);
         repairs = List.copyOf(repairs);
         images = List.copyOf(images);
+        shipped = List.copyOf(shipped);
     }
 
     /**
@@ -40,6 +49,6 @@ public record ReportModule(
     public ReportModule(
         String coordinate, List<ReportPackage> packages, List<ReportAdvisory> advisories, Map<String, String> evidence
     ) {
-        this(coordinate, packages, advisories, evidence, List.of(), List.of());
+        this(coordinate, packages, advisories, evidence, List.of(), List.of(), List.of());
     }
 }

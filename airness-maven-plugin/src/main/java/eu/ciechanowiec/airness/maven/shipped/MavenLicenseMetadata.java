@@ -24,7 +24,7 @@ import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 
 /**
- * Shares verified supplier metadata between the native license check and compliance reports.
+ * Shares verified supplier metadata between the native license check and software reports.
  *
  * @param builder  Maven model builder
  * @param request  active Maven model-building settings

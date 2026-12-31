@@ -2,14 +2,11 @@ package eu.ciechanowiec.airness.maven.shipped;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.artifact.FileDigest;
-import eu.ciechanowiec.airness.governance.report.ReportLicenseEvidence;
-import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,21 +59,6 @@ record LicenseMetadata(String coordinate, String sha256, String license, License
     Map<String, String> texts() {
         return this.evidence.texts().entrySet().stream().collect(
             Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> resource(entry.getValue()))
-        );
-    }
-
-    Map<String, String> notices() {
-        return Map.of(
-            ReportPackage.LICENSE_EVIDENCE_PREFIX + this.evidence.source(),
-            new ReportLicenseEvidence(
-                this.license, this.sha256, this.evidence.declared(), this.evidence.reason(), this.evidence.texts()
-                    .entrySet().stream().sorted(Map.Entry.comparingByKey()).collect(
-                        Collectors.toMap(
-                            Map.Entry::getKey, entry -> resource(entry.getValue()), (first, _) -> first,
-                            LinkedHashMap::new
-                        )
-                    )
-            ).encode()
         );
     }
 

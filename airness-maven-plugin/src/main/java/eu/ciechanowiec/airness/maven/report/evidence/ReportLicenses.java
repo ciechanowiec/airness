@@ -49,7 +49,7 @@ public final class ReportLicenses {
     public static void current(String timestamp, Instant started) {
         Instant generated = OffsetDateTime.parse(timestamp).toInstant();
         if (generated.isBefore(started.truncatedTo(ChronoUnit.SECONDS))) {
-            throw new IllegalStateException("Compliance evidence predates this Maven invocation; regenerate it");
+            throw new IllegalStateException("Report evidence predates this Maven invocation; regenerate it");
         }
     }
 

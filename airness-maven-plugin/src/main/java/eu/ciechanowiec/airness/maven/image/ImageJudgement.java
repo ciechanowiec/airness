@@ -21,13 +21,13 @@ import java.util.stream.Stream;
  *
  * <p>A system package the base holds is answered by a newer release of the base, and by nothing else: the image's
  * own build may not upgrade it. So its finding fails only once a newer release of the base ships the fix, and the
- * failure names that release. Until then the finding is reported with the harness's own account of why it does not
- * fail, which is either that the distribution has published no fixed version or that no release of the base carries
- * the one it published. A severe one of the latter is accepted only until its {@link FixDeadline}, and then fails with
- * the ways out that are left: another base, an image without the package, or a recorded exception. A system package
- * the image's build installed itself fails once its distribution publishes a fixed version, which the build then
- * installs by raising the version it pins. A language package the base holds is open like any other, and its repair is
- * a newer base that drops it or, failing that, removing it or recording the project's own mitigation.
+ * failure names that release. Until then the finding awaits a fix, either because the distribution has published no
+ * fixed version or because no release of the base carries the one it published. A severe one of the latter is accepted
+ * only until its {@link FixDeadline}, and then fails with the ways out that are left: another base, an image without
+ * the package, or a recorded exception. A system package the image's build installed itself fails once its
+ * distribution publishes a fixed version, which the build then installs by raising the version it pins. A language
+ * package the base holds is open like any other, and its repair is a newer base that drops it or, failing that,
+ * removing it or recording the project's own mitigation.
  *
  * @param module   the module whose node project holds the Dockerfile
  * @param evidence the image the Dockerfile built
@@ -92,62 +92,19 @@ public record ImageJudgement(
             && deadline(finding).filter(this.today::isAfter).isPresent();
     }
 
-    private ReportAdvisory system(OsvAdvisory finding, boolean answered) {
-        if (!finding.fixed()) {
-            return this.unfixed(finding);
-        }
-        return !this.fromBase(finding) || answered ? finding.advisory() : this.awaiting(finding);
-    }
-
-    // A fixed finding of the base that no listed release answers waits for a release that does.
-    private ReportAdvisory awaiting(OsvAdvisory finding) {
-        String pinned = this.base.orElseThrow();
-        return this.accounted(
-            finding, this.image.distributionName() + " has published a fixed version of " + this.held(finding).source()
-                + ", but no newer release of " + pinned + " ships it yet, and the image's own build may not upgrade"
-                + " what its base holds.",
-            "The check fails once a newer release of " + pinned + " ships the fixed version, and names that release"
-                + " as the repair." + this.limit(finding, "It")
-        );
-    }
-
     private static Optional<LocalDate> deadline(OsvAdvisory finding) {
         return FixDeadline.of(finding.advisory().level(), finding.published());
     }
 
-    // What the account of a finding of the base adds when the finding has a time limit: from when the check fails
-    // without a release that ships the fix.
-    private String limit(OsvAdvisory finding, String failing) {
-        return deadline(finding).map(
-            last -> ' ' + failing + (this.today.isAfter(last) ? " also fails at once without such a release"
-                : " also fails without such a release after " + last)
-                + ", because no vulnerability that is " + FixDeadline.SEVERITIES + " is accepted for longer than "
-                + FixDeadline.DAYS + " days after it became public once its fix is published."
-        ).orElse("");
+    private ReportAdvisory system(OsvAdvisory finding, boolean answered) {
+        boolean repairable = finding.fixed() && (!this.fromBase(finding) || answered);
+        return repairable ? finding.advisory() : this.awaiting(finding);
     }
 
-    // A finding the distribution has not fixed waits for the distribution, and then for the base or the build's pin.
-    private ReportAdvisory unfixed(OsvAdvisory finding) {
-        String distribution = this.image.distributionName();
-        String plan = this.fromBase(finding)
-            ? "The check fails once " + distribution + " publishes a fixed version and a newer release of "
-                + this.base.orElseThrow() + " ships it, and names that release as the repair."
-                + this.limit(finding, "Once the fixed version is published, it")
-            : "The check fails once " + distribution + " publishes a fixed version, which "
-                + this.evidence.dockerfile() + " then installs by raising the version it pins.";
-        return this.accounted(
-            finding, distribution + " has published no fixed version of " + this.held(finding).source()
-                + ", so no image built on it can ship one.", plan
-        );
-    }
-
-    private ReportAdvisory accounted(OsvAdvisory finding, String reason, String plan) {
-        ReportAdvisory advisory = finding.advisory();
-        return new ReportAdvisory(
-            advisory.identity(), advisory.severity(), advisory.artifact(), advisory.modules(), advisory.description(),
-            Optional.of(new ReportMitigation(reason, plan, this.today.toString(), ReportMitigation.Kind.AWAITING_FIX)),
-            advisory.aliases()
-        );
+    // Waits for a release of the base that ships the fix, or for the distribution to publish one.
+    private ReportAdvisory awaiting(OsvAdvisory finding) {
+        String origin = this.fromBase(finding) ? this.base.orElseThrow() : "";
+        return finding.advisory().covered(ReportMitigation.awaiting(origin, finding.fixed(), this.today.toString()));
     }
 
     // One repair, since one FROM line takes one release: the release that answers the most, and what another answers.

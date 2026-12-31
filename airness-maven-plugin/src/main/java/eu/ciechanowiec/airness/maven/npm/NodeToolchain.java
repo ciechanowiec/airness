@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The Node and pnpm the toolchain manifest pins, as the node gates run them and the compliance report lists them.
+ * The Node and pnpm the toolchain manifest pins, as the node gates run them and the software report lists them.
  *
  * <p>The toolchain installs both, and the toolchain goal holds the ones on the path to their pins before any gate
  * runs, so a gate runs the {@code node} and {@code pnpm} it finds on the path. The report names each by the archive
@@ -57,7 +57,7 @@ public record NodeToolchain(ToolchainManifest manifest, String platform) {
     }
 
     /**
-     * The pinned Node and pnpm as the build tools the compliance report lists, each named by a package address
+     * The pinned Node and pnpm as the build tools the software report lists, each named by a package address
      * that carries the SHA-256 of the archive this platform installs.
      *
      * @param module the module whose node projects they ran in

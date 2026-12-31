@@ -1,7 +1,7 @@
 // The npm dependency evidence the repository's dependency policies read: every package the node project's
 // lockfile resolves, with its version, its declared license, whether a member depends on it directly, whether
 // this host installed it, whether the product runs it, and the notice files each such package ships. It judges
-// nothing; the policies and the compliance report that read it do.
+// nothing; the policies and the software report that read it do.
 
 import type { InstalledPackage } from './installed-packages.js'
 import {

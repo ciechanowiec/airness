@@ -18,7 +18,7 @@
         The generic parent. It carries the rules that make sense in a repository with no code at all:
         managed files, the committable tree, formatting and indentation of committed text, typography,
         agent entry files, the suppression ceiling, software refused by name, licenses, freshness, known
-        vulnerabilities, the software bill of materials, the compliance report, history, commit
+        vulnerabilities, the software bill of materials, the software report, history, commit
         messages, secrets, shell scripts and infrastructure.
 
         A repository with no code, or a monorepo root, inherits this one directly. A Java module
@@ -539,7 +539,7 @@
                         coverage-evidence and artifact-content are Java checks, bound here rather than in
                         airness-parent-java because Maven runs a child parent's executions after every one
                         inherited from this file. Bound in the Java parent, they would run after the
-                        compliance report below, which could then be published for a module that fails
+                        software report below, which could then be published for a module that fails
                         right after it. Each skips a module with no production Java or no archive.
                     -->
                     <execution>
@@ -601,7 +601,7 @@
                         it, records the module as complete, and in whichever module completes the set runs the
                         closing step once: the final tree comparison against the tree the first module saw, the
                         suppression ceiling across the repository, and under the extended profile the one SBOM and
-                        compliance report for every module. Everything a profile, a child parent or a project adds
+                        software report for every module. Everything a profile, a child parent or a project adds
                         belongs in an earlier phase; completion-order refuses a verify execution a project declares.
                     -->
                     <execution>
@@ -800,18 +800,6 @@
                                 <phase>validate</phase>
                                 <goals>
                                     <goal>require-online</goal>
-                                </goals>
-                            </execution>
-                            <execution>
-                                <!--
-                                    The browser that prints the compliance report, which the closing step of the
-                                    last module needs, started here so that a missing one fails the run before it
-                                    has spent minutes on the rest.
-                                -->
-                                <id>airness-report-browser-preflight</id>
-                                <phase>validate</phase>
-                                <goals>
-                                    <goal>require-report-browser</goal>
                                 </goals>
                             </execution>
                             <execution>

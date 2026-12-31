@@ -178,7 +178,6 @@ class ReportMavenInputsTest {
         evidence(project);
         ReportModule module = read(project);
         assertEquals(2, module.packages().size(), "the JDK and Maven of the toolchain alone");
-        assertFalse(module.evidence().getOrDefault("SBOM SHA-256", "").isBlank());
         Plugin tools = InputProjects.plugin(project, "airness-maven-plugin", "<configuration/>");
         PluginExecution execution = new PluginExecution();
         execution.addGoal("plugin-inputs");
@@ -218,7 +217,7 @@ class ReportMavenInputsTest {
             ReportMavenFixture maven = new ReportMavenFixture(this.directory)
         ) {
             List<ReportModule> modules = new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request())
-                .readAll(List.of(root, child), BuildTools.of(List.of(shellcheck), List.of(root, child)));
+                .readAll(List.of(root, child), BuildTools.of(RecordedTools.of(shellcheck), List.of(root, child)));
             List<String> listed = modules.getFirst().packages().stream().map(ReportPackage::coordinate).toList();
             assertEquals(3, listed.size(), listed::toString);
             assertTrue(listed.getFirst().startsWith("pkg:generic/toolchain/openjdk@"), listed::toString);
@@ -260,7 +259,7 @@ class ReportMavenInputsTest {
             ReportMavenFixture maven = new ReportMavenFixture(this.directory)
         ) {
             ReportInputs inputs = new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request());
-            BuildTools tools = BuildTools.of(List.of(), List.of(root, child));
+            BuildTools tools = BuildTools.of(RecordedTools.of(), List.of(root, child));
             ReportModule selected = inputs.readAll(List.of(child), tools).getFirst();
             assertFalse(selected.advisories().getFirst().open(), "the exception of the module left out applies");
             assertThrows(
@@ -290,8 +289,9 @@ class ReportMavenInputsTest {
         );
         ReportJson.write(
             build.resolve("dependency-check-report.json"), Map.of(
-                "projectInfo", Map.of("reportDate", STARTED.toString()), "dependencies", List.of(), "scanInfo",
-                Map.of()
+                "projectInfo", Map.of("reportDate", STARTED.toString()), "dependencies", List.of(), "scanInfo", Map.of(
+                    "dataSource", List.of(Map.of("name", "NVD API Last Modified", "timestamp", "2026-10-12T21:18:32Z"))
+                )
             )
         );
         ReportJson.write(build.resolve("bom.json"), Map.of("bomFormat", "CycloneDX", "components", List.of()));
@@ -300,7 +300,7 @@ class ReportMavenInputsTest {
     private ReportModule read(MavenProject project) {
         try (OsvStub osv = new OsvStub(); ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
             return new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request())
-                .readAll(List.of(project), BuildTools.of(List.of(), List.of(project))).getFirst();
+                .readAll(List.of(project), BuildTools.of(RecordedTools.of(), List.of(project))).getFirst();
         }
     }
 

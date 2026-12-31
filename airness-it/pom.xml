@@ -194,7 +194,7 @@
             </plugin>
             <!--
                 Joins the modules the closing step waits for, so closing runs here, after the suite, and reads this
-                module's compliance evidence once this build has written it. The snapshot closing compares the tree
+                module's report evidence once this build has written it. The snapshot closing compares the tree
                 with is taken once per session, so it is taken here only when this module builds alone, as a CI
                 group builds it.
             -->

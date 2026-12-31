@@ -22,12 +22,7 @@ public final class FixDeadline {
      */
     public static final int DAYS = 30;
 
-    /**
-     * The severities the limit holds for, as a sentence names them.
-     */
-    public static final String SEVERITIES = "critical, high or unrated";
-
-    // An unrated vulnerability counts as severe, since nothing says it is harmless.
+    // An unrated vulnerability counts as severe, since nothing says it is harmless. The report names these severities.
     private static final Set<ReportSeverity> SEVERE = Set.of(
         ReportSeverity.CRITICAL, ReportSeverity.HIGH, ReportSeverity.UNRATED
     );

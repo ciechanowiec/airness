@@ -1,0 +1,206 @@
+extends: default-with-font-fallbacks
+font:
+  catalog:
+    merge: true
+    # The document faces. Each is a single cut, because a renderer loads a file
+    # per style rather than varying an axis. The weights are the ones the HTML
+    # is set in: the display face is cut at 600, the weight headings are drawn
+    # at there, rather than at the family's nominal bold.
+    Playfair Display:
+      normal: PlayfairDisplay-Regular.ttf
+      bold: PlayfairDisplay-Bold.ttf
+      italic: PlayfairDisplay-Italic.ttf
+      bold_italic: PlayfairDisplay-BoldItalic.ttf
+    Source Serif 4:
+      normal: SourceSerif4-Regular.ttf
+      bold: SourceSerif4-Bold.ttf
+      italic: SourceSerif4-Italic.ttf
+      bold_italic: SourceSerif4-BoldItalic.ttf
+    Source Code Pro:
+      normal: SourceCodePro-Regular.ttf
+      bold: SourceCodePro-Bold.ttf
+      italic: SourceCodePro-Italic.ttf
+      bold_italic: SourceCodePro-BoldItalic.ttf
+    Noto Emoji Full:
+      normal: NotoEmoji-Regular.ttf
+      bold: NotoEmoji-Regular.ttf
+      italic: NotoEmoji-Regular.ttf
+      bold_italic: NotoEmoji-Regular.ttf
+    Noto Sans KR Markers:
+      normal: NotoSansKR-Regular-subset.ttf
+      bold: NotoSansKR-Regular-subset.ttf
+      italic: NotoSansKR-Regular-subset.ttf
+      bold_italic: NotoSansKR-Regular-subset.ttf
+    Noto Sans Hebrew Markers:
+      normal: NotoSansHebrew-Regular-subset.ttf
+      bold: NotoSansHebrew-Regular-subset.ttf
+      italic: NotoSansHebrew-Regular-subset.ttf
+      bold_italic: NotoSansHebrew-Regular-subset.ttf
+  fallbacks: [M+ 1p Fallback, Noto Sans KR Markers, Noto Sans Hebrew Markers, Noto Emoji Full, Noto Emoji]
+base:
+  font-family: Source Serif 4
+  font-color: '1B1F26'
+  # Not a line pitch. asciidoctor-pdf adds the excess over 1 as leading on top of
+  # the font's own natural height, so the pitch comes out at the natural height
+  # of Source Serif 4, 1.371em, plus this less one. The value below therefore
+  # lands the real pitch on 1.6 times the body size, the leading the HTML uses.
+  line-height: 1.229
+heading:
+  min-height-after: 110
+  font-family: Playfair Display
+  font-color: '1B3A6B'
+  # The title of the document is not a heading of it. It takes the near-black
+  # the page sets it in rather than the navy the sections take, which is what
+  # keeps the masthead from reading as the first section. Only the title is set
+  # at this level: the sections of these documents open at the second.
+  h1-font-color: '0A0D12'
+  # The steps between levels are the ones the HTML is set in, expressed against
+  # the print base size rather than the screen one: a title at three times the
+  # body, then 1.9, 1.36, 1.1 and 0.91.
+  h1-font-size: round($base-font-size * 3)
+  h2-font-size: round($base-font-size * 1.9)
+  h3-font-size: round($base-font-size * 1.36)
+  # From the third section level down every heading is set alike. Below that
+  # depth the number carries the hierarchy, and shrinking each level further
+  # only leaves headings competing with the prose around them.
+  h4-font-size: round($base-font-size * 1.1)
+  h5-font-size: round($base-font-size * 1.1)
+  h6-font-size: round($base-font-size * 1.1)
+link:
+  font-color: '1B3A6B'
+  # A link is marked the way it is marked on the page: the same navy as the
+  # headings, underlined. The rule is drawn at half strength against the paper,
+  # which is the weight the stylesheet asks for as a half-opaque navy and the
+  # one a printed page can carry without the line competing with the words.
+  text-decoration: underline
+  text-decoration-color: '8D9DB5'
+codespan:
+  font-family: Source Code Pro
+  font-color: '1B3A6B'
+  background-color: 'F3F6FB'
+  # The frame is what makes the span an object rather than a change of face, so
+  # it is drawn rather than merely coloured: without a width the renderer knows
+  # the colour of a border it never puts down.
+  border-color: 'F3F6FB'
+  border-width: 0.5
+  border-radius: 2
+  # The frame stands clear of the words rather than tight around them, which is
+  # what makes the span read as a chip set into the sentence. The offset is
+  # spent in every direction at once, and a line of body text leaves only about
+  # one and four fifths of a point above and below a chip, so one point is what
+  # there is room for: more and the frame meets the underline of a link on the
+  # line above, or the frame of a chip set directly over it.
+  border-offset: 1
+code:
+  font-family: Source Code Pro
+  font-size: 6.3
+  line-height: 1.15
+  font-color: '1B1F26'
+  background-color: 'F6F8FA'
+  border-color: 'D5DAE1'
+image:
+  align: center
+  caption:
+    align: inherit
+footer:
+  # The rule closes the page rather than decorating it, so it is drawn heavily
+  # enough to be read as a rule at a glance and no more.
+  border_color: 'D5DAE1'
+  border_width: 0.75
+  columns: =100%
+  recto:
+    center:
+      content: '{page-number}'
+  verso:
+    center:
+      content: '{page-number}'
+table:
+  # The default theme distinguishes a header row by bold weight alone, which
+  # a reader loses on a dense table and on a row that repeats across a page
+  # break. A light band and heavier rules make the boundary between labels and
+  # data visible at a glance. The band is light rather than reversed, so an
+  # inline code span inside a header is drawn the way it is everywhere else
+  # instead of inverted.
+  head:
+    # A column head is a label, and the labels of this document are set in the
+    # display face, as they are on the page.
+    font-family: Playfair Display
+    background-color: 'E4EAF3'
+    font-color: '1B3A6B'
+    font-style: bold
+    border-bottom-width: 1
+    border-bottom-color: '1B3A6B'
+  font-size: 8
+  border-color: '1B3A6B'
+  border-width: 2
+  grid-color: 'E2E6EC'
+  grid-width: 0.5
+  # A cell line runs a few characters, far short of the measure the body
+  # leading is cut for, so the rows are set tighter than the prose.
+  cell-line-height: 1.2
+  cell-padding: [1.5, 4, 2.5, 4]
+role:
+  red:
+    font-color: ff0000
+  bad-icon:
+    font-color: 'C9302C'
+  good-icon:
+    font-color: '1E7E34'
+source_fields:
+  font-size: 7.5
+  font-color: '595959'
+  line-height: 1.1
+running_content_start_at: toc
+title_page:
+  text-align: center
+  logo:
+    top: 0
+  title:
+    top: 43%
+    font-family: Playfair Display
+    font-size: 30
+    font-style: bold
+    font-color: '0A0D12'
+    line-height: 1.2
+    text-transform: uppercase
+  subtitle:
+    font-family: Playfair Display
+    font-size: 16
+    font-style: normal
+    font-color: '515966'
+    line-height: 1.3
+    margin-top: 12
+  authors:
+    margin-top: 168
+    font-size: 10.5
+    font-color: '1B1F26'
+  revision:
+    delimiter: "\n"
+    line-height: 1.5
+    margin-top: 8
+    font-size: 9.5
+    font-color: '515966'
+header:
+  height: 28
+  border-color: 'E2E6EC'
+  border-width: 0.25
+  font-color: '515966'
+  font-size: 7.5
+  font-style: normal
+  line-height: 1
+  padding: [0, 1, 5, 1]
+  vertical-align: bottom
+  columns: =100%
+  recto:
+    center:
+      content: '{document-title} · {document-subtitle}'
+  verso:
+    center:
+      content: '{document-title} · {document-subtitle}'
+quote:
+  font-size: 8.5
+  font-color: '3A4350'
+  line-height: 1.1
+  border-color: 'B4C1D4'
+  border-left-width: 2
+  padding: [2, 0, 2, 10]

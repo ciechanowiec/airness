@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.lifecycle;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.software.AsciiDocText;
 import eu.ciechanowiec.airness.maven.AirnessCoordinates;
 import eu.ciechanowiec.airness.maven.JavaParents;
 import eu.ciechanowiec.airness.maven.node.project.NodeManifests;
@@ -29,7 +30,7 @@ import org.apache.maven.project.MavenProject;
  * <p>The closing step runs once per invocation, inside the module whose completion finished the set. It decides what
  * no single module can: whether the committable tree is still the one the invocation started from, after
  * every module's last execution, and whether the repository as a whole stays under its suppression ceilings.
- * Under the extended profile it also writes the one SBOM and the one compliance report for every module.
+ * Under the extended profile it also writes the one SBOM and the one software report for every module.
  */
 @UtilityClass
 final class Closing {
@@ -83,8 +84,8 @@ final class Closing {
      */
     static List<String> uncovered(List<MavenProject> required, Collection<MavenProject> covered) {
         return required.stream().filter(project -> !covered.contains(project)).map(
-            project -> project.getId() + " inherits no Airness parent and no module that completes depends on it, so"
-                + " closing does not cover it."
+            project -> "The report doesn't cover the module " + new AsciiDocText().code(project.getId())
+                + ", because the checks of the build don't cover it either."
         ).toList();
     }
 

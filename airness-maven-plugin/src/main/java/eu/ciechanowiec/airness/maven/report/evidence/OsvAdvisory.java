@@ -10,7 +10,6 @@ import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -41,11 +40,10 @@ public record OsvAdvisory(
      *
      * @param vulnerability the advisory as OSV wrote it
      * @param purl          the package URL of the affected package
-     * @param module        the module the package belongs to
      * @return the advisory
      */
-    public static OsvAdvisory of(JsonNode vulnerability, String purl, String module) {
-        return of(vulnerability, OsvQuery.purl(purl), module);
+    public static OsvAdvisory of(JsonNode vulnerability, String purl) {
+        return of(vulnerability, OsvQuery.purl(purl));
     }
 
     /**
@@ -53,10 +51,9 @@ public record OsvAdvisory(
      *
      * @param vulnerability the advisory as OSV wrote it
      * @param query         the query that found it
-     * @param module        the module the package belongs to
      * @return the advisory
      */
-    public static OsvAdvisory of(JsonNode vulnerability, OsvQuery query, String module) {
+    public static OsvAdvisory of(JsonNode vulnerability, OsvQuery query) {
         String identity = ReportJson.required(vulnerability, "id");
         String summary = vulnerability.path("summary").asText();
         String description = summary.isBlank() ? details(vulnerability.path("details").asText()) : summary;
@@ -71,7 +68,7 @@ public record OsvAdvisory(
         ).collect(Collectors.toUnmodifiableSet());
         return new OsvAdvisory(
             new ReportAdvisory(
-                identity, severity, query.artifact(), List.of(module), description, Optional.empty(),
+                identity, severity, query.artifact(), description, Optional.empty(),
                 identifiers.stream().filter(name -> !name.equals(identity)).sorted().toList()
             ),
             identifiers, query.fixedIn(vulnerability), published(vulnerability)
@@ -98,7 +95,7 @@ public record OsvAdvisory(
     private OsvAdvisory rated(ReportAdvisory rating) {
         return new OsvAdvisory(
             new ReportAdvisory(
-                this.advisory.identity(), rating.severity(), this.advisory.artifact(), this.advisory.modules(),
+                this.advisory.identity(), rating.severity(), this.advisory.artifact(),
                 this.advisory.description(), this.advisory.mitigation(), this.advisory.aliases()
             ), this.identifiers, this.fixed, this.published
         );

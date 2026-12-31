@@ -27,10 +27,9 @@ import org.w3c.dom.NodeList;
  * and nothing else.
  *
  * <p>So an entry says why this project cannot reach the advisory, states a mitigation plan after a
- * {@code Mitigation:} marker, and says when it was decided. The plan is what an outside reviewer of the
- * compliance report reads beside the advisory: what limits the risk now, and what will remove the
- * vulnerable package. The date
- * is what turns a permanent exception into a dated one. An advisory a project could not reach in 2026 is
+ * {@code Mitigation:} marker, and says when it was decided. The software report quotes the reason. The plan
+ * tells whoever maintains the entry what limits the risk now, and what will remove the vulnerable package.
+ * The date is what turns a permanent exception into a dated one. An advisory a project could not reach in 2026 is
  * not thereby an advisory it cannot reach now, and without a date nothing in the file distinguishes a
  * judgement made last week from one made before the code around it was rewritten.
  *
@@ -98,15 +97,6 @@ public final class SuppressionDocument {
     private static String reasonOf(String notes) {
         String undated = SuppressionNotes.DATE.matcher(SuppressionNotes.parse(notes).reason()).replaceAll("");
         return DATED.matcher(undated).replaceAll("");
-    }
-
-    /**
-     * The notes of every entry, normalized the way the report reads them.
-     *
-     * @return each entry's notes as one line
-     */
-    public List<String> notes() {
-        return this.entries.stream().map(entry -> SuppressionNotes.normalized(noteText(entry))).toList();
     }
 
     private List<String> unplanned() {

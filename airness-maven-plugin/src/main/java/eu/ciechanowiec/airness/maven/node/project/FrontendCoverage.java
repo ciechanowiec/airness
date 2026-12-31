@@ -8,7 +8,6 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -61,25 +60,18 @@ public final class FrontendCoverage {
     private static final String DEPENDENCY = "; if it is a third-party distribution, take it from a dependency "
         + "(a WebJar, or an npm package the build copies) instead of keeping a copy";
 
-    private static final String STALE = " is excused by the harness, but no unchecked authored file is there any "
-        + "more; remove the entry";
-
     private final int inventoried;
     private final List<String> offences;
 
     /**
-     * Inventories one module, excusing the files the harness itself records for it.
+     * Inventories one module.
      *
      * @param walk      where the module lies and what its walk passes over
      * @param declared  the node projects the module declares
      * @param generated the repository-relative paths and globs a generator owns or the harness places, read
      *                  only when the module holds a frontend file at all
-     * @param excused   module-relative paths the harness excuses, each with its reason. One that names no
-     *                  otherwise unchecked file is stale and refused
      */
-    public FrontendCoverage(
-        FrontendWalk walk, NodeProjects declared, Supplier<List<String>> generated, Map<String, String> excused
-    ) {
+    public FrontendCoverage(FrontendWalk walk, NodeProjects declared, Supplier<List<String>> generated) {
         Path root = walk.root();
         Path basedir = walk.basedir();
         Collection<Path> skipped = walk.skipped();
@@ -98,17 +90,7 @@ public final class FrontendCoverage {
             .toList();
         Owners ownership = new Owners(module, declared);
         this.inventoried = authored.size();
-        List<String> unchecked = authored.stream()
-            .filter(file -> !excused.containsKey(relative(module, file)))
-            .flatMap(file -> problem(module, file, ownership).stream())
-            .toList();
-        List<String> present = authored.stream().map(file -> relative(module, file)).toList();
-        List<String> stale = excused.keySet().stream()
-            .filter(path -> !present.contains(path) || problem(module, module.resolve(path), ownership).isEmpty())
-            .sorted()
-            .map(path -> path + STALE)
-            .toList();
-        this.offences = Stream.concat(unchecked.stream(), stale.stream()).toList();
+        this.offences = authored.stream().flatMap(file -> problem(module, file, ownership).stream()).toList();
     }
 
     /**

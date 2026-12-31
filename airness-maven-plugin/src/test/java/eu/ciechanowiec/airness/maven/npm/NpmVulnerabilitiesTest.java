@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A vulnerable npm package fails under the node project that resolves it unless that project explains the advisory,
- * and an explanation that covers nothing yet is left to the compliance report.
+ * and an explanation that covers nothing yet is left to the software report.
  */
 class NpmVulnerabilitiesTest {
 
@@ -60,7 +60,7 @@ class NpmVulnerabilitiesTest {
     }
 
     private List<String> offences(List<NpmEvidence> evidence) {
-        return NpmVulnerabilities.of(evidence, this.osv.scan(), "shop").findings().getFirst().offences();
+        return NpmVulnerabilities.of(evidence, this.osv.scan()).findings().getFirst().offences();
     }
 
     @Test
@@ -144,7 +144,7 @@ class NpmVulnerabilitiesTest {
             new NpmEvidence(web.module(), web.key(), web.directory(), this.directory.resolve("bare"))
         );
         assertAll(
-            () -> assertThrows(IllegalStateException.class, () -> NpmVulnerabilities.of(evidence, unreachable, "shop")),
+            () -> assertThrows(IllegalStateException.class, () -> NpmVulnerabilities.of(evidence, unreachable)),
             () -> assertThrows(IllegalStateException.class, () -> this.offences(bare))
         );
     }

@@ -9,7 +9,7 @@ import lombok.experimental.UtilityClass;
 import org.eclipse.aether.SessionData;
 
 /**
- * The tools one Maven invocation ran as containers, each by the image it ran, which the compliance report lists as the
+ * The tools one Maven invocation ran as containers, each by the image it ran, which the software report lists as the
  * build tools they are.
  *
  * <p>Each goal records a tool when it runs it, so a scanner that found nothing to read is not listed. The record lives

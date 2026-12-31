@@ -64,6 +64,22 @@ class BuildPracticesCheckTest {
     }
 
     @Test
+    void refusesANameTooLongToHeadTheSoftwareReport(@TempDir Path directory) {
+        String artifact = "    <artifactId>consumer</artifactId>\n";
+        assertEquals(
+            List.of(), offences(
+                directory, CLEAN.replace(artifact, artifact + "<name>A name of exactly six words</name>\n"), List.of()
+            )
+        );
+        assertEquals(
+            List.of("A name of more than six words"), offences(
+                directory, CLEAN.replace(artifact, artifact + "<name> A name of more than six words </name>\n"), List
+                    .of()
+            )
+        );
+    }
+
+    @Test
     void refusesAJavaVersionBelowTheParentsRelease(@TempDir Path directory) {
         String pom = CLEAN.replace(
             "<maven.compiler.release>25</maven.compiler.release>",

@@ -3,7 +3,6 @@ package eu.ciechanowiec.airness.maven.report;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.report.LicenseExpression;
-import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageInventory;
 import eu.ciechanowiec.airness.maven.image.ImagePackage;
 import eu.ciechanowiec.airness.maven.report.evidence.CycloneDx;
@@ -37,12 +36,12 @@ final class ImageSbom {
      * The document of one image.
      *
      * @param module    the module whose node project holds the Dockerfile
-     * @param evidence  the image the Dockerfile built
+     * @param path      the path of the Dockerfile within the repository
      * @param inventory what the image holds
      * @return the document, in the shape of an npm document
      */
-    static JsonNode document(String module, ImageEvidence evidence, ImageInventory inventory) {
-        String root = module + " image " + evidence.dockerfile();
+    static JsonNode document(String module, String path, ImageInventory inventory) {
+        String root = module + " image " + path;
         Stream<Map<String, Object>> system = inventory.distribution().isEmpty() ? Stream.empty() : Stream.of(
             Map.of(
                 TYPE, "operating-system", CycloneDx.REFERENCE, "os:" + inventory.distribution() + '@' + inventory
@@ -50,15 +49,14 @@ final class ImageSbom {
                 inventory.distribution(), VERSION, inventory.release()
             )
         );
-        String use = module + " / " + evidence.dockerfile();
         Map<String, Map<String, Object>> components = new LinkedHashMap<>();
-        Stream.concat(system, inventory.packages().stream().map(entry -> component(entry, use)))
+        Stream.concat(system, inventory.packages().stream().map(entry -> component(entry, path)))
             .forEach(
                 component -> components.putIfAbsent(String.valueOf(component.get(CycloneDx.REFERENCE)), component)
             );
         Map<String, Object> document = Map.of(
             "metadata", Map.of(
-                "component", Map.of(TYPE, "container", CycloneDx.REFERENCE, root, NAME, evidence.dockerfile())
+                "component", Map.of(TYPE, "container", CycloneDx.REFERENCE, root, NAME, path)
             ),
             "components", List.copyOf(components.values()),
             "dependencies", List.of(
@@ -69,7 +67,7 @@ final class ImageSbom {
         return new ObjectMapper().valueToTree(document);
     }
 
-    private static Map<String, Object> component(ImagePackage entry, String use) {
+    private static Map<String, Object> component(ImagePackage entry, String path) {
         Map<String, Object> component = new LinkedHashMap<>();
         component.put(TYPE, "library");
         component.put(CycloneDx.REFERENCE, entry.purl());
@@ -79,7 +77,7 @@ final class ImageSbom {
         if (!entry.licenses().isEmpty()) {
             component.put("licenses", licenses(entry.licenses()));
         }
-        component.put("properties", List.of(Map.of(NAME, "airness:image", "value", use)));
+        component.put("properties", List.of(Map.of(NAME, CycloneDx.IMAGE, "value", path)));
         return Map.copyOf(component);
     }
 

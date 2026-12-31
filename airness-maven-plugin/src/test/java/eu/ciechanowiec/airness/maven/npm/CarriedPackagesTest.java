@@ -131,7 +131,7 @@ class CarriedPackagesTest {
     void asksTheVulnerabilityDatabaseAboutNoPackageWithoutAVersion() {
         MavenProject project = this.fixture().module(copy("ws", "8.0.0", MIT, "dist/ws"), busboy(mit()));
         try (OsvStub osv = new OsvStub()) {
-            NpmVulnerabilities found = NpmVulnerabilities.of(NpmEvidence.of(project), osv.scan(), "module");
+            NpmVulnerabilities found = NpmVulnerabilities.of(NpmEvidence.of(project), osv.scan());
             assertTrue(found.findings().getFirst().clean());
             assertEquals(6, osv.asked().size(), "four packages, Node.js and pnpm, and not the one without a version");
         }

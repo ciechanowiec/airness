@@ -21,7 +21,7 @@ export interface GateResult {
   readonly output?: string
   /** Files the gate wrote beside its result for the repository's rules to read, by plain file name. */
   readonly evidence?: readonly string[]
-  /** The tools the gate ran as containers, each by its pinned image, which the compliance report lists. */
+  /** The tools the gate ran as containers, each by its pinned image, which the software report lists. */
   readonly tools?: readonly string[]
   /**
    * False when the member lacks what the gate judges, such as a facet's framework; the result then reads as

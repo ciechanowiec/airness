@@ -23,6 +23,9 @@ public final class JqMojo extends AbstractRepositoryMojo {
         Path root = this.repositoryRoot();
         JqFiles files = JqFiles.of(root);
         InlinePrograms programs = new InlinePrograms(root);
+        if (files.present()) {
+            JqRun.ran(this.session().getRepositorySession().getData());
+        }
         this.getLog().info(
             "jq read %d module(s), %d test file(s) and %d shell script(s)".formatted(
                 files.modules().size(), files.tests().size(), programs.scanned()

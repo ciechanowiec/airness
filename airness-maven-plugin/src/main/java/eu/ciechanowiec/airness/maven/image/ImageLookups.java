@@ -32,11 +32,10 @@ public record ImageLookups(
      *
      * @param inventory the packages the image holds
      * @param evidence  the image's evidence, whose Dockerfile decides how its packages are queried
-     * @param module    the module the image belongs to
      * @return the advisories
      */
-    public List<OsvAdvisory> findings(ImageInventory inventory, ImageEvidence evidence, String module) {
-        return this.osv.findingsOf(inventory.queries(evidence.dockerfile()), module);
+    public List<OsvAdvisory> findings(ImageInventory inventory, ImageEvidence evidence) {
+        return this.osv.findingsOf(inventory.queries(evidence.dockerfile()));
     }
 
     /**
@@ -45,12 +44,11 @@ public record ImageLookups(
      *
      * @param reference the candidate image
      * @param evidence  the evidence of the image it would replace
-     * @param module    the module the image belongs to
      * @return the candidate
      */
-    public ImageCandidate candidate(String reference, ImageEvidence evidence, String module) {
+    public ImageCandidate candidate(String reference, ImageEvidence evidence) {
         ImageInventory release = ImageInventory.of(this.images.packages(reference));
-        return ImageCandidate.of(reference, release, this.findings(release, evidence, module));
+        return ImageCandidate.of(reference, release, this.findings(release, evidence));
     }
 
     /**

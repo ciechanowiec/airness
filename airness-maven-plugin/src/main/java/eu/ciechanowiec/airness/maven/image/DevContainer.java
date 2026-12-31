@@ -66,11 +66,6 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
     public static final String ASSESSED = "airness/devcontainer/suppressions.xml";
 
     /**
-     * The name the dev container's findings are reported under, in place of a module.
-     */
-    public static final String MODULE = "dev container";
-
-    /**
      * The dev container configuration, which names the image, relative to the repository root.
      */
     public static final String CONFIGURATION = ".devcontainer/devcontainer.json";
@@ -186,7 +181,7 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
      * @return the advisories
      */
     public List<OsvAdvisory> findings(OsvScan osv) {
-        return osv.findingsOf(this.inventory.queries(DOCKERFILE), MODULE);
+        return osv.findingsOf(this.inventory.queries(DOCKERFILE));
     }
 
     /**
@@ -236,27 +231,13 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
 
     private ReportAdvisory verdict(OsvAdvisory finding, LocalDate today) {
         ReportAdvisory advisory = finding.advisory();
-        Optional<ReportMitigation> mitigation = this.assessed.stream().filter(entry -> excuses(entry, finding))
-            .findFirst().map(entry -> ReportMitigation.of(entry.notes(), true));
+        Optional<ReportMitigation> recorded = this.assessed.stream().filter(entry -> excuses(entry, finding))
+            .findFirst().map(entry -> ReportMitigation.of(entry.notes()));
         boolean system = this.inventory.held(advisory.artifact()).filter(ImagePackage::system).isPresent();
-        Optional<ReportMitigation> account = mitigation.or(
-            () -> Optional.of(this.awaiting(advisory, today)).filter(_ -> system && !finding.fixed())
-        );
-        return new ReportAdvisory(
-            advisory.identity(), advisory.severity(), advisory.artifact(), advisory.modules(), advisory.description(),
-            account, advisory.aliases()
-        );
-    }
-
-    private ReportMitigation awaiting(ReportAdvisory advisory, LocalDate today) {
-        String source = this.inventory.held(advisory.artifact()).map(ImagePackage::source).orElse(advisory.artifact());
-        String distribution = this.inventory.distributionName();
-        return new ReportMitigation(
-            distribution + " has published no fixed version of " + source + ", so no dev container can hold one.",
-            "The check fails once " + distribution + " publishes a fixed version, which an Airness release then"
-                + " installs in its dev container.",
-            today.toString(), ReportMitigation.Kind.AWAITING_FIX
-        );
+        return recorded.or(
+            () -> Optional.of(ReportMitigation.awaiting("", false, today.toString()))
+                .filter(_ -> system && !finding.fixed())
+        ).map(advisory::covered).orElse(advisory);
     }
 
     private static boolean excuses(SuppressionEntry entry, OsvAdvisory finding) {

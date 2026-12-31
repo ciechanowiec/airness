@@ -95,6 +95,16 @@
             <scope>compile</scope>
         </dependency>
         <!--
+            The engine that fills the software report. Its wording lives in templates beside the code, where a
+            writer reads whole sentences with their conditions. It carries no dependency of its own.
+        -->
+        <dependency>
+            <groupId>org.freemarker</groupId>
+            <artifactId>freemarker</artifactId>
+            <version>${airness.plugin.freemarker.version}</version>
+            <scope>compile</scope>
+        </dependency>
+        <!--
             The reference EditorConfig parser, which resolves the properties of a file for the editorconfig and
             indentation checks alike. Like the parser above, it carries no dependency of its own beyond its tests.
         -->

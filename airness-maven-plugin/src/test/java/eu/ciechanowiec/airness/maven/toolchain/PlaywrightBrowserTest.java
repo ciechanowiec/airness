@@ -58,7 +58,7 @@ class PlaywrightBrowserTest {
     void pinsEveryBrowserAtTheReleaseAndRevisionThePluginsPlaywrightDrives() {
         ToolchainManifest manifest = ToolchainManifest.shipped();
         List<String> browsers = manifest.tools().stream().filter(tool -> manifest.revision(tool).isPresent()).toList();
-        assertFalse(browsers.isEmpty(), "the manifest pins the browser that prints the compliance report");
+        assertFalse(browsers.isEmpty(), "the manifest pins the browser the node gates drive");
         assertAll(
             browsers.stream().map(
                 tool -> () -> assertEquals(
