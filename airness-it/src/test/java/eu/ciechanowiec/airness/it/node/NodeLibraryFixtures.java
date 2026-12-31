@@ -1,11 +1,14 @@
 package eu.ciechanowiec.airness.it.node;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.it.Consumer;
+import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.Harness;
-import eu.ciechanowiec.airness.it.NodeProjectSteps;
+import eu.ciechanowiec.airness.it.JsonText;
 import eu.ciechanowiec.airness.it.NpmRegistry;
 import eu.ciechanowiec.airness.it.PomEdits;
+import java.nio.file.Files;
 import java.util.List;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
@@ -52,8 +55,8 @@ final class NodeLibraryFixtures {
     }
 
     /**
-     * The manifests, the workspace file, the lockfile and the {@code .npmrc} of the conforming module, copied into a
-     * directory of their own for the lock cases.
+     * The project file, the manifest, the workspace file, the lockfile and the {@code .npmrc} of the conforming module,
+     * copied into a directory of their own for the lock cases.
      *
      * @return the copy
      */
@@ -114,12 +117,14 @@ final class NodeLibraryFixtures {
 
         private static final Consumer CONSUMER = library();
         private static final Execution BUILT = CONSUMER.maven("node_library", "clean", "verify");
-        private static final Consumer FILES = NodeProjectSteps.copyAside(
+        private static final Consumer FILES = ConsumerSteps.copyAside(
             CONSUMER, "node-library-clean",
             List.of("eslint.config.mjs", "vitest.config.mts", "pnpm-lock.yaml", MODULE_RESULTS)
         );
-        private static final Consumer LOCK_CASE = NodeProjectSteps.copyAside(
-            CONSUMER, "node-lock-refresh", List.of(MANIFEST, "pnpm-workspace.yaml", "pnpm-lock.yaml", ".npmrc")
+        private static final Consumer LOCK_CASE = ConsumerSteps.copyAside(
+            CONSUMER, "node-lock-refresh", List.of(
+                "pom.xml", MANIFEST, "pnpm-workspace.yaml", "pnpm-lock.yaml", ".npmrc"
+            )
         );
 
         @SneakyThrows
@@ -247,7 +252,7 @@ final class NodeLibraryFixtures {
         private static final Execution BUILT = CONSUMER.maven(
             "node_library_report", "verify", "-Dairness.enforce=false"
         );
-        private static final Consumer FILES = NodeProjectSteps.copyAside(
+        private static final Consumer FILES = ConsumerSteps.copyAside(
             CONSUMER, "node-library-report", List.of(MODULE_RESULTS + "/knip.json")
         );
 
@@ -261,14 +266,21 @@ final class NodeLibraryFixtures {
                 .write("src/lib/migrate.ts", MIGRATE).write("scripts/migrate.ts", MIGRATE_SCRIPT)
                 .write("src/site.css", SITE).write("src/badge.tsx", BADGE).write("tests/wrong.spec.ts", WRONG_SPEC)
                 .write("pnpm-workspace.yaml", WORKSPACE).write(SETTINGS, DENIAL);
-            NodeProjectSteps.python(
-                Clean.CONSUMER, "node_library_plant_manifest", List.of(
-                    Harness.fixture("node/plant-library-manifest.py").toString(),
-                    Clean.CONSUMER.directory().resolve(MANIFEST).toString()
-                )
-            );
+            Clean.CONSUMER.editJson(MANIFEST, Report::defective);
             NpmRegistry.shared().install(Clean.CONSUMER);
             return Clean.CONSUMER;
+        }
+
+        // Dependencies off the harness's versions, a main and a Node range the policies refuse, a generator that writes
+        // a file nobody committed, and the key productionDeadCode, which the knip gate refuses.
+        @SneakyThrows
+        private static ObjectNode defective(ObjectNode manifest) {
+            manifest.withObjectProperty("devDependencies").put("typescript", "6.0.2").put("tailwindcss", "4.3.3");
+            manifest.put("main", "src/refund.ts").putObject("engines").put("node", "<26.0.0");
+            manifest.putObject("scripts").put("migrate", "node scripts/migrate.ts")
+                .put("start", "pnpm run migrate && node src/refund.ts");
+            String settings = Files.readString(Harness.fixture("node/library-settings.json"));
+            return manifest.set("airness", JsonText.object(settings));
         }
     }
 

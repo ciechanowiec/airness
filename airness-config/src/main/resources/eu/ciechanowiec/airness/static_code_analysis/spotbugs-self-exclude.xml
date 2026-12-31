@@ -13,7 +13,7 @@
               the rights that person has already. A value followed from a request is still reported:  -->
         <Bug pattern="COMMAND_INJECTION"/>
         <Confidence value="2"/>
-        <Class name="~eu\.ciechanowiec\.airness\.(governance\.GitPlumbing|maven\.jq\.JqWorkspace|maven\.node\.LocalHarnessRegistry|maven\.npm\.NodeTools|maven\.scanner\.(AbstractDockerCheckMojo|HostRoots|ScannerCommand)|maven\.starter\.(NewMojo|StarterPreflight)|maven\.toolchain\.CommandOutput)"/>
+        <Class name="~eu\.ciechanowiec\.airness\.(governance\.GitPlumbing|maven\.jq\.JqWorkspace|maven\.npm\.NodeTools|maven\.scanner\.(AbstractDockerCheckMojo|HostRoots|ScannerCommand)|maven\.starter\.(NewMojo|StarterPreflight)|maven\.toolchain\.CommandOutput)"/>
     </Match>
     <Match>
         <!--  Asks whether anything listens on a port of this machine, and sends nothing:  -->

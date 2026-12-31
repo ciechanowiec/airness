@@ -33,7 +33,10 @@ import org.apache.maven.plugins.annotations.Mojo;
 @Mojo(name = "node-dependencies", defaultPhase = LifecyclePhase.INITIALIZE, threadSafe = true)
 public final class NodeDependenciesMojo extends AbstractNodeMojo {
 
-    private static final String NO_PNPMFILE = "--ignore-pnpmfile";
+    /**
+     * Keeps pnpm from running the hooks of a pnpmfile, which is code of the project that no gate has judged yet.
+     */
+    static final String NO_PNPMFILE = "--ignore-pnpmfile";
     private static final List<String> INSTALL = List.of(
         "install", "--frozen-lockfile", "--ignore-scripts", NO_PNPMFILE
     );

@@ -13,14 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * What airness:new asks of the machine before it writes a file, so a missing Git identity or interpreter fails the
+ * What airness:new asks of the machine before it writes a file, so a missing Git identity fails the
  * goal at once rather than after the install, with a directory left behind.
  */
 class StarterPreflightTest {
 
     private static final List<String> AUTHOR = List.of("git", "var", "GIT_AUTHOR_IDENT");
     private static final List<String> COMMITTER = List.of("git", "var", "GIT_COMMITTER_IDENT");
-    private static final List<String> PYTHON = List.of("python3", "--version");
 
     private static Function<List<String>, Optional<String>> refusing(Map<List<String>, String> reasons) {
         return command -> Optional.ofNullable(reasons.get(command));
@@ -29,7 +28,7 @@ class StarterPreflightTest {
     @Test
     void namesAMissingAuthorAndCommitterWithTheirRemedy() {
         List<String> problems = StarterPreflight.problems(
-            false, refusing(Map.of(AUTHOR, "Author identity unknown", COMMITTER, "Committer identity unknown"))
+            refusing(Map.of(AUTHOR, "Author identity unknown", COMMITTER, "Committer identity unknown"))
         );
         assertEquals(
             List.of(
@@ -44,18 +43,8 @@ class StarterPreflightTest {
     }
 
     @Test
-    void asksForPythonOnlyForASnapshotHarness() {
-        Function<List<String>, Optional<String>> noPython = refusing(Map.of(PYTHON, "python3: not found"));
-        assertEquals(List.of(), StarterPreflight.problems(false, noPython), "a released harness installs from npm");
-        assertEquals(
-            List.of(
-                "A SNAPSHOT harness serves its npm packages to the first install from a local registry that runs on"
-                    + " python3, which did not run: python3: not found. Install Python 3, or make the application"
-                    + " with a released harness."
-            ),
-            StarterPreflight.problems(true, noPython)
-        );
-        assertEquals(List.of(), StarterPreflight.problems(true, refusing(Map.of())), "a ready machine passes");
+    void passesAMachineWithAGitIdentity() {
+        assertEquals(List.of(), StarterPreflight.problems(refusing(Map.of())));
     }
 
     @Test

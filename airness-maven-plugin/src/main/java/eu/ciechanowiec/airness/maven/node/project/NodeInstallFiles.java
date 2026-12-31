@@ -30,10 +30,13 @@ import java.util.stream.Stream;
  */
 public final class NodeInstallFiles {
 
-    static final String NPMRC = ".npmrc";
+    /**
+     * The name of the file that configures pnpm for a project.
+     */
+    public static final String NPMRC = ".npmrc";
 
     private static final List<String> PNPM_FILES = List.of(
-        NPMRC, PnpmWorkspace.FILE, NodeManifests.MANIFEST, "pnpm-lock.yaml"
+        NPMRC, PnpmWorkspace.FILE, NodeManifests.MANIFEST, PnpmLock.NAME
     );
     private static final Set<String> FOREIGN_LOCKFILES = Set.of(
         "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lock", "bun.lockb"

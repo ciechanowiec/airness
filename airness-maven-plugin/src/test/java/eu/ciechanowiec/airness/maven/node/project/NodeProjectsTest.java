@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.SneakyThrows;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class NodeProjectsTest {
 
+    private static final String MANIFEST = "package.json";
     private static final String FRONTEND = "src/main/frontend";
 
     @TempDir
@@ -62,7 +64,7 @@ class NodeProjectsTest {
         NodeProject project = NodeProjects.of(this.module, ".").projects().getFirst();
         assertFalse(project.hasManifest() || project.hasLockfile());
         assertThrows(UncheckedIOException.class, () -> project.declaresScript("build"));
-        Files.writeString(this.module.resolve("package.json"), "{\"scripts\": {\"build\": \"vite build\"}}");
+        Files.writeString(this.module.resolve(MANIFEST), "{\"scripts\": {\"build\": \"vite build\"}}");
         Files.writeString(this.module.resolve("pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
         assertTrue(project.hasManifest() && project.hasLockfile());
         assertTrue(project.declaresScript("build"));
@@ -71,10 +73,30 @@ class NodeProjectsTest {
 
     @Test
     @SneakyThrows
+    void namesWhatTheProjectsAndTheirWorkspaceMembersInstall() {
+        Files.writeString(this.module.resolve(MANIFEST), "{\"dependencies\": {\"react\": \"19.0.0\"}}");
+        Files.writeString(this.module.resolve("pnpm-workspace.yaml"), "packages:\n  - member\n");
+        Files.writeString(
+            Files.createDirectories(this.module.resolve("member")).resolve(MANIFEST),
+            "{\"devDependencies\": {\"@airness/node\": \"1.0.0\", \"own\": \"link:.\"},"
+                + " \"peerDependencies\": {\"vue\": \"3.0.0\"}}"
+        );
+        Files.writeString(
+            Files.createDirectories(this.module.resolve("example")).resolve(MANIFEST),
+            "{\"dependencies\": {\"left-pad\": \"1.3.0\"}}"
+        );
+        assertEquals(
+            Set.of("react", "@airness/node"), NodeProjects.of(this.module, ".").installed(),
+            "a directory that is no member, a link and a peer nobody installs are left out"
+        );
+    }
+
+    @Test
+    @SneakyThrows
     void namesTheProjectsWithAManifestButNoLockfile() {
         Files.createDirectories(this.module.resolve("ui"));
-        Files.writeString(this.module.resolve("package.json"), "{}");
-        Files.writeString(this.module.resolve("ui").resolve("package.json"), "{}");
+        Files.writeString(this.module.resolve(MANIFEST), "{}");
+        Files.writeString(this.module.resolve("ui").resolve(MANIFEST), "{}");
         Files.writeString(this.module.resolve("pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
         NodeProjects projects = NodeProjects.of(this.module, ". , ui, ../web");
         assertEquals(
@@ -111,7 +133,7 @@ class NodeProjectsTest {
         assertTrue(String.valueOf(missing.getMessage()).contains("has no package.json"), missing.getMessage());
         Files.createDirectories(this.module.resolve(FRONTEND));
         Files.writeString(
-            this.module.resolve(FRONTEND).resolve("package.json"), "{\"scripts\": {\"build\": \"vite\"}}"
+            this.module.resolve(FRONTEND).resolve(MANIFEST), "{\"scripts\": {\"build\": \"vite\"}}"
         );
         assertEquals(FRONTEND, projects.runnable(this.module, FRONTEND, "build").key());
         IllegalArgumentException undeclared = assertThrows(

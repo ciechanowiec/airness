@@ -8,7 +8,6 @@ import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.NodeProjectSteps;
 import eu.ciechanowiec.airness.it.NpmRegistry;
-import java.util.List;
 import java.util.Optional;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
@@ -84,20 +83,6 @@ class NodePortalTest {
             export const wrong: number = 'text'
             """;
 
-        // The packageManager field, which node-projects reports and the install that follows ignores.
-        private static final String PACKAGE_MANAGER = """
-            import json
-            import sys
-
-            path = sys.argv[1]
-            with open(path, encoding='utf-8') as manifest:
-                document = json.load(manifest)
-            document['packageManager'] = 'pnpm@10.0.0'
-            with open(path, 'w', encoding='utf-8') as manifest:
-                json.dump(document, manifest, indent=2)
-                manifest.write('\\n')
-            """;
-
         private static final Consumer CONSUMER = portal();
         private static final Execution PORTAL = CONSUMER.maven("node_portal", "airness:assets-sync", "clean", "verify");
         private static final Optional<String> ADMIN_RESULT = CONSUMER.read(
@@ -106,10 +91,10 @@ class NodePortalTest {
         private static final Optional<String> STOREFRONT_RESULT = CONSUMER.read(
             "target/airness/node/projects/" + STOREFRONT + "/tests.json"
         );
-        // Report-only, so the same run also reaches the command-line node-gate, named before verify.
-        private static final Execution FAILING = NodeProjectSteps.python(
-            CONSUMER.write(STOREFRONT + "/src/wrong.ts", WRONG), "node_portal_package_manager",
-            List.of("-c", PACKAGE_MANAGER, CONSUMER.directory().resolve(STOREFRONT + "/package.json").toString())
+        // The packageManager field is one node-projects reports and the install that follows ignores. The build is
+        // report-only, so the same run also reaches the command-line node-gate, named before verify.
+        private static final Execution FAILING = CONSUMER.write(STOREFRONT + "/src/wrong.ts", WRONG).editJson(
+            STOREFRONT + "/package.json", manifest -> manifest.put("packageManager", "pnpm@10.0.0")
         ).maven("node_failing", "airness:node-gate", "verify", "-Dairness.enforce=false");
         private static final Optional<String> INSTALL_LOG = CONSUMER.read(
             "target/airness/node-logs/projects/" + STOREFRONT + "/install.log"

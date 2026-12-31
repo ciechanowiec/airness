@@ -8,22 +8,23 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The findings the analyzers reported during one Maven build, normalized by {@code airness-it/findings.py} into one
+ * The findings the analyzers reported during one Maven build, brought into one
  * table: a {@code #report} line per tool that wrote a report, then one line per finding with the tool, the location
  * as {@code path:line}, the rule and the message, separated by tabs.
  *
  * <p>Only reports written after the build started are read, so a report an earlier build left in the same fixture is
  * never attributed to this one. A build that wrote no report has an empty table, and a report that cannot be read
- * leaves the table unreadable, which no assertion passes.
+ * fails the case, because a table that misses a tool would read as that tool having found nothing.
  *
  * @param readable whether the table could be read
  * @param lines    its lines
@@ -35,9 +36,6 @@ public record Findings(boolean readable, List<String> lines) {
      */
     public static final Findings NONE = new Findings(false, List.of());
 
-    private static final Set<String> REPORTS = Set.of(
-        "checkstyle-result.xml", "pmd.xml", "cpd.xml"
-    );
     private static final Set<String> PRUNED = Set.of("node_modules", ".git");
     private static final String REPORT = "#report\t";
     private static final Pattern LINE_SUFFIX = Pattern.compile(":[0-9]+$");
@@ -57,19 +55,15 @@ public record Findings(boolean readable, List<String> lines) {
      */
     @SneakyThrows
     static Findings collect(String id, Path directory, Path marker) {
-        if (!wroteReports(directory, Files.getLastModifiedTime(marker))) {
-            return new Findings(true, List.of());
-        }
-        Path table = Harness.executionLogs().resolve(id + ".findings");
-        Files.deleteIfExists(table);
-        Execution normalized = Execution.run(
-            id + ".findings", directory, Map.of(), List.of(
-                "python3", Harness.repository().resolve("airness-it/findings.py").toString(), directory.toString(),
-                marker.toString(), table.toString()
-            )
-        );
-        return normalized.status() == 0 && Files.isRegularFile(table)
-            ? new Findings(true, Files.readAllLines(table)) : NONE;
+        ReportSearch search = new ReportSearch(directory, Files.getLastModifiedTime(marker));
+        Files.walkFileTree(directory, search);
+        List<AnalyzerReport> reports = search.found();
+        List<String> table = Stream.concat(
+            reports.stream().map(report -> REPORT + report.tool()).distinct(),
+            reports.stream().flatMap(report -> report.findings(directory).stream())
+        ).toList();
+        Files.write(Harness.executionLogs().resolve(id + ".findings"), table);
+        return new Findings(true, table);
     }
 
     /**
@@ -136,22 +130,15 @@ public record Findings(boolean readable, List<String> lines) {
         return offset == 0 || compared.charAt(offset - 1) == '/';
     }
 
-    @SneakyThrows
-    private static boolean wroteReports(Path directory, FileTime started) {
-        ReportSearch search = new ReportSearch(directory, started);
-        Files.walkFileTree(directory, search);
-        return search.found();
-    }
-
     /**
-     * Looks for a report written beneath a build directory after a build started. Dependency trees and Git metadata
+     * Looks for the reports written beneath a build directory after a build started. Dependency trees and Git metadata
      * are skipped whole, so a fixture with node_modules is not walked file by file.
      */
     private static final class ReportSearch implements FileVisitor<Path> {
 
         private final Path directory;
         private final FileTime started;
-        private final List<Path> found;
+        private final List<AnalyzerReport> found;
 
         private ReportSearch(Path directory, FileTime started) {
             this.directory = directory;
@@ -168,13 +155,12 @@ public record Findings(boolean readable, List<String> lines) {
 
         @Override
         public FileVisitResult visitFile(Path visited, BasicFileAttributes attributes) {
-            boolean report = REPORTS.contains(visited.getFileName().toString())
-                && this.directory.relativize(visited).toString().contains("target/")
+            boolean recent = this.directory.relativize(visited).toString().contains("target/")
                 && attributes.lastModifiedTime().compareTo(this.started) > 0;
-            if (report) {
-                this.found.add(visited);
+            if (recent) {
+                AnalyzerReport.of(visited).ifPresent(this.found::add);
             }
-            return report ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+            return FileVisitResult.CONTINUE;
         }
 
         @Override
@@ -191,8 +177,9 @@ public record Findings(boolean readable, List<String> lines) {
             return FileVisitResult.CONTINUE;
         }
 
-        private boolean found() {
-            return !this.found.isEmpty();
+        private List<AnalyzerReport> found() {
+            return this.found.stream()
+                .sorted(Comparator.comparing(AnalyzerReport::tool).thenComparing(AnalyzerReport::file)).toList();
         }
     }
 }

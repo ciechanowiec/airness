@@ -40,7 +40,9 @@ class ManagedPluginsTest {
 
     @Test
     void bothTestPhasesCoverTheBranchAndTheAssembledJarHoldsTheAdditionalResource() {
-        Execution check = ManagedPluginFixtures.optionalPluginsCheck();
-        assertEquals(0, check.status(), check::toString);
+        ManagedPluginOutputs outputs = ManagedPluginFixtures.optionalPluginsOutputs();
+        outputs.assertBothBranchesCovered();
+        outputs.assertOneIntegrationTestPassed();
+        outputs.assertDistributesTheAdditionalResource();
     }
 }

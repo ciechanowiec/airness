@@ -10,7 +10,9 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.apache.maven.model.Plugin;
 import org.jspecify.annotations.Nullable;
 
@@ -78,6 +80,22 @@ public record NodeProjects(List<NodeProject> projects) {
             .toList();
         return directory -> directories.contains(directory)
             || workspaces.stream().anyMatch(workspace -> workspace.holdsMember(directory));
+    }
+
+    /**
+     * What the declared projects inside the module, and the members of the workspaces they root, install. A
+     * {@code link:} to a directory installs nothing, as the harness package's own link to itself.
+     *
+     * @return the names of their direct dependencies of every kind that is installed
+     */
+    public Set<String> installed() {
+        Predicate<Path> owned = this.owns();
+        return this.projects.stream().filter(project -> !project.outside() && project.hasManifest())
+            .flatMap(project -> NodeManifests.in(project.directory(), List.of()).stream())
+            .map(manifest -> manifest.resolveSibling("")).filter(owned).distinct()
+            .flatMap(directory -> PackageManifests.text(directory).stream()).flatMap(PackageManifests::installed)
+            .filter(declared -> !declared.specifier().startsWith("link:")).map(PackageManifests.Declaration::name)
+            .collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -216,7 +234,7 @@ public record NodeProjects(List<NodeProject> projects) {
          * @return whether a lockfile is present
          */
         public boolean hasLockfile() {
-            return Files.isRegularFile(this.directory.resolve("pnpm-lock.yaml"));
+            return Files.isRegularFile(this.directory.resolve(PnpmLock.NAME));
         }
 
         /**

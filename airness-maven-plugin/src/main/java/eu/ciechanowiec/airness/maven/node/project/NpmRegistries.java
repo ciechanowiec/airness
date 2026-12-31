@@ -45,6 +45,10 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
 public record NpmRegistries(Map<String, String> config, RegistryExchange exchange) {
 
     /**
+     * The media type of a package's whole document, the only form that says when each version was published.
+     */
+    public static final String DOCUMENT = "application/json";
+    /**
      * The public registry, which answers when the configuration names none.
      */
     public static final String PUBLIC = "https://registry.npmjs.org/";
@@ -70,8 +74,6 @@ public record NpmRegistries(Map<String, String> config, RegistryExchange exchang
     private static final int MOST_REDIRECTS = 5;
     // The form of a package's document that lists its versions, far smaller than the whole one where a registry has it.
     private static final String LISTING = "application/vnd.npm.install-v1+json, application/json";
-    // The whole document, the only form that says when each version was published.
-    private static final String DOCUMENT = "application/json";
 
     /**
      * Copies the configuration, so the answer cannot change after it was read.

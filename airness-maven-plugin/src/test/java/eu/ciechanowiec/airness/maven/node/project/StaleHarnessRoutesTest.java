@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.node.project;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -112,6 +113,15 @@ class StaleHarnessRoutesTest {
         Path npmrc = this.npmrc(route(port));
         assertEquals(List.of(route(port).strip()), routes.forget(npmrc), "a closed port refuses the connection");
         assertFalse(Files.exists(npmrc));
+    }
+
+    @Test
+    void tellsAProjectThatNamesARegistryForTheHarnessPackages() {
+        assertTrue(NOTHING_ANSWERS.routed(this.npmrc(" @airness:registry = https://npm.example/")));
+        assertTrue(EVERYTHING_ANSWERS.routed(this.npmrc(STALE)));
+        assertFalse(NOTHING_ANSWERS.routed(this.npmrc(STALE)), "a registry that no longer runs");
+        assertFalse(EVERYTHING_ANSWERS.routed(this.npmrc("# " + STALE + "\nregistry=https://npm.example/")));
+        assertFalse(EVERYTHING_ANSWERS.routed(this.directory.resolve("absent")));
     }
 
     // Three callers fill a queue of one on every system, and connecting without blocking lets each of them wait there.

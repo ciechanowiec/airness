@@ -5,8 +5,8 @@ import eu.ciechanowiec.airness.governance.node.PackageManifest;
 import eu.ciechanowiec.airness.maven.LocalRepository;
 import eu.ciechanowiec.airness.maven.java.SourceFormattingMojo;
 import eu.ciechanowiec.airness.maven.node.AbstractNodeMojo;
-import eu.ciechanowiec.airness.maven.node.LocalHarnessRegistry;
 import eu.ciechanowiec.airness.maven.node.project.PackageManifests;
+import eu.ciechanowiec.airness.maven.node.registry.HarnessRegistry;
 import eu.ciechanowiec.airness.maven.npm.NodeTools;
 import eu.ciechanowiec.airness.maven.report.evidence.SpdxLicenses;
 import java.io.IOException;
@@ -91,10 +91,9 @@ public final class NewMojo extends AbstractMojo {
         }
     }
 
-    // Git's identity and a SNAPSHOT harness's interpreter are asked for before a file is written.
+    // Git's identity is asked for before a file is written.
     private void requireMachine() throws MojoFailureException {
         List<String> missing = StarterPreflight.problems(
-            StarterCopy.snapshot(this.version()),
             command -> StarterPreflight.refusal(Path.of(this.session().getExecutionRootDirectory()), command)
         );
         if (!missing.isEmpty()) {
@@ -183,14 +182,14 @@ public final class NewMojo extends AbstractMojo {
         }
     }
 
-    // The application's pom starts the same registry for every build of a SNAPSHOT harness. The registry serves
+    // Every build of the application starts the same registry through the inherited goal harness-registry. It serves
     // each harness package the starter declares, installed in the local repository.
     private void lockAgainstLocalRegistry(Path destination) throws IOException {
-        List<Path> tarballs = LocalHarnessRegistry.tarballs(
-            LocalRepository.of(this.session()).head(),
+        List<Path> tarballs = HarnessRegistry.tarballs(
+            LocalRepository.of(this.session()),
             PackageManifests.in(destination).map(PackageManifest::installed).orElse(Set.of()), this.version()
         );
-        try (LocalHarnessRegistry _ = LocalHarnessRegistry.start(destination, tarballs, destination.resolve(LOGS))) {
+        try (HarnessRegistry _ = HarnessRegistry.start(List.of(destination), tarballs)) {
             this.install(destination);
         }
     }

@@ -2,9 +2,9 @@ package eu.ciechanowiec.airness.it.browser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.Execution;
-import eu.ciechanowiec.airness.it.RepositoryFixtures;
 import java.time.Clock;
 import java.time.Year;
 import java.util.Map;
@@ -20,16 +20,6 @@ class BrowserClockTest {
 
     private static final String EXPECTED_YEAR = "EXPECTED_YEAR";
     private static final String FIXED_YEAR = "2100";
-
-    private static final String REAL_CLOCK = """
-        import json
-        import sys
-        from pathlib import Path
-        file = Path(sys.argv[1])
-        manifest = json.loads(file.read_text())
-        manifest['airness']['clock'] = 'real'
-        file.write_text(json.dumps(manifest, indent=2) + '\\n')
-        """;
 
     @Test
     void buildServerBrowserAndTestWorkerShareTheFixedYear() {
@@ -56,13 +46,16 @@ class BrowserClockTest {
     // for the real one.
     private static final class Real {
 
-        private static final Consumer FIXTURE = RepositoryFixtures.required(
-            Fixed.FIXTURE, "browser_real_clock_manifest", "python3", "-c", REAL_CLOCK, "package.json"
-        );
+        private static final Consumer FIXTURE = Fixed.FIXTURE.editJson("package.json", Real::withRealClock);
         private static final Execution RUN = BrowserFixtures.swept(
             BrowserFixtures.committed(FIXTURE, "real verification clocks"), "browser_real_clock",
             Map.of(EXPECTED_YEAR, currentYear())
         );
+
+        private static ObjectNode withRealClock(ObjectNode manifest) {
+            manifest.withObjectProperty("airness").put("clock", "real");
+            return manifest;
+        }
 
         // The holder loads right before the real-clock build starts, so the year read here is the year that build
         // runs in, as the specification expects under the real clock.

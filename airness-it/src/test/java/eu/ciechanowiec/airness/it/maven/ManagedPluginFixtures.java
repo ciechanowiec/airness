@@ -21,7 +21,6 @@ final class ManagedPluginFixtures {
     private static final String FIXTURE = "managed-plugins/";
     private static final String INTEGRATION_TEST = "src/test/java/org/sample/DecisionIT.java";
     private static final String EVIDENCE = "target/airness/spring-context.evidence";
-    private static final String CHECK = "managed-plugins-check.py";
     private static final String INTEGRATION = "failsafe:integration-test";
     private static final String FAILSAFE_VERIFY = "failsafe:verify";
     private static final String FIRST_ASSERTION = "assertEquals(0,";
@@ -37,12 +36,12 @@ final class ManagedPluginFixtures {
     }
 
     /**
-     * The check of the coverage and the assembled archive that verification left.
+     * The coverage, the integration test summary and the assembled archive that verification left.
      *
-     * @return the finished check
+     * @return the outputs
      */
-    static Execution optionalPluginsCheck() {
-        return Run.OPTIONAL_CHECK;
+    static ManagedPluginOutputs optionalPluginsOutputs() {
+        return Run.OPTIONAL_OUTPUTS;
     }
 
     /**
@@ -73,12 +72,12 @@ final class ManagedPluginFixtures {
     }
 
     /**
-     * The check of the coverage the restored verification left.
+     * What the restored verification left.
      *
-     * @return the finished check
+     * @return the outputs
      */
-    static Execution combinedCheck() {
-        return Run.COMBINED_CHECK;
+    static ManagedPluginOutputs combinedOutputs() {
+        return Run.COMBINED_OUTPUTS;
     }
 
     /**
@@ -121,8 +120,8 @@ final class ManagedPluginFixtures {
         private static final Execution OPTIONAL = CONSUMER.maven(
             "optional_plugins", "clean", "verify", "-DskipITs=true"
         );
-        private static final Execution OPTIONAL_CHECK = CONSUMER.check(
-            "optional_plugins_check", CHECK, CONSUMER.directory().toString()
+        private static final ManagedPluginOutputs OPTIONAL_OUTPUTS = ManagedPluginOutputs.of(
+            CONSUMER, "managed-plugins-optional"
         );
         // Both phases first cover the unchanged production class, and the next invocation deliberately loses one
         // branch.
@@ -131,8 +130,8 @@ final class ManagedPluginFixtures {
             .maven("incremental_missing_branch", "verify");
         private static final boolean EVIDENCE_CLEARED = !Files.exists(CONSUMER.directory().resolve(EVIDENCE));
         private static final Execution COMBINED = restored().maven("incremental_combined", "verify");
-        private static final Execution COMBINED_CHECK = CONSUMER.check(
-            "incremental_combined_check", CHECK, CONSUMER.directory().toString()
+        private static final ManagedPluginOutputs COMBINED_OUTPUTS = ManagedPluginOutputs.of(
+            CONSUMER, "managed-plugins-combined"
         );
         private static final Execution FAILURE = CONSUMER
             .edit(INTEGRATION_TEST, test -> ConsumerSteps.replaceFirst(test, FIRST_ASSERTION, FAILING_ASSERTION))

@@ -1,6 +1,6 @@
 package eu.ciechanowiec.airness.maven.starter;
 
-import eu.ciechanowiec.airness.maven.lifecycle.SnapshotVersions;
+import eu.ciechanowiec.airness.maven.SnapshotVersions;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
