@@ -1,6 +1,5 @@
 package com.example.starter.language;
 
-import java.net.URI;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +37,7 @@ public final class LanguagePages {
     ) {
         Language chosen = Language.named(language).orElse(Language.FALLBACK);
         return ResponseEntity.status(HttpStatus.FOUND)
-            .location(URI.create(LocalAddress.of(back).path()))
+            .location(LocalAddress.of(back).address())
             .header(HttpHeaders.SET_COOKIE, ReaderLanguage.kept(chosen).toString())
             .build();
     }
