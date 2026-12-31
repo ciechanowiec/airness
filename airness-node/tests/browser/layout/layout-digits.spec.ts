@@ -8,6 +8,7 @@ import { BODY, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
 
 const NARROW: number = 0.43
 const WIDE: number = 0.6
+const ROUNDING: number = 0.14
 
 // The cells of the second column, their digits drawn as a typeface with proportional figures draws them.
 const column = (texts: readonly string[], narrow: number = NARROW): readonly DigitCell[] =>
@@ -19,6 +20,7 @@ const column = (texts: readonly string[], narrow: number = NARROW): readonly Dig
       widths: Object.fromEntries(
         (text.match(/\d/gu) ?? []).map((digit: string) => [digit, digit === '1' ? narrow : WIDE]),
       ),
+      rounding: 0,
     }),
   )
 
@@ -61,9 +63,18 @@ describe('the digits of a column of numbers', () => {
     expect(shown(page(column(['111', '88.50', '1,204'], WIDE - 0.01)))).toEqual([])
   })
 
+  it('pass when they differ by the pixels an engine rounds, and are reported when they differ by more', () => {
+    const rounded = (narrow: number): readonly DigitCell[] =>
+      column(['111', '88.50', '1,204'], narrow).map((cell: DigitCell): DigitCell => ({ ...cell, rounding: ROUNDING }))
+    expect(shown(page(rounded(WIDE - ROUNDING)))).toEqual([])
+    expect(shown(page(rounded(WIDE - 2 * ROUNDING)))).toEqual([FINDING])
+  })
+
   it('pass when only a pair of ones is set closer, as Arial sets it', () => {
     const [kerned, ...others]: readonly DigitCell[] = column(['112', '401', '1,204'], WIDE)
-    expect(shown(page([{ ...kerned, table: 1, column: 2, text: '11', widths: { 1: NARROW } }, ...others]))).toEqual([])
+    expect(
+      shown(page([{ ...kerned, table: 1, column: 2, text: '11', widths: { 1: NARROW }, rounding: 0 }, ...others])),
+    ).toEqual([])
   })
 
   it.each([

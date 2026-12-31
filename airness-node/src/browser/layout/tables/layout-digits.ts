@@ -10,6 +10,9 @@
 // The figures of one width that some typefaces hold widen the comma, the point and the space as well, which tears an
 // amount apart, so the finding names both remedies: the figures for the whole table, or for its digits alone.
 //
+// WebKit answers where a digit stands in whole pixels, its left edge rounded down and its right edge up, so one digit
+// measures 9 pixels here and 10 there. A difference of up to two pixels therefore tells nothing there.
+//
 // A column is judged when at least three of its cells hold a number of two digits or more and nothing but a sign, a
 // currency, a unit or separators around it, so a column of names with a number in them, of dates that spell the month
 // or of single digits is not. Digits are compared as shares of their font size, so a total set larger than its rows
@@ -70,21 +73,31 @@ export const digitCellsOf = (elements: readonly DigitElement[]): readonly DigitC
     node.nodeType === textNode
       ? [node]
       : Array.from(node.childNodes).flatMap((child: DigitText): readonly DigitText[] => textsIn(child))
-  const widthsIn = (cell: DigitElement): Readonly<Record<string, number>> => {
+  const drawnIn = (cell: DigitElement): Pick<DigitCell, 'widths' | 'rounding'> => {
     const size: number = Number(getComputedStyle(cell).getPropertyValue('font-size').replace('px', '')) || 1
     const drawn: readonly (readonly [string, number])[] = textsIn(cell)
       .flatMap((text: DigitText): readonly (readonly [string, number])[] =>
         Array.from((text.textContent ?? '').matchAll(/\d/gu), (match: RegExpExecArray): readonly [string, number] => {
           range.setStart(text, match.index)
           range.setEnd(text, match.index + 1)
-          return [match[0], range.getBoundingClientRect().width / size]
+          return [match[0], range.getBoundingClientRect().width]
         }),
       )
       .filter(([, width]: readonly [string, number]): boolean => width > 0)
-    // Entered from the narrowest to the widest, so the widest of each digit is the one that stays.
-    return Object.fromEntries(
-      drawn.toSorted(([, first]: readonly [string, number], [, second]: readonly [string, number]) => first - second),
+    // A digit alone in its text, and the last one of a longer text, are not rounded at both edges, so one whole width tells.
+    const isRounded: boolean = drawn.some(([, width]: readonly [string, number]): boolean =>
+      Number.isSafeInteger(width),
     )
+    const mostRounded: number = 2
+    return {
+      // Entered from the narrowest to the widest, so the widest of each digit is the one that stays.
+      widths: Object.fromEntries(
+        drawn
+          .map(([digit, width]: readonly [string, number]): readonly [string, number] => [digit, width / size])
+          .toSorted(([, first]: readonly [string, number], [, second]: readonly [string, number]) => first - second),
+      ),
+      rounding: isRounded ? mostRounded / size : 0,
+    }
   }
   const spanOf = (cell: DigitElement): number => Math.max(1, Number(cell.getAttribute('colspan') ?? 1) || 1)
   return elements
@@ -96,9 +109,7 @@ export const digitCellsOf = (elements: readonly DigitElement[]): readonly DigitC
         const text: string = (cell.textContent ?? '').trim()
         const before: readonly number[] = cells.slice(0, at).map((earlier: DigitElement): number => spanOf(earlier))
         const column: number = before.reduce((sum: number, span: number): number => sum + span, 1)
-        return text.length <= longestNumber && /\d\D*\d/u.test(text)
-          ? [{ table, column, text, widths: widthsIn(cell) }]
-          : []
+        return text.length <= longestNumber && /\d\D*\d/u.test(text) ? [{ table, column, text, ...drawnIn(cell) }] : []
       })
     })
 }
@@ -116,13 +127,14 @@ const isSameColumn = (first: DigitCell, second: DigitCell): boolean =>
 const widestIn = (cells: readonly DigitCell[], digit: string): number =>
   Math.max(...cells.map((cell: DigitCell): number => cell.widths[digit] ?? 0))
 
-// How much the digits of a column differ in width: nothing for a column of fewer numbers than make one to compare.
+// How much the digits of a column differ in width, beyond what the engine rounds: nothing for a column of fewer numbers than make one to compare.
 const spreadOf = (cells: readonly DigitCell[]): number => {
   const digits: readonly string[] = [
     ...new Set<string>(cells.flatMap((cell: DigitCell): readonly string[] => Object.keys(cell.widths))),
   ]
   const widths: readonly number[] = digits.map((digit: string): number => widestIn(cells, digit))
-  return cells.length < FEWEST_CELLS || widths.length === 0 ? 0 : Math.max(...widths) - Math.min(...widths)
+  const rounding: number = Math.max(...cells.map((cell: DigitCell): number => cell.rounding))
+  return cells.length < FEWEST_CELLS || widths.length === 0 ? 0 : Math.max(...widths) - Math.min(...widths) - rounding
 }
 
 /**

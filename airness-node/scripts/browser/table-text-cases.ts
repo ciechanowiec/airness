@@ -393,11 +393,13 @@ p { margin: 0; }
 .row { display: block; }
 table { border-collapse: collapse; }
 .fixed { table-layout: fixed; width: 320px; }
+.amount { font-size: 14px; }
 .events { margin: 0; padding: 0; list-style: none; }
 .events li { display: flex; gap: 8px; }
 .clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; line-height: 1; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1; }
 td, th, [role="gridcell"] { padding: 4px; border: 1px solid #d1d5db; text-align: start; }
+td.amount { text-align: end; }
 .initial::first-letter { font-size: 28px; }
 .drop::first-letter { float: left; font-size: 48px; line-height: 1; }
 .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -416,6 +418,20 @@ button { padding: 4px; border: 1px solid #111827; background: #e5e7eb; font: inh
 .vertical { display: block; height: 40px; writing-mode: vertical-rl; overflow-wrap: anywhere; }
 `
 
+// Amounts that end at one edge, each digit therefore starting on a fraction of a pixel of its own.
+const amounts = (one: string): string => {
+  const digit: string = `<span style="${one}">1</span>`
+  const rows: readonly string[] = ['1561.05', '1468.80', '117.31', '91.16'].map(
+    (amount: string): string => `<tr><td>Paid</td><td class="amount">${amount.split('1').join(digit)}</td></tr>`,
+  )
+  return `<table><tbody>${rows.join('')}</tbody></table>`
+}
+
+const DIGITS: readonly PlantedCase[] = [
+  { name: 'digits of one width', body: amounts(''), rules: [] },
+  { name: 'ones drawn narrower', body: amounts('letter-spacing: -4px'), rules: ['digits-misaligned'] },
+]
+
 /** Every case, the defects before the look-alikes of each rule. */
 export const TABLE_CASES: readonly PlantedCase[] = [
   ...BROKEN_WORDS,
@@ -426,4 +442,5 @@ export const TABLE_CASES: readonly PlantedCase[] = [
   ...WHOLE_WORDS,
   ...OVER_NEIGHBOURS,
   ...APART,
+  ...DIGITS,
 ]
