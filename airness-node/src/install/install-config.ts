@@ -2,6 +2,7 @@
 // where pnpm puts what it installs. The first kind would let a project keep the harness version and replace
 // what it holds; the second would move the store the gates read the installed packages from.
 import { asRecord, isArray, isRecord } from '#src/json-shapes'
+import type { CLibrary } from '#src/run/dockerfiles'
 import { WORKSPACE_FILE } from '#src/yaml-blocks'
 import type { NpmConfig } from './npmrc.js'
 import { type SecurityOverride, securityOverrideFindings } from './security-overrides.js'
@@ -90,11 +91,10 @@ export const workspaceCycleFindings = (inputs: InstallConfigInputs): readonly st
 }
 
 // The platforms a Next.js application installs native packages for beside this machine's own: Linux, on both processor
-// families an image is built for, with the musl C library an Alpine image runs on.
+// families an image is built for. The C library is the one its image runs on.
 const SUPPORTED_ARCHITECTURES: Readonly<Record<string, readonly string[]>> = {
   os: ['current', 'linux'],
   cpu: ['current', 'x64', 'arm64'],
-  libc: ['current', 'musl'],
 }
 
 const containsAll = (settings: Record<string, unknown>, key: string, required: readonly string[]): boolean => {
@@ -106,19 +106,25 @@ const containsAll = (settings: Record<string, unknown>, key: string, required: r
  * Whether the workspace installs the Linux builds of native packages a Next.js application's image ships. Without
  * them pnpm installs only this machine's builds, so the third-party notices and the LGPL check judge those instead.
  * @param inputs the project's configuration.
+ * @param libraries the C libraries the application's images run on, `musl` or `glibc`.
  * @returns one finding when an entry is missing.
  */
-export const supportedArchitectureFindings = (inputs: InstallConfigInputs): readonly string[] => {
+export const supportedArchitectureFindings = (
+  inputs: InstallConfigInputs,
+  libraries: readonly CLibrary[],
+): readonly string[] => {
   const settings: Record<string, unknown> = asRecord(asRecord(inputs.workspace)['supportedArchitectures'])
-  const isComplete: boolean = Object.entries(SUPPORTED_ARCHITECTURES).every(
-    ([key, required]: readonly [string, readonly string[]]): boolean => containsAll(settings, key, required),
-  )
+  const isComplete: boolean = Object.entries({
+    ...SUPPORTED_ARCHITECTURES,
+    libc: ['current', ...libraries],
+  }).every(([key, required]: readonly [string, readonly string[]]): boolean => containsAll(settings, key, required))
   return isComplete
     ? []
     : [
         `${WORKSPACE_FILE} supportedArchitectures: must list os current and linux, cpu current, x64 and arm64, and ` +
-          'libc current and musl; without them pnpm installs only the builds of native packages for this machine, so ' +
-          'the third-party notices and the LGPL check judge those rather than the Linux builds an image ships',
+          `libc current and ${libraries.join(' and ')}, the C library the image runs on; without them pnpm installs ` +
+          'only the builds of native packages for this machine, so the third-party notices and the LGPL check judge ' +
+          'those rather than the Linux builds an image ships',
       ]
 }
 

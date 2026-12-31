@@ -92,12 +92,20 @@ const withArchitectures = (key: string, entries: unknown): unknown => ({
 describe('the platforms a Next.js application installs native packages for', () => {
   it("are complete when the workspace names the Linux builds an Alpine image ships beside this machine's", () => {
     const workspace: unknown = { supportedArchitectures: REQUIRED_ARCHITECTURES }
-    expect(supportedArchitectureFindings({ ...NONE, workspace })).toEqual([])
+    expect(supportedArchitectureFindings({ ...NONE, workspace }, ['musl'])).toEqual([])
   })
 
   it('may name more than the Linux builds an image ships', () => {
     const workspace: unknown = withArchitectures('libc', ['current', 'musl', 'glibc'])
-    expect(supportedArchitectureFindings({ ...NONE, workspace })).toEqual([])
+    expect(supportedArchitectureFindings({ ...NONE, workspace }, ['musl'])).toEqual([])
+  })
+
+  it('name the C library the image runs on, and both where two images differ', () => {
+    const workspace: unknown = { supportedArchitectures: REQUIRED_ARCHITECTURES }
+    expect(supportedArchitectureFindings({ ...NONE, workspace }, ['glibc']).join('\n')).toContain(
+      'libc current and glibc, the C library the image runs on',
+    )
+    expect(supportedArchitectureFindings({ ...NONE, workspace }, ['glibc', 'musl'])).toHaveLength(1)
   })
 
   it.each([
@@ -108,7 +116,7 @@ describe('the platforms a Next.js application installs native packages for', () 
     { case: 'cpu without arm64', workspace: withArchitectures('cpu', ['current', 'x64']) },
     { case: 'os given as one string', workspace: withArchitectures('os', 'linux') },
   ])('are incomplete in $case, which the finding names', ({ workspace }: { readonly workspace: unknown }) => {
-    expect(supportedArchitectureFindings({ ...NONE, workspace })).toEqual([
+    expect(supportedArchitectureFindings({ ...NONE, workspace }, ['musl'])).toEqual([
       expect.stringMatching(/^pnpm-workspace\.yaml supportedArchitectures: must list os current and linux, /u),
     ])
   })

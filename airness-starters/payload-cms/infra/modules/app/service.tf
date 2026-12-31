@@ -198,7 +198,8 @@ resource "aws_ecs_task_definition" "app" {
       ]
       healthCheck = {
         command = [
-          "CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:${local.container_port}${local.health_path}"
+          "CMD", "/nodejs/bin/node", "--eval",
+          "fetch('http://127.0.0.1:${local.container_port}${local.health_path}').then((answer) => process.exit(answer.ok ? 0 : 1))"
         ]
         interval    = 30
         timeout     = 5

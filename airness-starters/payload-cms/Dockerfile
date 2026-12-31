@@ -4,12 +4,11 @@
 # need and the public files; the static client assets are copied beside it.
 #
 # Pinned by digest so an upstream rebuild of the tag cannot change what is built here; resolve a new digest with
-# `docker buildx imagetools inspect node:26-alpine` when bumping.
-FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
-# The server runs on Node alone, so the npm the base image carries, with the packages it bundles, is removed rather
-# than shipped unused: a vulnerability in one of them would otherwise be the image's own.
-RUN addgroup -S -g 10001 starter && adduser -S -u 10001 -G starter starter \
-    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# `docker buildx imagetools inspect gcr.io/distroless/nodejs26-debian13:nonroot` when bumping.
+#
+# A distroless image holds Node and the libraries it needs, without a shell, a package manager or npm. So few packages
+# leave little for a vulnerability to be found in, and the image is rebuilt soon after Debian fixes one.
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
 WORKDIR /application
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -21,8 +20,9 @@ COPY --chown=10001:10001 .next/static/ ./.next/static/
 COPY certs/rds-global-bundle.pem /application/certs/rds-global-bundle.pem
 USER 10001:10001
 EXPOSE 3000
-# The health endpoint answers 200 only while the database does, so a server that lost it is marked unhealthy.
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["wget", "--quiet", "--spider", "http://127.0.0.1:3000/api/health"]
+# The health endpoint answers 200 only while the database does, so a server that lost it is marked unhealthy. Node asks
+# it, since the image holds no other HTTP client.
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/nodejs/bin/node", "--eval", "fetch('http://127.0.0.1:3000/api/health').then((answer) => process.exit(answer.ok ? 0 : 1))"]
 # The container reads its configuration when it starts, and applies the pending migrations before it serves;
 # AGENTS.md, section Deployment, describes it.
-CMD ["node", "server.js"]
+CMD ["server.js"]
