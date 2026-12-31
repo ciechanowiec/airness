@@ -36,6 +36,10 @@ const isUnreadableForm = (request: NextRequest): boolean => {
   return /^\s*multipart\//iu.test(type) && !/;\s*boundary=\s*"?[^\s";]/iu.test(type)
 }
 
+// PostgreSQL stores no NUL character, so a query that carries one fails, and Payload and a page alike answer that as a
+// failure of their own. No address of the application holds one, so it is refused here, before either reads it.
+const isNamingNul = ({ nextUrl }: NextRequest): boolean => `${nextUrl.pathname}${nextUrl.search}`.includes('%00')
+
 /**
  * Answer a request with the security headers the application has decided on.
  * @param request - the incoming request, whose headers carry the nonce through to the renderer.
@@ -54,9 +58,10 @@ export const proxy = (request: NextRequest): NextResponse => {
   forwarded.set('x-nonce', nonce)
   forwarded.set('content-security-policy', policy)
 
-  const response: NextResponse = isUnreadableForm(request)
-    ? new NextResponse('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } })
-    : NextResponse.next({ request: { headers: forwarded } })
+  const response: NextResponse =
+    isUnreadableForm(request) || isNamingNul(request)
+      ? new NextResponse('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } })
+      : NextResponse.next({ request: { headers: forwarded } })
   response.headers.set('content-security-policy', policy)
   for (const [name, value] of Object.entries(headers)) {
     response.headers.set(name, value)

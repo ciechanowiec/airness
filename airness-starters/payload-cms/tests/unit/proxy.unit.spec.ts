@@ -84,6 +84,26 @@ describe('a multipart body', () => {
   })
 })
 
+const statusOf = (address: string): number =>
+  proxy(new NextRequest(new Request(`http://localhost:3000${address}`))).status
+
+// PostgreSQL refuses the character, so a visitor could raise an alarm at will.
+describe('an address holding a NUL character', () => {
+  it.each(['/posts/%00', '/posts?page=%00', '/api/posts?where[title][equals]=a%00'])(
+    'is refused, as in %s',
+    (address: string) => {
+      expect(statusOf(address)).toBe(400)
+    },
+  )
+
+  it.each(['/posts/%2500', '/posts?page=1', '/api/posts?where[title][equals]=100%25'])(
+    'and any other address is passed on, as in %s',
+    (address: string) => {
+      expect(statusOf(address)).toBe(200)
+    },
+  )
+})
+
 describe('where the proxy runs', () => {
   it('skips the static assets, which carry no markup for a policy to govern', () => {
     const [matcher] = config.matcher

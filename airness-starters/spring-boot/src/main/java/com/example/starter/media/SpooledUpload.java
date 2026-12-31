@@ -90,8 +90,8 @@ final class SpooledUpload implements AutoCloseable {
     /**
      * Answers what the file is, under the name it was handed over under.
      *
-     * @param name the name the file was handed over under, kept to the length the column holds and named
-     *             {@code file} where it is blank
+     * @param name the name the file was handed over under, without control characters, kept to the length
+     *             the column holds and named {@code file} where it is blank
      * @return what the file is
      * @throws IOException           when the temporary file cannot be read
      * @throws MediaRefusedException when the file is empty, too large or none of the kinds the application draws
@@ -136,7 +136,8 @@ final class SpooledUpload implements AutoCloseable {
     }
 
     private static String trimmed(String name) {
-        String plain = name.strip();
+        // No name shows a control character, and the database stores no NUL, which a request may put into one.
+        String plain = name.replaceAll("\\p{Cntrl}", "").strip();
         String named = plain.isEmpty() ? "file" : plain;
         return named.length() > MediaFile.NAME ? named.substring(0, MediaFile.NAME) : named;
     }

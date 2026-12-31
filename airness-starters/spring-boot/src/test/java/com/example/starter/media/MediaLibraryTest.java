@@ -262,11 +262,13 @@ class MediaLibraryTest {
         );
     }
 
+    // The database stores no NUL character, and a request may name a file with one.
     @Test
-    void namesAFileHandedOverWithoutANameAndShortensAnOverlongOne() {
+    void namesAFileHandedOverWithoutANameAndKeepsAnyOtherNameToWhatTheColumnHolds() {
         byte[] dot = Pictures.png(TINY, TINY);
         assertAll(
             () -> assertEquals("file", this.stored("  ", dot).getFile().originalName()),
+            () -> assertEquals("ab.png", this.stored("a\0b\n.png", dot).getFile().originalName()),
             () -> assertEquals(
                 MediaFile.NAME, this.stored("x".repeat(OVERLONG) + ".png", dot).getFile().originalName().length()
             )
