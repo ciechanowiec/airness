@@ -70,14 +70,13 @@ public record ScannerProcess(String image, ScannerTree tree) {
         if (!DigestPin.pins(this.image)) {
             throw new IllegalArgumentException("Scanner image must have a version and immutable digest: " + this.image);
         }
-        String tool = "python".equals(executable) ? "checkov" : executable;
         boolean probe = "/bin/sh".equals(executable);
         List<String> allowed = probe
             ? Stream.of("shellcheck", "checkov", "actionlint", "zizmor", OpentofuCommands.EXECUTABLE)
                 .map(ScannerTools::image).toList()
-            : List.of(ScannerTools.image(tool));
+            : List.of(ScannerTools.image(executable));
         if (!allowed.contains(this.image)) {
-            throw new IllegalArgumentException("The " + tool + " image is owned by the installed Airness policy");
+            throw new IllegalArgumentException("The " + executable + " image is owned by the installed Airness policy");
         }
     }
 }

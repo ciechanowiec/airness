@@ -49,9 +49,7 @@ public final class CheckovMojo extends AbstractRepositoryMojo {
             process, "checkov", List.of("--list", "--skip-download")
         );
         ScannerJson.exit(listed, false, report);
-        CheckovPolicy.verify(Files.readString(report));
-        Files.move(report, report.resolveSibling("rule-registry.txt"));
-        this.verifyPolicy(process);
+        CheckovPolicy.verify(Files.readString(report), report.resolveSibling("checkov-policy.tsv"));
         List<String> findings = new ArrayList<>();
         for (String framework : CheckovPolicy.frameworks()) {
             List<Path> selected = CheckovInputs.select(framework, inventory.root(), inventory.files());
@@ -60,20 +58,6 @@ public final class CheckovMojo extends AbstractRepositoryMojo {
             }
         }
         return List.copyOf(findings);
-    }
-
-    private void verifyPolicy(ScannerProcess process) throws IOException {
-        Path output = process.tree().directory();
-        ScannerResources.copy("checkov-policy.py", output);
-        Path expected = ScannerResources.copy("checkov-policy.tsv", output);
-        int exit = AbstractDockerCheckMojo.executeScanner(
-            process, "python", List.of("/output/checkov-policy.py", "/output/rule-registry.txt")
-        );
-        ScannerJson.exit(exit, false, output);
-        Path regenerated = Files.move(output.resolve("report.json"), output.resolve("regenerated.tsv"));
-        if (Files.mismatch(expected, regenerated) != -1) {
-            throw new IOException("The packaged Checkov policy differs from its declared generator");
-        }
     }
 
     private List<String> scanFramework(
