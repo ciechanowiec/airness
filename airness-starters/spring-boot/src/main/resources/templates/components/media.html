@@ -36,7 +36,8 @@
 <!--/*
     The same picture drawn small, from no rendition wider than 640 pixels, which fills a thumbnail at three
     device pixels per CSS pixel. A page that also opens the picture large holds wider renditions in the
-    browser's cache, which the browser would otherwise take for the thumbnail too.
+    browser's cache, which the browser would otherwise take for the thumbnail too. A sizes list
+    without auto has it fetched at once here too, as the first row of a grid on the first screen needs.
 */-->
 <picture
     th:fragment="thumbnail(view, sizes, alt, classes)"
@@ -53,7 +54,7 @@
         th:width="${view.rendering().width()}"
         th:height="${view.rendering().height()}"
         th:class="${classes}"
-        loading="lazy"
+        th:loading="${#strings.startsWith(sizes, 'auto')} ? 'lazy' : 'eager'"
         decoding="async"
     />
 </picture>

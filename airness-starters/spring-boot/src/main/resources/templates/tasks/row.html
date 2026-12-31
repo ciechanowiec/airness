@@ -17,7 +17,7 @@
         <div class="flex items-start gap-3">
             <th:block th:if="${task.cover().rendering().drawable()}">
                 <picture
-                    th:replace="~{components/media :: thumbnail(${task.cover()}, '2.5rem', '', 'size-10 rounded-field object-cover')}"
+                    th:replace="~{components/media :: thumbnail(${task.cover()}, 'auto, 2.5rem', '', 'size-10 rounded-field object-cover')}"
                 ></picture>
             </th:block>
             <div class="min-w-0">
