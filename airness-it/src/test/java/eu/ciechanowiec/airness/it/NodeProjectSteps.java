@@ -3,7 +3,6 @@ package eu.ciechanowiec.airness.it;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
@@ -11,8 +10,7 @@ import lombok.experimental.UtilityClass;
 
 /**
  * Steps the node cases take on a consumer: copying the node-project fixture, declaring the node projects in the
- * consumer's project file, reading the Node and pnpm the toolchain pins, finding a postinstall marker and running a
- * Python step on a file of the project.
+ * consumer's project file, reading the Node and pnpm the toolchain pins and finding a postinstall marker.
  */
 @UtilityClass
 public final class NodeProjectSteps {
@@ -122,26 +120,6 @@ public final class NodeProjectSteps {
     }
 
     /**
-     * Copies files and directories of a project, those of them that exist, into a directory of their own at the same
-     * relative paths, for a file a later build of the project rewrites.
-     *
-     * @param source    the project
-     * @param name      the name of the copy's directory, unique within the run
-     * @param relatives the files and directories, relative to the project root
-     * @return the copy
-     */
-    public static Consumer copyAside(Consumer source, String name, List<String> relatives) {
-        Consumer copy = Consumer.empty(name);
-        for (String relative : relatives) {
-            Path original = source.directory().resolve(relative);
-            if (Files.exists(original)) {
-                copy.copyFrom(original, relative);
-            }
-        }
-        return copy;
-    }
-
-    /**
      * Whether the postinstall marker of a fixture package exists in a virtual store.
      *
      * @param store the virtual store
@@ -156,20 +134,5 @@ public final class NodeProjectSteps {
         try (Stream<Path> paths = Files.walk(store)) {
             return paths.anyMatch(path -> path.endsWith(MARKER) && path.toString().contains(name));
         }
-    }
-
-    /**
-     * Runs a Python step the case cannot go on without in the consumer, such as one that edits a file of it, and
-     * fails the case with its log when the step fails.
-     *
-     * @param consumer the consumer
-     * @param id       the name the execution's log is written under, unique within the run
-     * @param program  the arguments of {@code python3}: a script file or {@code -c} and a script, then its arguments
-     * @return the consumer
-     */
-    @SneakyThrows
-    public static Consumer python(Consumer consumer, String id, List<String> program) {
-        Execution.require(id, consumer.directory(), Stream.concat(Stream.of("python3"), program.stream()).toList());
-        return consumer;
     }
 }

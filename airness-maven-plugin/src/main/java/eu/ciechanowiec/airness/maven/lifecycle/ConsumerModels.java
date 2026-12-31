@@ -8,6 +8,7 @@ import eu.ciechanowiec.airness.maven.AirnessCoordinates;
 import eu.ciechanowiec.airness.maven.LocalRepository;
 import eu.ciechanowiec.airness.maven.OncePerSession;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
+import eu.ciechanowiec.airness.maven.SnapshotVersions;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;

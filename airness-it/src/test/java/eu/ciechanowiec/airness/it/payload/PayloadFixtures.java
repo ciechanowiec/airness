@@ -1,9 +1,12 @@
 package eu.ciechanowiec.airness.it.payload;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.it.Consumer;
+import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.Harness;
 import eu.ciechanowiec.airness.it.NpmRegistry;
+import eu.ciechanowiec.airness.it.NpmTarball;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -142,22 +145,11 @@ final class PayloadFixtures {
         }
     }
 
-    /**
-     * A script under {@code airness-it/fixtures/payload/scripts}.
-     *
-     * @param name the script's file name
-     * @return its absolute path
-     */
-    static String script(String name) {
-        return Harness.fixture("payload/scripts").resolve(name).toString();
-    }
-
     private static final class Packages {
 
         private static final NpmRegistry REGISTRY = NpmRegistry.serving(staged());
 
-        // Stages the packed @airness/payload and its repack at the mismatched version. The repack is written entry by
-        // entry with fixed owners, modes and times, so it is the same archive on every platform and every run.
+        // Stages the packed @airness/payload and its repack at the mismatched version.
         @SneakyThrows
         private static List<Path> staged() {
             Path staging = Files.createTempDirectory(Harness.scratch(), ".payload-packages-");
@@ -165,11 +157,7 @@ final class PayloadFixtures {
             Path mismatched = staging.resolve("airness-payload-" + MISMATCHED_VERSION + ".tgz");
             String tarball = "airness-payload-node/target/airness-payload-" + Harness.version() + ".tgz";
             Files.copy(Harness.repository().resolve(tarball), packed);
-            Execution.require(
-                "payload_repack", staging, List.of(
-                    "python3", script("repack-package.py"), packed.toString(), mismatched.toString(), MISMATCHED_VERSION
-                )
-            );
+            NpmTarball.repack(packed, mismatched, manifest -> manifest.put("version", MISMATCHED_VERSION));
             return List.of(packed, mismatched);
         }
     }
@@ -243,25 +231,64 @@ final class PayloadFixtures {
         // Plants one defect per Payload gate, each read by its own gate only, so none can mask another.
         @SneakyThrows
         private static Consumer planted(Consumer site) {
-            require(
-                site, "payload_plant_manifest", Map.of(),
-                List.of("python3", script("plant-manifest.py"), path(site, MANIFEST), MISMATCHED_VERSION)
-            );
-            Packages.REGISTRY.install(site);
-            site.copyFrom(Harness.fixture("payload/defects"), ".");
-            List<String> edited = Stream.of(
-                "src/payload.config.ts", "src/collections/Posts.ts", "src/lib/environment.ts", "src/payload-types.ts",
-                "src/app/(payload)/admin/importMap.js"
-            ).map(file -> path(site, file)).toList();
-            require(
-                site, "payload_plant_sources", Map.of(),
-                Stream.concat(Stream.of("python3", script("plant-sources.py")), edited.stream()).toList()
-            );
-            return site;
+            Packages.REGISTRY.install(site.editJson(MANIFEST, Defective::mismatched));
+            return site.copyFrom(Harness.fixture("payload/defects"), ".")
+                .edit("src/payload.config.ts", Defective::withCustomView)
+                .edit("src/collections/Posts.ts", Defective::withUndeclaredFeatures)
+                .edit("src/lib/environment.ts", Defective::withUndocumentedVariable)
+                .edit("src/payload-types.ts", Defective::editedByHand)
+                .edit("src/app/(payload)/admin/importMap.js", Defective::editedByHand);
         }
 
-        private static String path(Consumer site, String relative) {
-            return site.directory().resolve(relative).toString();
+        // A refused driver, a type package off the pin and the mismatched layer package.
+        private static ObjectNode mismatched(ObjectNode manifest) {
+            manifest.withObjectProperty("dependencies").put("tedious", "19.1.3");
+            manifest.withObjectProperty("devDependencies").put("@types/react", "19.2.2")
+                .put("@airness/payload", MISMATCHED_VERSION);
+            return manifest;
+        }
+
+        private static String withCustomView(String configuration) {
+            return ConsumerSteps.replaced(
+                configuration, "admin: { user: Users.slug, importMap: { baseDir: directory } },", """
+                    admin: {
+                        user: Users.slug,
+                        importMap: { baseDir: directory },
+                        components: { views: { reports: { Component: '/views/Reports', path: '/reports' } } },
+                      },\
+                    """
+            );
+        }
+
+        // Folders and uploads, a hook written in place and an endpoint of the collection's own.
+        private static String withUndeclaredFeatures(String posts) {
+            String versions = "versions: true,";
+            String featured = ConsumerSteps.replaced(
+                posts, versions,
+                versions + "\n  folders: true,\n  upload: { mimeTypes: ['image/jpeg'], disableLocalStorage: true },"
+            );
+            String access = "import { anyone, nobody } from '@/access'";
+            String imported = ConsumerSteps.replaced(
+                featured, access, access + "\nimport { recentPosts } from '@/lib/recent-posts'"
+            );
+            String fields = "fields: [{ name: 'title', type: 'text', required: true }],";
+            return ConsumerSteps.replaced(
+                imported, fields,
+                "hooks: { beforeChange: [({ data }) => data] },\n"
+                    + "  endpoints: [{ path: '/recent', method: 'get', handler: recentPosts }],\n  " + fields
+            );
+        }
+
+        private static String withUndocumentedVariable(String environment) {
+            String documented = "process.env['DATABASE_URL']";
+            return ConsumerSteps.replaced(
+                environment, "DATABASE_URL: " + documented + ",",
+                "DATABASE_URL: " + documented + " ?? process.env['UNDOCUMENTED_URL'],"
+            );
+        }
+
+        private static String editedByHand(String generated) {
+            return generated + "// edited by hand\n";
         }
     }
 }

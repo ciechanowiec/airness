@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.lifecycle;
 
 import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.maven.SnapshotVersions;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;

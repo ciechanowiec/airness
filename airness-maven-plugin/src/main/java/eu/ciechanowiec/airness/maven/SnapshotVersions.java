@@ -1,4 +1,4 @@
-package eu.ciechanowiec.airness.maven.lifecycle;
+package eu.ciechanowiec.airness.maven;
 
 import java.util.Optional;
 import lombok.experimental.UtilityClass;

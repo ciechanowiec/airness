@@ -1,9 +1,11 @@
 package eu.ciechanowiec.airness.it.maven;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
@@ -12,7 +14,10 @@ import eu.ciechanowiec.airness.it.NpmRegistry;
 import eu.ciechanowiec.airness.it.PomEdits;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
@@ -28,8 +33,13 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 @ResourceLock("maven")
 class ComplianceReportTest {
 
-    private static final String CHECK = "compliance-report-check.py";
     private static final String COMPLIANCE = "target/compliance";
+    private static final String FIRST = "report-first";
+    private static final String SECOND = "report-second";
+    private static final String NODE_PROJECT = "pkg:npm/fixture-library";
+    private static final String TOOL = "log4j-core";
+    private static final String LICENSES = "licenses";
+    private static final String BUILD_USE = "\"Build\"";
     private static final String EXTENDED = "-Pextended";
     private static final String COMPLETE = "airness:module-complete";
     private static final String WEB = "plugin-vulnerability/report-web";
@@ -51,13 +61,90 @@ class ComplianceReportTest {
     }
 
     @Test
-    void theReportEmbedsTheEvaluatedToolInventoryAndSourceIdentity() {
-        assertEquals(0, Run.PATCHED.status(), Run.PATCHED::toString);
+    void theReportIsADraftThatIdentifiesItsSource() {
+        Run.PUBLISHED.assertDraftOfItsCommit();
     }
 
     @Test
-    void theMixedMonorepoGetsOneSbomOfItsMavenAndNpmPackagesAndThePinnedNode() {
-        assertEquals(0, Run.MIXED.status(), Run.MIXED::toString);
+    void theReportEmbedsTheEvaluatedToolInventory() {
+        List<JsonNode> tools = Run.PUBLISHED.sbom().components().stream()
+            .filter(component -> TOOL.equals(component.path("name").asText())).toList();
+        assertTrue(
+            tools.stream().filter(tool -> "2.26.1".equals(version(tool)))
+                .anyMatch(tool -> !tool.path(LICENSES).isEmpty()),
+            () -> "the evaluated plugin override and its declared license: " + tools
+        );
+        assertTrue(
+            tools.stream().noneMatch(tool -> "2.14.1".equals(version(tool))),
+            () -> "the report retained a replaced tool version: " + tools
+        );
+        String csv = Run.PUBLISHED.csv();
+        assertTrue(csv.contains(BUILD_USE) && csv.contains(TOOL), "the CSV names the tool's Maven use");
+    }
+
+    @Test
+    void theReactorPublishesOneReportOfAllItsModules() {
+        Set<String> names = Run.PUBLISHED.sbom().names();
+        assertTrue(names.containsAll(Set.of("consumer", FIRST, SECOND, "report-web")), names::toString);
+        assertEquals(
+            List.of(), Stream.of(FIRST, SECOND, "report-web").filter(Run.PUBLISHED::publishedBy).toList(),
+            "a reactor module published an extra report pair"
+        );
+    }
+
+    @Test
+    void theMixedMonorepoGetsOneSbomOfItsMavenAndNpmPackages() {
+        List<JsonNode> components = Run.PUBLISHED.sbom().components();
+        Set<String> references = components.stream().map(component -> component.path("bom-ref").asText())
+            .collect(Collectors.toUnmodifiableSet());
+        List<String> web = Run.PUBLISHED.sbom()
+            .dependencies(reference -> reference.startsWith("org.sample:report-web:"));
+        assertAll(
+            () -> assertEquals(1, purls("pkg:npm/%40airness/node@" + Harness.version()).size(), "@airness/node"),
+            () -> assertTrue(references.contains(NODE_PROJECT), "the node project the npm packages belong to"),
+            () -> assertEquals(components.size(), references.size(), "a component is listed twice"),
+            () -> assertTrue(web.contains(NODE_PROJECT), () -> "the TypeScript module joins its node project: " + web)
+        );
+    }
+
+    @Test
+    void theSbomListsThePinnedToolchain() {
+        assertAll(
+            () -> assertFalse(purls("pkg:generic/toolchain/node@").isEmpty(), "the pinned Node"),
+            () -> assertFalse(purls("pkg:npm/%40pnpm/exe.").isEmpty(), "the pinned pnpm")
+        );
+        for (String tool : List.of("openjdk", "maven")) {
+            List<JsonNode> listed = purls("pkg:generic/toolchain/" + tool + "@");
+            assertEquals(1, listed.size(), () -> tool + " is listed once: " + listed);
+            assertFalse(listed.getFirst().path("hashes").isEmpty(), () -> tool + " has its checksum: " + listed);
+            assertFalse(listed.getFirst().path(LICENSES).isEmpty(), () -> tool + " has its license: " + listed);
+        }
+    }
+
+    @Test
+    void theReportSaysHowTheNpmPackagesWereScanned() {
+        String html = Run.PUBLISHED.html();
+        assertAll(
+            () -> assertTrue(html.contains("api.osv.dev/v1/querybatch"), "the database's address"),
+            () -> assertFalse(html.contains("no scanner has read them"), "the scanned packages are called unscanned"),
+            () -> assertTrue(html.contains("data-inventory=\"inventory-npm\""), "the npm inventory"),
+            () -> assertTrue(html.contains("looked up in OSV, an open vulnerability database"), "the lookup")
+        );
+    }
+
+    @Test
+    void theReportSaysWhatEachNpmPackageIsUsedFor() {
+        Map<Boolean, List<String>> rows = Run.PUBLISHED.csv().lines().filter(line -> line.startsWith("\"pkg:npm/"))
+            .collect(Collectors.partitioningBy(line -> line.startsWith("\"pkg:npm/%40pnpm/exe.")));
+        List<String> pnpm = Optional.ofNullable(rows.get(true)).orElseThrow();
+        List<String> packages = Optional.ofNullable(rows.get(false)).orElseThrow();
+        assertFalse(pnpm.isEmpty() || packages.isEmpty(), () -> "the CSV lists pnpm and the npm packages: " + rows);
+        assertTrue(pnpm.stream().allMatch(line -> line.contains(BUILD_USE)), () -> "pnpm is a build tool: " + pnpm);
+        assertTrue(
+            packages.stream()
+                .allMatch(line -> line.contains("\"Production\"") || line.contains("\"Development\"")),
+            () -> "each package says whether the product ships it: " + packages
+        );
     }
 
     @Test
@@ -68,8 +155,7 @@ class ComplianceReportTest {
     @Test
     void theRootReportIdentifiesAPartialReactor() {
         assertTrue(
-            ConsumerSteps.anyLineMatches(Run.PARTIAL_REPORT, "Partial build: only some of the"),
-            Run.PARTIAL::toString
+            Run.PARTIAL_REPORT.html().contains("Partial build: only some of the"), Run.PARTIAL::toString
         );
     }
 
@@ -91,6 +177,16 @@ class ComplianceReportTest {
     @Test
     void skippedVerificationProducesNoReportPair() {
         assertFalse(Files.exists(Run.CONSUMER.directory().resolve(COMPLIANCE)), Run.SKIPPED::toString);
+    }
+
+    private static String version(JsonNode component) {
+        return component.path("version").asText();
+    }
+
+    // The components of the SBOM whose package URL starts with a text.
+    private static List<JsonNode> purls(String start) {
+        return Run.PUBLISHED.sbom().components().stream()
+            .filter(component -> component.path("purl").asText().startsWith(start)).toList();
     }
 
     /**
@@ -147,19 +243,11 @@ class ComplianceReportTest {
 
         private static final Consumer CONSUMER = frontend(reactor(PluginVulnerabilityFixtures.scanned()));
         private static final Execution REPORT = evidence("compliance_report", "-T2");
-        private static final Execution PATCHED = CONSUMER.check(
-            "compliance_check_patched", CHECK, CONSUMER.directory().toString(), "patched"
+        private static final ComplianceReport PUBLISHED = ComplianceReport.of(
+            CONSUMER, "compliance-published", FIRST, SECOND, "report-web"
         );
-        private static final Execution MIXED = CONSUMER.check(
-            "compliance_check_mixed", CHECK, CONSUMER.directory().toString(), "mixed", Harness.version()
-        );
-        private static final Execution PARTIAL = evidence("compliance_partial", "-pl", "report-first");
-        private static final String COMMIT = CONSUMER.run(
-            "compliance_commit", List.of("git", "rev-parse", "--short=12", "HEAD")
-        ).lines().getFirst();
-        private static final Optional<String> PARTIAL_REPORT = CONSUMER.read(
-            COMPLIANCE + "/oss-compliance-report-consumer-" + COMMIT + ".html"
-        );
+        private static final Execution PARTIAL = evidence("compliance_partial", "-pl", FIRST);
+        private static final ComplianceReport PARTIAL_REPORT = ComplianceReport.of(CONSUMER, "compliance-partial");
         private static final Execution STALE = CONSUMER.maven(
             "compliance_stale", EXTENDED, "airness:tree-snapshot", COMPLETE
         );
@@ -168,8 +256,8 @@ class ComplianceReportTest {
 
         // The root becomes the aggregator of two plain modules, each inheriting it.
         private static Consumer reactor(Consumer root) {
-            return root.write("report-first/pom.xml", module("report-first"))
-                .write("report-second/pom.xml", module("report-second"))
+            return root.write(FIRST + "/pom.xml", module(FIRST))
+                .write(SECOND + "/pom.xml", module(SECOND))
                 .edit(
                     "pom.xml", pom -> pom.replace(
                         "</project>",

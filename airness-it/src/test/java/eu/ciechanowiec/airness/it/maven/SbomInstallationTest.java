@@ -23,7 +23,6 @@ class SbomInstallationTest {
     private static final String POM = "pom.xml";
     private static final String ARTIFACT = "<artifactId>consumer</artifactId>";
     private static final String BOM = "target/bom.json";
-    private static final String CHECK = "sbom-check.py";
     private static final String NAME = "sbom-consumer";
     private static final String SKIP_TESTS = "-DskipTests";
     private static final String PACKAGE = "package";
@@ -64,7 +63,7 @@ class SbomInstallationTest {
 
     @Test
     void jsonInventoryPreservesDependencyScopesRelationshipsAndPrivacy() {
-        assertEquals(0, Run.INSTALL_CHECK.status(), Run.INSTALL_CHECK::toString);
+        Run.INSTALLED_BOM.assertDescribes(NAME, Run.CONSUMER.directory());
     }
 
     @Test
@@ -119,7 +118,7 @@ class SbomInstallationTest {
 
     @Test
     void nativeScopePropertiesCannotNarrowTheInventory() {
-        assertEquals(0, Run.OVERRIDE_CHECK.status(), Run.OVERRIDE_CHECK::toString);
+        Run.OVERRIDDEN_BOM.assertDescribes(NAME, Run.CONSUMER.directory());
     }
 
     @Test
@@ -145,9 +144,7 @@ class SbomInstallationTest {
             .edit(POM, pom -> PomEdits.declareProperty(pom, "commons-codec.version", "1.19.0"));
         private static final Path GENERATED = CONSUMER.directory().resolve(BOM);
         private static final Execution INSTALL = CONSUMER.maven("sbom_install", "clean", "install", SKIP_TESTS);
-        private static final Execution INSTALL_CHECK = CONSUMER.check(
-            "sbom_check_install", CHECK, GENERATED.toString(), NAME, CONSUMER.directory().toString()
-        );
+        private static final SbomInventory INSTALLED_BOM = new SbomInventory(CONSUMER.read(BOM));
         private static final boolean INSTALLED = ConsumerSteps.sameContent(
             GENERATED, Harness.localRepository().resolve(PUBLISHED)
         );
@@ -169,9 +166,7 @@ class SbomInstallationTest {
             "-DincludeProvidedScope=false", "-DincludeRuntimeScope=false", "-DoutputName=hidden",
             "-DincludeTestScope=true", "-DexcludeTypes=jar", "-DincludeBomSerialNumber=true"
         );
-        private static final Execution OVERRIDE_CHECK = CONSUMER.check(
-            "sbom_check_override", CHECK, GENERATED.toString(), NAME, CONSUMER.directory().toString()
-        );
+        private static final SbomInventory OVERRIDDEN_BOM = new SbomInventory(CONSUMER.read(BOM));
         private static final Execution MISSING = CONSUMER.delete(BOM)
             .maven("sbom_missing", "enforcer:enforce@airness-sbom-output", SKIP_TESTS);
 

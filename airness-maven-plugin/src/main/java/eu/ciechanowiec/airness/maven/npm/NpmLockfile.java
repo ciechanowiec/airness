@@ -1,19 +1,14 @@
 package eu.ciechanowiec.airness.maven.npm;
 
+import eu.ciechanowiec.airness.maven.node.project.PnpmLock;
+import eu.ciechanowiec.airness.maven.node.project.PnpmLock.Dependency;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 import lombok.SneakyThrows;
-import org.jspecify.annotations.Nullable;
-import org.yaml.snakeyaml.LoaderOptions;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
-import org.yaml.snakeyaml.error.YAMLException;
 
 /**
  * The {@code pnpm-lock.yaml} of a node project, read for what a build that installs no node project still knows: which
@@ -23,7 +18,7 @@ import org.yaml.snakeyaml.error.YAMLException;
  */
 record NpmLockfile(Path file) {
 
-    static final String NAME = "pnpm-lock.yaml";
+    private static final String DEVELOPMENT = "devDependencies";
 
     /**
      * The SHA-256 of the lockfile, and of no text when there is none, as the inventory gate takes it.
@@ -43,31 +38,13 @@ record NpmLockfile(Path file) {
      * @return whether the product ships an npm package, which a lockfile that cannot be read never denies
      */
     boolean ships() {
-        return !Files.isRegularFile(this.file) || !this.developing();
-    }
-
-    // A lockfile can hold a document of its own for the package manager before the project's.
-    @SneakyThrows
-    private boolean developing() {
-        String text = Files.readString(this.file);
         try {
-            Iterable<Object> documents = new Yaml(new SafeConstructor(new LoaderOptions())).loadAll(text);
-            return StreamSupport.stream(documents.spliterator(), false).allMatch(NpmLockfile::development);
-        } catch (YAMLException _) {
-            return false;
+            Map<String, Map<String, Dependency>> importers = Files.isRegularFile(this.file)
+                ? PnpmLock.read(this.file).importers() : Map.of();
+            return importers.isEmpty() || importers.values().stream().flatMap(members -> members.values().stream())
+                .anyMatch(dependency -> !DEVELOPMENT.equals(dependency.kind()));
+        } catch (IOException _) {
+            return true;
         }
-    }
-
-    private static boolean development(Object document) {
-        Optional<Map<?, ?>> importers = mapping(document).flatMap(top -> mapping(top.get("importers")));
-        Stream<Map<?, ?>> members = importers.stream().flatMap(found -> found.values().stream())
-            .flatMap(importer -> mapping(importer).stream());
-        return importers.isPresent() && members.noneMatch(
-            importer -> importer.containsKey("dependencies") || importer.containsKey("optionalDependencies")
-        );
-    }
-
-    private static Optional<Map<?, ?>> mapping(@Nullable Object value) {
-        return value instanceof Map<?, ?> found ? Optional.of(found) : Optional.empty();
     }
 }

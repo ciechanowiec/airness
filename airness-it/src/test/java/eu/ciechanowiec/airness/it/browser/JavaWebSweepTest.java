@@ -1,14 +1,17 @@
 package eu.ciechanowiec.airness.it.browser;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.Harness;
-import java.io.IOException;
+import eu.ciechanowiec.airness.it.JsonText;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -26,6 +29,8 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 @Tag("browser")
 @ResourceLock("browser")
 class JavaWebSweepTest {
+
+    private static final String ABOUT_PAGE = "/about";
 
     @Test
     void uncoveredInventoryRoutesFailTheSweep() {
@@ -119,12 +124,28 @@ class JavaWebSweepTest {
 
     @Test
     void theHtmxFragmentIsRecordedAsFragmentCoverageApartFromSweptPages() {
-        assertEquals(0, Run.FRAGMENTS.status(), Run.FRAGMENTS::toString);
+        List<String> fragments = JsonText.texts(discovery("").path("fragmentRoutes"));
+        assertTrue(fragments.contains("/fragment/row"), fragments::toString);
     }
 
     @Test
     void theSignedInVisitJudgesTheProtectedPageAndLeavesTheUnchangedPublicPages() {
-        assertEquals(0, Run.SIGNED_IN.status(), Run.SIGNED_IN::toString);
+        JsonNode signedIn = discovery("/signed-in");
+        List<String> visited = JsonText.texts(signedIn.path("visitedRoutes"));
+        List<String> judged = JsonText.texts(signedIn.path("locations"));
+        assertAll(
+            () -> assertTrue(visited.containsAll(List.of("/account", ABOUT_PAGE)), visited::toString),
+            () -> assertEquals("/account", signedIn.path("probeRoute").asText(), "the page that proved the session"),
+            () -> assertFalse(judged.contains(ABOUT_PAGE), judged::toString)
+        );
+    }
+
+    // What the last sweep discovered, as a stranger or in the named visit.
+    private static JsonNode discovery(String visit) {
+        return JsonText.read(
+            Run.CONSUMER.read(Run.SWEEP + visit + "/discovery.json")
+                .orElseThrow(() -> new AssertionError(Run.COVERED.toString()))
+        );
     }
 
     /**
@@ -153,44 +174,12 @@ class JavaWebSweepTest {
             $1<li><a th:href="@{/login}">Sign in</a></li>\
             """;
 
-        private static final String SKIPPED = """
-            import json
-            import sys
-            from pathlib import Path
-            manifest_file = Path(sys.argv[1]) / 'package.json'
-            manifest = json.loads(manifest_file.read_text())
-            manifest['airness']['accessibilitySkipRoutes'] = [
-                {'pattern': '/bye', 'reason': 'the fixture ends the session on a GET to prove the sweep stops there'}
-            ]
-            manifest_file.write_text(json.dumps(manifest, indent=2) + '\\n')
-            """;
-
-        private static final String FRAGMENT_ROUTES = """
-            import json, sys; sys.exit("/fragment/row" not in json.load(open(sys.argv[1]))["fragmentRoutes"])""";
-
-        // The signed-in visit reached the protected page, proved its session with it, and handed its passes the
-        // protected page without the public pages, which look the same signed in.
-        private static final String SIGNED_IN_ROUTES = """
-            import json
-            import sys
-            report = json.load(open(sys.argv[1]))
-            assert '/account' in report['visitedRoutes'] and '/about' in report['visitedRoutes']
-            assert report['probeRoute'] == '/account'
-            assert '/about' not in report['locations']
-            """;
-
         private static final Consumer CONSUMER = JavaWebFixtures.application();
         private static final Execution UNCOVERED = sweep("java_web_uncovered");
         private static final Optional<String> COVERAGE = CONSUMER.read(COVERAGE_FILE);
         private static final List<Execution> SIGNED_IN_SWEEPS = signedIn();
         private static final Execution SESSION_ENDED = SIGNED_IN_SWEEPS.getFirst();
         private static final Execution COVERED = SIGNED_IN_SWEEPS.getLast();
-        private static final Execution FRAGMENTS = CONSUMER.run(
-            "java_web_fragment_routes", List.of("python3", "-c", FRAGMENT_ROUTES, SWEEP + "/discovery.json")
-        );
-        private static final Execution SIGNED_IN = CONSUMER.run(
-            "java_web_signed_in_routes", List.of("python3", "-c", SIGNED_IN_ROUTES, SWEEP + "/signed-in/discovery.json")
-        );
 
         // Extended binds the history and secret checks and the vulnerability scan to package, which this case does not
         // need, so it stops at prepare-package and packs the artifact with the two goals package would have run. Both
@@ -227,18 +216,18 @@ class JavaWebSweepTest {
             }
         }
 
-        @SneakyThrows
         private static void skipTheSignOut() {
-            Execution skipped = CONSUMER.run(
-                "java_web_skip_routes", List.of("python3", "-c", SKIPPED, CONSUMER.directory().toString())
-            );
-            if (skipped.status() != 0) {
-                throw new IOException("declaring the sign-out out of scope failed" + System.lineSeparator() + skipped);
-            }
-            CONSUMER.commit(
+            CONSUMER.editJson("package.json", Run::withoutTheSignOut).commit(
                 "test(it): cover every route of the Thymeleaf application",
                 "The page that ends the session is declared out of scope with its reason."
             );
+        }
+
+        private static ObjectNode withoutTheSignOut(ObjectNode manifest) {
+            manifest.withObjectProperty("airness").putArray("accessibilitySkipRoutes").addObject()
+                .put("pattern", "/bye")
+                .put("reason", "the fixture ends the session on a GET to prove the sweep stops there");
+            return manifest;
         }
 
         // The declared port is held by another listener for the whole run, as a developer's server or another

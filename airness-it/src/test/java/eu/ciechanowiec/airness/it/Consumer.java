@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.it;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -124,6 +125,17 @@ public final class Consumer {
     }
 
     /**
+     * Rewrites a JSON file of the project, such as a {@code package.json}.
+     *
+     * @param relative the file, relative to the project root
+     * @param change   what becomes of the object it holds
+     * @return this project
+     */
+    public Consumer editJson(String relative, UnaryOperator<ObjectNode> change) {
+        return this.edit(relative, text -> JsonText.printed(change.apply(JsonText.object(text))));
+    }
+
+    /**
      * Reads a file of the project.
      *
      * @param relative the file, relative to the project root
@@ -240,7 +252,7 @@ public final class Consumer {
     }
 
     /**
-     * Runs a command in the project, such as a check script, Docker or pnpm.
+     * Runs a command in the project, such as Docker or pnpm.
      *
      * @param id      the name the execution's log is written under, unique within the run
      * @param command the command and its arguments
@@ -248,24 +260,6 @@ public final class Consumer {
      */
     public Execution run(String id, List<String> command) {
         return Execution.run(id, this.directory, Map.of(), command);
-    }
-
-    /**
-     * Runs a check script under {@code airness-it}, such as {@code sbom-check.py}, in the project, handing it the
-     * repository this build installed the harness into, since a script that starts Maven reads no
-     * {@code .mvn/maven.config} either.
-     *
-     * @param id        the name the execution's log is written under, unique within the run
-     * @param script    the script's file name under {@code airness-it}
-     * @param arguments its arguments
-     * @return the finished execution
-     */
-    public Execution check(String id, String script, String... arguments) {
-        List<String> command = Stream.concat(
-            Stream.of("python3", Harness.repository().resolve("airness-it").resolve(script).toString()),
-            Stream.of(arguments)
-        ).toList();
-        return Execution.run(id, this.directory, Map.of("MAVEN_ARGS", Harness.mavenArguments()), command);
     }
 
     /**

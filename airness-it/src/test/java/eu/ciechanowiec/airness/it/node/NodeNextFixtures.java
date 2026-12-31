@@ -1,10 +1,10 @@
 package eu.ciechanowiec.airness.it.node;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.Harness;
-import eu.ciechanowiec.airness.it.NodeProjectSteps;
 import eu.ciechanowiec.airness.it.NpmRegistry;
 import eu.ciechanowiec.airness.it.PomEdits;
 import java.util.List;
@@ -174,7 +174,7 @@ final class NodeNextFixtures {
         private static final Consumer CONSUMER = application();
         private static final Optional<String> PROXY = CONSUMER.read("src/proxy.ts");
         private static final Execution BUILT = CONSUMER.maven("node_next", "clean", "verify");
-        private static final Consumer FILES = NodeProjectSteps.copyAside(
+        private static final Consumer FILES = ConsumerSteps.copyAside(
             CONSUMER, "node-next-default", List.of("target/bom.json", "target/airness/notices/components.json")
         );
 
@@ -197,7 +197,7 @@ final class NodeNextFixtures {
             "node_next_extended", EXTENDED, "airness:node-gate@node-gate-npm-sbom", BUILD_GATE, SHIPPED_PACKAGES,
             BUNDLE_GATE, E2E_GATE
         );
-        private static final Consumer FILES = NodeProjectSteps.copyAside(
+        private static final Consumer FILES = ConsumerSteps.copyAside(
             CONSUMER, "node-next-extended", List.of(
                 RESULTS + "npm-sbom.json", RESULTS + "bom.cdx.json", RESULTS + "carried.json",
                 "target/airness/notices/components.json", "target/airness/notices/THIRD-PARTY-NOTICES.txt"
@@ -213,26 +213,16 @@ final class NodeNextFixtures {
 
         private static final String FAINT = "<p style={{ color: '#c8c8c8' }}>Faint</p>\n      <h1>";
 
-        private static final String BUDGET = """
-            import json
-            import sys
-
-            path = sys.argv[1]
-            with open(path, encoding='utf-8') as manifest:
-                document = json.load(manifest)
-            document['airness']['bundleBudgetBytes'] = 1
-            with open(path, 'w', encoding='utf-8') as manifest:
-                json.dump(document, manifest, indent=2)
-                manifest.write('\\n')
-            """;
-
-        private static final Consumer CONSUMER = NodeProjectSteps.python(
-            ExtendedGates.CONSUMER.edit("src/app/page.tsx", page -> ConsumerSteps.replaceFirst(page, "<h1>", FAINT)),
-            "node_next_budget",
-            List.of("-c", BUDGET, ExtendedGates.CONSUMER.directory().resolve("package.json").toString())
-        );
+        private static final Consumer CONSUMER = ExtendedGates.CONSUMER
+            .edit("src/app/page.tsx", page -> ConsumerSteps.replaceFirst(page, "<h1>", FAINT))
+            .editJson("package.json", Report::lowered);
         private static final Execution BUILT = CONSUMER.maven(
             "node_next_report", EXTENDED, "-Dairness.enforce=false", "validate", BUILD_GATE, BUNDLE_GATE, E2E_GATE
         );
+
+        private static ObjectNode lowered(ObjectNode manifest) {
+            manifest.withObjectProperty("airness").put("bundleBudgetBytes", 1);
+            return manifest;
+        }
     }
 }

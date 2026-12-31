@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.node.project;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.node.PackageManifest;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -57,18 +58,40 @@ public final class PackageManifests {
     }
 
     /**
+     * The text of the manifest in a directory.
+     *
+     * @param directory the directory
+     * @return the text, or empty where it holds no {@code package.json}
+     */
+    public static Optional<String> text(Path directory) {
+        return Repository.readText(directory.resolve(NodeManifests.MANIFEST));
+    }
+
+    /**
      * Every dependency a manifest installs, under the section that declares it. A file another check refuses as
      * unreadable declares nothing here, so it is reported once.
      *
      * @param manifest the text of the manifest
      * @return the section, the name and the specifier of each, in file order within a section
      */
-    static Stream<Declaration> installed(String manifest) {
+    public static Stream<Declaration> installed(String manifest) {
         JsonNode document = lenient(manifest);
         return INSTALLED.stream().flatMap(
             section -> document.path(section).propertyStream()
                 .map(entry -> new Declaration(section, entry.getKey(), entry.getValue().asText()))
         );
+    }
+
+    /**
+     * Every peer dependency a manifest names, under the section {@code dependencies}, where pnpm records one it
+     * installs of its own accord.
+     *
+     * @param manifest the text of the manifest
+     * @return the name and the specifier of each, in file order
+     */
+    public static Stream<Declaration> peers(String manifest) {
+        return lenient(manifest).path(PEERS).propertyStream()
+            .map(entry -> new Declaration(INSTALLED.getFirst(), entry.getKey(), entry.getValue().asText()));
     }
 
     private static JsonNode lenient(String manifest) {

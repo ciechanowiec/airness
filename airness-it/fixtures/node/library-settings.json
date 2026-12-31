@@ -1,0 +1,24 @@
+{
+  "generatedArtefacts": [
+    {
+      "pattern": "src/generated/**",
+      "reason": "the API client generator writes it"
+    },
+    {
+      "pattern": "src/generated/routes.ts",
+      "reason": "the route generator writes it",
+      "command": [
+        "node",
+        "-e",
+        "require('node:fs').mkdirSync('src/generated', {recursive: true}); require('node:fs').writeFileSync('src/generated/routes.ts', 'export const routes = []\\n')"
+      ]
+    }
+  ],
+  "productionDeadCode": true,
+  "productionEntries": [
+    {
+      "pattern": "scripts/migrate.ts",
+      "reason": "the start script runs it before the server"
+    }
+  ]
+}

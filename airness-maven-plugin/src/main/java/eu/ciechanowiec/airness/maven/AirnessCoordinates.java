@@ -32,7 +32,7 @@ public final class AirnessCoordinates {
     /**
      * The groupId of every artifact Airness publishes.
      */
-    static final String GROUP = "eu.ciechanowiec";
+    public static final String GROUP = "eu.ciechanowiec";
 
     /**
      * The artifactId of the Airness aggregator, which every module of the Airness build descends from.

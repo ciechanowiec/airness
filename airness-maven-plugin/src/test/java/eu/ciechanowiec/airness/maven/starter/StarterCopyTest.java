@@ -180,7 +180,6 @@ class StarterCopyTest {
             StarterCopy.write(starter.root(), this.directory, REQUEST, VERSION);
         }
 
-        assertFalse(Files.readString(this.directory.resolve("pom.xml")).contains("npm-registry.py"));
         assertFalse(Files.readString(this.directory.resolve(".gitignore")).contains(".npmrc"));
         assertFalse(Files.readString(this.directory.resolve("AGENTS.md")).contains("local npm registry"));
     }
@@ -192,7 +191,6 @@ class StarterCopyTest {
             StarterCopy.write(starter.root(), this.directory, REQUEST, SNAPSHOT_VERSION);
         }
 
-        assertTrue(Files.readString(this.directory.resolve("pom.xml")).contains("npm-registry.py"));
         assertTrue(Files.readString(this.directory.resolve(".gitignore")).contains(".npmrc"));
         assertTrue(Files.readString(this.directory.resolve("AGENTS.md")).contains("local npm registry"));
         try (Stream<Path> files = Files.walk(this.directory)) {

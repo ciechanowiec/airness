@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.node.project;
 
+import eu.ciechanowiec.airness.governance.Repository;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -29,12 +30,7 @@ import java.util.function.Predicate;
  */
 public final class StaleHarnessRoutes {
 
-    /**
-     * The npm scope of the harness packages.
-     */
-    public static final String SCOPE = "@airness";
-
-    private static final String KEY = SCOPE + ":registry";
+    private static final String KEY = "@airness:registry";
     private static final String COMMENTS = "#;";
     private static final String LOCALHOST = "localhost";
     private static final Duration PROBE = Duration.ofSeconds(1);
@@ -58,6 +54,27 @@ public final class StaleHarnessRoutes {
     }
 
     /**
+     * The line that routes the harness packages to a registry.
+     *
+     * @param registry the address of the registry
+     * @return the line, as an {@code .npmrc} holds it
+     */
+    public static String line(URI registry) {
+        return KEY + "=" + registry;
+    }
+
+    /**
+     * Whether a file routes the harness packages to a registry, other than one on this machine that no longer runs.
+     *
+     * @param npmrc the {@code .npmrc}, which need not exist
+     * @return whether a line of it names such a registry for the scope of the harness packages
+     */
+    public boolean routed(Path npmrc) {
+        return Repository.readText(npmrc).stream().flatMap(String::lines)
+            .anyMatch(line -> route(line) && !this.stale(line));
+    }
+
+    /**
      * Removes from a file each line that routes the harness packages to a registry on this machine that no longer
      * runs, and the file when nothing else is left in it.
      *
@@ -73,7 +90,7 @@ public final class StaleHarnessRoutes {
             List<String> lines = Files.readAllLines(npmrc);
             List<String> stale = lines.stream().filter(this::stale).toList();
             if (!stale.isEmpty()) {
-                rewrite(npmrc, lines.stream().filter(line -> !stale.contains(line)).toList());
+                NpmrcFile.write(npmrc, lines.stream().filter(line -> !stale.contains(line)).toList());
             }
             return stale;
         } catch (IOException exception) {
@@ -81,24 +98,18 @@ public final class StaleHarnessRoutes {
         }
     }
 
-    // The file keeps the lines left, or goes when nothing but blank lines is left.
-    private static void rewrite(Path npmrc, List<String> kept) throws IOException {
-        if (kept.stream().allMatch(String::isBlank)) {
-            Files.delete(npmrc);
-        } else {
-            Files.write(npmrc, kept);
-        }
+    private boolean stale(String line) {
+        return route(line) && loopback(NpmrcLines.value(line.substring(line.indexOf('=') + 1)))
+            .filter(address -> !this.answering.test(address))
+            .isPresent();
     }
 
-    private boolean stale(String line) {
+    private static boolean route(String line) {
         String setting = line.strip();
         int equals = setting.indexOf('=');
         // A key before the sign means the line holds at least two characters, so its first one can be read.
-        boolean route = equals > 0 && COMMENTS.indexOf(setting.charAt(0)) < 0
+        return equals > 0 && COMMENTS.indexOf(setting.charAt(0)) < 0
             && KEY.equals(setting.substring(0, equals).strip());
-        return route && loopback(NpmrcLines.value(setting.substring(equals + 1)))
-            .filter(address -> !this.answering.test(address))
-            .isPresent();
     }
 
     private static Optional<InetSocketAddress> loopback(String address) {

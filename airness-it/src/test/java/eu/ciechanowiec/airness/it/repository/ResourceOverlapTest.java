@@ -8,8 +8,10 @@ import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.RepositoryFixtures;
-import java.util.List;
+import eu.ciechanowiec.airness.it.Sbom;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,8 @@ class ResourceOverlapTest {
 
     private static final String ARTIFACT_CONTENT = "airness:artifact-content";
     private static final String QUIET = "--quiet";
+    private static final String DEPENDENCY = "airness-it-overlap-";
+    private static final String NAME = "name";
     private static final String JAR = "jar:jar";
     private static final String SHADE = "shade:shade@repackage";
     private static final String SKIP_TESTS = "-DskipTests";
@@ -41,17 +45,6 @@ class ResourceOverlapTest {
         + "<artifactId>maven-jar-plugin</artifactId><configuration><archive><manifest>"
         + "<addDefaultImplementationEntries>false</addDefaultImplementationEntries>"
         + "</manifest></archive></configuration></plugin>";
-
-    // The SBOM of the finished archive marks the left-out dependency excluded and keeps the shipped one required.
-    private static final String SCOPES = """
-        import json
-        import sys
-
-        with open(sys.argv[1], encoding="utf-8") as bom:
-            scopes = {component["name"]: component.get("scope") for component in json.load(bom)["components"]}
-        sys.exit(0 if scopes.get("airness-it-overlap-second") == "excluded"
-                 and scopes.get("airness-it-overlap-first") == "required" else 1)
-        """;
 
     @Test
     void aResourceOfWhichTheShadeKeptOneOfTwoDifferentCopiesIsRefused() {
@@ -93,7 +86,13 @@ class ResourceOverlapTest {
 
     @Test
     void onlyTheDependencyTheArtifactSetLeavesOutIsMarkedExcluded() {
-        assertEquals(0, Run.BOM_SCOPES.status(), Run.BOM_SCOPES::toString);
+        Map<String, String> scopes = Sbom.of(Run.BOM.orElseThrow()).components().stream()
+            .filter(component -> component.path(NAME).asText().startsWith(DEPENDENCY)).collect(
+                Collectors.toUnmodifiableMap(
+                    component -> component.path(NAME).asText(), component -> component.path("scope").asText()
+                )
+            );
+        assertEquals(Map.of(DEPENDENCY + "first", "required", DEPENDENCY + "second", "excluded"), scopes);
     }
 
     @Test
@@ -130,9 +129,6 @@ class ResourceOverlapTest {
             "overlap_sbom", "cyclonedx:makeBom@airness-sbom", "airness:shipped-sbom"
         );
         private static final Optional<String> BOM = CONSUMER.read("target/bom.json");
-        private static final Execution BOM_SCOPES = CONSUMER.run(
-            "overlap_sbom_scopes", List.of("python3", "-c", SCOPES, "target/bom.json")
-        );
         private static final Execution MERGED = CONSUMER
             .edit("pom.xml", pom -> pom.replaceFirst("(?s)<artifactSet>.*?</artifactSet>", ""))
             .edit("pom.xml", pom -> pom.replaceFirst("<transformers>", APPENDING))
@@ -152,7 +148,7 @@ class ResourceOverlapTest {
                 "config/defaults.properties"
             );
             RepositoryFixtures.install(
-                "overlap_install_" + name, consumer.directory().resolve(name + ".jar"), "airness-it-overlap-" + name
+                "overlap_install_" + name, consumer.directory().resolve(name + ".jar"), DEPENDENCY + name
             );
             return consumer;
         }

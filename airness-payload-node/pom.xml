@@ -34,7 +34,8 @@
 
     <!--
         The @airness/node tarball this module installs is the one the reactor has just packed in airness-node. This
-        dependency only orders the reactor, so that airness-node is packed before the registry below serves it.
+        dependency only orders the reactor, so that airness-node is packed before the inherited harness-registry goal
+        serves it.
     -->
     <dependencies>
         <dependency>
@@ -48,98 +49,6 @@
 
     <build>
         <plugins>
-            <!--
-                The local registry that serves @airness/node until it is published, on a port of its own: it binds a free
-                port, adds the scope line to the ignored .npmrc, then the port file, and stops when Maven exits,
-                removing the line.
-                The stale port file goes first and the build waits for the new one, so node-dependencies, at
-                initialize, installs only once the registry answers, and two concurrent builds never share one. Every
-                change to airness-node changes the tarball's integrity, which the lockfile records, so
-                harness-lock-refresh below refreshes a stale lock, or one left with merge conflict markers, and then
-                stops the build, which has rewritten a tracked file; the next build runs on the refreshed lock. It is
-                bound to validate, which always precedes the frozen install at initialize. In CI
-                it refreshes nothing and fails, so a branch whose committed lock is stale cannot pass.
-            -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>harness-registry-reset</id>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <executable>sh</executable>
-                            <arguments>
-                                <argument>-c</argument>
-                                <argument>mkdir -p "$0" &amp;&amp; rm -f "$0/registry.port"</argument>
-                                <argument>${project.build.directory}</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>harness-registry</id>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <executable>python3</executable>
-                            <async>true</async>
-                            <asyncDestroyOnShutdown>true</asyncDestroyOnShutdown>
-                            <arguments>
-                                <argument>${project.basedir}/.airness/npm-registry.py</argument>
-                                <argument>--port-file</argument>
-                                <argument>${project.build.directory}/registry.port</argument>
-                                <argument>--npmrc</argument>
-                                <argument>${project.basedir}/.npmrc</argument>
-                                <argument>--scope</argument>
-                                <argument>@airness</argument>
-                                <argument>--fresh</argument>
-                                <argument>${project.basedir}/../airness-node/target/airness-node-${project.version}.tgz</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>harness-registry-ready</id>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <executable>sh</executable>
-                            <arguments>
-                                <argument>-c</argument>
-                                <argument>waited=0; until [ -s "$0" ]; do [ "$waited" -ge 300 ] &amp;&amp; { echo "the local registry did not start" &gt;&amp;2; exit 1; }; sleep 0.1; waited=$((waited + 1)); done</argument>
-                                <argument>${project.build.directory}/registry.port</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <!--
-                        Bound at validate, before node-dependencies at initialize, with the pnpm the Airness
-                        toolchain puts on the path.
-                    -->
-                    <execution>
-                        <id>harness-lock-refresh</id>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <executable>sh</executable>
-                            <arguments>
-                                <argument>-c</argument>
-                                <argument>pnpm="$(command -v pnpm)" || { echo 'The lock refresh runs the pnpm of the Airness toolchain, and no pnpm is on the path; build through sh .airness/toolchain.sh run mvn, or in the dev container' &gt;&amp;2; exit 1; }; exec python3 "$0" --refresh-with "$pnpm" --lockfile "$1" --fresh "$2"</argument>
-                                <argument>${project.basedir}/.airness/npm-registry.py</argument>
-                                <argument>${project.basedir}/pnpm-lock.yaml</argument>
-                                <argument>${project.basedir}/../airness-node/target/airness-node-${project.version}.tgz</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <!--
                 The package's own build: the TypeScript compiled into dist before verify, where the gates run, and
                 then packed into target as the tarball the integration fixtures install. Both run under

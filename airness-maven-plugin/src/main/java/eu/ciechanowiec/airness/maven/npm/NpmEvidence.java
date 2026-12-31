@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
+import eu.ciechanowiec.airness.maven.node.project.PnpmLock;
 import eu.ciechanowiec.airness.maven.report.evidence.MavenReportPolicy;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -96,11 +97,11 @@ public record NpmEvidence(String module, String key, Path directory, Path result
     }
 
     private Optional<String> unusable() {
-        NpmLockfile lockfile = new NpmLockfile(this.directory.resolve(NpmLockfile.NAME));
+        NpmLockfile lockfile = new NpmLockfile(this.directory.resolve(PnpmLock.NAME));
         Optional<String> reason = this.present()
             ? Optional.of(this.read(INVENTORY).path(LOCKFILE).asText())
                 .filter(recorded -> !recorded.equals(lockfile.digest()))
-                .map(_ -> this.subject() + " has an npm inventory of another " + NpmLockfile.NAME)
+                .map(_ -> this.subject() + " has an npm inventory of another " + PnpmLock.NAME)
             : Optional.of(this.subject() + " has no npm inventory");
         return reason.filter(_ -> lockfile.ships());
     }

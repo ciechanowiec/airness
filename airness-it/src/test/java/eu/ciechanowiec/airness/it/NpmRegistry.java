@@ -1,17 +1,15 @@
 package eu.ciechanowiec.airness.it;
 
+import eu.ciechanowiec.airness.maven.node.registry.PackedPackage;
+import eu.ciechanowiec.airness.maven.node.registry.TarballRegistry;
+import eu.ciechanowiec.airness.maven.node.registry.TarballRegistry.Release;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardWatchEventKinds;
-import java.nio.file.WatchKey;
-import java.nio.file.WatchService;
-import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import lombok.SneakyThrows;
 
@@ -23,9 +21,7 @@ import lombok.SneakyThrows;
  */
 public final class NpmRegistry {
 
-    private static final Duration STARTUP = Duration.ofSeconds(30);
-    private static final String SCRIPT
-        = "airness-assets/src/main/resources/airness/project-files/node/.airness/npm-registry.py.asset";
+    private static final Instant LONG_AGO = Instant.parse("2020-01-01T00:00:00Z");
 
     private final String address;
 
@@ -56,17 +52,13 @@ public final class NpmRegistry {
             "airness-node/target/airness-node-" + Harness.version() + ".tgz"
         );
         Files.copy(packed, archive);
-        List<String> old = oldPackages(staging);
-        Path port = staging.resolve("port");
-        List<String> command = Stream.of(
-            Stream.of("python3", Harness.repository().resolve(SCRIPT).toString(), "--port-file", port.toString()),
-            Stream.of("--fresh", archive.toString()), fresh.stream().map(Path::toString),
-            Stream.of("--old"), old.stream()
-        ).flatMap(stream -> stream).toList();
-        Path log = staging.resolve("registry.log");
-        Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        Runtime.getRuntime().addShutdownHook(Thread.ofVirtual().unstarted(process::destroy));
-        return new NpmRegistry("http://127.0.0.1:" + awaitPort(staging, port, log) + "/");
+        Instant now = Instant.now(Clock.systemUTC());
+        List<Path> current = Stream.concat(Stream.of(archive), fresh.stream()).toList();
+        List<Release> releases = Stream.concat(
+            PackedPackage.all(current).stream().map(content -> new Release(content, now)),
+            PackedPackage.all(oldPackages(staging)).stream().map(content -> new Release(content, LONG_AGO))
+        ).toList();
+        return new NpmRegistry(TarballRegistry.serving(releases).address().toString());
     }
 
     /**
@@ -114,7 +106,7 @@ public final class NpmRegistry {
         }
     }
 
-    private static List<String> oldPackages(Path staging) throws IOException {
+    private static List<Path> oldPackages(Path staging) throws IOException {
         List<Path> packages = fixturePackages();
         for (Path fixture : packages) {
             Path packageStaging = Files.createDirectories(
@@ -124,54 +116,16 @@ public final class NpmRegistry {
                 "registry_copy_" + fixture.getFileName(), staging,
                 List.of("cp", "-R", fixture + "/.", packageStaging.resolve("package").toString())
             );
-            Execution.require(
-                "registry_pack_" + fixture.getFileName(), staging,
-                List.of("tar", "-czf", packageStaging + ".tgz", "-C", packageStaging.toString(), "package")
-            );
+            NpmTarball.pack(packageStaging, Path.of(packageStaging + ".tgz"));
         }
         return packages.stream().map(fixture -> staging.resolve("packages").resolve(fixture.getFileName() + ".tgz"))
-            .map(Path::toString).toList();
+            .toList();
     }
 
     private static List<Path> fixturePackages() throws IOException {
         try (Stream<Path> listed = Files.list(Harness.fixture("node-packages"))) {
             return listed.sorted().toList();
         }
-    }
-
-    // The registry writes the port it bound into the port file once it serves, so the wait is on that file's creation,
-    // bounded by the startup time.
-    private static String awaitPort(Path staging, Path port, Path log) throws IOException, InterruptedException {
-        Instant deadline = Instant.now().plus(STARTUP);
-        try (WatchService watch = port.getFileSystem().newWatchService()) {
-            staging.register(watch, StandardWatchEventKinds.ENTRY_CREATE);
-            while (pending(port)) {
-                Optional<WatchKey> event = nextEvent(watch, deadline);
-                if (event.isEmpty() && pending(port)) {
-                    throw new IOException(
-                        "the @airness/node registry did not start" + System.lineSeparator() + Files.readString(log)
-                    );
-                }
-                event.ifPresent(NpmRegistry::rearm);
-            }
-        }
-        return Files.readString(port).strip();
-    }
-
-    private static Optional<WatchKey> nextEvent(WatchService watch, Instant deadline) throws InterruptedException {
-        Duration left = Duration.between(Instant.now(), deadline);
-        return left.isNegative() ? Optional.empty()
-            : Optional.ofNullable(watch.poll(left.toMillis(), TimeUnit.MILLISECONDS));
-    }
-
-    // Whether the registry has yet to write its port.
-    private static boolean pending(Path port) throws IOException {
-        return !Files.isRegularFile(port) || Files.size(port) == 0;
-    }
-
-    private static void rearm(WatchKey key) {
-        key.pollEvents();
-        key.reset();
     }
 
     @SneakyThrows

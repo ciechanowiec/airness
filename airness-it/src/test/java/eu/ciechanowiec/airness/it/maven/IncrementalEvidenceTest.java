@@ -49,7 +49,8 @@ class IncrementalEvidenceTest {
 
     @Test
     void restoredUnitAndIntegrationCoverageContainsBothBranches() {
-        Execution check = ManagedPluginFixtures.combinedCheck();
-        assertEquals(0, check.status(), check::toString);
+        ManagedPluginOutputs outputs = ManagedPluginFixtures.combinedOutputs();
+        outputs.assertBothBranchesCovered();
+        outputs.assertOneIntegrationTestPassed();
     }
 }

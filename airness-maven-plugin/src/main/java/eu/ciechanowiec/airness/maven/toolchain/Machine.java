@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.toolchain;
 
+import eu.ciechanowiec.airness.maven.ContinuousIntegration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -7,8 +8,7 @@ import java.util.Map;
 /**
  * What the toolchain check needs to know about the machine a build runs on.
  *
- * @param ci           whether a CI system runs the build, which every common one announces by setting {@code CI} to
- *                     {@code true}
+ * @param ci           whether a CI system runs the build
  * @param devcontainer whether the build runs inside the dev container, which the marker its Dockerfile writes
  *                     identifies
  * @param extended     whether the build runs Extended verification, the one that needs a Docker daemon
@@ -30,7 +30,7 @@ record Machine(boolean ci, boolean devcontainer, boolean extended) {
      */
     static Machine of(Map<String, String> environment, Path marker, boolean extended) {
         return new Machine(
-            "true".equalsIgnoreCase(environment.getOrDefault("CI", "")), Files.isRegularFile(marker), extended
+            ContinuousIntegration.runs(environment), Files.isRegularFile(marker), extended
         );
     }
 }

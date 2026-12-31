@@ -1,10 +1,14 @@
 package eu.ciechanowiec.airness.it.browser;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.Execution;
+import eu.ciechanowiec.airness.it.JsonText;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -16,29 +20,8 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 @ResourceLock("browser")
 class BrowserDeltaScopeTest {
 
-    private static final String SCOPE = """
-        import json
-        import sys
-        from pathlib import Path
-        result = Path(sys.argv[1])
-        record = json.loads(result.read_text())
-        scopes = [json.loads((result.parent / name).read_text()) for name in record['evidence']]
-        assert len(scopes) == 1
-        scope = scopes[0]
-        assert scope['isComplete'] is False
-        assert [route['target'] for route in scope['routes']] == ['/alpha']
-        assert scope['stories'] == []
-        assert scope['baseline'] and scope['branch'] == 'origin/main'
-        """;
-
-    private static final String SEEDED = """
-        import json
-        import sys
-        report = json.load(open(sys.argv[1]))
-        assert {'route': '/gamma'} in report['seededRoutes'], report['seededRoutes']
-        assert '/gamma' in report['visitedRoutes']
-        assert '/gamma' not in report['locations']
-        """;
+    private static final String RESULTS = "target/airness/node/module/";
+    private static final String GAMMA = "/gamma";
 
     @Test
     void aScopedSweepPassesThroughTheInstalledHarness() {
@@ -52,14 +35,39 @@ class BrowserDeltaScopeTest {
 
     @Test
     void evidenceSelectsOnlyTheChangedAlphaRouteAndRecordsItsBaseline() {
-        assertEquals(0, Run.SCOPE_EVIDENCE.status(), Run.SCOPE_EVIDENCE::toString);
+        List<JsonNode> scopes = read(RESULTS + "e2e.json").path("evidence").valueStream()
+            .map(name -> read(RESULTS + name.asText())).toList();
+        assertEquals(1, scopes.size(), scopes::toString);
+        JsonNode scope = scopes.getFirst();
+        assertAll(
+            () -> assertFalse(scope.path("isComplete").asBoolean(true), scope::toString),
+            () -> assertEquals(
+                List.of("/alpha"),
+                scope.path("routes").valueStream().map(route -> route.path("target").asText()).toList()
+            ),
+            () -> assertTrue(scope.path("stories").isArray() && scope.path("stories").isEmpty(), scope::toString),
+            () -> assertFalse(scope.path("baseline").asText().isEmpty(), scope::toString),
+            () -> assertEquals("origin/main", scope.path("branch").asText())
+        );
     }
 
     // Discovery requests the page no link reaches from the route inventory even in a scoped run, which covers it, and
     // the scope still keeps it from the passes, since the change does not reach it.
     @Test
     void discoveryRequestsAndCoversTheUnlinkedPageAndTheScopeKeepsItFromThePasses() {
-        assertEquals(0, Run.SEEDED_DISCOVERY.status(), Run.SEEDED_DISCOVERY::toString);
+        JsonNode discovery = read("node_modules/.airness/e2e/test-results/airness-sweep/discovery.json");
+        assertAll(
+            () -> assertTrue(
+                discovery.path("seededRoutes").valueStream().anyMatch(JsonText.read("{\"route\": \"/gamma\"}")::equals),
+                () -> discovery.path("seededRoutes").toString()
+            ),
+            () -> assertTrue(JsonText.texts(discovery.path("visitedRoutes")).contains(GAMMA)),
+            () -> assertFalse(JsonText.texts(discovery.path("locations")).contains(GAMMA))
+        );
+    }
+
+    private static JsonNode read(String relative) {
+        return JsonText.read(Run.FIXTURE.read(relative).orElseThrow(() -> new AssertionError(Run.DELTA.toString())));
     }
 
     private static final class Run {
@@ -69,19 +77,5 @@ class BrowserDeltaScopeTest {
         ).git("remote", "add", "origin", ".").git("update-ref", "refs/remotes/origin/main", "HEAD")
             .edit("src/app/alpha/page.tsx", page -> page + "\n/* change the first route only */\n");
         private static final Execution DELTA = BrowserFixtures.swept(FIXTURE, "browser_delta");
-        private static final Execution SCOPE_EVIDENCE = FIXTURE.run(
-            "browser_delta_scope",
-            List.of(
-                "python3", "-c", SCOPE, FIXTURE.directory().resolve("target/airness/node/module/e2e.json").toString()
-            )
-        );
-        private static final Execution SEEDED_DISCOVERY = FIXTURE.run(
-            "browser_delta_seeded",
-            List.of(
-                "python3", "-c", SEEDED,
-                FIXTURE.directory().resolve("node_modules/.airness/e2e/test-results/airness-sweep/discovery.json")
-                    .toString()
-            )
-        );
     }
 }

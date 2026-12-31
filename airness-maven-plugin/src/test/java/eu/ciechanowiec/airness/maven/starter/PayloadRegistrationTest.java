@@ -9,8 +9,9 @@ import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.asset.Layer;
 import eu.ciechanowiec.airness.maven.FixtureProjects;
 import eu.ciechanowiec.airness.maven.HarnessVersions;
+import eu.ciechanowiec.airness.maven.LocalRepository;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
-import eu.ciechanowiec.airness.maven.node.LocalHarnessRegistry;
+import eu.ciechanowiec.airness.maven.node.registry.HarnessRegistry;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -111,8 +112,8 @@ class PayloadRegistrationTest {
                     "eu/ciechanowiec/airness-payload-node/9.8.8-SNAPSHOT/airness-payload-node-9.8.8-SNAPSHOT.tgz"
                 )
             ),
-            LocalHarnessRegistry.tarballs(
-                repository, Set.of("@airness/payload", "@airness/node", "payload"), "9.8.8-SNAPSHOT"
+            HarnessRegistry.tarballs(
+                LocalRepository.at(repository), Set.of("@airness/payload", "@airness/node", "payload"), "9.8.8-SNAPSHOT"
             )
         );
     }
@@ -134,7 +135,6 @@ class PayloadRegistrationTest {
         assertTrue(Files.readString(this.directory.resolve("compose.yaml")).contains("services:"));
         assertTrue(Files.readString(this.directory.resolve("AGENTS.md")).startsWith("## Content Site"));
         assertTrue(Files.isRegularFile(this.directory.resolve(".dockerignore")));
-        assertFalse(pom.contains("npm-registry.py"), "a released harness installs from the public registry");
         assertFalse(Files.readString(this.directory.resolve(".gitignore")).contains(".npmrc"));
         assertFalse(Files.readString(this.directory.resolve("AGENTS.md")).contains("local npm registry"));
         try (Stream<Path> files = Files.walk(this.directory)) {
@@ -152,9 +152,6 @@ class PayloadRegistrationTest {
             StarterCopy.write(starter.root(), this.directory, REQUEST, SNAPSHOT);
         }
 
-        String pom = Files.readString(this.directory.resolve("pom.xml"));
-        assertTrue(pom.contains("npm-registry.py"));
-        assertTrue(pom.contains("airness-payload-node-${project.parent.version}.tgz"));
         assertTrue(Files.readString(this.directory.resolve(".gitignore")).contains(".npmrc"));
         assertTrue(Files.readString(this.directory.resolve("AGENTS.md")).contains("local npm registry"));
         try (Stream<Path> files = Files.walk(this.directory)) {

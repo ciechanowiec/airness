@@ -46,7 +46,9 @@
         <!--
             Whether the source-shaping goals rewrite the sources they judge rather than only report them: the
             formatters of the declared node projects here, and the Java formatter and the template formatter the
-            Java parent adds. Only the format profile below sets it.
+            Java parent adds. harness-registry reads it too: its refresh of a stale pnpm-lock.yaml rewrites a tracked
+            file and stops the build, which belongs to a build that verifies and not to one that only formats. Only
+            the format profile below sets it.
         -->
         <airness.source.formatting.apply>false</airness.source.formatting.apply>
         <skipTests>false</skipTests>
@@ -139,13 +141,22 @@
                         otherwise go unchecked. node-dependencies does nothing in a module that declares no node
                         project. It runs at initialize, with the Node and pnpm of the toolchain, so each project's
                         locked dependencies are in place before any phase where a project builds its frontend with
-                        node-run.
+                        node-run. harness-registry goes right before it, because it serves the harness packages a
+                        SNAPSHOT build installs and refreshes a lock the frozen install would refuse. Under a released
+                        harness it does nothing.
                     -->
                     <execution>
                         <id>airness-node-projects</id>
                         <phase>validate</phase>
                         <goals>
                             <goal>node-projects</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>airness-harness-registry</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>harness-registry</goal>
                         </goals>
                     </execution>
                     <execution>

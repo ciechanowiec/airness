@@ -35,6 +35,7 @@
         <airness.test.timeout>45 m</airness.test.timeout>
         <!-- Default verification compiles and checks the suite, and only Extended verification runs it. -->
         <skipTests>true</skipTests>
+        <jackson.version>2.23.1</jackson.version>
     </properties>
 
     <dependencies>
@@ -52,6 +53,33 @@
         <dependency>
             <groupId>eu.ciechanowiec</groupId>
             <artifactId>airness-governance</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The registry a build serves the harness's npm packages from, which serves the fixtures here too. -->
+        <dependency>
+            <groupId>eu.ciechanowiec</groupId>
+            <artifactId>airness-maven-plugin</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+            <!-- The registry needs Jackson alone, which this module declares, and nothing else the plugin runs with. -->
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- Reads the JSON a consumer build writes and edits the manifests of a fixture. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${jackson.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

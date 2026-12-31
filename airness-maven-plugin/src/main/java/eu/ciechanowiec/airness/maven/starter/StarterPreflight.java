@@ -13,11 +13,9 @@ import lombok.experimental.UtilityClass;
 /**
  * What making an application needs from the machine, asked before anything is written.
  *
- * <p>The goal ends by committing what it made, and for a SNAPSHOT harness it serves the npm packages from a
- * registry that runs on {@code python3}. Either missing failed the goal after the slow install, and left a directory
- * that a second attempt refused as not empty. Git answers whether it knows an author and a committer with
- * {@code git var}, which applies the same rule as the commit, so a machine without an identity, such as a fresh
- * container, is told before the first file is written.
+ * <p>The goal ends by committing what it made, after the slow install. Git answers whether it knows an author and a
+ * committer with {@code git var}, which applies the same rule as the commit, so a machine without an identity, such as
+ * a fresh container, is told before the first file is written.
  */
 @UtilityClass
 final class StarterPreflight {
@@ -27,11 +25,10 @@ final class StarterPreflight {
     /**
      * Every reason the machine cannot make an application.
      *
-     * @param snapshot whether the harness is a SNAPSHOT, which serves its npm packages from a local registry
-     * @param refusal  why a command fails, or nothing when it succeeds
+     * @param refusal why a command fails, or nothing when it succeeds
      * @return the reasons, each with its remedy, or none
      */
-    static List<String> problems(boolean snapshot, Function<List<String>, Optional<String>> refusal) {
+    static List<String> problems(Function<List<String>, Optional<String>> refusal) {
         Stream<String> author = refusal.apply(List.of("git", "var", "GIT_AUTHOR_IDENT")).stream().map(
             reason -> "Git knows no author for the commit airness:new ends with: " + reason + ". Set user.name and"
                 + " user.email with git config --global, or GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL."
@@ -40,12 +37,7 @@ final class StarterPreflight {
             reason -> "Git knows no committer for the commit airness:new ends with: " + reason + ". Set user.name"
                 + " and user.email with git config --global, or GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL."
         );
-        Stream<String> python = snapshot ? refusal.apply(List.of("python3", "--version")).stream().map(
-            reason -> "A SNAPSHOT harness serves its npm packages to the first install from a local registry that"
-                + " runs on python3, which did not run: " + reason + ". Install Python 3, or make the application"
-                + " with a released harness."
-        ) : Stream.empty();
-        return Stream.of(author, committer, python).flatMap(stream -> stream).toList();
+        return Stream.concat(author, committer).toList();
     }
 
     /**
