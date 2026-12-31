@@ -10,6 +10,8 @@ import eu.ciechanowiec.airness.maven.cloud.EngineVersionCheck;
 import eu.ciechanowiec.airness.maven.cloud.ModuleSources;
 import eu.ciechanowiec.airness.maven.cloud.RegistryReleases;
 import eu.ciechanowiec.airness.maven.cloud.SupportCalendar;
+import eu.ciechanowiec.airness.maven.opentofu.AssignedVariables;
+import eu.ciechanowiec.airness.maven.opentofu.TestDuties;
 import eu.ciechanowiec.airness.maven.version.ProjectImages;
 import eu.ciechanowiec.airness.maven.version.ReactorNodeProjects;
 import java.io.IOException;
@@ -31,8 +33,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Checks the repository's OpenTofu configuration: its format, that every root module initializes from its committed
- * lock file and validates, that the tests of every module that holds some pass, and that every AWS service it names
- * runs a version AWS supports and the repository runs as a container. It also reports newer releases of the providers.
+ * lock file and validates, that a test plans every root module whole and proves every condition, that the tests pass,
+ * and that every AWS service it names runs a version AWS supports and the repository runs as a container. It also
+ * reports newer releases of the providers.
  */
 @Mojo(name = "opentofu", defaultPhase = LifecyclePhase.PREPARE_PACKAGE, threadSafe = true)
 public final class OpentofuMojo extends AbstractRepositoryMojo {
@@ -67,6 +70,7 @@ public final class OpentofuMojo extends AbstractRepositoryMojo {
             "OpenTofu: " + modules.size() + " root module(s), " + tested.size() + " with tests; " + process.image()
         );
         List<String> findings = new ArrayList<>(inputs.problems());
+        findings.addAll(new TestDuties(inputs.root(), inputs.files(), modules, inputs.suites()).findings());
         findings.addAll(format(process));
         OpentofuWorkspace workspace = workspace(tree);
         OpentofuRun run = new OpentofuRun(
@@ -91,7 +95,7 @@ public final class OpentofuMojo extends AbstractRepositoryMojo {
             readings.add(
                 ConfiguredEngines.read(
                     shown.getKey(), ScannerJson.read(shown.getValue()),
-                    ConfiguredEngines.assignedVariables(directory, inputs.files()),
+                    AssignedVariables.of(directory, inputs.files()),
                     ModuleSources.of(tree.input().resolve(shown.getKey()))
                 )
             );

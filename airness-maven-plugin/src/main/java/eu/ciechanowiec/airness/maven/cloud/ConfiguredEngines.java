@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.maven.cloud;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import eu.ciechanowiec.airness.governance.Repository;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -22,8 +21,6 @@ public record ConfiguredEngines(List<EngineVersion> versions, List<String> unrea
 
     // A version, or a Lambda runtime.
     private static final Pattern VERSION = Pattern.compile("[a-z]*\\d[\\w.]*|provided(?:\\.\\w+)?");
-    private static final Pattern AUTOMATIC = Pattern.compile("(?:terraform|.+\\.auto)\\.tfvars(?:\\.json)?");
-    private static final Pattern SET = Pattern.compile("(?m)^[ \\t{,]*\"?(?<name>[A-Za-z_][\\w-]*)\"?[ \\t]*[=:]");
     private static final String FALSE = "false";
     private static final String UPGRADES = "auto_minor_version_upgrade";
 
@@ -43,7 +40,7 @@ public record ConfiguredEngines(List<EngineVersion> versions, List<String> unrea
      *
      * @param module        the root module, relative to the repository root
      * @param configuration the configuration
-     * @param set           the variables a file OpenTofu reads by itself sets, as {@link #assignedVariables} finds them
+     * @param set           the variables a file OpenTofu reads by itself sets
      * @param sources       the text of the modules
      * @return the versions its resources and the resources of the modules it calls name
      */
@@ -82,22 +79,6 @@ public record ConfiguredEngines(List<EngineVersion> versions, List<String> unrea
             readings.stream().flatMap(reading -> reading.versions().stream()).toList(),
             readings.stream().flatMap(reading -> reading.unread().stream()).toList()
         );
-    }
-
-    /**
-     * The variables the committed files OpenTofu reads by itself set in a module, whose defaults therefore don't hold.
-     *
-     * @param module the directory of the module
-     * @param files  the committed files
-     * @return the names, with those of the attributes inside their values
-     */
-    public static Set<String> assignedVariables(Path module, Collection<Path> files) {
-        return files.stream()
-            .filter(file -> module.equals(file.getParent()))
-            .filter(file -> AUTOMATIC.matcher(String.valueOf(file.getFileName())).matches())
-            .map(file -> Repository.readText(file).orElse(""))
-            .flatMap(text -> SET.matcher(text).results().map(match -> match.group("name")))
-            .collect(Collectors.toUnmodifiableSet());
     }
 
     private static Optional<EngineVersion> version(
