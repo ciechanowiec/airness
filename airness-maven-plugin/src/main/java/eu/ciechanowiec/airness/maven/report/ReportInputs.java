@@ -10,7 +10,6 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportLicenses;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import eu.ciechanowiec.airness.maven.shipped.MavenLicenseMetadata;
 import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -35,11 +34,6 @@ import org.apache.maven.project.ProjectBuildingRequest;
  * serve the whole build, which {@link BuildTools} names, are listed under one module.
  */
 public final class ReportInputs {
-
-    /**
-     * The evidence key, and the provenance fact, under which the tools that listed the shipped images are named.
-     */
-    static final String IMAGE_LISTER = "Image package lister";
 
     private final Instant started;
     private final OsvScan osv;
@@ -122,7 +116,7 @@ public final class ReportInputs {
             this.started
         );
         List<ReportPackage> dependencies = MavenReportArtifacts.dependencies(project, licenses);
-        String sbom = ReportSbom.read(project.getId(), build, this.started, dependencies);
+        ReportSbom.require(project.getId(), build, this.started, dependencies);
         CarriedReportInputs carried = CarriedReportInputs.read(project, this.metadata, dependencies);
         ImageReportInputs shipped = this.images.apply(project);
         NpmReportInputs npm = NpmReportInputs.read(project, this.started, this.osv, shipped.language());
@@ -132,25 +126,18 @@ public final class ReportInputs {
                 owner ? tools.packages(project.getId()) : List.<ReportPackage>of()
             ).flatMap(List::stream).toList()
         );
-        Path inputs = build.resolve("airness/plugin-inputs");
         Path scan = build.resolve("dependency-check-report.json");
-        List<ReportAdvisory> advisories = ReportVulnerabilities.read(
-            scan, this.started, project.getId(),
-            ReportVulnerabilities.harnessNotes(inputs)
-        );
+        List<ReportAdvisory> advisories = ReportVulnerabilities.read(scan, this.started);
         List<ReportAdvisory> runtimes = PackageExceptions.judged(
-            project, shipped.own(), owner ? tools.findings(this.osv, project.getId()) : List.of(), tools.answers()
+            project, shipped.own(), owner ? tools.findings(this.osv) : List.of(), tools.answers()
         );
         List<ReportAdvisory> all = Stream.of(advisories, npm.advisories(), shipped.system(), runtimes)
             .flatMap(List::stream).toList();
         String documents = ReportJson.encode(
             Stream.concat(ReportJson.parse(npm.documents()).valueStream(), shipped.documents().stream()).toList()
         );
-        // The tools that listed the shipped images, empty for a module that ships none.
         Map<String, String> evidence = Map.of(
-            "SBOM", sbom,
-            "SBOM SHA-256", ReportJson.hash(sbom), "Scanner SHA-256", ReportJson.hash(Files.readString(scan)),
-            "Scan date", ReportJson.read(scan).path("projectInfo").path("reportDate").asText(),
+            ReportModule.NVD_STATE, ReportVulnerabilities.state(scan),
             "Graph", ReportJson.encode(
                 npm.graph(
                     ReportGraph.joined(
@@ -158,8 +145,10 @@ public final class ReportInputs {
                     )
                 )
             ),
-            NpmReportInputs.DOCUMENTS, documents, IMAGE_LISTER, String.join(", ", shipped.listers())
+            NpmReportInputs.DOCUMENTS, documents
         );
-        return new ReportModule(project.getId(), packages, all, evidence, shipped.needed(all), shipped.packages());
+        return new ReportModule(
+            project.getId(), packages, all, evidence, shipped.needed(all), shipped.packages(), shipped.shipped()
+        );
     }
 }

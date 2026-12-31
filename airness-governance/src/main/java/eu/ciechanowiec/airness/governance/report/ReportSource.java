@@ -17,7 +17,8 @@ public record ReportSource(String commit, String fingerprint, String generatedAt
     /**
      * The draft reason a working tree with uncommitted changes carries.
      */
-    public static final String DIRTY = "Uncommitted changes: no commit describes exactly what this report covers.";
+    public static final String DIRTY = "The examined source code contained changes that aren't part of the "
+        + "xref:#source-commit[stated Git commit].";
 
     public ReportSource {
         draftReasons = List.copyOf(draftReasons);

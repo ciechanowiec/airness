@@ -77,7 +77,7 @@ class ShippedReportInputsTest {
         assertFalse(entry(packages, HUNSPELL).production());
         assertTrue(entry(packages, STDLIB).production());
         ReportPackage prawn = entry(packages, PRAWN);
-        assertEquals(List.of(new ReportUse(MODULE, ReportUse.PRODUCTION, "Transitive")), prawn.uses());
+        assertEquals(List.of(new ReportUse(MODULE, ReportUse.PRODUCTION, ReportUse.BUNDLED)), prawn.uses());
         assertEquals(List.of(RUBY, "GPL-2.0-only"), prawn.licenses(), "a declared expression offers alternatives");
         assertEquals(Map.of(), prawn.notices());
         assertEquals(List.of(RUBY), entry(packages, JSON_GEM).licenses());
@@ -173,7 +173,10 @@ class ShippedReportInputsTest {
         ReportJson.write(
             build.resolve("dependency-check-report.json"), Map.of(
                 "projectInfo", Map.of("reportDate", STARTED.toString()), "dependencies", List.of(),
-                "scanInfo", Map.of()
+                "scanInfo", Map.of(
+                    "dataSource",
+                    List.of(Map.of("name", "NVD API Last Modified", "timestamp", "2026-10-12T21:18:32Z"))
+                )
             )
         );
         Files.copy(scenario.bom(), build.resolve("bom.json"));
@@ -203,7 +206,7 @@ class ShippedReportInputsTest {
     private ReportModule module(MavenProject module) {
         try (OsvStub osv = new OsvStub(); ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
             return new ReportInputs(STARTED, osv.scan(), maven.builder(), maven.request())
-                .readAll(List.of(module), BuildTools.of(List.of(), List.of(module))).getFirst();
+                .readAll(List.of(module), BuildTools.of(RecordedTools.of(), List.of(module))).getFirst();
         }
     }
 }

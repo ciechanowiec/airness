@@ -72,6 +72,15 @@ record JqFiles(Path root, List<Path> modules, List<Path> tests, List<Path> data)
     }
 
     /**
+     * Whether the repository holds a file jq runs on.
+     *
+     * @return whether it holds a module or a test
+     */
+    boolean present() {
+        return !(this.modules.isEmpty() && this.tests.isEmpty());
+    }
+
+    /**
      * The verdicts on the files. Coverage is judged only once every module compiles and every test passes, because a
      * test that fails anyway proves nothing about the function broken under it.
      *
@@ -79,7 +88,7 @@ record JqFiles(Path root, List<Path> modules, List<Path> tests, List<Path> data)
      */
     List<Findings> findings() {
         Findings names = new Findings("jq modules that share a name, so rename one", this.shared());
-        boolean judged = names.clean() && !(this.modules.isEmpty() && this.tests.isEmpty());
+        boolean judged = names.clean() && this.present();
         return judged ? Stream.concat(Stream.of(names), this.verdicts().stream()).toList() : List.of(names);
     }
 

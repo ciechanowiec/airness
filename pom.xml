@@ -973,7 +973,7 @@
                             The project's own artifacts are not third-party. A sibling module, or a library
                             the owner publishes under the same group, carries the license the project's root
                             pom states, which may be LicenseRef-Proprietary: the project's to state, not this
-                            allowlist's to admit, and the compliance report leaves them out alike. A project
+                            allowlist's to admit, and the software report leaves them out alike. A project
                             cannot widen this, since license.excludedGroups is the harness's.
                         -->
                         <excludedGroups>${project.groupId}</excludedGroups>
@@ -1030,7 +1030,7 @@
                                 closure of the harness itself carries two data packages under them, caniuse-lite
                                 through eslint-plugin-unicorn and spdx-exceptions through eslint-plugin-jsdoc, so
                                 without them every node project fails this list; each obliges attribution, which
-                                the compliance report gives.
+                                the software report gives.
 
                                 WTFPL grants every use without condition. It is admitted because truncate-utf8-bytes,
                                 which sanitize-filename reaches, carries it, so without it every application that
@@ -1062,6 +1062,14 @@
                             <includedLicense>WTFPL</includedLicense>
                             <includedLicense>X11</includedLicense>
                             <includedLicense>Zlib</includedLicense>
+                            <!--
+                                Two permissive licenses of code inside jq, which the toolchain installs and the
+                                software report lists where a build runs it: decNumber under ICU, which is the MIT
+                                terms with the advertising clause of X11, and the conversion of numbers under dtoa.
+                                Each asks that its notice stays with a copy, and reaches nothing that runs the tool.
+                            -->
+                            <includedLicense>ICU</includedLicense>
+                            <includedLicense>dtoa</includedLicense>
                         </includedLicenses>
                         <licenseMerges>
                             <licenseMerge>HTMLTIDY|Java HTML Tidy License|HTML Tidy License</licenseMerge>

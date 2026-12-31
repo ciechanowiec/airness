@@ -9,7 +9,7 @@ import org.apache.maven.plugins.annotations.Mojo;
 
 /**
  * No Dockerfile upgrades the system packages its base image holds, so the repair for a package a shipped image
- * holds vulnerable is a newer release of the base, which the compliance report names.
+ * holds vulnerable is a newer release of the base, which the software report names.
  */
 @Mojo(name = "dockerfile-upgrades", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class DockerfileUpgradesMojo extends AbstractRepositoryMojo {

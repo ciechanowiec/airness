@@ -79,17 +79,15 @@ public final class ReportProjects {
     static List<String> qualifications(Collection<MavenProject> selected, boolean partial, boolean enforced) {
         return Stream.<Stream<String>>of(
             partial ? Stream.of(
-                "Partial build: only some of the project's modules took part, so packages of the others may be missing."
+                "Only some modules of the project were built, so components of the others can be missing."
             ) : Stream.empty(),
             enforced ? Stream.empty()
                 : Stream.of(
-                    "Checks not enforced: the build reported problems without failing on them, so the report doesn't "
-                        + "show that the checks passed."
+                    "The build reported the problems it found without failing."
                 ),
             selected.stream().anyMatch(project -> active(project, "delta"))
                 ? Stream.of(
-                    "Partial browser checks: only the pages the change affects were checked, so this isn't a complete "
-                        + "verification."
+                    "The browser tests covered only the pages that the latest changes affect."
                 )
                 : Stream.empty()
         ).flatMap(stream -> stream).toList();

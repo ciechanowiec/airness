@@ -27,6 +27,11 @@
         it declares pom packaging and depends on the @airness/payload npm package at this parent's version.
     </description>
 
+    <properties>
+        <!-- What the gates below check beyond the ones of the node layer, which the software report then states. -->
+        <airness.report.traits>content</airness.report.traits>
+    </properties>
+
     <build>
         <plugins>
             <plugin>

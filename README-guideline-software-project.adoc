@@ -320,10 +320,11 @@ These rules govern access, authentication, secrets, cryptography, audit events, 
 . A xref:#check[check] looks up every xref:#dependency[dependency], xref:#direct-dependency[direct] or xref:#transitive-dependency[transitive], and every package in a shipped container image in a public database of vulnerabilities. It fails on every known vulnerability, even a low-rated one. A vulnerability in a system package of a container image fails the check only once a fix is available.
 . A vulnerability is repaired by an upgrade. Where no fix exists, an entry in a vulnerability allowlist explains why the vulnerability can't be exploited and how it will be mitigated. The allowlist contains no unused entries.
 
-[[compliance-report]]
-=== Compliance Report
+[[software-report]]
+=== Software Report
 
-Full verification writes a compliance report on the xref:#dependency[dependencies] for a reviewer outside the project. The report opens with its verdict. It lists every dependency with its license, every known vulnerability with its status, and the license files the product ships.
+. Full verification writes a software report on the xref:#dependency[dependencies] for readers outside the project, together with a software bill of materials (SBOM) that lists the same components. The report opens with its main results. It lists every dependency with its license, every known vulnerability with its status, and the license files that the dependencies carry.
+. A recorded reason explains in plain language why a vulnerability doesn't affect the project. The report quotes it word for word.
 
 [[dependency-freshness]]
 === Freshness

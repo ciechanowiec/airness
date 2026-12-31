@@ -40,8 +40,8 @@ class ClosingTest {
         assertEquals(List.of(library, governed), covered, "what a completing module depends on is finished first");
         assertEquals(
             List.of(
-                distribution.getId() + " inherits no Airness parent and no module that completes depends on it, so"
-                    + " closing does not cover it."
+                "The report doesn't cover the module `+" + distribution.getId() + "+`, because the checks of the build"
+                    + " don't cover it either."
             ),
             Closing.uncovered(required, covered),
             "a module ordered last on a parent of its own is left out and named, never awaited"

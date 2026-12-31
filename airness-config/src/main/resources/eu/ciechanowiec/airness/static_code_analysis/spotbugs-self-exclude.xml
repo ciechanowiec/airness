@@ -31,8 +31,9 @@
         <Class name="eu.ciechanowiec.airness.governance.content.PngBytes"/>
     </Match>
     <Match>
-        <!--  Every text here is escaped by ReportMarkup before it is joined:  -->
-        <Bug pattern="POTENTIAL_XML_INJECTION"/>
-        <Class name="eu.ciechanowiec.airness.governance.report.ReportNoticeText"/>
+        <!--  Reads its templates by constant names from this archive. What a project supplies is only ever a value,
+              which FreeMarker writes and never reads as a template:  -->
+        <Bug pattern="TEMPLATE_INJECTION_FREEMARKER"/>
+        <Class name="eu.ciechanowiec.airness.governance.software.SoftwareReportDocument"/>
     </Match>
 </FindBugsFilter>

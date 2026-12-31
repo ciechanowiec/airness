@@ -11,14 +11,13 @@ import java.util.stream.Stream;
  * @param identity    advisory identifier
  * @param severity    the rating as the database wrote it, or as it wrote that of a vulnerability the advisory answers
  * @param artifact    the package URL, or the file name, of the affected artifact
- * @param modules     every reactor module whose scan reported the finding
  * @param description the advisory's description
  * @param mitigation  the recorded account, or empty while the advisory is open
  * @param aliases     the advisory's other identifiers, such as the CVE a distribution's advisory answers
  */
 public record ReportAdvisory(
-    String identity, String severity, String artifact, List<String> modules, String description,
-    Optional<ReportMitigation> mitigation, List<String> aliases
+    String identity, String severity, String artifact, String description, Optional<ReportMitigation> mitigation,
+    List<String> aliases
 ) {
 
     /**
@@ -28,7 +27,6 @@ public record ReportAdvisory(
         .thenComparing(ReportAdvisory::artifact).thenComparing(ReportAdvisory::identity);
 
     public ReportAdvisory {
-        modules = List.copyOf(modules);
         aliases = List.copyOf(aliases);
     }
 
@@ -74,13 +72,24 @@ public record ReportAdvisory(
      * The same finding reported by another module's scan.
      *
      * @param other the other module's report of this advisory
-     * @return this advisory with both modules
+     * @return this advisory with the identifiers of both
      */
     public ReportAdvisory merge(ReportAdvisory other) {
-        List<String> both = Stream.concat(this.modules.stream(), other.modules.stream()).distinct().sorted().toList();
         List<String> names = Stream.concat(this.aliases.stream(), other.aliases.stream()).distinct().sorted().toList();
         return new ReportAdvisory(
-            this.identity, this.severity, this.artifact, both, this.description, this.mitigation, names
+            this.identity, this.severity, this.artifact, this.description, this.mitigation, names
+        );
+    }
+
+    /**
+     * The same finding with the account that covers it.
+     *
+     * @param account the account
+     * @return this advisory, no longer open
+     */
+    public ReportAdvisory covered(ReportMitigation account) {
+        return new ReportAdvisory(
+            this.identity, this.severity, this.artifact, this.description, Optional.of(account), this.aliases
         );
     }
 

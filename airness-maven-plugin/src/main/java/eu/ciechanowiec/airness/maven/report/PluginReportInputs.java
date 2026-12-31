@@ -25,7 +25,7 @@ import org.eclipse.aether.artifact.Artifact;
 
 /**
  * Publishes licenses for exactly the tool artifacts handed to the vulnerability scanner, and reads them back for the
- * compliance report.
+ * software report.
  */
 @UtilityClass
 final class PluginReportInputs {

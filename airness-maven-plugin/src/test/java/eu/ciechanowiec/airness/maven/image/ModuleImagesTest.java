@@ -26,7 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The images a module ships from the Dockerfiles in its own base directory are built, listed by the pinned scanner
- * where the compliance report reads every image's list, and removed, and a deeper Dockerfile or a base directory a
+ * where the software report reads every image's list, and removed, and a deeper Dockerfile or a base directory a
  * node project owns is left alone.
  */
 class ModuleImagesTest {

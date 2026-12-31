@@ -29,7 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The npm evidence of a declared node project is read where its gates wrote it, judged by the Maven license
- * allowlist, folded into the compliance evidence, and a missing piece fails rather than reading as empty.
+ * allowlist, folded into the report evidence, and a missing piece fails rather than reading as empty.
  */
 class NpmEvidenceTest {
 

@@ -14,8 +14,6 @@ import eu.ciechanowiec.airness.it.NpmRegistry;
 import eu.ciechanowiec.airness.it.PomEdits;
 import java.nio.file.Files;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -39,7 +37,7 @@ class ComplianceReportTest {
     private static final String NODE_PROJECT = "pkg:npm/fixture-library";
     private static final String TOOL = "log4j-core";
     private static final String LICENSES = "licenses";
-    private static final String BUILD_USE = "\"Build\"";
+    private static final String BUILD_USE = " / build / ";
     private static final String EXTENDED = "-Pextended";
     private static final String COMPLETE = "airness:module-complete";
     private static final String WEB = "plugin-vulnerability/report-web";
@@ -49,7 +47,7 @@ class ComplianceReportTest {
     // ignores them, so the report's tree fingerprint describes the committable tree.
 
     @Test
-    void currentLicenseScannerAndSbomEvidenceProducesBothFormats() {
+    void currentLicenseScannerAndSbomEvidenceProducesTheReport() {
         assertEquals(0, Run.REPORT.status(), Run.REPORT::toString);
     }
 
@@ -61,12 +59,12 @@ class ComplianceReportTest {
     }
 
     @Test
-    void theReportIsADraftThatIdentifiesItsSource() {
-        Run.PUBLISHED.assertDraftOfItsCommit();
+    void theReportAndItsSbomNameTheirCommit() {
+        Run.PUBLISHED.assertPairOfItsCommit();
     }
 
     @Test
-    void theReportEmbedsTheEvaluatedToolInventory() {
+    void theSbomHoldsTheEvaluatedToolInventory() {
         List<JsonNode> tools = Run.PUBLISHED.sbom().components().stream()
             .filter(component -> TOOL.equals(component.path("name").asText())).toList();
         assertTrue(
@@ -78,8 +76,7 @@ class ComplianceReportTest {
             tools.stream().noneMatch(tool -> "2.14.1".equals(version(tool))),
             () -> "the report retained a replaced tool version: " + tools
         );
-        String csv = Run.PUBLISHED.csv();
-        assertTrue(csv.contains(BUILD_USE) && csv.contains(TOOL), "the CSV names the tool's Maven use");
+        assertTrue(uses(tools).anyMatch(use -> use.contains(BUILD_USE)), "the SBOM names the tool's Maven use");
     }
 
     @Test
@@ -88,7 +85,7 @@ class ComplianceReportTest {
         assertTrue(names.containsAll(Set.of("consumer", FIRST, SECOND, "report-web")), names::toString);
         assertEquals(
             List.of(), Stream.of(FIRST, SECOND, "report-web").filter(Run.PUBLISHED::publishedBy).toList(),
-            "a reactor module published an extra report pair"
+            "a reactor module published a report of its own"
         );
     }
 
@@ -113,7 +110,7 @@ class ComplianceReportTest {
             () -> assertFalse(purls("pkg:generic/toolchain/node@").isEmpty(), "the pinned Node"),
             () -> assertFalse(purls("pkg:npm/%40pnpm/exe.").isEmpty(), "the pinned pnpm")
         );
-        for (String tool : List.of("openjdk", "maven")) {
+        for (String tool : List.of("openjdk", "maven", "jq")) {
             List<JsonNode> listed = purls("pkg:generic/toolchain/" + tool + "@");
             assertEquals(1, listed.size(), () -> tool + " is listed once: " + listed);
             assertFalse(listed.getFirst().path("hashes").isEmpty(), () -> tool + " has its checksum: " + listed);
@@ -122,29 +119,21 @@ class ComplianceReportTest {
     }
 
     @Test
-    void theReportSaysHowTheNpmPackagesWereScanned() {
-        String html = Run.PUBLISHED.html();
-        assertAll(
-            () -> assertTrue(html.contains("api.osv.dev/v1/querybatch"), "the database's address"),
-            () -> assertFalse(html.contains("no scanner has read them"), "the scanned packages are called unscanned"),
-            () -> assertTrue(html.contains("data-inventory=\"inventory-npm\""), "the npm inventory"),
-            () -> assertTrue(html.contains("looked up in OSV, an open vulnerability database"), "the lookup")
+    void theSbomSaysWhatEachNpmPackageIsUsedFor() {
+        List<String> pnpm = uses(purls("pkg:npm/%40pnpm/exe.")).toList();
+        List<String> packages = uses(purls("pkg:npm/")).filter(use -> !use.contains(BUILD_USE)).toList();
+        assertFalse(pnpm.isEmpty() || packages.isEmpty(), "the SBOM lists pnpm and the npm packages");
+        assertTrue(pnpm.stream().allMatch(use -> use.contains(BUILD_USE)), () -> "pnpm is a build tool: " + pnpm);
+        assertTrue(
+            packages.stream().allMatch(use -> use.contains(" / production / ") || use.contains(" / development / ")),
+            () -> "each package says whether the product ships it: " + packages
         );
     }
 
     @Test
-    void theReportSaysWhatEachNpmPackageIsUsedFor() {
-        Map<Boolean, List<String>> rows = Run.PUBLISHED.csv().lines().filter(line -> line.startsWith("\"pkg:npm/"))
-            .collect(Collectors.partitioningBy(line -> line.startsWith("\"pkg:npm/%40pnpm/exe.")));
-        List<String> pnpm = Optional.ofNullable(rows.get(true)).orElseThrow();
-        List<String> packages = Optional.ofNullable(rows.get(false)).orElseThrow();
-        assertFalse(pnpm.isEmpty() || packages.isEmpty(), () -> "the CSV lists pnpm and the npm packages: " + rows);
-        assertTrue(pnpm.stream().allMatch(line -> line.contains(BUILD_USE)), () -> "pnpm is a build tool: " + pnpm);
-        assertTrue(
-            packages.stream()
-                .allMatch(line -> line.contains("\"Production\"") || line.contains("\"Development\"")),
-            () -> "each package says whether the product ships it: " + packages
-        );
+    void adocentFindsNoErrorInTheTextOfTheReport() {
+        assertFalse(Run.REPORT.matches("adocent found the errors"), Run.REPORT::toString);
+        assertFalse(Run.PARTIAL.matches("adocent found the errors"), Run.PARTIAL::toString);
     }
 
     @Test
@@ -153,10 +142,9 @@ class ComplianceReportTest {
     }
 
     @Test
-    void theRootReportIdentifiesAPartialReactor() {
-        assertTrue(
-            Run.PARTIAL_REPORT.html().contains("Partial build: only some of the"), Run.PARTIAL::toString
-        );
+    void aPartialReactorReplacesTheReportOfTheCompleteOne() {
+        Run.PARTIAL_REPORT.assertPairOfItsCommit();
+        assertFalse(Run.PARTIAL_REPORT.sbom().names().contains(SECOND), Run.PARTIAL::toString);
     }
 
     @Test
@@ -175,12 +163,18 @@ class ComplianceReportTest {
     }
 
     @Test
-    void skippedVerificationProducesNoReportPair() {
+    void skippedVerificationProducesNoReport() {
         assertFalse(Files.exists(Run.CONSUMER.directory().resolve(COMPLIANCE)), Run.SKIPPED::toString);
     }
 
     private static String version(JsonNode component) {
         return component.path("version").asText();
+    }
+
+    private static Stream<String> uses(List<JsonNode> components) {
+        return components.stream().flatMap(component -> component.path("properties").valueStream())
+            .filter(property -> "airness:use".equals(property.path("name").asText()))
+            .map(property -> property.path("value").asText());
     }
 
     // The components of the SBOM whose package URL starts with a text.
@@ -241,6 +235,12 @@ class ComplianceReportTest {
             </project>
             """;
 
+        private static final String FILTER_TEST = """
+            include "greeting"; greeting
+            {"name":"Ada"}
+            "Hello, Ada"
+            """;
+
         private static final Consumer CONSUMER = frontend(reactor(PluginVulnerabilityFixtures.scanned()));
         private static final Execution REPORT = evidence("compliance_report", "-T2");
         private static final ComplianceReport PUBLISHED = ComplianceReport.of(
@@ -258,6 +258,8 @@ class ComplianceReportTest {
         private static Consumer reactor(Consumer root) {
             return root.write(FIRST + "/pom.xml", module(FIRST))
                 .write(SECOND + "/pom.xml", module(SECOND))
+                .write("filters/greeting.jq", "def greeting: \"Hello, \" + .name;\n")
+                .write("filters/greeting.jqtest", FILTER_TEST)
                 .edit(
                     "pom.xml", pom -> pom.replace(
                         "</project>",
@@ -284,7 +286,8 @@ class ComplianceReportTest {
             String[] arguments = Stream.concat(
                 Stream.of(selection),
                 Stream.of(
-                    EXTENDED, "-Dairness.enforce=false", "airness:tree-snapshot", "install:help", "shade:help",
+                    EXTENDED, "-Dairness.enforce=false", "airness:tree-snapshot", "airness:jq", "install:help",
+                    "shade:help",
                     "download:help", "assembly:help", "build-helper:help", "failsafe:help", "airness:plugin-inputs",
                     "license:add-third-party@airness-license-evidence", "cyclonedx:makeBom",
                     "airness:node-gate@node-gate-wiring", "airness:node-gate@node-gate-npm-inventory",

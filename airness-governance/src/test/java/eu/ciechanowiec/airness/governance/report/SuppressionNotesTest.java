@@ -62,25 +62,7 @@ class SuppressionNotesTest {
                     + "Mitigation: marker, saying what limits the risk now and what will remove the vulnerable package"
             ),
             new SuppressionDocument(this.write(document)).problems(LocalDate.now(ZoneOffset.UTC)),
-            "a reviewer reads the plan beside the advisory, so a marker with nothing after it is no plan"
-        );
-    }
-
-    @Test
-    void readsEveryEntrysNotesAsOneLine() {
-        String document = """
-            <suppressions>
-                <suppress>
-                    <notes>The parser is absent.
-                        Added 2026-09-07. Mitigation: Removed with the next upgrade.</notes>
-                    <cve>CVE-2020-27225</cve>
-                </suppress>
-            </suppressions>
-            """;
-        Path file = this.write(document);
-        assertEquals(
-            List.of("The parser is absent. Added 2026-09-07. Mitigation: Removed with the next upgrade."),
-            new SuppressionDocument(file).notes()
+            "a marker with nothing after it is no plan"
         );
     }
 

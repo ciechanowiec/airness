@@ -68,6 +68,17 @@ public final class PackageManifests {
     }
 
     /**
+     * The name a manifest gives its package.
+     *
+     * @param file the manifest
+     * @return the name, empty where it states none or another check refuses the file as unreadable
+     */
+    static Optional<String> name(Path file) {
+        return Repository.readText(file).map(text -> lenient(text).path("name").asText())
+            .filter(name -> !name.isBlank());
+    }
+
+    /**
      * Every dependency a manifest installs, under the section that declares it. A file another check refuses as
      * unreadable declares nothing here, so it is reported once.
      *

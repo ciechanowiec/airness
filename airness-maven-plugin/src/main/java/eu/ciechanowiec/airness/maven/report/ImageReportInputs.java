@@ -8,6 +8,7 @@ import eu.ciechanowiec.airness.governance.container.DockerfileBase;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportCounts;
 import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
+import eu.ciechanowiec.airness.governance.software.SoftwareImage;
 import eu.ciechanowiec.airness.maven.image.DockerImages;
 import eu.ciechanowiec.airness.maven.image.ImageCandidate;
 import eu.ciechanowiec.airness.maven.image.ImageEvidence;
@@ -31,7 +32,6 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -40,7 +40,7 @@ import java.util.stream.Stream;
 import org.apache.maven.project.MavenProject;
 
 /**
- * The shipped-image half of one module's compliance evidence: what every image the {@code image} gate of a node
+ * The shipped-image half of one module's report evidence: what every image the {@code image} gate of a node
  * project built holds, and every image the closing step built from the Dockerfiles in the module's own base
  * directory, and how their findings are judged.
  *
@@ -57,12 +57,12 @@ import org.apache.maven.project.MavenProject;
  *                  mitigates beside its npm findings
  * @param repairs   the repairs, each printed while a finding it answers is open
  * @param packages  every package the images hold, for the report's inventory
- * @param listers   the tools that listed the images, such as {@code Trivy 0.60.0}
+ * @param shipped   the images themselves
  */
 public record ImageReportInputs(
     List<JsonNode> documents, List<ReportAdvisory> system, Own own,
     HeldFindings language, List<ImageRepair> repairs, List<ReportImagePackage> packages,
-    List<String> listers
+    List<SoftwareImage> shipped
 ) {
 
     public ImageReportInputs {
@@ -70,7 +70,7 @@ public record ImageReportInputs(
         system = List.copyOf(system);
         repairs = List.copyOf(repairs);
         packages = List.copyOf(packages);
-        listers = List.copyOf(listers);
+        shipped = List.copyOf(shipped);
     }
 
     /**
@@ -117,7 +117,7 @@ public record ImageReportInputs(
             ),
             judged.stream().flatMap(entry -> entry.verdict().repairs().stream()).toList(),
             judged.stream().flatMap(entry -> entry.packages().stream()).toList(),
-            judged.stream().flatMap(entry -> entry.lister().stream()).distinct().sorted().toList()
+            judged.stream().map(Judged::shipped).toList()
         );
     }
 
@@ -139,9 +139,13 @@ public record ImageReportInputs(
 
     // The node projects not every image of which the image gate listed, as when it failed or never ran.
     private static Set<Path> unread(List<NpmEvidence> projects) {
-        return projects.stream()
-            .filter(node -> !ImageEvidence.complete(ImageSource.of(node), holdsDockerfile(node.directory())))
-            .map(NpmEvidence::directory).collect(Collectors.toUnmodifiableSet());
+        return projects.stream().filter(ImageReportInputs::incomplete).map(NpmEvidence::directory)
+            .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private static boolean incomplete(NpmEvidence node) {
+        boolean ships = UnlistedImages.shipped(node.directory()).findAny().isPresent();
+        return !ImageEvidence.complete(ImageSource.of(node), ships);
     }
 
     /**
@@ -170,71 +174,6 @@ public record ImageReportInputs(
     }
 
     /**
-     * Why a report over these modules cannot be a final one on account of their images: a node project holds a
-     * Dockerfile whose image the {@code image} gate never listed, or a module's base directory one whose image the
-     * closing step never listed, as when the report is regenerated on its own.
-     *
-     * @param projects the modules the report covers
-     * @return the qualifications
-     */
-    static List<String> qualifications(Collection<MavenProject> projects) {
-        Stream<String> nodes = projects.stream().flatMap(project -> NpmEvidence.of(project).stream())
-            .filter(node -> ImageEvidence.of(ImageSource.of(node)).isEmpty() && holdsDockerfile(node.directory()))
-            .map(node -> unlisted(".".equals(node.key()) ? "the repository root" : node.key()));
-        Stream<String> modules = projects.stream()
-            .filter(
-                project -> !ModuleImages.dockerfiles(project).isEmpty()
-                    && ImageEvidence.of(ImageSource.of(project)).isEmpty()
-            ).map(project -> unlisted("the base directory of " + project.getArtifactId()));
-        return Stream.concat(nodes, modules).toList();
-    }
-
-    /**
-     * Names an image for a reader: the Dockerfile that built it, beneath its node project, and the distribution it is
-     * built on.
-     *
-     * @param key        the node project's key, {@code .} for the module itself
-     * @param dockerfile the Dockerfile, relative to the node project
-     * @param inventory  what the image holds
-     * @return such as {@code web/Dockerfile, on Alpine 3.24.4}
-     */
-    static String image(String key, String dockerfile, ImageInventory inventory) {
-        String path = ".".equals(key) ? dockerfile : key + '/' + dockerfile;
-        return inventory.distribution().isEmpty() ? path
-            : path + ", on " + inventory.distributionName() + ' ' + inventory.release();
-    }
-
-    /**
-     * The tool that listed an image, as its document names it. CycloneDX 1.5 lists the tools that wrote a document
-     * as components, and earlier versions as a plain list.
-     *
-     * @param sbom the image's document
-     * @return such as {@code Trivy 0.60.0}, or empty when the document names no tool
-     */
-    static Optional<String> lister(JsonNode sbom) {
-        JsonNode tools = sbom.path("metadata").path("tools");
-        JsonNode listed = tools.isArray() ? tools : tools.path("components");
-        return listed.valueStream().filter(tool -> !tool.path("name").asText().isBlank()).findFirst().map(
-            tool -> (capitalized(tool.path("name").asText()) + ' ' + tool.path("version").asText()).strip()
-        );
-    }
-
-    private static String capitalized(String name) {
-        return name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
-    }
-
-    private static String unlisted(String place) {
-        return "Container image not scanned: the image the Dockerfile in " + place + " builds isn't covered.";
-    }
-
-    // Whether a Dockerfile a commit would carry lies under the node project. Where Git cannot say, nothing is read,
-    // and the report is not drafted on this account.
-    private static boolean holdsDockerfile(Path directory) {
-        return Repository.committableFiles(directory).orElse(List.of()).stream()
-            .anyMatch(file -> ModuleImages.DOCKERFILE.matcher(String.valueOf(file.getFileName())).matches());
-    }
-
-    /**
      * What the images of a module's own Dockerfiles hold, which no node project's allowlist answers for.
      *
      * @param findings the language and runtime findings
@@ -255,21 +194,22 @@ public record ImageReportInputs(
      * @param document the image's document for the aggregate SBOM
      * @param verdict  the verdict
      * @param packages every package the image holds
-     * @param lister   the tool that listed the image, when its document names one
+     * @param shipped  the image itself
      */
     private record Judged(
         ImageSource source, String subject, JsonNode document, ImageVerdict verdict, List<ReportImagePackage> packages,
-        Optional<String> lister
+        SoftwareImage shipped
     ) {
 
         static Judged of(String module, ImageSource source, ImageEvidence evidence, ImageLookups lookups) {
             ImageInventory inventory = ImageInventory.of(evidence.sbom());
-            String image = image(source.key(), evidence.dockerfile(), inventory);
+            String path = path(source, evidence);
             return new Judged(
-                source, module + ' ' + image, ImageSbom.document(module, evidence, inventory),
+                source, module + ' ' + path, ImageSbom.document(module, path, inventory),
                 verdict(module, evidence, inventory, lookups), inventory.packages().stream().map(
-                    entry -> new ReportImagePackage(image, entry.purl(), entry.alternatives(), entry.system())
-                ).toList(), ImageReportInputs.lister(evidence.sbom())
+                    entry -> new ReportImagePackage(entry.purl(), entry.alternatives())
+                ).toList(),
+                new SoftwareImage(path, DockerfileBase.of(text(evidence.file())).map(Judged::tagged).orElse("scratch"))
             );
         }
 
@@ -279,15 +219,27 @@ public record ImageReportInputs(
                 .sorted(ReportAdvisory.TRIAGE).toList();
             return Optional.of(waiting).filter(advisories -> !advisories.isEmpty()).map(
                 advisories -> "Awaiting a fix in the image of " + this.subject + ": "
-                    + ReportCounts.vulnerabilities(advisories) + " accepted for now, as the compliance report explains"
+                    + ReportCounts.vulnerabilities(advisories) + " accepted for now, as the software report explains"
             );
+        }
+
+        // The base as the Dockerfile names it, without the digest that pins it.
+        private static String tagged(String base) {
+            int digest = base.indexOf('@');
+            return digest < 0 ? base : base.substring(0, digest);
+        }
+
+        private static String path(ImageSource source, ImageEvidence evidence) {
+            Path directory = Repository.real(source.directory());
+            return Repository.rootFrom(directory).relativize(directory.resolve(evidence.dockerfile()).normalize())
+                .toString().replace('\\', '/');
         }
 
         // The base and its releases are listed only for a finding a newer base could answer.
         private static ImageVerdict verdict(
             String module, ImageEvidence evidence, ImageInventory inventory, ImageLookups lookups
         ) {
-            List<OsvAdvisory> findings = lookups.findings(inventory, evidence, module);
+            List<OsvAdvisory> findings = lookups.findings(inventory, evidence);
             if (findings.isEmpty()) {
                 return ImageVerdict.none();
             }
@@ -297,7 +249,7 @@ public record ImageReportInputs(
             ImageJudgement judgement = new ImageJudgement(module, evidence, inventory, base, inBase, lookups.today());
             List<ImageCandidate> candidates = judgement.answerable(findings).isEmpty() ? List.of()
                 : base.stream().flatMap(lookups::candidates)
-                    .map(reference -> lookups.candidate(reference, evidence, module)).toList();
+                    .map(reference -> lookups.candidate(reference, evidence)).toList();
             return judgement.judge(findings, candidates);
         }
 

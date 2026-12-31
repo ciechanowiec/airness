@@ -9,24 +9,13 @@ import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 
 /**
- * The counted phrases of the report's prose, so a number and the words beside it always agree.
+ * The counted phrases of the build log, so a number and the words beside it always agree.
  */
 @UtilityClass
 public final class ReportCounts {
 
-    private static final int PERCENT = 100;
-
-    static String plural(long count, String singular, String several) {
+    private static String plural(long count, String singular, String several) {
         return count + " " + (count == 1 ? singular : several);
-    }
-
-    static String plural(long count, String singular) {
-        return plural(count, singular, singular + "s");
-    }
-
-    // The verb that agrees with a counted subject: "1 artifact version has", "2 artifact versions have".
-    static String agreeing(long count, String one, String several) {
-        return count == 1 ? one : several;
     }
 
     /**
@@ -50,11 +39,9 @@ public final class ReportCounts {
             .map(entry -> entry.getValue() + " " + entry.getKey().label().toLowerCase(Locale.ROOT))
             .collect(Collectors.joining(", "));
         long packages = advisories.stream().map(ReportAdvisory::artifact).distinct().count();
-        String reach = packages == levels.size() ? "" : ", in " + plural(packages, "package version") + ",";
+        String reach = packages == levels.size() ? "" : ", in " + plural(
+            packages, "package version", "package versions"
+        ) + ",";
         return plural(levels.size(), "vulnerability", "vulnerabilities") + " (" + breakdown + ")" + reach;
-    }
-
-    static String percentOf(long count, long total) {
-        return total == 0 ? "0" : String.format(Locale.ROOT, "%.1f", (double) count * PERCENT / total);
     }
 }

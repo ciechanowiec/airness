@@ -1,7 +1,6 @@
 package eu.ciechanowiec.airness.governance.report;
 
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -17,7 +16,7 @@ import java.util.Set;
  * @param module   reactor module coordinate
  * @param scope    Maven scope, {@code excluded} for one the archive leaves out, {@code build} for a build tool, or
  *                 the npm use
- * @param relation {@code Direct} or {@code Transitive}
+ * @param relation {@code Direct}, {@code Transitive}, or {@link #BUNDLED}
  */
 public record ReportUse(String module, String scope, String relation) {
 
@@ -43,12 +42,12 @@ public record ReportUse(String module, String scope, String relation) {
      */
     public static final String EXCLUDED = "excluded";
 
+    /**
+     * The relation of a component that another one contains, such as a Ruby gem in an archive.
+     */
+    public static final String BUNDLED = "Bundled";
+
     private static final Set<String> SHIPPED = Set.of("compile", "runtime", PRODUCTION);
-    private static final Map<String, String> LABELS = Map.of(
-        "compile", "Production", "runtime", "Production", PRODUCTION, "Production", "provided", "Provided",
-        "system", "Provided", "test", "Test", BUILD, "Build", DEVELOPMENT, "Development",
-        EXCLUDED, "Left out of the archive"
-    );
 
     /**
      * The use of a tool the harness pins, which a build runs of its own accord.
@@ -68,16 +67,6 @@ public record ReportUse(String module, String scope, String relation) {
      */
     public boolean production() {
         return SHIPPED.contains(this.scope);
-    }
-
-    /**
-     * The scope as a reader names it, the same for every ecosystem: {@code Production}, {@code Provided},
-     * {@code Test}, {@code Build}, {@code Development} or {@code Left out of the archive}.
-     *
-     * @return the label
-     */
-    public String label() {
-        return LABELS.getOrDefault(this.scope, capitalized(this.scope));
     }
 
     /**

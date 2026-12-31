@@ -30,6 +30,11 @@ public final class LicenseExpression {
      */
     public static final String CONJUNCTION = " AND ";
 
+    /**
+     * What joins the alternatives a component offers, one of which the policy must admit.
+     */
+    public static final String DISJUNCTION = " OR ";
+
     private static final Pattern TOKENS = Pattern.compile("[()]|[^\\s()]+");
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9][A-Za-z0-9.+-]*");
     private static final Set<String> PLACEHOLDERS = Set.of("UNLICENSED", "UNKNOWN", "NONE", "NOASSERTION");

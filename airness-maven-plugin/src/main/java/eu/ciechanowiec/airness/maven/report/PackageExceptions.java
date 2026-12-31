@@ -25,12 +25,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The entries of a module's suppression documents that excuse a finding Dependency-Check never makes: of a runtime, the
- * JDK or the Maven the toolchain pins or the Node.js or Java an image of the module's own holds, or of a system package
- * that comes with the base of any image the module builds, those of its node projects included.
+ * JDK, the Maven or the jq the toolchain pins or the Node.js or Java an image of the module's own holds, or of a
+ * system package that comes with the base of any image the module builds, those of its node projects included.
  *
  * <p>They stand in the document Dependency-Check reads for the module's dependencies, under the same rules. But
  * Dependency-Check scans neither, and fails on an entry that excuses nothing it scanned. So Dependency-Check reads the
- * document without these entries, and the compliance report applies them, failing on one that excuses nothing just the
+ * document without these entries, and the software report applies them, failing on one that excuses nothing just the
  * same once everything it could excuse was looked up.
  *
  * <p>An entry for a system package excuses only a finding whose time to await a release of the base with the fix is
@@ -111,7 +111,7 @@ record PackageExceptions(String module, List<SuppressionEntry> entries) {
 
     /**
      * The findings no node project's allowlist answers for, as reported: those of the module's own images, and those of
-     * the toolchain's JDK and Maven where the module lists them.
+     * the toolchain's JDK, Maven and jq where the module lists them.
      *
      * <p>The exceptions of the two stand in the document of one module, whichever modules a build selects. Where that
      * module is not the one they are listed under, as in a build of selected modules, its entries excuse their
@@ -120,7 +120,7 @@ record PackageExceptions(String module, List<SuppressionEntry> entries) {
      *
      * @param project the module
      * @param images  what its own images hold
-     * @param tools   the findings of the JDK and Maven, none where another module lists them
+     * @param tools   the findings of the JDK, Maven and jq, none where another module lists them
      * @param answers the module whose documents answer for the two
      * @return the findings, those of the images first
      * @throws IllegalStateException when an entry excuses nothing once every image of the module was listed
@@ -153,7 +153,7 @@ record PackageExceptions(String module, List<SuppressionEntry> entries) {
             throw new IllegalStateException(
                 this.module
                     + ": unused entries of its Dependency-Check suppression document, which excuse no finding of"
-                    + " the toolchain's JDK or Maven, of a runtime its images hold, or of a system package of an"
+                    + " the toolchain's JDK, Maven or jq, of a runtime its images hold, or of a system package of an"
                     + " image whose base is overdue with the fix; remove each: " + unused
             );
         }
@@ -163,12 +163,8 @@ record PackageExceptions(String module, List<SuppressionEntry> entries) {
     private ReportAdvisory mitigated(OsvAdvisory finding) {
         ReportAdvisory advisory = finding.advisory();
         Optional<ReportMitigation> mitigation = this.entries.stream().filter(entry -> excuses(entry, finding))
-            .findFirst().map(entry -> ReportMitigation.of(entry.notes(), false));
-        return mitigation.isEmpty() ? advisory
-            : new ReportAdvisory(
-                advisory.identity(), advisory.severity(), advisory.artifact(), advisory.modules(),
-                advisory.description(), mitigation, advisory.aliases()
-            );
+            .findFirst().map(entry -> ReportMitigation.of(entry.notes()));
+        return mitigation.map(advisory::covered).orElse(advisory);
     }
 
     private static boolean unscanned(SuppressionEntry entry) {

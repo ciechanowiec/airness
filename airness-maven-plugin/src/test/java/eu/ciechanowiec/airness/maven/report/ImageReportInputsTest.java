@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
+import eu.ciechanowiec.airness.governance.software.SoftwareImage;
 import eu.ciechanowiec.airness.maven.NpmFixture;
 import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageLookups;
@@ -20,9 +20,9 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,6 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class ImageReportInputsTest {
 
+    private static final String FROM = "FROM ";
     private static final String BASE = "node:26.8.2-alpine@sha256:" + "a".repeat(64);
     private static final String TAG = "node:26.8.2-alpine";
     private static final String REBUILT = "node:26.8.2-alpine@sha256:" + "b".repeat(64);
@@ -63,7 +64,6 @@ class ImageReportInputsTest {
     private static final String RELEASE = "3.24.1";
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 15);
     private static final Consumer<String> LOG = new ArrayList<String>()::add;
-    private static final Duration GIT_TIMEOUT = Duration.ofSeconds(30);
 
     @TempDir
     private Path directory;
@@ -147,12 +147,12 @@ class ImageReportInputsTest {
                 project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY, log::add)
             );
             assertAll(
-                () -> assertTrue(images.system().getFirst().mitigation().orElseThrow().harness()),
+                () -> assertTrue(images.system().getFirst().awaitingFix()),
                 () -> assertEquals(List.of(), images.needed(images.system())),
                 () -> assertEquals(
                     List.of(
-                        "Awaiting a fix in the image of " + project.getId() + " web/Dockerfile, on Alpine 3.24.1: 1"
-                            + " vulnerability (1 unrated) accepted for now, as the compliance report explains"
+                        "Awaiting a fix in the image of " + project.getId() + " web/Dockerfile: 1"
+                            + " vulnerability (1 unrated) accepted for now, as the software report explains"
                     ),
                     log
                 ),
@@ -221,7 +221,7 @@ class ImageReportInputsTest {
     @Test
     void namesTheRepairsOfEveryModuleAsOneVerdict() {
         ReportModule shop = new ReportModule(
-            "shop", List.of(), List.of(), Map.of(), List.of("replace FROM a", "replace FROM a"), List.of()
+            "shop", List.of(), List.of(), Map.of(), List.of("replace FROM a", "replace FROM a"), List.of(), List.of()
         );
         ReportModule web = new ReportModule("web", List.of(), List.of(), Map.of());
         Findings findings = ImageReportInputs.repairs(List.of(shop, web));
@@ -234,32 +234,42 @@ class ImageReportInputsTest {
     @Test
     @SneakyThrows
     void draftsAReportWhoseNodeProjectHoldsADockerfileTheImageGateNeverListed() {
-        git(this.directory);
+        ImageFixture.git(this.directory);
         Files.writeString(this.directory.resolve(".gitignore"), "node_modules/\ntarget/\n");
         MavenProject project = NpmFixture.module(this.directory, true);
         Files.createDirectories(this.directory.resolve("web/node_modules/kit"));
         Files.writeString(this.directory.resolve("web/node_modules/kit/Dockerfile"), "FROM scratch\n");
         assertEquals(
-            List.of(), ImageReportInputs.qualifications(List.of(project)),
+            List.of(), UnlistedImages.reasons(List.of(project)),
             "an installed package's file is not the project's"
         );
-        Files.writeString(this.directory.resolve("web/deploy.Dockerfile"), "FROM " + BASE + '\n');
-        List<String> unlisted = ImageReportInputs.qualifications(List.of(project));
+        Files.writeString(this.directory.resolve("web/deploy.Dockerfile"), FROM + BASE + '\n');
+        List<String> unlisted = UnlistedImages.reasons(List.of(project));
         Path results = this.directory.resolve("target/airness/node/projects/web");
-        Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": []}");
-        assertAll(
-            () -> assertEquals(1, unlisted.size()),
-            () -> assertTrue(
-                unlisted.getFirst().startsWith("Container image not scanned:"), unlisted.getFirst()
-            ),
-            () -> assertEquals(List.of(), ImageReportInputs.qualifications(List.of(project)))
+        assertEquals(
+            List.of(
+                "The components of the container image that `+web/deploy.Dockerfile+` creates are missing, because the"
+                    + " build didn't examine the image."
+            ), unlisted
         );
+        Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"status\": \"not-applicable\", \"evidence\": []}");
+        assertEquals(unlisted, UnlistedImages.reasons(List.of(project)), "a skipped or refused image is missing too");
+        list(results, "deploy.Dockerfile");
+        assertEquals(List.of(), UnlistedImages.reasons(List.of(project)));
+        Files.createDirectories(this.directory.resolve("web/shop"));
+        Files.writeString(this.directory.resolve("web/shop/Dockerfile"), FROM + BASE + '\n');
+        Files.createDirectories(this.directory.resolve("web/.devcontainer"));
+        Files.writeString(this.directory.resolve("web/.devcontainer/Dockerfile"), FROM + BASE + '\n');
+        List<String> member = UnlistedImages.reasons(List.of(project));
+        assertEquals(1, member.size(), "one image listed doesn't answer for another");
+        assertTrue(member.getFirst().contains("`+web/shop/Dockerfile+`"), member.getFirst());
     }
 
     @Test
     @SneakyThrows
     void judgesTheImageOfTheModulesOwnDockerfileAndReportsItsLanguageFindingsAsTheyStand() {
-        Files.writeString(this.directory.resolve("Dockerfile"), "FROM " + BASE + '\n');
+        ImageFixture.git(this.directory);
+        Files.writeString(this.directory.resolve("Dockerfile"), FROM + BASE + '\n');
         Path results = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
         Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": [\"image-Dockerfile.json\"]}");
         ReportJson.write(
@@ -287,33 +297,43 @@ class ImageReportInputsTest {
                 ),
                 () -> assertEquals(List.of(), images.system()),
                 () -> assertEquals(Map.of(), images.language().findings()),
-                () -> assertTrue(
-                    images.packages().stream().allMatch(entry -> entry.image().startsWith("Dockerfile, on Alpine")),
-                    images.packages()::toString
+                () -> assertEquals(
+                    List.of(new SoftwareImage("Dockerfile", TAG)), images.shipped()
                 )
             );
         }
     }
 
+    @SneakyThrows
+    private static void list(Path results, String dockerfile) {
+        String name = "image-" + dockerfile + ".json";
+        Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": [\"" + name + "\"]}");
+        Map<String, Object> listed = new HashMap<>(
+            ImageFixture.evidence(ImageDocuments.document(ALPINE, RELEASE, GLOB))
+        );
+        listed.put("dockerfile", dockerfile);
+        ReportJson.write(results.resolve(name), listed);
+    }
+
     @Test
     @SneakyThrows
     void draftsAReportWhoseModuleHoldsADockerfileTheClosingStepNeverListed() {
-        git(this.directory);
+        ImageFixture.git(this.directory);
         Files.writeString(this.directory.resolve(".gitignore"), "target/\n");
         MavenProject project = NpmFixture.module(this.directory, true);
-        Files.writeString(this.directory.resolve("Dockerfile"), "FROM " + BASE + '\n');
-        List<String> unlisted = ImageReportInputs.qualifications(List.of(project));
+        Files.writeString(this.directory.resolve("Dockerfile"), FROM + BASE + '\n');
+        List<String> unlisted = UnlistedImages.reasons(List.of(project));
         Path results = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
-        Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": []}");
+        list(results, "Dockerfile");
         assertAll(
             () -> assertEquals(
                 List.of(
-                    "Container image not scanned: the image the Dockerfile in the base directory of shop builds isn't"
-                        + " covered."
+                    "The components of the container image that `+Dockerfile+` creates are missing, because the build"
+                        + " didn't examine the image."
                 ),
                 unlisted
             ),
-            () -> assertEquals(List.of(), ImageReportInputs.qualifications(List.of(project)))
+            () -> assertEquals(List.of(), UnlistedImages.reasons(List.of(project)))
         );
     }
 
@@ -359,12 +379,12 @@ class ImageReportInputsTest {
     @Test
     @SneakyThrows
     void knowsWhetherEveryImageOfAModuleAndOfItsNodeProjectsWasListed() {
-        git(this.directory);
+        ImageFixture.git(this.directory);
         Files.writeString(this.directory.resolve(".gitignore"), "target/\n");
         MavenProject project = NpmFixture.module(this.directory, true);
         assertTrue(this.read(project).own().listed(), "a module without a Dockerfile has nothing to list");
-        Files.writeString(this.directory.resolve("Dockerfile"), "FROM " + BASE + '\n');
-        Files.writeString(this.directory.resolve("web/Dockerfile"), "FROM " + BASE + '\n');
+        Files.writeString(this.directory.resolve("Dockerfile"), FROM + BASE + '\n');
+        Files.writeString(this.directory.resolve("web/Dockerfile"), FROM + BASE + '\n');
         ImageReportInputs never = this.read(project);
         Path own = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
         Path web = this.directory.resolve("target/airness/node/projects/web");
@@ -389,20 +409,8 @@ class ImageReportInputsTest {
         }
     }
 
-    @SneakyThrows
-    private static void git(Path root) {
-        ProcessBuilder init = new ProcessBuilder("git", "-C", root.toString(), "init", "--quiet");
-        Process process = init.redirectOutput(ProcessBuilder.Redirect.DISCARD)
-            .redirectError(ProcessBuilder.Redirect.INHERIT)
-            .start();
-        if (!process.waitFor(GIT_TIMEOUT) || process.exitValue() != 0) {
-            process.destroyForcibly();
-            throw new IllegalStateException("The fixture repository could not be made at " + root);
-        }
-    }
-
     private MavenProject module(JsonNode sbom) {
-        return this.module(sbom, "FROM " + BASE + " AS runtime\nCMD [\"node\"]\n");
+        return this.module(sbom, FROM + BASE + " AS runtime\nCMD [\"node\"]\n");
     }
 
     private MavenProject module(JsonNode sbom, String dockerfile) {
@@ -410,13 +418,7 @@ class ImageReportInputsTest {
     }
 
     private static void assertListsEveryPackage(ImageReportInputs images) {
-        assertTrue(
-            images.packages().stream().allMatch(
-                entry -> entry.image().startsWith("web/Dockerfile, on Alpine " + RELEASE)
-            ),
-            images.packages().toString()
-        );
-        assertTrue(images.packages().stream().anyMatch(ReportImagePackage::system));
-        assertTrue(images.packages().stream().anyMatch(entry -> !entry.system()));
+        assertEquals(2, images.packages().size());
+        assertEquals(List.of(new SoftwareImage("web/Dockerfile", TAG)), images.shipped());
     }
 }

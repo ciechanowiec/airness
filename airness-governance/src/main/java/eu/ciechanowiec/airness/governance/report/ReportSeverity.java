@@ -66,13 +66,4 @@ public enum ReportSeverity {
     public String label() {
         return this.label;
     }
-
-    /**
-     * The token the report styles the level by.
-     *
-     * @return such as {@code medium}
-     */
-    public String key() {
-        return this.name().toLowerCase(Locale.ROOT);
-    }
 }

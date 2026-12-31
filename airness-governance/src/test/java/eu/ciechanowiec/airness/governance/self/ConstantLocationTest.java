@@ -62,6 +62,9 @@ class ConstantLocationTest {
         new Exemption(
             GOVERNANCE, "description", "a field of the secret scan configuration and a field of a skill manifest"
         ),
+        new Exemption(
+            GOVERNANCE, "docker", "how a GitHub action runs and the type of the package URL of a container image"
+        ),
         new Exemption(PLUGIN, "failed", "a summary field of a Checkov report and a verdict of a node gate result"),
         new Exemption(
             PLUGIN, "carrier",

@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.report;
 import eu.ciechanowiec.airness.maven.AbstractPreflightMojo;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
+import eu.ciechanowiec.airness.maven.report.software.WritingProject;
 import eu.ciechanowiec.airness.maven.scanner.ScannerResources;
 import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
 import java.nio.file.Files;
@@ -41,7 +42,7 @@ import org.jspecify.annotations.Nullable;
  * overrides. The execution plan also distinguishes active tools from unused lifecycle defaults.
  *
  * <p>It also names the project's suppression documents for the scan, without the entries that excuse a runtime or
- * a system package of an image, which the scan never reads and the compliance report applies.
+ * a system package of an image, which the scan never reads and the software report applies.
  */
 @Mojo(name = "plugin-inputs", defaultPhase = LifecyclePhase.PREPARE_PACKAGE, threadSafe = true)
 public final class PluginInputsMojo extends AbstractPreflightMojo {
@@ -146,8 +147,8 @@ public final class PluginInputsMojo extends AbstractPreflightMojo {
             executions.stream().map(execution -> effective(project, execution)),
             project.getBuildPlugins().stream().filter(Plugin::isExtensions)
         );
-        return Stream.concat(active, project.getBuildExtensions().stream().map(PluginInputsMojo::extension))
-            .distinct().map(plugin -> this.artifacts(project, plugin));
+        return scanned(Stream.concat(active, project.getBuildExtensions().stream().map(PluginInputsMojo::extension)))
+            .map(plugin -> this.artifacts(project, plugin));
     }
 
     @SneakyThrows
@@ -165,6 +166,17 @@ public final class PluginInputsMojo extends AbstractPreflightMojo {
             project.getId(), root, artifacts,
             ReportGraph.resolved(resolved.getRoot(), artifacts)
         );
+    }
+
+    /**
+     * The plugins to scan. The closing step runs its own release of adocent, which no execution plan names. It joins
+     * the others only after the repeated ones left, because two releases of a plugin are equal to Maven.
+     *
+     * @param planned the plugins the build names
+     * @return each of them once, and the one the closing step runs
+     */
+    static Stream<Plugin> scanned(Stream<Plugin> planned) {
+        return Stream.concat(planned.distinct(), Stream.of(WritingProject.adocent()));
     }
 
     private static Object task(String goal) {

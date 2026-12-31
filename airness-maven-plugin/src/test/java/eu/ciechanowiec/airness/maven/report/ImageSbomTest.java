@@ -5,13 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageInventory;
 import eu.ciechanowiec.airness.maven.npm.NpmReportInputs;
 import eu.ciechanowiec.airness.maven.report.evidence.ImageDocuments;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -24,9 +22,7 @@ class ImageSbomTest {
 
     private static final String COMPONENTS = "components";
     private static final String MODULE = "com.example:shop:pom:1";
-    private static final ImageEvidence EVIDENCE = new ImageEvidence(
-        "web/Dockerfile", Path.of("web/Dockerfile"), ImageDocuments.document("alpine", "3.24.1")
-    );
+    private static final String PATH = "web/Dockerfile";
 
     @Test
     void namesTheImageItsDistributionAndEachPackageOnce() {
@@ -38,8 +34,8 @@ class ImageSbomTest {
                 ImageDocuments.npm("glob", "13.0.6")
             )
         );
-        JsonNode document = ImageSbom.document(MODULE, EVIDENCE, inventory);
-        String root = MODULE + " image web/Dockerfile";
+        JsonNode document = ImageSbom.document(MODULE, PATH, inventory);
+        String root = MODULE + " image " + PATH;
         assertAll(
             () -> assertEquals(root, document.path("metadata").path("component").path("bom-ref").asText()),
             () -> assertEquals(
@@ -50,7 +46,7 @@ class ImageSbomTest {
                 "Zlib", document.path(COMPONENTS).get(1).path("licenses").get(0).path("license").path("name").asText()
             ),
             () -> assertEquals(
-                MODULE + " / web/Dockerfile", document.path(COMPONENTS).get(1).path("properties").get(0).path("value")
+                PATH, document.path(COMPONENTS).get(1).path("properties").get(0).path("value")
                     .asText()
             ),
             () -> assertEquals(
@@ -66,7 +62,7 @@ class ImageSbomTest {
         ImageInventory inventory = ImageInventory.of(
             ImageDocuments.document("alpine", "3.24.1", ImageDocuments.apk("zlib", "zlib", "1.3.2-r0"))
         );
-        String documents = ReportJson.encode(List.of(ImageSbom.document(MODULE, EVIDENCE, inventory)));
+        String documents = ReportJson.encode(List.of(ImageSbom.document(MODULE, PATH, inventory)));
         ReportModule module = new ReportModule(
             MODULE, List.of(), List.of(), Map.of(NpmReportInputs.DOCUMENTS, documents)
         );
@@ -90,7 +86,7 @@ class ImageSbomTest {
                 "alpine", "3.24.1", ImageDocuments.licensed("libgcc", "15.2.0-r9", "GPL-2.0-or-later AND MIT"), listed
             )
         );
-        JsonNode document = ImageSbom.document(MODULE, EVIDENCE, inventory);
+        JsonNode document = ImageSbom.document(MODULE, PATH, inventory);
         String documents = ReportJson.encode(List.of(document));
         String aggregate = ReportSbom.assemble(
             List.of(), List.of(
@@ -112,7 +108,7 @@ class ImageSbomTest {
         String unlicensed
             = "{\"name\": \"tool\", \"version\": \"1.0.0\", \"purl\": \"pkg:golang/example.com/tool@1.0.0\"}";
         ImageInventory inventory = ImageInventory.of(ImageDocuments.document("", "", unlicensed));
-        JsonNode document = ImageSbom.document(MODULE, EVIDENCE, inventory);
+        JsonNode document = ImageSbom.document(MODULE, PATH, inventory);
         assertAll(
             () -> assertEquals(
                 List.of("pkg:golang/example.com/tool@1.0.0"),

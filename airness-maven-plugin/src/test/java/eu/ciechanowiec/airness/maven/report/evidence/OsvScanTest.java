@@ -25,14 +25,13 @@ import org.junit.jupiter.api.Test;
 class OsvScanTest {
 
     private static final String KIT = "pkg:npm/%40scope/kit@2.0.0";
-    private static final String MODULE = "web";
     private static final String ROOT = "/";
 
     @Test
     void reportsEveryAdvisoryButAWithdrawnOne() {
         try (ArchiveServer server = NpmFixture.osv()) {
             List<ReportAdvisory> advisories = OsvScan.of(server.uri(ROOT).toString()).findings(
-                List.of("pkg:npm/left-pad@1.3.0", KIT, "pkg:npm/%40esbuild/linux-x64@0.25.0", KIT), MODULE
+                List.of("pkg:npm/left-pad@1.3.0", KIT, "pkg:npm/%40esbuild/linux-x64@0.25.0", KIT)
             ).stream().map(OsvAdvisory::advisory).toList();
             assertEquals(1, advisories.size());
             ReportAdvisory advisory = advisories.getFirst();
@@ -54,7 +53,7 @@ class OsvScanTest {
                         + " \"Issue summary: The first sentence wraps\\nacross lines.\\nSecond.\"}"
                 )
             );
-            ReportAdvisory advisory = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT), MODULE).getFirst()
+            ReportAdvisory advisory = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT)).getFirst()
                 .advisory();
             assertEquals("The first sentence wraps across lines. Second.", advisory.description());
             assertEquals("Unknown", advisory.severity());
@@ -72,7 +71,7 @@ class OsvScanTest {
                         + " \"score\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N\"}]}"
                 )
             );
-            ReportAdvisory advisory = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT), MODULE).getFirst()
+            ReportAdvisory advisory = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT)).getFirst()
                 .advisory();
             assertEquals("HIGH", advisory.severity());
             assertEquals(List.of("CVE-2026-2"), advisory.aliases());
@@ -90,7 +89,7 @@ class OsvScanTest {
                          {"type": "CVSS_V4",
                           "score": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"}]}
                     """
-            ), KIT, MODULE
+            ), KIT
         );
         assertAll(
             () -> assertEquals("CRITICAL", finding.advisory().severity()),
@@ -114,7 +113,7 @@ class OsvScanTest {
                 .lists(KIT, "UBUNTU-CVE-2026-3", rated.formatted("CVE-2026-3", "high"))
                 .lists(KIT, "USN-2", "{\"id\": \"USN-2\", \"upstream\": [\"CVE-2026-9\"], \"summary\": \"New.\"}")
         ) {
-            Map<String, String> severities = osv.scan().findings(List.of(KIT), MODULE).stream()
+            Map<String, String> severities = osv.scan().findings(List.of(KIT)).stream()
                 .map(OsvAdvisory::advisory).collect(
                     Collectors.toMap(ReportAdvisory::identity, ReportAdvisory::severity)
                 );
@@ -141,7 +140,7 @@ class OsvScanTest {
                 )
             );
             OsvAdvisory finding = OsvScan.of(server.uri(ROOT).toString()).findingsOf(
-                List.of(OsvQuery.system(artifact, "Ubuntu:24.04:LTS", "openssl", "3.0.13-0ubuntu3")), MODULE
+                List.of(OsvQuery.system(artifact, "Ubuntu:24.04:LTS", "openssl", "3.0.13-0ubuntu3"))
             ).getFirst();
             assertAll(
                 () -> assertTrue(
@@ -173,7 +172,7 @@ class OsvScanTest {
             );
             server.serve("/v1/vulns/OSV-1", bytes("{\"id\": \"OSV-1\", \"summary\": \"First\"}"));
             server.serve("/v1/vulns/OSV-2", bytes("{\"id\": \"OSV-2\", \"summary\": \"Second\"}"));
-            List<String> found = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT), MODULE).stream()
+            List<String> found = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT)).stream()
                 .map(advisory -> advisory.advisory().description()).sorted().toList();
             assertEquals(
                 List.of("First", "Second"), found,
@@ -200,7 +199,7 @@ class OsvScanTest {
             );
             server.serve("/v1/vulns/OSV-1", bytes("{\"id\": \"OSV-1\", \"summary\": \"First\"}"));
             server.serve("/v1/vulns/OSV-2", bytes("{\"id\": \"OSV-2\", \"summary\": \"Second\"}"));
-            List<String> found = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT, other), MODULE).stream()
+            List<String> found = OsvScan.of(server.uri(ROOT).toString()).findings(List.of(KIT, other)).stream()
                 .map(advisory -> advisory.advisory().artifact() + " " + advisory.advisory().description()).sorted()
                 .toList();
             assertEquals(List.of(KIT + " Second", other + " First"), found);
@@ -211,15 +210,15 @@ class OsvScanTest {
     @Test
     void failsWhenOsvCannotBeReadOrAnswersWrongly() {
         IllegalStateException unreachable = assertThrows(
-            IllegalStateException.class, () -> OsvScan.of("http://127.0.0.1:9/").findings(List.of(KIT), MODULE)
+            IllegalStateException.class, () -> OsvScan.of("http://127.0.0.1:9/").findings(List.of(KIT))
         );
         assertTrue(Objects.requireNonNull(unreachable.getMessage()).contains("rather than passing without it"));
         try (ArchiveServer server = new ArchiveServer()) {
             String base = server.uri(ROOT).toString();
-            assertThrows(IllegalStateException.class, () -> OsvScan.of(base).findings(List.of(KIT), MODULE));
+            assertThrows(IllegalStateException.class, () -> OsvScan.of(base).findings(List.of(KIT)));
             server.serve("/v1/querybatch", bytes("{\"results\": []}"));
-            assertThrows(IllegalStateException.class, () -> OsvScan.of(base).findings(List.of(KIT), MODULE));
-            assertEquals(List.of(), OsvScan.of(base).findings(List.of(), MODULE), "nothing resolved, nothing asked");
+            assertThrows(IllegalStateException.class, () -> OsvScan.of(base).findings(List.of(KIT)));
+            assertEquals(List.of(), OsvScan.of(base).findings(List.of()), "nothing resolved, nothing asked");
         }
     }
 
@@ -235,7 +234,7 @@ class OsvScanTest {
         try (OsvStub osv = new OsvStub().unaware("Ubuntu:26.04:LTS openjdk-27")) {
             OsvScan scan = osv.scan();
             IllegalStateException refusal = assertThrows(
-                IllegalStateException.class, () -> scan.findingsOf(queries, MODULE)
+                IllegalStateException.class, () -> scan.findingsOf(queries)
             );
             assertTrue(
                 String.valueOf(refusal.getMessage()).contains(
@@ -245,7 +244,7 @@ class OsvScanTest {
         }
         try (OsvStub osv = new OsvStub()) {
             assertEquals(
-                List.of(), osv.scan().findingsOf(queries, MODULE), "a covered release without findings is clean"
+                List.of(), osv.scan().findingsOf(queries), "a covered release without findings is clean"
             );
         }
     }

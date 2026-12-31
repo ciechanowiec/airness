@@ -1,21 +1,19 @@
 package eu.ciechanowiec.airness.maven.report;
 
-import eu.ciechanowiec.airness.governance.report.ComplianceReport;
-import eu.ciechanowiec.airness.governance.report.ComplianceReportHtml;
+import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
-import eu.ciechanowiec.airness.governance.report.ReportEvidence;
 import eu.ciechanowiec.airness.governance.report.ReportInventory;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportSource;
 import eu.ciechanowiec.airness.governance.report.TreeFingerprint;
 import eu.ciechanowiec.airness.maven.npm.NpmReportInputs;
-import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
+import eu.ciechanowiec.airness.maven.report.software.SoftwareReportModel;
+import eu.ciechanowiec.airness.maven.report.software.WritingProject;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -23,7 +21,7 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.project.MavenProject;
 
 /**
- * Assembles, prints, and publishes a report only while its source fingerprint still agrees.
+ * Assembles, writes and publishes a report only while its source fingerprint still agrees.
  *
  * @param initial        source fingerprint captured before verification
  * @param project        destination and inherited policy
@@ -36,7 +34,7 @@ public record ReportGeneration(ReportSource initial, ReportProject project, List
     }
 
     /**
-     * The generation of a build's compliance report, qualified by the build's selection, enforcement and
+     * The generation of a build's software report, qualified by the build's selection, enforcement and
      * evidence.
      *
      * @param session  the Maven session
@@ -56,7 +54,7 @@ public record ReportGeneration(ReportSource initial, ReportProject project, List
                 ).stream(),
                 Stream.concat(
                     NpmReportInputs.qualifications(session.getProjects()).stream(),
-                    ImageReportInputs.qualifications(session.getProjects()).stream()
+                    UnlistedImages.reasons(session.getProjects()).stream()
                 )
             ).toList()
         );
@@ -80,40 +78,44 @@ public record ReportGeneration(ReportSource initial, ReportProject project, List
             Stream.concat(
                 this.qualifications.stream(),
                 Stream.of(
-                    "Checks not run: the report was generated on its own, so it doesn't show that the checks passed."
+                    "The report was created on its own, without the checks of a complete build."
                 )
             ).toList()
         );
     }
 
     /**
-     * Renders the report of the modules to HTML and PDF and publishes both, checking that the tree did not
-     * change while it was written.
+     * Writes the software report and its SBOM, checking that the tree did not change while they were written.
      *
-     * @param modules     the report inputs of the modules
+     * @param modules     the evidence of the modules
+     * @param model       joins the evidence into what the report states
+     * @param writing     checks and converts the report
      * @param destination the directory to publish to, relative to the root, or the build's compliance directory
      *                    when empty
-     * @return the report
+     * @return what was written
      */
-    public ComplianceReport write(List<ReportModule> modules, Optional<String> destination) {
+    public Written write(
+        List<ReportModule> modules, SoftwareReportModel model, WritingProject writing, Optional<String> destination
+    ) {
         Path root = this.project.root();
-        ComplianceReport report = this.assemble(modules);
-        unchanged(root, report.source());
-        String html = ComplianceReportHtml.render(report);
-        byte[] pdf = ReportPdf.print(html);
-        unchanged(root, report.source());
-        Path directory = destination.map(root::resolve)
-            .orElseGet(
-                () -> this.project.build().resolve("compliance")
-            );
-        new ReportPublication(root, directory, report.fileStem()).publish(html, pdf);
-        unchanged(root, report.source());
-        return report;
+        ReportSource source = this.source();
+        unchanged(root, source);
+        List<ReportPackage> packages = ReportAggregation.packages(modules);
+        ReportInventory inventory = this.inventory(modules, packages);
+        String sbom = ReportSbom.assemble(packages, modules);
+        ReportNames names = new ReportNames(this.project.name(), source.commit());
+        WritingProject.Printed printed = writing.printed(
+            model.of(modules, inventory, source, new SoftwareReportModel.Sbom(names.sbom(), sbom))
+        );
+        unchanged(root, source);
+        Path directory = destination.map(root::resolve).orElseGet(() -> this.project.build().resolve("compliance"));
+        new ReportPublication(root, directory, names).publish(sbom, printed.pdf());
+        unchanged(root, source);
+        return new Written(directory.resolve(names.report()), inventory.failures(), printed.findings());
     }
 
-    ComplianceReport assemble(List<ReportModule> modules) {
-        List<ReportPackage> packages = ReportAggregation.packages(modules);
-        ReportInventory inventory = new ReportInventory(
+    ReportInventory inventory(List<ReportModule> modules, List<ReportPackage> packages) {
+        return new ReportInventory(
             packages,
             List.copyOf(
                 modules.stream().flatMap(module -> module.advisories().stream()).collect(
@@ -126,22 +128,6 @@ public record ReportGeneration(ReportSource initial, ReportProject project, List
             this.project.policy(),
             modules.stream().flatMap(module -> module.images().stream()).distinct().toList()
         );
-        String sbom = ReportSbom.assemble(packages, modules);
-        Map<String, String> provenance = Stream.concat(
-            facts(modules, sbom).entrySet().stream(),
-            this.project.identity().tools().entrySet().stream()
-        ).collect(
-            Collectors.toUnmodifiableMap(
-                Map.Entry::getKey,
-                Map.Entry::getValue
-            )
-        );
-        ReportEvidence evidence = new ReportEvidence(sbom, "{}", provenance);
-        String name = this.project.identity().name();
-        ReportSource source = this.source();
-        ComplianceReport assembled = new ComplianceReport(name, source, inventory, evidence);
-        String downloads = ReportJson.encode(Map.of("sbom", sbom, "csv", assembled.csv()));
-        return new ComplianceReport(name, source, inventory, new ReportEvidence(sbom, downloads, evidence.facts()));
     }
 
     private ReportSource source() {
@@ -150,33 +136,23 @@ public record ReportGeneration(ReportSource initial, ReportProject project, List
         return new ReportSource(this.initial.commit(), this.initial.fingerprint(), Instant.now().toString(), reasons);
     }
 
-    private static Map<String, String> facts(List<ReportModule> modules, String sbom) {
-        Map<String, String> hashes = modules.stream().flatMap(
-            module -> Stream.of(
-                Map.entry(module.coordinate() + " SBOM SHA-256", module.evidence().get("SBOM SHA-256")),
-                Map.entry(module.coordinate() + " scanner SHA-256", module.evidence().get("Scanner SHA-256")),
-                Map.entry(module.coordinate() + " scan date", module.evidence().get("Scan date"))
-            )
-        ).collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
-        Map<String, String> facts = Stream.concat(
-            hashes.entrySet().stream(), Stream.of(
-                Map.entry("Aggregate SBOM SHA-256", ReportJson.hash(sbom)),
-                Map.entry("Modules", modules.stream().map(ReportModule::coordinate).collect(Collectors.joining(", ")))
-            )
-        ).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
-        String listers = modules.stream().map(module -> module.evidence().get(ReportInputs.IMAGE_LISTER))
-            .filter(Objects::nonNull).flatMap(names -> Stream.of(names.split(", ", -1)))
-            .filter(name -> !name.isEmpty()).distinct().sorted()
-            .collect(Collectors.joining(", "));
-        if (!listers.isEmpty()) {
-            facts.put(ReportInputs.IMAGE_LISTER, listers);
-        }
-        return Map.copyOf(facts);
-    }
-
     private static void unchanged(Path root, ReportSource source) {
         if (!source.fingerprint().equals(TreeFingerprint.from(root))) {
-            throw new IllegalStateException("Compliance evidence does not describe the current tree; regenerate it");
+            throw new IllegalStateException("Report evidence does not describe the current tree; regenerate it");
+        }
+    }
+
+    /**
+     * What a generation wrote.
+     *
+     * @param report   the report
+     * @param failures what keeps the project from meeting its dependency policy
+     * @param text     what adocent found in the text of the report
+     */
+    public record Written(Path report, List<String> failures, Findings text) {
+
+        public Written {
+            failures = List.copyOf(failures);
         }
     }
 }

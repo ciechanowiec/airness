@@ -168,7 +168,7 @@ public record ToolchainManifest(Map<String, String> pins) {
     }
 
     /**
-     * A tool as the compliance report lists it: a build tool named by the archive the toolchain installs.
+     * A tool as the software report lists it: a build tool named by the archive the toolchain installs.
      *
      * @param tool     the tool
      * @param purl     the tool's package address, without a qualifier

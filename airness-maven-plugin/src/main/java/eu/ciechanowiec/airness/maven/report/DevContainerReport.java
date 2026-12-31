@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * The dev container's part of the closing step of Extended verification: its findings, which join the compliance
+ * The dev container's part of the closing step of Extended verification: its findings, which join the software
  * report beside the modules' own, and the verdicts that name what answers them.
  *
  * <p>The dev container is judged only in the Airness repository, which moves its snapshot of the Ubuntu archive when a
@@ -110,7 +110,7 @@ public record DevContainerReport(List<ReportAdvisory> advisories, List<Findings>
             0, new ReportModule(
                 first.coordinate(), first.packages(),
                 Stream.concat(first.advisories().stream(), this.advisories.stream()).toList(), first.evidence(),
-                first.repairs(), first.images()
+                first.repairs(), first.images(), first.shipped()
             )
         );
         return List.copyOf(joined);

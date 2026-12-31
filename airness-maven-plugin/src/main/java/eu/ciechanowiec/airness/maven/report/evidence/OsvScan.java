@@ -28,7 +28,7 @@ import java.util.stream.Stream;
  * <p>The npm SBOM names every resolved package by its package URL, which is what OSV's batch query takes, so the
  * scan needs no Docker, no credential and no lockfile reader of its own. A system package a shipped image holds is
  * asked as {@link OsvQuery} describes. It runs under the extended profile, for the npm packages at {@code package}
- * and for every package with the compliance report. A query or an advisory that cannot be read fails the scan: an
+ * and for every package with the software report. A query or an advisory that cannot be read fails the scan: an
  * unreachable database is never a clean result. A query OSV answers in part, with a page token in place of the
  * rest of its vulnerabilities, is asked again with that token until no token comes back: OSV cuts a query short
  * when it runs long, and reading the first page alone would pass the vulnerabilities on the pages it never asked
@@ -72,24 +72,22 @@ public record OsvScan(String base, HttpClient client) {
     /**
      * The findings and database-supplied advisory aliases of the given packages.
      *
-     * @param purls  the package URLs of the resolved packages
-     * @param module the module the packages belong to
+     * @param purls the package URLs of the resolved packages
      * @return one advisory per vulnerability and package, most severe first
      * @throws IllegalStateException when OSV cannot be read
      */
-    public List<OsvAdvisory> findings(Collection<String> purls, String module) {
-        return this.findingsOf(purls.stream().distinct().sorted().map(OsvQuery::purl).toList(), module);
+    public List<OsvAdvisory> findings(Collection<String> purls) {
+        return this.findingsOf(purls.stream().distinct().sorted().map(OsvQuery::purl).toList());
     }
 
     /**
      * The findings and database-supplied advisory aliases of the given queries.
      *
      * @param queries the packages to ask about, each with the artifact its findings are reported against
-     * @param module  the module the packages belong to
      * @return one advisory per vulnerability and query, most severe first
      * @throws IllegalStateException when OSV cannot be read or knows nothing about a runtime
      */
-    public List<OsvAdvisory> findingsOf(List<OsvQuery> queries, String module) {
+    public List<OsvAdvisory> findingsOf(List<OsvQuery> queries) {
         List<OsvQuery> queried = queries.stream().distinct().toList();
         List<Map.Entry<OsvQuery, String>> found = IntStream.range(0, (queried.size() + BATCH - 1) / BATCH)
             .mapToObj(batch -> queried.subList(batch * BATCH, Math.min(queried.size(), (batch + 1) * BATCH)))
@@ -100,7 +98,7 @@ public record OsvScan(String base, HttpClient client) {
         Map<String, List<OsvAdvisory>> held = found.stream()
             .map(entry -> Map.entry(entry.getKey(), Objects.requireNonNull(details.get(entry.getValue()))))
             .filter(entry -> !entry.getValue().has("withdrawn"))
-            .map(entry -> OsvAdvisory.of(entry.getValue(), entry.getKey(), module))
+            .map(entry -> OsvAdvisory.of(entry.getValue(), entry.getKey()))
             .collect(Collectors.groupingBy(finding -> finding.advisory().artifact()));
         return held.values().stream().flatMap(findings -> findings.stream().map(finding -> finding.rated(findings)))
             .sorted(Comparator.comparing(OsvAdvisory::advisory, ReportAdvisory.TRIAGE)).toList();

@@ -10,7 +10,6 @@ import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects.NodeProject;
 import eu.ciechanowiec.airness.maven.npm.NodeTools;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
-import eu.ciechanowiec.airness.maven.report.ReportBrowser;
 import eu.ciechanowiec.airness.maven.report.ReportProjects;
 import eu.ciechanowiec.airness.maven.scanner.NucleiTemplates;
 import eu.ciechanowiec.airness.maven.scanner.ScannerTools;
@@ -255,14 +254,14 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
 
     /**
      * The variables every gate runs with: the parents' versions and the module's own version and identity, which
-     * wiring compares, and the verification mode. The report browser cache remains available to tools that
-     * render reports. The node browser suite connects to its independently pinned container image.
+     * wiring compares, the verification mode, and where the toolchain keeps its browser. The node browser suite
+     * connects to its independently pinned container image.
      *
      * @param module the module the gate runs in
      * @return the variables
      */
     static Map<String, String> environment(MavenProject module) {
-        Map<String, String> environment = new HashMap<>(ReportBrowser.environment());
+        Map<String, String> environment = new HashMap<>(BrowserEnvironment.environment());
         environment.put(VARIABLE, HarnessVersions.of(module).value());
         environment.put(MODULE_VARIABLE, module.getVersion());
         environment.put(IDENTITY_VARIABLE, module.getGroupId() + ':' + module.getArtifactId());

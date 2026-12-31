@@ -132,7 +132,7 @@ public final class NewMojo extends AbstractMojo {
         }
     }
 
-    // The image of the installed node harness's pinned browsers. The toolchain installs the compliance report browser.
+    // The image of the installed node harness's pinned browsers. The toolchain installs the software report browser.
     private static Optional<String> browserImage(Path destination) throws IOException {
         Path manifest = destination.resolve("node_modules/@airness/node/package.json");
         String image = Files.isRegularFile(manifest)

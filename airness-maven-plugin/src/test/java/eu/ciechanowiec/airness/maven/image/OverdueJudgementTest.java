@@ -86,14 +86,6 @@ class OverdueJudgementTest {
         );
     }
 
-    @Test
-    void saysThatASevereFindingFailsWithoutAReleaseOnceItsFixIsPublished() {
-        String plan = judged(
-            List.of(rated(false, CRITICAL)), List.of()
-        ).system().getFirst().mitigation().orElseThrow().plan();
-        assertTrue(plan.contains("Once the fixed version is published, it also fails at once"), plan);
-    }
-
     private static void assertAwaits(OsvAdvisory finding, String reason) {
         ImageVerdict verdict = judged(List.of(finding), List.of());
         assertAll(
@@ -126,7 +118,7 @@ class OverdueJudgementTest {
                      "affected": [{"package": {"ecosystem": "Alpine:v3.24", "name": "zlib"},
                      "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}%s]}]}]}
                     """.formatted(fields, WAITING, event)
-            ), OsvQuery.system(held.purl(), "Alpine:v3.24", held.source(), held.sourceVersion()), MODULE
+            ), OsvQuery.system(held.purl(), "Alpine:v3.24", held.source(), held.sourceVersion())
         );
     }
 }

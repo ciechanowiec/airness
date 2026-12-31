@@ -18,8 +18,8 @@ class StandaloneComplianceReportTest {
     }
 
     @Test
-    void standaloneOutputIdentifiesTheInvocationAsADraft() {
-        Run.PUBLISHED.assertDraftOfItsCommit();
+    void standaloneOutputHoldsTheReportAndItsSbom() {
+        Run.PUBLISHED.assertPairOfItsCommit();
     }
 
     /**

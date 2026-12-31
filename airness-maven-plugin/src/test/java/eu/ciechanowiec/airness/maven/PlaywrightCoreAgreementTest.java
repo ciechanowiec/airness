@@ -20,8 +20,8 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 /**
- * The Java {@link Playwright} that renders compliance reports and the npm {@code @playwright/test} that drives
- * every node gate run the same Chromium build, so a page measured by one stack renders the same in the other.
+ * The Java {@link Playwright}, whose browsers the toolchain installs, and the npm {@code @playwright/test} that drives
+ * every node gate name the same Chromium build, so the gates find the build they need among the installed browsers.
  *
  * <p>Every release fixes its browser builds in the {@code browsers.json} that {@code playwright-core} ships, and
  * the Java driver bundles a {@code playwright-core} release of its own. Two stacks that resolve the

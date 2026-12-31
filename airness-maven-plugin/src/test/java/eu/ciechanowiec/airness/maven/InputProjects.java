@@ -42,6 +42,21 @@ public final class InputProjects {
         return plugin;
     }
 
+    /**
+     * Gives a project the license check a real one inherits.
+     *
+     * @param model the project
+     */
+    public static void license(MavenProject model) {
+        Plugin license = plugin(
+            model, "license-maven-plugin", """
+                <configuration><includedLicenses><includedLicense>MIT</includedLicense></includedLicenses>
+                <licenseMerges><licenseMerge>MIT|MIT License</licenseMerge></licenseMerges></configuration>
+                """
+        );
+        license.setGroupId("org.codehaus.mojo");
+    }
+
     @SneakyThrows
     public static Xpp3Dom xml(String content) {
         return Xpp3DomBuilder.build(new StringReader(content));

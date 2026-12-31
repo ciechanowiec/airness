@@ -9,7 +9,6 @@ import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import eu.ciechanowiec.airness.maven.node.project.DependencySpecifiers;
 import eu.ciechanowiec.airness.maven.node.project.FrontendCoverage;
 import eu.ciechanowiec.airness.maven.node.project.FrontendWalk;
-import eu.ciechanowiec.airness.maven.node.project.HarnessFrontend;
 import eu.ciechanowiec.airness.maven.node.project.NodeInstallFiles;
 import eu.ciechanowiec.airness.maven.node.project.NodeManifests;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjectCoverage;
@@ -89,8 +88,7 @@ public final class NodeProjectsMojo extends AbstractGovernanceMojo {
             () -> OwnedFiles.generatedAndPinned(
                 root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
                 CommaList.entries(this.generated), CommaList.entries(this.unmanaged)
-            ),
-            HarnessFrontend.excused(this.project().getGroupId(), this.project().getArtifactId())
+            )
         );
         this.getLog().info(
             "Node projects: " + projects.projects().size() + " declared, " + coverage.found()

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The Node and pnpm the toolchain manifest pins are found on the path, as the toolchain puts them there, and listed
- * for the compliance report by the archive each platform installs.
+ * for the software report by the archive each platform installs.
  */
 class NodeToolchainTest {
 

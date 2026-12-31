@@ -48,9 +48,8 @@ class NpmMitigationsTest {
         assertFalse(report.open());
         ReportMitigation mitigation = report.mitigation().orElseThrow();
         assertEquals(DECLARATION.get("reason"), mitigation.reason());
-        assertEquals(DECLARATION.get("mitigation"), mitigation.plan());
         assertEquals("2026-10-28", mitigation.addedOn());
-        assertFalse(mitigation.harness());
+        assertEquals(ReportMitigation.Kind.RECORDED, mitigation.kind());
     }
 
     @Test
@@ -150,6 +149,6 @@ class NpmMitigationsTest {
 
     private static OsvAdvisory finding(String purl) {
         JsonNode document = JSON.valueToTree(Map.of("id", ID, "aliases", List.of(ALIAS), "summary", "A finding"));
-        return OsvAdvisory.of(document, purl, "web");
+        return OsvAdvisory.of(document, purl);
     }
 }

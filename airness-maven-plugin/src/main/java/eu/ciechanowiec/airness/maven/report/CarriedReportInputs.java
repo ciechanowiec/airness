@@ -126,7 +126,7 @@ record CarriedReportInputs(
         return new ReportPackage(
             component.reference(), component.licenses().stream().map(LicenseExpression::alternatives)
                 .flatMap(List::stream).distinct().toList(),
-            List.of(new ReportUse(this.module, ReportUse.PRODUCTION, "Transitive")), component.notices()
+            List.of(new ReportUse(this.module, ReportUse.PRODUCTION, ReportUse.BUNDLED)), component.notices()
         );
     }
 

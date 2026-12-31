@@ -8,7 +8,6 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.RuntimeQueries;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -18,7 +17,7 @@ import java.util.stream.Stream;
  * @param packageName the exact npm package name, {@code toolchain/node} or {@code toolchain/pnpm} for the toolchain's
  *                    runtimes, or {@code node} or {@code openjdk} for one an image of the project holds
  * @param identity    a literal canonical advisory identifier or alias
- * @param mitigation  the explanation, removal plan and date retained in the report
+ * @param mitigation  the explanation and date the report quotes
  */
 record NpmMitigation(String packageName, String identity, ReportMitigation mitigation) {
 
@@ -35,11 +34,11 @@ record NpmMitigation(String packageName, String identity, ReportMitigation mitig
         if (!PACKAGE.matcher(name).matches() || !IDENTITY.matcher(identity).matches()) {
             throw new IllegalStateException("An npm mitigation must name an exact package and a literal advisory");
         }
+        // The plan is for whoever maintains the entry. The report quotes the reason alone.
+        ReportJson.required(declaration, "mitigation");
         String date = date(ReportJson.required(declaration, "addedOn"));
         return new NpmMitigation(
-            name, identity, new ReportMitigation(
-                ReportJson.required(declaration, "reason"), ReportJson.required(declaration, "mitigation"), date, false
-            )
+            name, identity, new ReportMitigation(ReportJson.required(declaration, "reason"), date)
         );
     }
 
@@ -67,10 +66,7 @@ record NpmMitigation(String packageName, String identity, ReportMitigation mitig
     }
 
     ReportAdvisory apply(ReportAdvisory advisory) {
-        return new ReportAdvisory(
-            advisory.identity(), advisory.severity(), advisory.artifact(), advisory.modules(), advisory.description(),
-            Optional.of(this.mitigation), advisory.aliases()
-        );
+        return advisory.covered(this.mitigation);
     }
 
     String description() {

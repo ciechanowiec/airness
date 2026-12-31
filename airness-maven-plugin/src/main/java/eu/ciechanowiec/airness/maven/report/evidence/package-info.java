@@ -1,5 +1,5 @@
 /**
- * The evidence a compliance report is built from: the dependency graph, licenses, advisories and the JSON documents
+ * The evidence a software report is built from: the dependency graph, licenses, advisories and the JSON documents
  * that carry them.
  */
 @NullMarked

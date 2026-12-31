@@ -7,6 +7,7 @@ import eu.ciechanowiec.airness.maven.FixtureGit;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,6 +38,21 @@ class DeclaredPackagesTest {
                 new NamedPackage("fsevents", "2.3.3", "web/package.json:9")
             ),
             DeclaredPackages.in(this.root, List.of(this.root.resolve("web"), this.root.resolve("tools")))
+        );
+    }
+
+    @Test
+    void namesTheProjectsAndTheirMembersAsTheirManifestsDo() {
+        this.write("web/pnpm-workspace.yaml", "packages:\n  - members/*\n");
+        this.write("web/package.json", "{\"name\": \"@shop/web\"}\n");
+        this.write("web/members/ui/package.json", "{\"name\": \"@shop/ui\"}\n");
+        this.write("web/members/blank/package.json", "{\"name\": \" \"}\n");
+        this.write("web/members/broken/package.json", "{ no json\n");
+        this.write("web/fixture/package.json", "{\"name\": \"no-member\"}\n");
+        FixtureGit.run(this.root, "init", "--quiet");
+
+        assertEquals(
+            Set.of("@shop/web", "@shop/ui"), DeclaredPackages.members(this.root, List.of(this.root.resolve("web")))
         );
     }
 

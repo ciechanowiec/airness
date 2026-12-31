@@ -9,7 +9,7 @@ import lombok.experimental.UtilityClass;
 import org.eclipse.aether.SessionData;
 
 /**
- * The source identity a compliance report describes, captured once at the start of one Maven invocation.
+ * The source identity a software report describes, captured once at the start of one Maven invocation.
  */
 @UtilityClass
 public final class ReportSession {
@@ -43,6 +43,6 @@ public final class ReportSession {
                 values.getFirst(), values.get(1), values.get(TIMESTAMP), values.subList(REASONS, values.size())
             );
         }
-        throw new IllegalStateException("Compliance input preparation did not run in this Maven invocation");
+        throw new IllegalStateException("Report input preparation did not run in this Maven invocation");
     }
 }

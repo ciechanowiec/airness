@@ -43,11 +43,10 @@ record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
      *
      * @param evidence the evidence of the node projects
      * @param osv      the vulnerability database
-     * @param module   the module that declares them
      * @return the advisories of each node project
      * @throws IllegalStateException when an inventory or the database cannot be read
      */
-    static NpmVulnerabilities of(Collection<NpmEvidence> evidence, OsvScan osv, String module) {
+    static NpmVulnerabilities of(Collection<NpmEvidence> evidence, OsvScan osv) {
         Map<NpmEvidence, Set<String>> packages = evidence.stream().collect(
             Collectors.toUnmodifiableMap(
                 Function.identity(),
@@ -59,9 +58,7 @@ record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
         Set<String> tools = toolchain.stream().map(OsvQuery::artifact).collect(Collectors.toUnmodifiableSet());
         Stream<OsvQuery> resolved = packages.values().stream().flatMap(Set::stream).distinct().sorted()
             .map(OsvQuery::purl);
-        List<OsvAdvisory> found = osv.findingsOf(
-            Stream.concat(resolved, toolchain.stream()).toList(), module
-        );
+        List<OsvAdvisory> found = osv.findingsOf(Stream.concat(resolved, toolchain.stream()).toList());
         return new NpmVulnerabilities(
             packages.entrySet().stream().collect(
                 Collectors.toUnmodifiableMap(
@@ -89,7 +86,7 @@ record NpmVulnerabilities(Map<NpmEvidence, List<OsvAdvisory>> advisories) {
      * Every advisory no exception of its node project covers.
      *
      * <p>An exception that covers nothing is not named here. It may cover a package only a container image holds,
-     * which no image has been built to show yet, so the compliance report judges that once every image is listed.
+     * which no image has been built to show yet, so the software report judges that once every image is listed.
      *
      * @return the single verdict
      */

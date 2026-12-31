@@ -14,7 +14,7 @@ import lombok.experimental.UtilityClass;
  * <p>A shipped image takes its system packages from its base, and a newer release of that base is the repair
  * for a package it ships vulnerable. An upgrade run inside the image patches the copy one build happened to
  * get instead, so what the image holds depends on the day it was built rather than on the release its
- * Dockerfile names, and the compliance check can no longer tell which release would have answered the advisory.
+ * Dockerfile names, and the software report can no longer tell which release would have answered the advisory.
  *
  * <p>Two shapes upgrade: a manager's upgrade verb, as in {@code apk upgrade}, {@code apt-get dist-upgrade} or
  * {@code dnf update}, and an install that asks for the newer version of what is already there, as in

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Each npm package this reactor builds carries the version of the Airness release it belongs to, which is
  * the version the wiring of a node project compares it with. Its browser image matches its own Playwright,
- * independently of the Java Playwright that renders compliance reports.
+ * independently of the Java Playwright that renders software reports.
  */
 class NodePackageVersionTest {
 

@@ -14,7 +14,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -87,49 +86,13 @@ class ReportEvidenceTest {
             "suppressedVulnerabilities", List.of(Map.of(NAME, "CVE-2026-2222", "notes", HARNESS_NOTES))
         );
         ReportJson.write(file, scan(List.of(dependency)));
-        List<ReportAdvisory> findings = ReportVulnerabilities.read(file, STARTED, "module", Set.of());
+        List<ReportAdvisory> findings = ReportVulnerabilities.read(file, STARTED);
         assertEquals(List.of(true, false), findings.stream().map(ReportAdvisory::open).toList());
         assertEquals("pkg:maven/a/b@1", findings.getFirst().artifact());
         ReportMitigation mitigation = findings.getLast().mitigation().orElseThrow();
         assertEquals("Not reachable.", mitigation.reason());
-        assertEquals("Removed with the next upgrade.", mitigation.plan());
         assertEquals("2026-10-13", mitigation.addedOn());
-        assertFalse(mitigation.harness());
-    }
-
-    @Test
-    @SneakyThrows
-    void marksTheMitigationsAirnessAnswersFor() {
-        Path inputs = Files.createDirectories(this.directory.resolve("plugin-inputs"));
-        Files.writeString(
-            inputs.resolve("tool-suppressions.xml"), """
-                <suppressions><suppress><notes>
-                    Added 2026-10-13. Not reachable.
-                    Mitigation: Removed with the next upgrade.
-                </notes><cve>CVE-2026-2222</cve></suppress></suppressions>
-                """
-        );
-        Path file = this.directory.resolve("scan.json");
-        ReportJson.write(
-            file, scan(
-                List.of(
-                    Map.of(
-                        "fileName", "library.jar", "suppressedVulnerabilities", List.of(
-                            Map.of(NAME, "CVE-2026-2222", "notes", HARNESS_NOTES),
-                            Map.of(NAME, "CVE-2026-3333", "notes", "Added 2026-10-14. Mine. Mitigation: Mine.")
-                        )
-                    )
-                )
-            )
-        );
-        List<ReportAdvisory> findings = ReportVulnerabilities.read(
-            file, STARTED, "module", ReportVulnerabilities.harnessNotes(inputs)
-        );
-        assertEquals(
-            List.of(true, false),
-            findings.stream().map(finding -> finding.mitigation().orElseThrow().harness()).toList()
-        );
-        assertEquals(Set.of(), ReportVulnerabilities.harnessNotes(this.directory.resolve("absent")));
+        assertEquals(ReportMitigation.Kind.RECORDED, mitigation.kind());
     }
 
     @Test
@@ -143,7 +106,7 @@ class ReportEvidenceTest {
         ReportJson.write(file, scan(List.of(Map.of("fileName", "library.jar", "suppressedVulnerabilities", findings))));
         assertEquals(
             List.of("CRITICAL", "HIGH", "MEDIUM"),
-            ReportVulnerabilities.read(file, STARTED, "module", Set.of()).stream().map(ReportAdvisory::severity)
+            ReportVulnerabilities.read(file, STARTED).stream().map(ReportAdvisory::severity)
                 .toList()
         );
     }
@@ -152,16 +115,16 @@ class ReportEvidenceTest {
     void distinguishesAnEmptySuccessfulScanFromMissingOrFailedEvidence() {
         Path file = this.directory.resolve("scan.json");
         ReportJson.write(file, scan(List.of()));
-        assertEquals(List.of(), ReportVulnerabilities.read(file, STARTED, "module", Set.of()));
+        assertEquals(List.of(), ReportVulnerabilities.read(file, STARTED));
         ReportJson.write(file, Map.of("projectInfo", Map.of("reportDate", STARTED.toString())));
-        assertThrows(IllegalStateException.class, () -> ReportVulnerabilities.read(file, STARTED, "module", Set.of()));
+        assertThrows(IllegalStateException.class, () -> ReportVulnerabilities.read(file, STARTED));
         ReportJson.write(
             file, Map.of(
                 "projectInfo", Map.of("reportDate", STARTED.toString()), "dependencies", List.of(),
                 "scanInfo", Map.of("analysisExceptions", List.of("database unavailable"))
             )
         );
-        assertThrows(IllegalStateException.class, () -> ReportVulnerabilities.read(file, STARTED, "module", Set.of()));
+        assertThrows(IllegalStateException.class, () -> ReportVulnerabilities.read(file, STARTED));
     }
 
     @Test
@@ -187,5 +150,41 @@ class ReportEvidenceTest {
             "projectInfo", Map.of("reportDate", STARTED.toString()), "scanInfo", Map.of(),
             "dependencies", dependencies
         );
+    }
+
+    @Test
+    void statesTheAgeOfTheDataRatherThanTheTimeOfTheScan() {
+        Path file = this.directory.resolve("scan.json");
+        ReportJson.write(
+            file, Map.of(
+                "projectInfo", Map.of("reportDate", STARTED.toString()), "scanInfo", Map.of(
+                    "dataSource", List.of(
+                        Map.of("name", "NVD API Last Checked", "timestamp", "2026-10-13T07:35:00Z"),
+                        Map.of("name", "NVD API Last Modified", "timestamp", "2026-10-12T21:18:32Z")
+                    )
+                )
+            )
+        );
+        assertEquals("2026-10-12T21:18:32Z", ReportVulnerabilities.state(file));
+        ReportJson.write(file, Map.of("projectInfo", Map.of("reportDate", STARTED.toString())));
+        assertThrows(IllegalStateException.class, () -> ReportVulnerabilities.state(file));
+        ReportJson.write(
+            file, Map.of(
+                "scanInfo", Map.of("dataSource", List.of(Map.of("name", "NVD API Last Modified", "timestamp", " ")))
+            )
+        );
+        assertThrows(IllegalStateException.class, () -> ReportVulnerabilities.state(file), "a blank moment is none");
+    }
+
+    @Test
+    void passesOverABlankSeverity() {
+        Path file = this.directory.resolve("scan.json");
+        Map<String, Object> finding = Map.of(
+            NAME, "CVE-2026-3333", "severity", " ", "cvssv3", Map.of("baseSeverity", "HIGH")
+        );
+        ReportJson.write(
+            file, scan(List.of(Map.of("fileName", "library.jar", "vulnerabilities", List.of(finding))))
+        );
+        assertEquals("HIGH", ReportVulnerabilities.read(file, STARTED).getFirst().severity());
     }
 }

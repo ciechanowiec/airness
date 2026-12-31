@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
+import org.apache.maven.plugin.BuildPluginManager;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -40,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  * build: the final tree comparison against the tree the first module saw, a refusal of every participating module
  * that holds code without inheriting an Airness parent, the suppression ceiling across the whole repository, and
  * under the extended profile the packages of every image a module's base directory builds, and one SBOM and one
- * compliance report for every module. A
+ * software report for every module. A
  * module that fails never records itself, so a failed build never closes.
  */
 @Mojo(
@@ -48,13 +49,6 @@ import org.jspecify.annotations.Nullable;
     threadSafe = true
 )
 public final class ModuleCompleteMojo extends AbstractReportMojo {
-
-    /**
-     * Repository-relative paths of further files a generator owns, comma-separated, which the node suppression
-     * ceiling leaves out beside the generated and pinned files the harness places.
-     */
-    @Parameter(property = "airness.generated.files")
-    private @Nullable String generated;
 
     /**
      * Repository-relative paths this project has taken over from the harness, comma-separated.
@@ -69,10 +63,13 @@ public final class ModuleCompleteMojo extends AbstractReportMojo {
      *
      * @param plans   Maven's execution planner
      * @param builder the Maven project builder
+     * @param plugins Maven's plugin manager, which runs adocent
      */
     @Inject
-    public ModuleCompleteMojo(LifecycleExecutionPlanCalculator plans, ProjectBuilder builder) {
-        super(builder);
+    public ModuleCompleteMojo(
+        LifecycleExecutionPlanCalculator plans, ProjectBuilder builder, BuildPluginManager plugins
+    ) {
+        super(builder, plugins);
         this.plans = plans;
     }
 
@@ -150,7 +147,7 @@ public final class ModuleCompleteMojo extends AbstractReportMojo {
         Path root = this.repositoryRoot();
         List<AssetSite> sites = RepositorySites.read(this.builder(), this.session().getProjectBuildingRequest(), root);
         List<String> excluded = OwnedFiles.generatedAndPinned(
-            root, sites, CommaList.entries(this.generated), CommaList.entries(this.unmanaged)
+            root, sites, this.generated(), CommaList.entries(this.unmanaged)
         );
         NodeSuppressionCeilingCheck check = new NodeSuppressionCeilingCheck(
             root, Closing.nodeSources(root, directories, excluded), DeclaredExclusions.node(root, directories)

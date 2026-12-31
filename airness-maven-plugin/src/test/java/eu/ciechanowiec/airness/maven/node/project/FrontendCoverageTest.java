@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 import lombok.SneakyThrows;
 import org.jspecify.annotations.Nullable;
@@ -44,61 +43,11 @@ class FrontendCoverageTest {
     }
 
     private FrontendCoverage coverage(@Nullable String declared, Supplier<List<String>> generated) {
-        return new FrontendCoverage(
-            this.walk(), NodeProjects.of(this.module, declared), generated, Map.of()
-        );
+        return new FrontendCoverage(this.walk(), NodeProjects.of(this.module, declared), generated);
     }
 
     private List<String> offences(@Nullable String declared) {
         return this.coverage(declared, List::of).findings().getFirst().offences();
-    }
-
-    private List<String> excusedOffences(Map<String, String> excused) {
-        return new FrontendCoverage(
-            this.walk(), NodeProjects.of(this.module, null), List::of, excused
-        ).findings().getFirst().offences();
-    }
-
-    @Test
-    void passesOverAFileTheHarnessExcusesInItsOwnModule() {
-        this.write(STATIC + "css/report.css");
-        this.write(STATIC + "css/theme.css");
-        assertEquals(
-            List.of(STATIC + "css/theme.css" + UNDECLARED),
-            this.excusedOffences(Map.of(STATIC + "css/report.css", "no node project can check it")),
-            "only the file the harness names is excused, never its neighbours"
-        );
-    }
-
-    @Test
-    void refusesAnExcuseWhoseFileIsGone() {
-        assertEquals(
-            List.of(
-                STATIC + "css/report.css is excused by the harness, but no unchecked authored file is there any "
-                    + "more; remove the entry"
-            ),
-            this.excusedOffences(Map.of(STATIC + "css/report.css", "no node project can check it")),
-            "a stale exception is refused rather than kept"
-        );
-    }
-
-    @Test
-    void refusesAnExcuseForAFileANodeProjectNowChecks() {
-        this.write(MANIFEST, EMPTY);
-        this.write("src/report.css");
-        List<String> offences = new FrontendCoverage(
-            this.walk(), NodeProjects.of(this.module, "."), List::of, Map.of(
-                "src/report.css", "no node project can check it"
-            )
-        ).findings().getFirst().offences();
-        assertEquals(
-            List.of(
-                "src/report.css is excused by the harness, but no unchecked authored file is there any more; "
-                    + "remove the entry"
-            ),
-            offences,
-            "an exception outlives its reason once a gate checks the file"
-        );
     }
 
     @Test

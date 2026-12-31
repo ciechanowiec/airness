@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import eu.ciechanowiec.airness.governance.report.ReportLicenseEvidence;
 import eu.ciechanowiec.airness.governance.report.ReportLicensePolicy;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
@@ -77,18 +76,15 @@ class LicenseMetadataTest {
     @Test
     void retainsReleaseTextsAndExplicitCorrectionProvenance() {
         LicenseMetadata serializer = LicenseMetadata.find(COORDINATE).orElseThrow();
-        ReportLicenseEvidence serializerEvidence = evidence(serializer);
-        assertEquals(serializer.sha256(), serializerEvidence.sha256());
-        assertEquals(serializer.license(), serializerEvidence.license());
-        assertTrue(serializerEvidence.declared().isEmpty(), "the supplier declares nothing");
-        assertTrue(String.join("\n", serializerEvidence.texts().values()).contains("Apache Xalan (Xalan serializer)"));
+        assertTrue(serializer.evidence().declared().isEmpty(), "the supplier declares nothing");
+        assertTrue(String.join("\n", serializer.texts().values()).contains("Apache Xalan (Xalan serializer)"));
         LicenseMetadata tidy = LicenseMetadata.find("com.github.jtidy:jtidy:jar:1.0.5").orElseThrow();
         assertEquals("HTMLTIDY", tidy.license());
-        assertTrue(String.join("\n", evidence(tidy).texts().values()).contains("commercial products"));
-        assertEquals(List.of("Java HTML Tidy License"), evidence(tidy).declared());
+        assertTrue(String.join("\n", tidy.texts().values()).contains("commercial products"));
+        assertEquals(List.of("Java HTML Tidy License"), tidy.evidence().declared());
         LicenseMetadata plexus = LicenseMetadata.find("org.codehaus.plexus:plexus-i18n:jar:1.0-beta-10").orElseThrow();
         assertTrue(
-            String.join("\n", evidence(plexus).texts().values())
+            String.join("\n", plexus.texts().values())
                 .contains("Licensed under the Apache License, Version 2.0")
         );
         assertThrows(IllegalStateException.class, () -> LicenseMetadata.resource("absent-license.txt"));
@@ -97,7 +93,7 @@ class LicenseMetadataTest {
     @Test
     void keepsCorrectedLicensesSubjectToTheInheritedAllowlist() {
         LicenseMetadata metadata = LicenseMetadata.find(COORDINATE).orElseThrow();
-        ReportPackage entry = new ReportPackage(COORDINATE, List.of(metadata.license()), List.of(), metadata.notices());
+        ReportPackage entry = new ReportPackage(COORDINATE, List.of(metadata.license()), List.of(), Map.of());
         assertTrue(new ReportLicensePolicy(Set.of("MIT"), Map.of()).refuses(entry));
         assertFalse(new ReportLicensePolicy(Set.of(APACHE), Map.of()).refuses(entry));
         assertTrue(
@@ -105,10 +101,6 @@ class LicenseMetadataTest {
                 new ReportPackage("unknown:artifact:jar:1", List.of(), List.of(), Map.of())
             )
         );
-    }
-
-    private static ReportLicenseEvidence evidence(LicenseMetadata metadata) {
-        return ReportLicenseEvidence.decode(String.join("", metadata.notices().values())).orElseThrow();
     }
 
     private static LicenseMetadata fixture(List<String> declared) {

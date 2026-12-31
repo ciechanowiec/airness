@@ -16,6 +16,11 @@ import org.cyclonedx.parsers.JsonParser;
 public final class CycloneDx {
 
     /**
+     * The property that names an image a component is in, by the path of its Dockerfile within the repository.
+     */
+    public static final String IMAGE = "airness:image";
+
+    /**
      * The key a CycloneDX component is referenced by.
      */
     public static final String REFERENCE = "bom-ref";

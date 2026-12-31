@@ -28,6 +28,7 @@ public final class BuildPracticesCheck {
 
     private static final int JAVA_RELEASE = 25;
     private static final int WORKFLOW_JAVA_FLOOR = 21;
+    private static final int LONGEST_NAME = 6;
     private static final String COMPILER_PLUGIN = "maven-compiler-plugin";
     private static final String ARTIFACT_ID = "artifactId";
     private static final String GROUP_ID = "groupId";
@@ -117,11 +118,20 @@ public final class BuildPracticesCheck {
             new Findings(
                 "Call the dependency plugin's resolve-sources goal rather than sources", sourcesGoals(project)
             ),
+            new Findings(
+                "Give the project a name of at most " + LONGEST_NAME + " words, because it heads the software report",
+                longName(project)
+            ),
             new Findings("Write the top-level pom elements in the order Maven documents them", order(project)),
             new Findings(
                 "Set up Java " + WORKFLOW_JAVA_FLOOR + " or later in every workflow", this.workflowJavaVersions()
             )
         );
+    }
+
+    private static List<String> longName(Element project) {
+        return Xml.text(project, "name").map(String::strip)
+            .filter(name -> name.split("\\s+", -1).length > LONGEST_NAME).stream().toList();
     }
 
     private static List<String> javaVersions(Element project) {
