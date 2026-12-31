@@ -25,6 +25,7 @@
 // opened again as the account that setup signed in, which needs no pass of its own.
 import { existsSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { isSessionState, NO_SESSION, type SessionState, sessionStateIn } from '#src/browser/scan/session-state'
 import {
   expectDarkScheme,
   expectDialogReflow,
@@ -44,6 +45,8 @@ import {
   type Shard,
   SWEEP_SHARDS,
 } from '#src/browser/sweep/sweep'
+import { readJson } from '#src/browser/sweep/sweep-records'
+import { expectHeldSession } from '#src/browser/sweep/sweep-session'
 import {
   e2eOutputDirectory,
   hasSignedInVisitor,
@@ -52,7 +55,7 @@ import {
   sessionFile,
   type Visitor,
 } from '#src/browser/sweep/sweep-visitors'
-import { projectDirectory } from '#src/project-settings'
+import { projectDirectory, projectSettings } from '#src/project-settings'
 
 const CHROMIUM: string = '@airness-chromium'
 const ENGINE: string = '@airness-engine'
@@ -188,6 +191,20 @@ const expectSession = (): void => {
   expect(existsSync(SESSION), `${SIGN_IN_SETUP} finished without calling saveSweepSession`).toBe(true)
 }
 
+const signedIn = (): void => {
+  test.use({
+    storageState: async ({ browserName }, use): Promise<void> => {
+      const saved: SessionState = readJson(SESSION, isSessionState) ?? NO_SESSION
+      await use(sessionStateIn(saved, browserName, projectSettings.serverUrl))
+    },
+  })
+  // The file first, so a setup that left none is named before a page opens without it.
+  test.beforeEach(expectSession)
+  test.beforeEach(async ({ page }): Promise<void> => {
+    await expectHeldSession(page)
+  })
+}
+
 test.describe('Airness browser sweep', () => {
   desktopTests('anonymous')
 
@@ -222,20 +239,19 @@ test.describe('Airness browser sweep on a zoomed desktop', () => {
 
 if (hasSignedInVisitor(projectDirectory, existsSync)) {
   test.describe('Airness browser sweep, signed in', () => {
-    test.use({ storageState: SESSION })
-    test.beforeEach(expectSession)
+    signedIn()
     desktopTests('signed-in')
   })
 
   test.describe('Airness browser sweep on a touch phone, signed in', () => {
-    test.use({ hasTouch: true, isMobile: true, storageState: SESSION })
-    test.beforeEach(expectSession)
+    test.use({ hasTouch: true, isMobile: true })
+    signedIn()
     phoneTests('signed-in')
   })
 
   test.describe('Airness browser sweep on a zoomed desktop, signed in', () => {
-    test.use({ ...ZOOMED_DESKTOP, storageState: SESSION })
-    test.beforeEach(expectSession)
+    test.use(ZOOMED_DESKTOP)
+    signedIn()
     shortTests('signed-in')
   })
 }

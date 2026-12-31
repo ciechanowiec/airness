@@ -207,7 +207,25 @@ export const endedSessionProblems = (probe: string, status: number | undefined):
     : [
         `the signed-in session no longer opened ${probe} once the sweep finished, so something it asked ended it, and ` +
           'what it asked signed in afterwards was judged without it; find the control or the form that ends the ' +
-          'session on a GET or on hover and make it a POST',
+          'session on a GET or on hover and make it a POST, or, where the application or its identity provider ends ' +
+          "an idle session, let it stand idle for as long as the project's own specifications run",
+      ]
+
+/**
+ * Why a signed-in pass would judge the wrong pages in its engine: the engine doesn't open the route that proves the
+ * session, whatever another engine does with the same cookies.
+ * @param engine the engine the pass runs in.
+ * @param probe the route that proves the session.
+ * @param shown the address the engine shows for it, or undefined when it did not answer.
+ * @returns the problem, or nothing while the engine shows the route itself.
+ */
+export const unheldSessionProblems = (engine: string, probe: string, shown: string | undefined): readonly string[] =>
+  shown === probe
+    ? []
+    : [
+        `${engine} does not hold the signed-in session: it was to open ${probe} and shows ${shown ?? 'no page'}, so ` +
+          'this pass would judge that in the place of every signed-in page; check that the cookies ' +
+          `${SIGN_IN_SETUP} saves reach this engine`,
       ]
 
 /** The setup a member writes to have the sweep ask every guarded page again as the account that may do least. */

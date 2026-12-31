@@ -20,6 +20,7 @@ import {
   structureOf,
   UNPRIVILEGED_SETUP,
   type UnprivilegedMeans,
+  unheldSessionProblems,
   unprivilegedProblems,
   unprivilegedSessionFile,
   unprivilegedSetupProblems,
@@ -170,6 +171,14 @@ describe('the signed-in session', () => {
       expect.stringContaining('no longer opened /account once the sweep finished'),
     ])
     expect(endedSessionProblems('/account', undefined)).toHaveLength(1)
+  })
+
+  it('reports an engine that opens the probe as a visitor without the session', () => {
+    expect(unheldSessionProblems('webkit', '/account', '/account')).toEqual([])
+    expect(unheldSessionProblems('webkit', '/account', '/login')).toEqual([
+      expect.stringContaining('webkit does not hold the signed-in session: it was to open /account and shows /login'),
+    ])
+    expect(unheldSessionProblems('webkit', '/account', undefined)).toEqual([expect.stringContaining('shows no page')])
   })
 })
 

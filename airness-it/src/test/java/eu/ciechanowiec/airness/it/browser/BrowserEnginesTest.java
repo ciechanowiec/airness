@@ -44,6 +44,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void signedInSessionPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("signed-in-session");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void hostileInputPassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("hostile-input");
         assertEquals(0, run.status(), run::toString);

@@ -154,6 +154,7 @@
     "browser:fragment-requests": "node scripts/browser/fragment-requests.ts",
     "browser:table-text": "node scripts/browser/table-text.ts",
     "browser:refused-forms": "node scripts/browser/refused-forms.ts",
+    "browser:signed-in-session": "node scripts/browser/signed-in-session.ts",
     "browser:hostile-input": "node scripts/browser/hostile-input.ts",
     "browser:field-text": "node scripts/browser/field-text.ts",
     "browser:story-loads": "node scripts/browser/story-loads.ts",
