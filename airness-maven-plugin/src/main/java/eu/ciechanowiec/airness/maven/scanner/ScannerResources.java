@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
 
 /**
- * Materializes only programs and policy carried by the installed harness.
+ * Materializes only the policy files the installed harness carries.
  */
 @UtilityClass
 public final class ScannerResources {

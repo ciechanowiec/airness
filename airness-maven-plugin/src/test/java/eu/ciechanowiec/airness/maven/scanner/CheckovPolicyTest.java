@@ -1,17 +1,23 @@
 package eu.ciechanowiec.airness.maven.scanner;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class CheckovPolicyTest {
+
+    private static final String REGENERATED = "checkov-policy.tsv";
 
     @Test
     @SneakyThrows
@@ -69,14 +75,51 @@ class CheckovPolicyTest {
     }
 
     @Test
+    void acceptsTheRegistryThePackagedPolicyWasGeneratedFrom(@TempDir Path directory) {
+        Path regenerated = directory.resolve(REGENERATED);
+        assertDoesNotThrow(() -> CheckovPolicy.verify(listing(), regenerated));
+        assertFalse(Files.exists(regenerated));
+    }
+
+    @Test
     @SneakyThrows
-    void rejectsUnclassifiedOrMissingRules() {
-        String listing = CheckovPolicy.rows().stream()
-            .map(row -> "| 0 | " + row.getFirst() + " | type | resource | title | framework |")
+    void writesThePolicyThatClassifiesARuleThePackagedOneLacks(@TempDir Path directory) {
+        Path regenerated = directory.resolve(REGENERATED);
+        String listing = listing() + "\n" + rule("CKV_NEW_1", "Ensure the café is closed")
+            + "\n" + rule("CKV_NEW_2", "Ensure Deletion Protection is on");
+        IOException refusal = assertThrows(IOException.class, () -> CheckovPolicy.verify(listing, regenerated));
+        assertTrue(refusal.toString().contains(regenerated.toString()), refusal::toString);
+        List<String> written = Files.readAllLines(regenerated);
+        assertTrue(
+            written.contains("CKV_NEW_1\tenable\tPortable security requirement.\tEnsure the caf? is closed"),
+            "a title is written in ASCII"
+        );
+        assertTrue(
+            written.contains(
+                "CKV_NEW_2\texclude\tDisposable environments and intentionally replaceable resources remain valid."
+                    + "\tEnsure Deletion Protection is on"
+            ),
+            "a requirement is recognized by what its title demands"
+        );
+    }
+
+    @Test
+    void rejectsARegistryThatLostARuleOrNamesNone(@TempDir Path directory) {
+        Path regenerated = directory.resolve(REGENERATED);
+        String shorter = listing().lines().skip(1).collect(Collectors.joining("\n"));
+        assertThrows(IOException.class, () -> CheckovPolicy.verify(shorter, regenerated));
+        assertThrows(IOException.class, () -> CheckovPolicy.verify("", regenerated));
+    }
+
+    // The registry listing the packaged policy stands for, as Checkov prints it.
+    @SneakyThrows
+    private static String listing() {
+        return CheckovPolicy.rows().stream().map(row -> rule(row.getFirst(), row.getLast()))
             .collect(Collectors.joining("\n"));
-        CheckovPolicy.verify(listing);
-        assertThrows(IOException.class, () -> CheckovPolicy.verify(listing + "\n| 0 | CKV_NEW_1 | type | resource |"));
-        assertThrows(IOException.class, () -> CheckovPolicy.verify(""));
+    }
+
+    private static String rule(String identifier, String title) {
+        return "| 0 | " + identifier + " | type | resource | " + title + " | framework | link |";
     }
 
     @Test
