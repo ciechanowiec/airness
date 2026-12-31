@@ -11,8 +11,10 @@ import com.example.starter.identity.UserProfile;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
@@ -20,7 +22,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 // The people of the demonstration have the addresses the realm gives them, so every test writes the same team,
 // and the team is removed again after each, so the next test finds the database as the rest of the suite left it.
+// Writing the team has the imaging server render every picture of it in each size and format, which takes a machine
+// that is busy with other work longer than the timeout of an ordinary test.
 @DatabaseTest
+@Timeout(value = 3, unit = TimeUnit.MINUTES)
 class DemoDataTest {
 
     private static final String PEOPLE = "SELECT COUNT(*) FROM app_user WHERE email = ANY (?)";
