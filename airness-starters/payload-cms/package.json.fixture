@@ -76,7 +76,7 @@
     "coverageExclude": [
       {
         "pattern": "scripts/**",
-        "reason": "operational scripts that provision services for the harness, seed a database or check a deployed environment, run as commands rather than imported by the application"
+        "reason": "operational scripts that provision services for the harness, seed a database or check a release plan or a deployed environment, run as commands rather than imported by the application"
       },
       {
         "pattern": "src/components/live-preview-refresh.tsx",

@@ -40,6 +40,12 @@ public final class StarterApplication {
         "GIT_COMMITTER_NAME", "Fixture", "GIT_COMMITTER_EMAIL", "fixture@example.invalid"
     );
 
+    private static final String LOSING_PLAN = """
+        {"format_version": "1.2", "resource_changes": [
+          {"address": "a.b", "type": "aws_s3_bucket", "change": {"actions": ["delete"]}}
+        ]}
+        """;
+
     private final String starter;
     private final String artifact;
     private final Execution made;
@@ -125,6 +131,23 @@ public final class StarterApplication {
      */
     public Consumer application() {
         return this.application;
+    }
+
+    /**
+     * Runs the check of a release plan as the release workflow does, over a plan that deletes a bucket of prod.
+     *
+     * @param id       the name the execution's log is written under, unique within the run
+     * @param accepted the losses a person accepted
+     * @return the finished execution
+     */
+    public Execution losingPlan(String id, String accepted) {
+        return this.application().run(
+            id,
+            List.of(
+                "sh", ".airness/toolchain.sh", "run", "sh", "-c",
+                "printf '%s' \"$1\" | node scripts/plan.ts prod \"$2\"", "plan", LOSING_PLAN, accepted
+            )
+        );
     }
 
     /**

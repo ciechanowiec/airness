@@ -120,4 +120,14 @@ class PayloadStarterTest {
         Execution verified = PayloadStarterFixtures.verification();
         assertTrue(verified.matches("Node gate image in [.] passed"), verified::toString);
     }
+
+    @Test
+    void theReleaseStopsAtAPlanThatLosesDataUnlessAPersonAcceptedIt() {
+        Execution refused = PayloadStarterFixtures.application().losingPlan("payload_plan_refused", "stage:a.b");
+        assertEquals(1, refused.status(), refused::toString);
+        assertTrue(refused.matches("The plan would delete prod:a[.]b"), refused::toString);
+        Execution accepted = PayloadStarterFixtures.application().losingPlan("payload_plan_accepted", "prod:a.b");
+        assertEquals(0, accepted.status(), accepted::toString);
+        assertTrue(accepted.matches("A person accepted that the plan would delete prod:a[.]b"), accepted::toString);
+    }
 }

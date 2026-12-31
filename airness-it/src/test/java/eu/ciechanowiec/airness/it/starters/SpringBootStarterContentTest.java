@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.it.starters;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.it.Execution;
@@ -79,5 +80,15 @@ class SpringBootStarterContentTest {
             ),
             "package.json did not match"
         );
+    }
+
+    @Test
+    void theReleaseStopsAtAPlanThatLosesDataUnlessAPersonAcceptedIt() {
+        Execution refused = StarterFixtures.springBoot().losingPlan("spring_boot_plan_refused", "stage:a.b");
+        assertEquals(1, refused.status(), refused::toString);
+        assertTrue(refused.matches("The plan would delete prod:a[.]b"), refused::toString);
+        Execution accepted = StarterFixtures.springBoot().losingPlan("spring_boot_plan_accepted", "prod:a.b");
+        assertEquals(0, accepted.status(), accepted::toString);
+        assertTrue(accepted.matches("A person accepted that the plan would delete prod:a[.]b"), accepted::toString);
     }
 }

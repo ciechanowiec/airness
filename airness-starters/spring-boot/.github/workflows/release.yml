@@ -1,8 +1,15 @@
 # Releases a version to AWS: a pushed tag v* is verified, built into an image that is pushed once to ECR, applied
 # to stage, smoke-tested there, and then, once a reviewer of the production environment approves, applied to prod
-# with the same digest. Started by hand with the digest of an earlier image, it skips the build and rolls both
-# environments back to that image. AGENTS.md, section Production, names the GitHub environments and the variables it reads.
+# with the same digest. Started by hand with the digest of an image already in ECR, it skips the build and gives both
+# environments that image: an earlier one to roll back, or the one of a release that stopped at its plan. Each
+# environment is given exactly the plan scripts/plan.ts checked: a plan that would delete or replace what holds data
+# stops the release, unless a person started it by hand and named each such resource. AGENTS.md, section Production,
+# names the GitHub environments and the variables it reads.
 name: 'Release'
+# The title of a run that accepts losses names them, so the reviewer of production sees them before approving.
+run-name: >-
+  ${{ inputs.accepted_losses && format('Release that accepts losing {0}', inputs.accepted_losses)
+  || format('Release {0}', inputs.image_digest || github.ref_name) }}
 
 on:
   push:
@@ -10,8 +17,13 @@ on:
   workflow_dispatch:
     inputs:
       image_digest:
-        description: 'The digest of an image in ECR to deploy again, such as sha256:0123...'
+        description: 'The digest of the image in ECR to deploy, such as sha256:0123...'
         required: true
+        type: string
+      accepted_losses:
+        description: 'The losses of data a stopped release printed and a person accepts, such as prod:module.app..., separated by spaces'
+        required: false
+        default: ''
         type: string
 
 # Each job raises only what it needs: id-token lets it exchange the GitHub token for its environment's AWS role.
@@ -196,10 +208,14 @@ jobs:
           DIGEST: ${{ steps.digest.outputs.digest }}
           REGION: ${{ vars.AWS_REGION }}
           STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          ACCEPTED_LOSSES: ${{ inputs.accepted_losses }}
         run: |
-          set -eu
+          set -euo pipefail
           tofu init -input=false -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$REGION"
-          tofu apply -auto-approve -input=false -var "image_digest=$DIGEST" -var "region=$REGION"
+          plan="$RUNNER_TEMP/release.tfplan"
+          tofu plan -input=false -out="$plan" -var "image_digest=$DIGEST" -var "region=$REGION"
+          tofu show -json "$plan" | node "$GITHUB_WORKSPACE/scripts/plan.ts" stage "$ACCEPTED_LOSSES"
+          tofu apply -input=false "$plan"
           echo "url=$(tofu output -raw url)" >> "$GITHUB_OUTPUT"
           echo "serving=$(tofu output -raw serving)" >> "$GITHUB_OUTPUT"
       # Until the second apply, with dns_ready, the environment runs no application to ask.
@@ -246,10 +262,14 @@ jobs:
           DIGEST: ${{ needs.stage.outputs.image_digest }}
           REGION: ${{ vars.AWS_REGION }}
           STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          ACCEPTED_LOSSES: ${{ inputs.accepted_losses }}
         run: |
-          set -eu
+          set -euo pipefail
           tofu init -input=false -backend-config="bucket=$STATE_BUCKET" -backend-config="region=$REGION"
-          tofu apply -auto-approve -input=false -var "image_digest=$DIGEST" -var "region=$REGION"
+          plan="$RUNNER_TEMP/release.tfplan"
+          tofu plan -input=false -out="$plan" -var "image_digest=$DIGEST" -var "region=$REGION"
+          tofu show -json "$plan" | node "$GITHUB_WORKSPACE/scripts/plan.ts" prod "$ACCEPTED_LOSSES"
+          tofu apply -input=false "$plan"
           echo "url=$(tofu output -raw url)" >> "$GITHUB_OUTPUT"
           echo "serving=$(tofu output -raw serving)" >> "$GITHUB_OUTPUT"
       - name: 'Smoke-test prod'
