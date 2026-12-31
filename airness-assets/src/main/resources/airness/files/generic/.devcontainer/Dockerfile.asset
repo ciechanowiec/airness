@@ -115,10 +115,15 @@ COPY --chown=1000:1000 .airness/toolchain.properties .airness/toolchain.sh .airn
 # The JDK reads a trust store of its own, so the certificate authorities added above enter it as well. A mirror the
 # build names comes in as a secret, which no layer keeps and the layer cache does not key on, so a build through a
 # mirror reuses the layers of the published image, whose archives the same checksums held.
+#
+# Node.js brings npm along, with more than a hundred packages of its own. pnpm installs every node project and nothing
+# here runs npm, so it goes, and the advisories of its packages with it.
 RUN --mount=type=secret,id=airness-toolchain-mirror,uid=1000 \
     AIRNESS_TOOLCHAIN_MIRROR="$(cat /run/secrets/airness-toolchain-mirror 2>/dev/null || true)" \
     sh .airness/installer/toolchain.sh install \
     && sh .airness/installer/toolchain.sh run sh -eu -c ' \
+        node="$(dirname "$(dirname "$(command -v node)")")"; \
+        rm -r "${node}/lib/node_modules/npm" "${node}/bin/npm" "${node}/bin/npx"; \
         for certificate in /usr/local/share/ca-certificates/extra/*.crt; do \
             if [ -f "${certificate}" ]; then \
                 keytool -importcert -noprompt -cacerts -storepass changeit \
