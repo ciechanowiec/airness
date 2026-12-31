@@ -4,16 +4,19 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.jq.JqFunction;
 import eu.ciechanowiec.airness.governance.jq.JqFunctions;
+import eu.ciechanowiec.airness.governance.jq.JqRemovals;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 /**
  * The jq modules of a repository and the tests that cover them.
@@ -37,6 +40,9 @@ record JqFiles(Path root, List<Path> modules, List<Path> tests, List<Path> data)
     private static final String MODULE = ".jq";
     // A filter answers in milliseconds, so a run this long is one that never ends.
     private static final Duration LIMIT = Duration.ofMinutes(1);
+    // A function that lost the condition that ends it calls itself until jq is stopped, and fills the memory meanwhile.
+    private static final Duration CHANGED_LIMIT = Duration.ofSeconds(5);
+    private static final Set<String> TESTING = Set.of("test", "tests");
     private static final List<String> FAULTS = List.of("error(\"airness\")", "empty", "\"airness\"");
 
     /**
@@ -92,6 +98,50 @@ record JqFiles(Path root, List<Path> modules, List<Path> tests, List<Path> data)
             );
             return List.of(compiled, passed, covered);
         }
+    }
+
+    /**
+     * The conditions and listed values of the modules that no test notices missing. They are judged only once every
+     * module compiles and every test passes within the time a changed module gets. A module in a directory of tests is
+     * left out, because what it asserts holds in every test that passes.
+     *
+     * @return one verdict per rule, none without a module
+     */
+    List<Findings> conditions() {
+        if (this.modules.isEmpty() || !this.shared().isEmpty()) {
+            return List.of();
+        }
+        try (JqWorkspace workspace = JqWorkspace.of(this, CHANGED_LIMIT)) {
+            List<String> broken = Stream.concat(
+                this.modules.stream().flatMap(module -> workspace.compile(module).stream()),
+                this.tests.stream().flatMap(test -> workspace.test(test).stream())
+            ).toList();
+            List<String> unnoticed = broken.isEmpty()
+                ? this.modules.stream().filter(module -> !this.testing(module))
+                    .flatMap(module -> this.unnoticed(workspace, module)).toList()
+                : List.of();
+            return List.of(
+                new Findings("jq modules and tests that fail, so what the tests cover is unknown", broken),
+                new Findings(
+                    "jq conditions and listed values no test covers (for each, add a test that fails with the change it"
+                        + " names, or make the change, since nothing needs the part it takes away)",
+                    unnoticed
+                )
+            );
+        }
+    }
+
+    private boolean testing(Path module) {
+        return StreamSupport.stream(this.root.relativize(module.getParent()).spliterator(), false)
+            .map(Path::toString).anyMatch(TESTING::contains);
+    }
+
+    private Stream<String> unnoticed(JqWorkspace workspace, Path module) {
+        String text = Repository.read(module);
+        List<Path> nearest = this.nearest(module);
+        return JqRemovals.of(text).stream()
+            .filter(removal -> !workspace.fails(module, removal.applied(text), nearest))
+            .map(removal -> this.relative(module) + ':' + removal.line() + ": every test passes " + removal.what());
     }
 
     /**

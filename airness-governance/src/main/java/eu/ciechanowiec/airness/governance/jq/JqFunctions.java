@@ -6,35 +6,20 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import lombok.experimental.UtilityClass;
 
 /**
  * Finds the functions a jq text defines and where the body of each starts and ends.
  *
  * <p>A definition ends at the first semicolon that stands at its own depth of brackets and ends no definition inside
- * it. The text is read token by token, because a semicolon, a bracket or the word {@code def} also stands in strings
- * and comments, a string holds programs of its own between {@code \(} and {@code )}, and {@code def} names a field, a
- * variable or an object key as well. The text is one jq compiles, which the caller asks jq itself.
+ * it. The text is one jq compiles, which the caller asks jq itself.
  */
 @UtilityClass
 public final class JqFunctions {
 
-    private static final String MARK = "mark";
-    // A backslash carries a comment onto the next line, unless another backslash stands before it.
-    private static final String COMMENT = "#(?:[^\\\\\\n]++|\\\\(?:\\r?\\n|[^\\n])?)*+";
-    private static final Pattern CODE = Pattern.compile(
-        COMMENT + "|[.$@]?[A-Za-z_]\\w*+(?:::[A-Za-z_]\\w*+)*+|(?<mark>[^\\s\\w])|[\\s\\d]++"
-    );
-    private static final Pattern STRING = Pattern.compile("[^\"\\\\]++|(?<mark>\\\\\\(|\")|\\\\.?", Pattern.DOTALL);
-    private static final Pattern NAME = Pattern.compile("(?:\\s++|" + COMMENT + ")++(?<name>[A-Za-z_]\\w*+)");
     private static final String DEFINITION = "def";
-    private static final String QUOTE = "\"";
-    private static final Set<String> OPENINGS = Set.of("(", "\\(", "[", "{");
-    private static final Set<String> CLOSINGS = Set.of(")", "]", "}");
 
     /**
      * Every function the text defines, one inside another among them.
@@ -44,7 +29,8 @@ public final class JqFunctions {
      */
     public static List<JqFunction> of(String text) {
         Reader reader = new Reader(text);
-        reader.read();
+        List<JqLexeme> lexemes = JqLexeme.of(text);
+        IntStream.range(0, lexemes.size()).forEach(index -> reader.read(lexemes, index));
         return reader.functions();
     }
 
@@ -54,13 +40,11 @@ public final class JqFunctions {
     private static final class Reader {
 
         private final String text;
-        private final Deque<String> open;
         private final Deque<Definition> definitions;
         private final List<JqFunction> functions;
 
         private Reader(String text) {
             this.text = text;
-            this.open = new ArrayDeque<>();
             this.definitions = new ArrayDeque<>();
             this.functions = new ArrayList<>();
         }
@@ -69,77 +53,41 @@ public final class JqFunctions {
             return this.functions.stream().sorted(Comparator.comparingInt(JqFunction::start)).toList();
         }
 
-        private void read() {
-            int next = 0;
-            while (next < this.text.length()) {
-                next = this.token(next);
-            }
+        // The word def opens a definition where a name follows it, and is a key of an object anywhere else.
+        private void read(List<JqLexeme> lexemes, int index) {
+            JqLexeme here = lexemes.get(index);
+            Optional<JqLexeme> name = lexemes.subList(index + 1, lexemes.size()).stream().limit(1)
+                .filter(_ -> DEFINITION.equals(here.text())).filter(JqLexeme::word).findFirst();
+            name.ifPresentOrElse(
+                named -> this.definitions.push(
+                    new Definition(named.text(), 0, here.start(), Definition.HEADER, here.depth())
+                ),
+                () -> this.mark(here)
+            );
         }
 
-        // Reads the token at an offset and gives the offset after it.
-        private int token(int offset) {
-            boolean quoted = QUOTE.equals(this.open.peek());
-            Matcher token = (quoted ? STRING : CODE).matcher(this.text).region(offset, this.text.length());
-            if (!token.lookingAt()) {
-                throw new IllegalArgumentException("No jq token starts at offset " + offset);
-            }
-            Optional.ofNullable(token.group(MARK)).ifPresent(mark -> this.mark(mark, offset));
-            return !quoted && DEFINITION.equals(token.group()) ? this.defined(offset, token.end()) : token.end();
-        }
-
-        // Reads the name after the word def, which is a key of an object where no name follows it.
-        private int defined(int offset, int end) {
-            Matcher name = NAME.matcher(this.text).region(end, this.text.length());
-            if (!name.lookingAt()) {
-                return end;
-            }
-            this.definitions.push(new Definition(name.group("name"), 0, offset, Definition.HEADER, this.open.size()));
-            return name.end();
-        }
-
-        private void mark(String mark, int offset) {
-            if (OPENINGS.contains(mark)) {
-                this.replaceHeader(0, Definition::withParameter);
-                this.open.push(mark);
-            } else if (CLOSINGS.contains(mark)) {
-                this.open.poll();
-            } else {
-                this.punctuation(mark, offset);
-            }
-        }
-
-        private void punctuation(String mark, int offset) {
-            switch (mark) {
-                case QUOTE -> this.quote();
-                case ":" -> this.replaceHeader(0, definition -> definition.withBody(offset + 1));
-                case ";" -> this.separator(offset);
+        private void mark(JqLexeme here) {
+            switch (here.text()) {
+                case "(" -> this.replaceHeader(here.depth(), Definition::withParameter);
+                case ":" -> this.replaceHeader(here.depth(), definition -> definition.withBody(here.end()));
+                case ";" -> this.separator(here);
                 default -> {
-                    // An operator, which neither opens nor ends anything.
+                    // Nothing that starts, parts or ends a definition.
                 }
             }
         }
 
-        private void quote() {
-            if (QUOTE.equals(this.open.peek())) {
-                this.open.pop();
-            } else {
-                this.open.push(QUOTE);
-            }
-        }
-
         // A semicolon parts the parameters of a definition whose body has not started, or ends the innermost one.
-        private void separator(int offset) {
-            this.replaceHeader(1, Definition::withParameter);
-            Optional.ofNullable(this.definitions.peek())
-                .filter(definition -> definition.depth() == this.open.size())
-                .ifPresent(_ -> this.functions.add(this.definitions.pop().ended(this.text, offset)));
+        private void separator(JqLexeme here) {
+            this.replaceHeader(here.depth() - 1, Definition::withParameter);
+            Optional.ofNullable(this.definitions.peek()).filter(definition -> definition.depth() == here.depth())
+                .ifPresent(_ -> this.functions.add(this.definitions.pop().ended(this.text, here.start())));
         }
 
-        // Changes the innermost definition while its header is read, at so many brackets inside it.
-        private void replaceHeader(int inside, UnaryOperator<Definition> change) {
+        // Changes the innermost definition while its header is read, when it stands at the depth.
+        private void replaceHeader(int depth, UnaryOperator<Definition> change) {
             Optional.ofNullable(this.definitions.peek())
-                .filter(definition -> definition.body() == Definition.HEADER)
-                .filter(definition -> definition.depth() + inside == this.open.size())
+                .filter(definition -> definition.body() == Definition.HEADER && definition.depth() == depth)
                 .ifPresent(_ -> this.definitions.push(change.apply(this.definitions.pop())));
         }
     }

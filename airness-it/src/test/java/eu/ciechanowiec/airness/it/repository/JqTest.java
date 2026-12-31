@@ -23,13 +23,18 @@ class JqTest {
 
     private static final String GREETING = """
         # Greets the person the input names.
-        def greeting: "Hello, " + .name;
+        def greeting:
+          if .formal and .name == "Bob" then "Good day" else "Hello, " + .name end;
         """;
 
     private static final String TESTS = """
         include "greeting"; greeting
         {"name":"Ada"}
         "Hello, Ada"
+
+        include "greeting"; greeting
+        {"name":"Bob","formal":true}
+        "Good day"
         """;
 
     private static final String CALL = """
@@ -58,9 +63,20 @@ class JqTest {
     void anUncoveredFunctionAndACarriedProgramFail() {
         assertAll(
             () -> assertEquals(1, Run.BREAKING.status(), Run.BREAKING::toString),
-            () -> assertTrue(Run.BREAKING.matches("filters/greeting[.]jq:3: farewell/0"), Run.BREAKING::toString),
+            () -> assertTrue(Run.BREAKING.matches("filters/greeting[.]jq:4: farewell/0"), Run.BREAKING::toString),
             () -> assertFalse(Run.BREAKING.matches("greeting/0"), Run.BREAKING::toString),
             () -> assertTrue(Run.BREAKING.matches("greet[.]sh:2: the jq program spans lines"), Run.BREAKING::toString)
+        );
+    }
+
+    @Test
+    void aConditionNoTestCoversFailsExtendedVerification() {
+        assertAll(
+            () -> assertEquals(1, Run.UNNOTICED.status(), Run.UNNOTICED::toString),
+            () -> assertTrue(
+                Run.UNNOTICED.matches("filters/greeting[.]jq:3: every test passes without `[.]formal`"),
+                Run.UNNOTICED::toString
+            )
         );
     }
 
@@ -74,5 +90,7 @@ class JqTest {
         private static final Execution CONFORMING = CONSUMER.maven("jq_conforming", JQ);
         private static final Execution BREAKING = CONSUMER.write(MODULE, GREETING + "def farewell: \"Bye\";\n")
             .write(SCRIPT, CARRIED).maven("jq_breaking", JQ);
+        private static final Execution UNNOTICED = CONSUMER.write(MODULE, GREETING).write(SCRIPT, CALL)
+            .maven("jq_unnoticed", "airness:jq-conditions");
     }
 }

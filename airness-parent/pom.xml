@@ -827,6 +827,7 @@
                                 <phase>prepare-package</phase>
                                 <goals>
                                     <goal>plugin-inputs</goal>
+                                    <goal>jq-conditions</goal>
                                     <goal>shellcheck</goal>
                                     <goal>checkov</goal>
                                     <goal>opentofu</goal>
