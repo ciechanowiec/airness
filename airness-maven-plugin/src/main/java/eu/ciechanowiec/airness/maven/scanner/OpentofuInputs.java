@@ -1,11 +1,13 @@
 package eu.ciechanowiec.airness.maven.scanner;
 
 import eu.ciechanowiec.airness.governance.scanner.OpentofuFiles;
+import eu.ciechanowiec.airness.maven.opentofu.CalledModules;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -21,7 +23,8 @@ import java.util.stream.Stream;
  * <p>A root module is a directory of {@code .tf} or {@code .tf.json} files that no other module calls by a local
  * {@code source}. A called module is validated through its caller, since on its own it may lack the provider
  * configuration its caller passes in. A test file runs in the module whose directory it lies in, or whose
- * {@code tests} directory does, and a module only a test calls is no root module either.
+ * {@code tests} directory does. A module only a test calls is no root module either, unless it holds a lock file of its
+ * own, since a module made for a test runs under the lock file of the module tested.
  *
  * @param root  the repository root
  * @param files the committed regular files, absolute
@@ -32,8 +35,6 @@ record OpentofuInputs(Path root, List<Path> files) {
     private static final String TESTS = "tests";
     private static final Pattern TEST = Pattern.compile(".+\\.(?:tftest|tofutest)\\.(?:hcl|json)");
     private static final Pattern IGNORED_VERSION = Pattern.compile("(?m)^\\s*\"?required_version\"?\\s*[=:]");
-    private static final Pattern HCL_SOURCE = Pattern.compile("(?m)^\\s*source\\s*=\\s*\"(\\.{1,2}/[^\"]*)\"");
-    private static final Pattern JSON_SOURCE = Pattern.compile("\"source\"\\s*:\\s*\"(\\.{1,2}/[^\"]*)\"");
 
     OpentofuInputs {
         files = List.copyOf(files);
@@ -84,8 +85,10 @@ record OpentofuInputs(Path root, List<Path> files) {
     List<Path> modules() {
         Set<Path> modules = this.configured();
         Set<Path> called = Stream.concat(
-            this.files.stream().filter(OpentofuFiles::configuration).flatMap(file -> calls(file, directory(file))),
-            this.files.stream().filter(OpentofuInputs::test).flatMap(file -> calls(file, this.tested(file)))
+            this.files.stream().filter(OpentofuFiles::configuration)
+                .flatMap(file -> CalledModules.of(file, directory(file))),
+            this.files.stream().filter(OpentofuInputs::test)
+                .flatMap(file -> CalledModules.of(file, this.tested(file))).filter(module -> !this.locked(module))
         ).collect(Collectors.toUnmodifiableSet());
         return modules.stream().filter(module -> !called.contains(module)).map(this.root::relativize).sorted()
             .toList();
@@ -97,27 +100,41 @@ record OpentofuInputs(Path root, List<Path> files) {
      * @return the modules in path order
      */
     List<Path> tested() {
-        return this.files.stream().filter(OpentofuInputs::test).map(this::tested).distinct().map(this.root::relativize)
-            .sorted().toList();
+        return this.suites().keySet().stream().sorted().toList();
     }
 
-    // The module a test file runs in: the one around a tests directory, unless that directory is a module itself.
+    // The module a test file runs in, and reads a local source from: the one around a tests directory, unless that
+    // directory is a module itself.
     private Path tested(Path test) {
         Path directory = directory(test);
         boolean collected = TESTS.equals(name(directory)) && !this.configured().contains(directory);
         return collected ? directory.resolveSibling("") : directory;
     }
 
+    /**
+     * The test files OpenTofu runs in each module. It passes over a {@code .tftest} file beside a {@code .tofutest}
+     * file of the same name.
+     *
+     * @return the absolute test files, by the module, relative to the repository root
+     */
+    Map<Path, List<Path>> suites() {
+        return this.files.stream().filter(OpentofuInputs::test).filter(file -> !this.replaced(file))
+            .collect(Collectors.groupingBy(file -> this.root.relativize(this.tested(file))));
+    }
+
+    private boolean replaced(Path test) {
+        String name = name(test);
+        String replacement = name.replaceFirst("\\.tftest(\\.(?:hcl|json))$", ".tofutest$1");
+        return !replacement.equals(name) && this.files.contains(test.resolveSibling(replacement));
+    }
+
+    private boolean locked(Path module) {
+        return this.files.stream().filter(OpentofuFiles::lock).map(OpentofuInputs::directory).anyMatch(module::equals);
+    }
+
     private Set<Path> configured() {
         return this.files.stream().filter(OpentofuFiles::configuration).map(OpentofuInputs::directory)
             .collect(Collectors.toUnmodifiableSet());
-    }
-
-    // OpenTofu reads the source a test names from the module the test runs in, wherever the test file lies.
-    private static Stream<Path> calls(Path file, Path module) {
-        Pattern source = name(file).endsWith(".json") ? JSON_SOURCE : HCL_SOURCE;
-        return source.matcher(text(file)).results()
-            .map(match -> module.resolve(match.group(1)).normalize());
     }
 
     // The files are absolute, so each lies in a directory.

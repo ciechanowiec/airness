@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -161,6 +162,51 @@ class OpentofuInputsTest {
         );
 
         assertEquals(List.of(Path.of("")), inputs(root, files).tested());
+    }
+
+    @Test
+    @SneakyThrows
+    void findsACallWrittenOnOneLineAndNoOtherSource(@TempDir Path root) {
+        List<Path> files = List.of(
+            write(root, "live/main.tf", "module \"policy\" { source = \"../policy\" }\n"),
+            write(root, "live/live.tftest.hcl", "run \"a\" {\n  module { source = \"./setup\" }\n}\n"),
+            write(root, "live/setup/main.tf", RESOURCE),
+            write(root, "policy/main.tf.json", "{\"module\": {\"key\": {\"source\": \"../key\"}}}\n"),
+            write(root, "key/main.tf", "resource \"aws_s3_object\" \"page\" {\n  source = \"../site\"\n}\n"),
+            write(root, "site/main.tf", RESOURCE)
+        );
+
+        assertEquals(List.of(Path.of("live"), Path.of("site")), inputs(root, files).modules());
+    }
+
+    @Test
+    @SneakyThrows
+    void keepsARootModuleTheTestOfAnotherOneNames(@TempDir Path root) {
+        String run = "run \"a\" {\n  module {\n    source = \"%s\"\n  }\n}\n";
+        List<Path> files = List.of(
+            write(root, "stage/main.tf", RESOURCE),
+            write(root, "stage/a.tftest.hcl", run.formatted("../prod") + run.formatted("../testing/setup")),
+            write(root, "prod/main.tf", "module \"app\" {\n  source = \"../app\"\n}\n"),
+            write(root, "prod/.terraform.lock.hcl", ""), write(root, "testing/setup/main.tf", RESOURCE),
+            write(root, "app/main.tf", RESOURCE), write(root, "app/.terraform.lock.hcl", "")
+        );
+
+        assertEquals(List.of(Path.of("prod"), Path.of("stage")), inputs(root, files).modules());
+    }
+
+    @Test
+    @SneakyThrows
+    void leavesOutATestFileTheOneForOpenTofuReplaces(@TempDir Path root) {
+        Path replaced = write(root, "live/some.tftest.hcl", "run \"a\" {}\n");
+        Path replacing = write(root, "live/some.tofutest.hcl", "run \"a\" {}\n");
+        Path other = write(root, "live/tests/some.tftest.hcl", "run \"a\" {}\n");
+        Path json = write(root, "live/some.tftest.json", "{}\n");
+        List<Path> files = List.of(write(root, "live/main.tf", RESOURCE), replaced, replacing, other, json);
+
+        assertEquals(
+            Map.of(Path.of("live"), List.of(replacing, other, json)), inputs(root, files).suites(),
+            "OpenTofu passes over a .tftest file beside a .tofutest file of the same name and syntax alone"
+        );
     }
 
     private static String requiring(String source) {

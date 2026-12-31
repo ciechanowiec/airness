@@ -28,6 +28,8 @@ final class ScannerFixtures {
     private static final String INFRA = "infra";
     private static final String TERRAFORM_MAIN = "infra/terraform/main.tf";
     private static final String TOFU_MAIN = "infra/live/main.tf";
+    private static final String TOFU_TEST = "infra/live/live.tftest.hcl";
+    private static final String TOFU_VALUES = "infra/live/terraform.tfvars";
     private static final String TERRAFORM_SOURCE = "\"hashicorp/random\"";
     private static final String REGISTRY_SOURCE = "\"registry.terraform.io/hashicorp/random\"";
 
@@ -170,6 +172,53 @@ final class ScannerFixtures {
             condition     = output.double == 4
             error_message = "not doubled"
           }
+        }
+        """;
+
+    private static final String WHOLE_TEST = """
+        run "plans_whole" {
+          command = plan
+        }
+        """;
+
+    private static final String MOCKED_TEST = """
+        mock_provider "random" {}
+
+        """ + WHOLE_TEST;
+
+    private static final String CONDITIONED = """
+        variable "size" {
+          type = number
+
+          validation {
+            condition     = var.size < 9
+            error_message = "Too large."
+          }
+        }
+
+        resource "terraform_data" "value" {
+          input = var.size
+        }
+        """;
+
+    // Passes in OpenTofu, although it plans other values than the committed ones and checks nothing.
+    private static final String IDLE_TEST = """
+        run "idle" {
+          command = plan
+          variables {
+            size = 2
+          }
+        }
+        """;
+
+    private static final String REFUSING_TEST = WHOLE_TEST + """
+
+        run "refuses_a_large_size" {
+          command = plan
+          variables {
+            size = 9
+          }
+          expect_failures = [var.size]
         }
         """;
 
@@ -351,8 +400,18 @@ final class ScannerFixtures {
             CONSUMER.write(TERRAFORM_MAIN, BROKEN_BUCKET).maven("checkov_parse", CHECKOV, REPORT_ONLY)
         );
         private static final Execution OPENTOFU_CLEAN = removed(INFRA).write(TOFU_MAIN, TERRAFORM_DATA)
-            .maven("opentofu_clean", OPENTOFU);
-        private static final Execution OPENTOFU_TESTED = CONSUMER.write("infra/size/main.tf", SIZE)
+            .write(TOFU_TEST, WHOLE_TEST).maven("opentofu_clean", OPENTOFU);
+        private static final Execution OPENTOFU_UNPROVEN = discarded(
+            CONSUMER.write(TOFU_MAIN, CONDITIONED).write(TOFU_VALUES, "size = 3\n").write(TOFU_TEST, IDLE_TEST)
+                .maven("opentofu_unproven", OPENTOFU)
+        );
+        private static final Execution OPENTOFU_REFUSED_VALUE = discarded(
+            CONSUMER.write(TOFU_VALUES, "size = 10\n").write(TOFU_TEST, REFUSING_TEST)
+                .maven("opentofu_refused_value", OPENTOFU)
+        );
+        private static final Execution OPENTOFU_PROVEN = CONSUMER.write(TOFU_VALUES, "size = 3\n")
+            .maven("opentofu_proven", OPENTOFU);
+        private static final Execution OPENTOFU_TESTED = removed(INFRA).write("infra/size/main.tf", SIZE)
             .write("infra/size/size.tftest.hcl", TEST).write(TOFU_MAIN, CALLER)
             .write("infra/live/tests/live.tftest.hcl", TEST.replace("  variables { size = 2 }\n", ""))
             .maven("opentofu_tested", OPENTOFU);
@@ -374,7 +433,7 @@ final class ScannerFixtures {
             removed("infra/live/other.tofu").write(TOFU_MAIN, PROVIDER).maven("opentofu_unlocked", OPENTOFU)
         );
         private static final Execution OPENTOFU_LOCKED = CONSUMER.write("infra/live/.terraform.lock.hcl", LOCK)
-            .maven("opentofu_locked", OPENTOFU);
+            .write(TOFU_TEST, MOCKED_TEST).maven("opentofu_locked", OPENTOFU);
         private static final Execution OPENTOFU_TARGETED = CONSUMER
             .write("infra/live/tests/targeted.tftest.hcl", TARGETED_TEST).maven("opentofu_targeted", OPENTOFU);
         private static final Execution OPENTOFU_REGISTRY = discarded(
@@ -394,7 +453,8 @@ final class ScannerFixtures {
             .maven("checkov_override", CHECKOV, REPORT_ONLY);
         private static final Map<String, Execution> BY_ID = Stream.of(
             SHELL_CLEAN, SHELL_FAILURE, SHELL_HINT, CHECKOV_CLEAN, CHECKOV_FRAMEWORKS, CHECKOV_ZONES_OPEN,
-            CHECKOV_ZONES_PINNED, CHECKOV_TERRAFORM, CHECKOV_PARSE, OPENTOFU_CLEAN, OPENTOFU_TESTED, OPENTOFU_FAILED,
+            CHECKOV_ZONES_PINNED, CHECKOV_TERRAFORM, CHECKOV_PARSE, OPENTOFU_CLEAN, OPENTOFU_UNPROVEN,
+            OPENTOFU_REFUSED_VALUE, OPENTOFU_PROVEN, OPENTOFU_TESTED, OPENTOFU_FAILED,
             OPENTOFU_FORMAT, OPENTOFU_INVALID, OPENTOFU_TOFU, OPENTOFU_UNLOCKED, OPENTOFU_LOCKED, OPENTOFU_TARGETED,
             OPENTOFU_REGISTRY, AZURE_CLEAN, AZURE_BROKEN, CHECKOV_FAILURE, CHECKOV_OVERRIDE
         ).collect(Collectors.toUnmodifiableMap(Execution::id, Function.identity()));

@@ -341,6 +341,7 @@ Full verification writes a compliance report on the xref:#dependency[dependencie
 . A [[real-component]]_real component_ is a component that does its actual work in a test, such as a database, a server on a local port, or a temporary file. A [[substitute]]_substitute_ is a component that returns the answers a test prepared for it, such as a mock.
 . A test uses xref:#real-component[real components] and no xref:#substitute[substitutes]. A test with a substitute proves only that the test agrees with itself.
 . In place of an external service, a test uses a local xref:#real-component[real component] with the same protocol, such as a local mail server.
+. The only exception is a test of an infrastructure configuration, such as one written for https://opentofu.org[OpenTofu^]: a xref:#substitute[substitute] stands in for the cloud provider there, because no local xref:#real-component[real component] does all of its work. Such a test proves what the configuration decides from its values and conditions, not that the cloud provider accepts the result.
 . A test of an endpoint sends a request that the framework handles like a real one, including access control, input conversion, and error handling. A library that only imitates this handling is a xref:#substitute[substitute].
 . At least one test starts the whole application on a local port. Without such a test, an application that doesn't start can still pass all tests.
 . The xref:#code-rules[code rules] apply to test code as they do to production code.
