@@ -7,8 +7,8 @@ import java.util.Set;
 /**
  * What a project does about findings a shipped image holds, printed while any of them is still open.
  *
- * <p>An npm package the image holds can still be mitigated by the node project's allowlist, which is applied after
- * the image is judged, so a repair names the findings it answers and is printed only for the open ones.
+ * <p>A finding can still be mitigated by an exception the project recorded, which is applied after the image is
+ * judged, so a repair names the findings it answers and is printed only for the open ones.
  *
  * @param text     the repair, naming the module, the Dockerfile and what to change
  * @param findings the keys of the advisories the repair answers

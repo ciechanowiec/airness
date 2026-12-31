@@ -21,14 +21,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * An entry of a module's suppression document that names a runtime is kept from Dependency-Check, which would refuse it
- * as unused, and excuses that runtime's finding in the compliance report under the same rules.
+ * An entry of a module's suppression document that names a runtime or a system package is kept from Dependency-Check,
+ * which would refuse it as unused, and excuses that package's finding in the compliance report under the same rules.
  */
-class RuntimeExceptionsTest {
+class PackageExceptionsTest {
 
     private static final String JAVA = "pkg:generic/openjdk@25.0.5.1%2B2";
     private static final String MAVEN = "pkg:generic/toolchain/maven@3.10.3";
     private static final String LIBRARY = "pkg:maven/org.example/parser@1.0";
+    private static final String ZLIB = "pkg:apk/alpine/zlib@1.3.2-r0";
     private static final String CVE = "CVE-2026-114820";
     private static final String ENTRY = """
         <suppress>
@@ -42,15 +43,15 @@ class RuntimeExceptionsTest {
     private Path directory;
 
     @Test
-    void handsDependencyCheckTheDocumentWithoutTheEntriesOfARuntime() {
+    void handsDependencyCheckTheDocumentWithoutTheEntriesOfARuntimeOrASystemPackage() {
         this.document(
-            "mixed.xml", ENTRY.formatted(JAVA, CVE), ENTRY.formatted(MAVEN, CVE),
+            "mixed.xml", ENTRY.formatted(JAVA, CVE), ENTRY.formatted(MAVEN, CVE), ENTRY.formatted(ZLIB, CVE),
             ENTRY.formatted(LIBRARY, "CVE-2026-9")
         );
         Path untouched = this.document("libraries.xml", ENTRY.formatted(LIBRARY, "CVE-2026-9"));
         Path absent = this.directory.resolve("absent.xml");
         List<Path> scanned = Stream.of(
-            RuntimeExceptions.scanned("mixed.xml," + untouched + ',' + absent, this.directory, this.directory)
+            PackageExceptions.scanned("mixed.xml," + untouched + ',' + absent, this.directory, this.directory)
                 .split(",", -1)
         ).map(Path::of).toList();
         assertAll(
@@ -65,7 +66,7 @@ class RuntimeExceptionsTest {
 
     @Test
     void excusesTheNamedAdvisoryOfTheNamedRuntimeAloneWithItsNotes() {
-        RuntimeExceptions exceptions = this.exceptions(ENTRY.formatted(JAVA, CVE));
+        PackageExceptions exceptions = this.exceptions(ENTRY.formatted(JAVA, CVE));
         List<ReportAdvisory> judged = exceptions.apply(
             List.of(finding(JAVA, CVE), finding(JAVA, "CVE-2026-5"), finding("pkg:npm/glob@1.0.0", CVE)), true
         );
@@ -102,8 +103,24 @@ class RuntimeExceptionsTest {
     }
 
     @Test
+    void readsTheEntriesOfRuntimesAndOfSystemPackagesApart() {
+        this.document("both.xml", ENTRY.formatted(JAVA, CVE), ENTRY.formatted(ZLIB, CVE));
+        MavenProject module = this.module("both.xml");
+        assertAll(
+            () -> assertEquals(
+                List.of(JAVA), PackageExceptions.runtimes(module).entries().stream()
+                    .map(entry -> entry.packageUrl().orElseThrow()).toList()
+            ),
+            () -> assertEquals(
+                List.of(ZLIB), PackageExceptions.system(module).entries().stream()
+                    .map(entry -> entry.packageUrl().orElseThrow()).toList()
+            )
+        );
+    }
+
+    @Test
     void refusesAnEntryThatExcusesNothing() {
-        RuntimeExceptions exceptions = this.exceptions(ENTRY.formatted("pkg:generic/openjdk@25.0.5%2B9", CVE));
+        PackageExceptions exceptions = this.exceptions(ENTRY.formatted("pkg:generic/openjdk@25.0.5%2B9", CVE));
         IllegalStateException refusal = assertThrows(
             IllegalStateException.class, () -> exceptions.apply(List.of(finding(JAVA, CVE)), true)
         );
@@ -112,7 +129,7 @@ class RuntimeExceptionsTest {
 
     @Test
     void leavesAnEntryThatExcusesNothingWhereNotEverythingWasLookedUp() {
-        RuntimeExceptions exceptions = this.exceptions(ENTRY.formatted("pkg:generic/openjdk@25.0.5%2B9", CVE));
+        PackageExceptions exceptions = this.exceptions(ENTRY.formatted("pkg:generic/openjdk@25.0.5%2B9", CVE));
         assertTrue(exceptions.apply(List.of(finding(JAVA, CVE)), false).getFirst().open());
     }
 
@@ -122,13 +139,13 @@ class RuntimeExceptionsTest {
         assertAll(
             () -> assertEquals(List.of(), this.exceptions(expired).entries()),
             () -> assertEquals(1, this.exceptions(ENTRY.formatted(JAVA, CVE)).entries().size()),
-            () -> assertEquals(List.of(), RuntimeExceptions.of(this.module("absent.xml")).entries())
+            () -> assertEquals(List.of(), PackageExceptions.runtimes(this.module("absent.xml")).entries())
         );
     }
 
-    private RuntimeExceptions exceptions(String entry) {
+    private PackageExceptions exceptions(String entry) {
         this.document("declared.xml", entry);
-        return RuntimeExceptions.of(this.module("declared.xml"));
+        return PackageExceptions.runtimes(this.module("declared.xml"));
     }
 
     private MavenProject module(String document) {

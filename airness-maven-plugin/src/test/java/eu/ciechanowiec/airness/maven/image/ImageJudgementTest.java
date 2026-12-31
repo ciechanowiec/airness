@@ -33,8 +33,9 @@ class ImageJudgementTest {
     private static final String OTHER = "node:26.9.0-alpine@sha256:" + "d".repeat(64);
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 15);
     private static final String CURL_PACKAGE = "curl";
+    private static final String ZLIB_PACKAGE = "zlib";
     private static final String OPENSSL = ImageDocuments.apk("libcrypto3", "openssl", "3.5.7-r0");
-    private static final String ZLIB = ImageDocuments.apk("zlib", "zlib", "1.3.2-r0");
+    private static final String ZLIB = ImageDocuments.apk(ZLIB_PACKAGE, ZLIB_PACKAGE, "1.3.2-r0");
     private static final String CURL = ImageDocuments.apk(CURL_PACKAGE, CURL_PACKAGE, "8.17.0-r0");
     private static final String UNDICI = ImageDocuments.npm("undici", "6.28.0");
     private static final String GLOB = ImageDocuments.npm("glob", "13.0.6");
@@ -48,11 +49,11 @@ class ImageJudgementTest {
         "Dockerfile", Path.of("Dockerfile"), ImageDocuments.document("alpine", "3.24.1")
     );
 
-    private static final OsvAdvisory OPENSSL_FIXED = system("libcrypto3", "openssl", "CVE-2026-14456", true);
-    private static final OsvAdvisory ZLIB_FIXED = system("zlib", "zlib", "CVE-2026-85091", true);
-    private static final OsvAdvisory ZLIB_UNFIXED = system("zlib", "zlib", "CVE-2026-4738", false);
-    private static final OsvAdvisory CURL_FIXED = system(CURL_PACKAGE, CURL_PACKAGE, "CVE-2026-1000", true);
-    private static final OsvAdvisory CURL_UNFIXED = system(CURL_PACKAGE, CURL_PACKAGE, "CVE-2026-1001", false);
+    private static final OsvAdvisory OPENSSL_FIXED = system("libcrypto3", "CVE-2026-14456", true);
+    private static final OsvAdvisory ZLIB_FIXED = system(ZLIB_PACKAGE, "CVE-2026-85091", true);
+    private static final OsvAdvisory ZLIB_UNFIXED = system(ZLIB_PACKAGE, "CVE-2026-4738", false);
+    private static final OsvAdvisory CURL_FIXED = system(CURL_PACKAGE, "CVE-2026-1000", true);
+    private static final OsvAdvisory CURL_UNFIXED = system(CURL_PACKAGE, "CVE-2026-1001", false);
     private static final OsvAdvisory UNDICI_FINDING = language("undici", "6.28.0", "GHSA-undici");
     private static final OsvAdvisory GLOB_FINDING = language("glob", "13.0.6", "GHSA-glob");
     private static final List<OsvAdvisory> FINDINGS = List.of(
@@ -107,7 +108,9 @@ class ImageJudgementTest {
             () -> assertEquals(
                 "The check fails once a newer release of " + BASE
                     + " ships the fixed version, and names that release as the"
-                    + " repair.",
+                    + " repair. It also fails without such a release after 2026-12-01, because no vulnerability that is"
+                    + " critical, high or unrated is accepted for longer than 30 days after it became public once its"
+                    + " fix is published.",
                 awaiting.plan()
             ),
             () -> assertEquals(
@@ -201,6 +204,32 @@ class ImageJudgementTest {
         assertEquals(ImageVerdict.none(), judgement(Optional.of(IN_BASE)).judge(List.of(), List.of(REBUILD)));
     }
 
+    @Test
+    void namesEveryReleaseThatAnswersAFindingAnotherLeavesOpenSoNoExceptionReachesIt() {
+        OsvAdvisory late = ZLIB_FIXED;
+        ImageVerdict verdict = judgement(Optional.of(IN_BASE)).judge(
+            List.of(late, UNDICI_FINDING, GLOB_FINDING), List.of(
+                carrying(REBUILT, GLOB_FINDING), carrying(NEWER, late, UNDICI_FINDING)
+            )
+        );
+        assertAll(
+            () -> assertEquals(List.of(), verdict.overdue()),
+            () -> assertTrue(verdict.system().getFirst().open()),
+            () -> assertEquals(1, verdict.repairs().size(), "one FROM line takes one release"),
+            () -> assertTrue(
+                verdict.repairs().getFirst().text().contains(
+                    "with FROM " + REBUILT
+                        + ", which ships the fix for CVE-2026-85091, GHSA-undici. It leaves GHSA-glob, whose fix "
+                        + NEWER + " ships instead."
+                ), verdict.repairs().getFirst().text()
+            ),
+            () -> assertEquals(
+                Set.of(late.advisory().key(), UNDICI_FINDING.advisory().key(), GLOB_FINDING.advisory().key()),
+                verdict.repairs().getFirst().findings()
+            )
+        );
+    }
+
     private static ImageJudgement judgement(Optional<ImageInventory> inBase) {
         return new ImageJudgement(MODULE, EVIDENCE, IMAGE, inBase.map(_ -> BASE), inBase, TODAY);
     }
@@ -213,14 +242,15 @@ class ImageJudgementTest {
         return ImageCandidate.of(reference, IN_BASE, List.of(carried));
     }
 
-    private static OsvAdvisory system(String name, String source, String id, boolean fixed) {
+    private static OsvAdvisory system(String name, String id, boolean fixed) {
         ImagePackage held = IMAGE.packages().stream().filter(entry -> entry.name().equals(name)).findFirst()
             .orElseThrow();
+        String source = held.source();
         OsvQuery query = OsvQuery.system(held.purl(), "Alpine:v3.24", source, held.sourceVersion());
         String event = fixed ? ", {\"fixed\": \"99-r0\"}" : "";
         return OsvAdvisory.of(
             ReportJson.parse(
-                "{\"id\": \"" + id + "\", \"summary\": \"" + source
+                "{\"published\": \"2026-11-01T10:00:00Z\", \"id\": \"" + id + "\", \"summary\": \"" + source
                     + " defect\", \"affected\": [{\"package\": {\"ecosystem\":"
                     + " \"Alpine:v3.24\", \"name\": \"" + source
                     + "\"}, \"ranges\": [{\"type\": \"ECOSYSTEM\", \"events\":"

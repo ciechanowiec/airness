@@ -63,7 +63,7 @@ public record ReportMitigation(String reason, String plan, String addedOn, Kind 
 
         /**
          * No mitigation: a finding in a container image that no release of the image can fix yet, which the build
-         * accepts until one can.
+         * accepts until one can or its {@link FixDeadline} has passed.
          */
         AWAITING_FIX
     }

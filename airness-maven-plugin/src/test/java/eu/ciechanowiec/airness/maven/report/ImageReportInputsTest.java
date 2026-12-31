@@ -10,7 +10,6 @@ import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
 import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
 import eu.ciechanowiec.airness.maven.NpmFixture;
-import eu.ciechanowiec.airness.maven.image.DockerImages;
 import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageLookups;
 import eu.ciechanowiec.airness.maven.image.ImageSource;
@@ -19,7 +18,6 @@ import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
-import eu.ciechanowiec.airness.maven.scanner.HostDocker;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -30,6 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import lombok.SneakyThrows;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
@@ -42,6 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ImageReportInputsTest {
 
     private static final String BASE = "node:26.8.2-alpine@sha256:" + "a".repeat(64);
+    private static final String TAG = "node:26.8.2-alpine";
     private static final String REBUILT = "node:26.8.2-alpine@sha256:" + "b".repeat(64);
     private static final String NEWER = "node:26.13.1-alpine@sha256:" + "c".repeat(64);
     private static final String OPENSSL = ImageDocuments.apk("libcrypto3", "openssl", "3.5.7-r0");
@@ -52,18 +52,17 @@ class ImageReportInputsTest {
     private static final String CVE = "CVE-2026-14456";
     private static final String ADVISORY
         = """
-            {"id": "%s", "summary": "Heap overflow", "affected": [{"package": {"ecosystem": "Alpine:v3.24",
+            {"id": "%s", "published": "2026-11-01T10:00:00Z", "summary": "Heap overflow",
+             "affected": [{"package": {"ecosystem": "Alpine:v3.24",
              "name": "openssl"}, "ranges": [{"type": "ECOSYSTEM",
              "events": [{"introduced": "0"}, {"fixed": "3.5.8-r0"}]}]}]}
             """
             .formatted(CVE);
     private static final String GLOB_ADVISORY = "{\"id\": \"GHSA-glob\", \"summary\": \"Path traversal\"}";
-    private static final String SCANNER = "aquasec/trivy:0.76.2@sha256:" + "d".repeat(64);
     private static final String ALPINE = "alpine";
     private static final String RELEASE = "3.24.1";
-    private static final String SAVE = "save";
-    private static final String INSPECT = "inspect";
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 15);
+    private static final Consumer<String> LOG = new ArrayList<String>()::add;
     private static final Duration GIT_TIMEOUT = Duration.ofSeconds(30);
 
     @TempDir
@@ -72,13 +71,13 @@ class ImageReportInputsTest {
     @Test
     void namesTheReleaseOfTheBaseThatShipsTheFixAndListsWhatNoReleaseAnswers() {
         MavenProject project = this.module(ImageDocuments.document(ALPINE, RELEASE, OPENSSL, GLOB));
-        Images docker = new Images(
+        ListedImages docker = new ListedImages(
             Map.of(
                 BASE, ImageDocuments.document(ALPINE, RELEASE, OPENSSL, GLOB),
                 REBUILT, ImageDocuments.document(ALPINE, "3.24.4", PATCHED, GLOB),
                 NEWER, ImageDocuments.document(ALPINE, "3.24.4", PATCHED, GLOB)
             ),
-            Map.of("node:26.8.2-alpine", REBUILT, "node:26.13.1-alpine", NEWER)
+            Map.of(TAG, REBUILT, "node:26.13.1-alpine", NEWER)
         );
         try (
             OsvStub osv = new OsvStub().lists(OPENSSL_QUERY, CVE, ADVISORY).lists(
@@ -87,7 +86,7 @@ class ImageReportInputsTest {
         ) {
             ImageReportInputs images = ImageReportInputs.read(
                 project, new ImageLookups(
-                    osv.scan(), docker.images(), _ -> Optional.of("node:26.13.1-alpine"), TODAY
+                    osv.scan(), docker.images(), _ -> Optional.of("node:26.13.1-alpine"), TODAY, LOG
                 )
             );
             List<ReportAdvisory> advisories = images.system();
@@ -123,10 +122,10 @@ class ImageReportInputsTest {
     @Test
     void asksNothingOfDockerForAnImageWithoutFindings() {
         MavenProject project = this.module(ImageDocuments.document(ALPINE, RELEASE, OPENSSL, GLOB));
-        Images docker = new Images(Map.of(), Map.of());
+        ListedImages docker = new ListedImages(Map.of(), Map.of());
         try (OsvStub osv = new OsvStub()) {
             ImageReportInputs images = ImageReportInputs.read(
-                project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY)
+                project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY, LOG)
             );
             assertAll(
                 () -> assertEquals(List.of(), images.system()),
@@ -139,16 +138,24 @@ class ImageReportInputsTest {
     @Test
     void accountsForAFixedBaseFindingWhenTheTagStillNamesTheBaseAndNoReleaseIsNewer() {
         MavenProject project = this.module(ImageDocuments.document(ALPINE, RELEASE, OPENSSL, GLOB));
-        Images docker = new Images(
-            Map.of(BASE, ImageDocuments.document(ALPINE, RELEASE, OPENSSL, GLOB)), Map.of("node:26.8.2-alpine", BASE)
+        ListedImages docker = new ListedImages(
+            Map.of(BASE, ImageDocuments.document(ALPINE, RELEASE, OPENSSL, GLOB)), Map.of(TAG, BASE)
         );
+        List<String> log = new ArrayList<>();
         try (OsvStub osv = new OsvStub().lists(OPENSSL_QUERY, CVE, ADVISORY)) {
             ImageReportInputs images = ImageReportInputs.read(
-                project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY)
+                project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY, log::add)
             );
             assertAll(
                 () -> assertTrue(images.system().getFirst().mitigation().orElseThrow().harness()),
                 () -> assertEquals(List.of(), images.needed(images.system())),
+                () -> assertEquals(
+                    List.of(
+                        "Awaiting a fix in the image of " + project.getId() + " web/Dockerfile, on Alpine 3.24.1: 1"
+                            + " vulnerability (1 unrated) accepted for now, as the compliance report explains"
+                    ),
+                    log
+                ),
                 () -> assertEquals(
                     List.of(BASE), docker.listed(), "a tag that still names the base is no release to list"
                 )
@@ -162,22 +169,22 @@ class ImageReportInputsTest {
             MavenProject variable = this.module(
                 ImageDocuments.document(ALPINE, RELEASE, OPENSSL), "FROM node:${NODE}\n"
             );
-            Images unread = new Images(Map.of(), Map.of());
+            ListedImages unread = new ListedImages(Map.of(), Map.of());
             ImageReportInputs owned = ImageReportInputs.read(
-                variable, new ImageLookups(osv.scan(), unread.images(), _ -> Optional.empty(), TODAY)
+                variable, new ImageLookups(osv.scan(), unread.images(), _ -> Optional.empty(), TODAY, LOG)
             );
             MavenProject tagged = this.module(
                 ImageDocuments.document(ALPINE, RELEASE, OPENSSL), "FROM node:26.8.2-alpine\n"
             );
-            Images rebuilt = new Images(
+            ListedImages rebuilt = new ListedImages(
                 Map.of(
-                    "node:26.8.2-alpine", ImageDocuments.document(ALPINE, RELEASE, OPENSSL),
+                    TAG, ImageDocuments.document(ALPINE, RELEASE, OPENSSL),
                     REBUILT, ImageDocuments.document(ALPINE, "3.24.4", PATCHED)
                 ),
-                Map.of("node:26.8.2-alpine", REBUILT)
+                Map.of(TAG, REBUILT)
             );
             ImageReportInputs moved = ImageReportInputs.read(
-                tagged, new ImageLookups(osv.scan(), rebuilt.images(), _ -> Optional.empty(), TODAY)
+                tagged, new ImageLookups(osv.scan(), rebuilt.images(), _ -> Optional.empty(), TODAY, LOG)
             );
             assertAll(
                 () -> assertEquals(List.of(), unread.listed(), "a base no default resolves is not pulled"),
@@ -201,7 +208,7 @@ class ImageReportInputsTest {
         try (OsvStub osv = new OsvStub()) {
             ImageReportInputs images = ImageReportInputs.read(
                 project, new ImageLookups(
-                    osv.scan(), new Images(Map.of(), Map.of()).images(), _ -> Optional.empty(), TODAY
+                    osv.scan(), new ListedImages(Map.of(), Map.of()).images(), _ -> Optional.empty(), TODAY, LOG
                 )
             );
             assertAll(
@@ -256,19 +263,21 @@ class ImageReportInputsTest {
         Path results = Files.createDirectories(this.directory.resolve("target").resolve(ImageSource.MODULE_RESULTS));
         Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": [\"image-Dockerfile.json\"]}");
         ReportJson.write(
-            results.resolve("image-Dockerfile.json"), evidence(ImageDocuments.document(ALPINE, RELEASE, GLOB))
+            results.resolve("image-Dockerfile.json"), ImageFixture.evidence(
+                ImageDocuments.document(ALPINE, RELEASE, GLOB)
+            )
         );
         MavenProject project = NpmFixture.module(this.directory, true);
-        Images docker = new Images(
+        ListedImages docker = new ListedImages(
             Map.of(
                 BASE, ImageDocuments.document(ALPINE, RELEASE, GLOB),
                 REBUILT, ImageDocuments.document(ALPINE, RELEASE, GLOB)
             ),
-            Map.of("node:26.8.2-alpine", REBUILT)
+            Map.of(TAG, REBUILT)
         );
         try (OsvStub osv = new OsvStub().lists(GLOB_QUERY, "GHSA-glob", GLOB_ADVISORY)) {
             ImageReportInputs images = ImageReportInputs.read(
-                project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY)
+                project, new ImageLookups(osv.scan(), docker.images(), _ -> Optional.empty(), TODAY, LOG)
             );
             assertAll(
                 () -> assertEquals(
@@ -318,16 +327,16 @@ class ImageReportInputsTest {
             """;
         JsonNode vulnerable = ImageDocuments.document(ALPINE, RELEASE, ImageDocuments.runtime("node", "26.8.2"));
         MavenProject project = this.module(vulnerable);
-        Images docker = new Images(
+        ListedImages docker = new ListedImages(
             Map.of(
                 BASE, vulnerable, NEWER,
                 ImageDocuments.document(ALPINE, RELEASE, ImageDocuments.runtime("node", "26.13.1"))
-            ), Map.of("node:26.8.2-alpine", BASE, "node:26.13.1-alpine", NEWER)
+            ), Map.of(TAG, BASE, "node:26.13.1-alpine", NEWER)
         );
         try (OsvStub osv = new OsvStub().lists(query, "BIT-node-2026-1", advisory)) {
             ImageReportInputs images = ImageReportInputs.read(
                 project, new ImageLookups(
-                    osv.scan(), docker.images(), _ -> Optional.of("node:26.13.1-alpine"), TODAY
+                    osv.scan(), docker.images(), _ -> Optional.of("node:26.13.1-alpine"), TODAY, LOG
                 )
             );
             List<OsvAdvisory> found = Objects.requireNonNull(
@@ -374,16 +383,10 @@ class ImageReportInputsTest {
         try (OsvStub osv = new OsvStub()) {
             return ImageReportInputs.read(
                 project, new ImageLookups(
-                    osv.scan(), new Images(Map.of(), Map.of()).images(), _ -> Optional.empty(), TODAY
+                    osv.scan(), new ListedImages(Map.of(), Map.of()).images(), _ -> Optional.empty(), TODAY, LOG
                 )
             );
         }
-    }
-
-    private static Map<String, Object> evidence(JsonNode sbom) {
-        return Map.of(
-            "contract", 2, "dockerfile", "Dockerfile", "sbom", sbom, "contents", "", "versions", Map.of()
-        );
     }
 
     @SneakyThrows
@@ -403,9 +406,7 @@ class ImageReportInputsTest {
     }
 
     private MavenProject module(JsonNode sbom, String dockerfile) {
-        MavenProject project = NpmFixture.module(this.directory, true);
-        this.image(sbom, dockerfile);
-        return project;
+        return ImageFixture.module(this.directory, sbom, dockerfile);
     }
 
     private static void assertListsEveryPackage(ImageReportInputs images) {
@@ -417,63 +418,5 @@ class ImageReportInputsTest {
         );
         assertTrue(images.packages().stream().anyMatch(ReportImagePackage::system));
         assertTrue(images.packages().stream().anyMatch(entry -> !entry.system()));
-    }
-
-    @SneakyThrows
-    private void image(JsonNode sbom, String dockerfile) {
-        Files.writeString(this.directory.resolve("web/Dockerfile"), dockerfile);
-        Path results = this.directory.resolve("target/airness/node/projects/web");
-        Files.writeString(results.resolve(ImageEvidence.RESULT), "{\"evidence\": [\"image-Dockerfile.json\"]}");
-        ReportJson.write(
-            results.resolve("image-Dockerfile.json"), evidence(sbom)
-        );
-    }
-
-    /**
-     * Docker as the images it holds and the digests each tag names, recording every image it listed.
-     */
-    private static final class Images implements HostDocker {
-
-        private final Map<String, JsonNode> held;
-        private final Map<String, String> tags;
-        private final List<String> listed;
-
-        Images(Map<String, JsonNode> held, Map<String, String> tags) {
-            this.held = held;
-            this.tags = tags;
-            this.listed = new ArrayList<>();
-        }
-
-        DockerImages images() {
-            return new DockerImages(SCANNER, this);
-        }
-
-        List<String> listed() {
-            return List.copyOf(this.listed);
-        }
-
-        @Override
-        public String run(List<String> command, Optional<Path> input) {
-            if (command.contains(SAVE)) {
-                this.listed.add(command.getLast());
-            }
-            return input.map(_ -> ReportJson.encode(Objects.requireNonNull(this.held.get(this.listed.getLast()))))
-                .orElseGet(() -> this.printed(command));
-        }
-
-        // What a command other than the scanner prints: the digest an inspected tag names, and nothing otherwise.
-        private String printed(List<String> command) {
-            if (!command.contains(INSPECT)) {
-                return "";
-            }
-            String tagged = command.getLast();
-            String pinned = Objects.requireNonNull(this.tags.get(tagged));
-            return "[\"" + tagged.substring(0, tagged.indexOf(':')) + pinned.substring(pinned.indexOf('@')) + "\"]";
-        }
-
-        @Override
-        public boolean succeeds(List<String> command) {
-            return true;
-        }
     }
 }

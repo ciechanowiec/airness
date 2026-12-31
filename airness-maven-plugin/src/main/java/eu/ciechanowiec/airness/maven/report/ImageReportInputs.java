@@ -6,6 +6,7 @@ import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.container.BaseReleases;
 import eu.ciechanowiec.airness.governance.container.DockerfileBase;
 import eu.ciechanowiec.airness.governance.report.ReportAdvisory;
+import eu.ciechanowiec.airness.governance.report.ReportCounts;
 import eu.ciechanowiec.airness.governance.report.ReportImagePackage;
 import eu.ciechanowiec.airness.maven.image.DockerImages;
 import eu.ciechanowiec.airness.maven.image.ImageCandidate;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.maven.project.MavenProject;
@@ -49,7 +51,7 @@ import org.apache.maven.project.MavenProject;
  * for one OSV query per image.
  *
  * @param documents the images' documents for the aggregate SBOM
- * @param system    the system findings as reported, harness accounts included
+ * @param system    the system findings as reported, with the accounts of the harness and the module's exceptions
  * @param own       what the module's own images hold, which no node project's allowlist answers for
  * @param language  the language and runtime findings of each node project's images, which the node project's allowlist
  *                  mitigates beside its npm findings
@@ -77,7 +79,8 @@ public record ImageReportInputs(
      * @param project the module
      * @param lookups where the verdicts are read from
      * @return the evidence, empty for a module that built no image
-     * @throws IllegalStateException when an image's list, its base or a release cannot be read
+     * @throws IllegalStateException when an image's list, its base or a release cannot be read, or an exception for a
+     *                               system package excuses nothing
      */
     static ImageReportInputs read(MavenProject project, ImageLookups lookups) {
         List<Judged> judged = Stream.concat(
@@ -86,13 +89,22 @@ public record ImageReportInputs(
             source -> ImageEvidence.of(source).orElse(List.of()).stream()
                 .map(evidence -> Judged.of(project.getId(), source, evidence, lookups))
         ).toList();
+        judged.stream().map(Judged::awaiting).flatMap(Optional::stream).forEach(lookups.log());
+        boolean listed = ImageEvidence.complete(
+            ImageSource.of(project), !ModuleImages.dockerfiles(project).isEmpty()
+        );
+        Set<Path> unread = unread(NpmEvidence.of(project));
         return new ImageReportInputs(
-            judged.stream().map(Judged::document).toList(),
-            judged.stream().flatMap(entry -> entry.verdict().system().stream()).toList(),
+            judged.stream().map(Judged::document).toList(), Stream.concat(
+                judged.stream().flatMap(entry -> entry.verdict().system().stream()),
+                PackageExceptions.system(project).apply(
+                    judged.stream().flatMap(entry -> entry.verdict().overdue().stream()).toList(),
+                    listed && unread.isEmpty()
+                ).stream()
+            ).toList(),
             new Own(
                 judged.stream().filter(entry -> !entry.source().node())
-                    .flatMap(entry -> entry.verdict().language().stream()).toList(),
-                ImageEvidence.complete(ImageSource.of(project), !ModuleImages.dockerfiles(project).isEmpty())
+                    .flatMap(entry -> entry.verdict().language().stream()).toList(), listed
             ),
             new HeldFindings(
                 judged.stream().filter(entry -> entry.source().node()).collect(
@@ -101,7 +113,7 @@ public record ImageReportInputs(
                             entry -> entry.verdict().language().stream(), Collectors.toList()
                         )
                     )
-                ), unread(NpmEvidence.of(project))
+                ), unread
             ),
             judged.stream().flatMap(entry -> entry.verdict().repairs().stream()).toList(),
             judged.stream().flatMap(entry -> entry.packages().stream()).toList(),
@@ -114,11 +126,15 @@ public record ImageReportInputs(
      *
      * @param project the module
      * @param osv     the vulnerability database
+     * @param log     where the findings of each image that await a fix are counted
      * @return the evidence
      */
-    static ImageReportInputs read(MavenProject project, OsvScan osv) {
+    static ImageReportInputs read(MavenProject project, OsvScan osv, Consumer<String> log) {
         BaseReleases hub = new BaseReleases();
-        return read(project, new ImageLookups(osv, DockerImages.system(), hub::newer, LocalDate.now(ZoneOffset.UTC)));
+        return read(
+            project,
+            new ImageLookups(osv, DockerImages.system(), hub::newer, LocalDate.now(ZoneOffset.UTC), log)
+        );
     }
 
     // The node projects not every image of which the image gate listed, as when it failed or never ran.
@@ -232,16 +248,17 @@ public record ImageReportInputs(
     }
 
     /**
-     * One image judged: where it was listed, its document, its verdict, and what it holds.
+     * One image judged: where it was listed, its name, its document, its verdict, and what it holds.
      *
      * @param source   where the image was listed
+     * @param subject  its module and its name, for a reader
      * @param document the image's document for the aggregate SBOM
      * @param verdict  the verdict
      * @param packages every package the image holds
      * @param lister   the tool that listed the image, when its document names one
      */
     private record Judged(
-        ImageSource source, JsonNode document, ImageVerdict verdict, List<ReportImagePackage> packages,
+        ImageSource source, String subject, JsonNode document, ImageVerdict verdict, List<ReportImagePackage> packages,
         Optional<String> lister
     ) {
 
@@ -249,10 +266,20 @@ public record ImageReportInputs(
             ImageInventory inventory = ImageInventory.of(evidence.sbom());
             String image = image(source.key(), evidence.dockerfile(), inventory);
             return new Judged(
-                source, ImageSbom.document(module, evidence, inventory),
+                source, module + ' ' + image, ImageSbom.document(module, evidence, inventory),
                 verdict(module, evidence, inventory, lookups), inventory.packages().stream().map(
                     entry -> new ReportImagePackage(image, entry.purl(), entry.alternatives(), entry.system())
                 ).toList(), ImageReportInputs.lister(evidence.sbom())
+            );
+        }
+
+        // The findings that fail nothing, which would otherwise be read only in the report.
+        Optional<String> awaiting() {
+            List<ReportAdvisory> waiting = this.verdict.system().stream().filter(ReportAdvisory::awaitingFix)
+                .sorted(ReportAdvisory.TRIAGE).toList();
+            return Optional.of(waiting).filter(advisories -> !advisories.isEmpty()).map(
+                advisories -> "Awaiting a fix in the image of " + this.subject + ": "
+                    + ReportCounts.vulnerabilities(advisories) + " accepted for now, as the compliance report explains"
             );
         }
 

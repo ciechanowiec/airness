@@ -9,7 +9,7 @@ import java.util.stream.Stream;
  * A finding as classified by the vulnerability scanner, with the account that covers it, if any.
  *
  * @param identity    advisory identifier
- * @param severity    the rating as the database wrote it
+ * @param severity    the rating as the database wrote it, or as it wrote that of a vulnerability the advisory answers
  * @param artifact    the package URL, or the file name, of the affected artifact
  * @param modules     every reactor module whose scan reported the finding
  * @param description the advisory's description
@@ -42,8 +42,8 @@ public record ReportAdvisory(
     }
 
     /**
-     * Whether this is a container image finding no release of the image can fix yet, which the build accepts until
-     * one can.
+     * Whether this is a container image finding no release of the image can fix yet, as
+     * {@link ReportMitigation.Kind#AWAITING_FIX} describes.
      *
      * @return whether the advisory awaits a fix
      */

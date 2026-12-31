@@ -6,6 +6,8 @@ import eu.ciechanowiec.airness.maven.CommaList;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -65,7 +67,9 @@ final class SuppressionEntries {
             ? Optional.of(refusal(entry, "lies outside the repository"))
                 .filter(_ -> !Repository.real(document).startsWith(Repository.real(root)))
             : Optional.of(refusal(entry, "is not an existing regular file"));
-        return refused.map(Stream::of).orElseGet(() -> new SuppressionDocument(document).problems().stream());
+        return refused.map(Stream::of).orElseGet(
+            () -> new SuppressionDocument(document).problems(LocalDate.now(ZoneOffset.UTC)).stream()
+        );
     }
 
     private static String refusal(String entry, String reason) {

@@ -18,7 +18,19 @@ import java.util.List;
  */
 public record ReportImagePackage(String image, String purl, List<String> licenses, boolean system) {
 
+    private static final List<String> SYSTEM_TYPES = List.of("pkg:apk/", "pkg:deb/", "pkg:rpm/");
+
     public ReportImagePackage {
         licenses = List.copyOf(licenses);
+    }
+
+    /**
+     * Whether a package URL names a package a distribution's package manager installs.
+     *
+     * @param purl the package URL
+     * @return whether it names an Alpine, a Debian or an RPM package
+     */
+    public static boolean systemPackage(String purl) {
+        return SYSTEM_TYPES.stream().anyMatch(purl::startsWith);
     }
 }

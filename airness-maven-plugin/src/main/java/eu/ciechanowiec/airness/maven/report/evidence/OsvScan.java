@@ -33,7 +33,8 @@ import java.util.stream.Stream;
  * rest of its vulnerabilities, is asked again with that token until no token comes back: OSV cuts a query short
  * when it runs long, and reading the first page alone would pass the vulnerabilities on the pages it never asked
  * for. A withdrawn advisory is passed over. The findings retain the database's aliases so project mitigations can
- * identify the exact advisory they address.
+ * identify the exact advisory they address. An advisory without a rating takes that of the same package's advisories it
+ * shares an identifier with, as a distribution's notice does with the vulnerabilities it answers.
  *
  * <p>A runtime no advisory names is asked about once more, without its version. OSV answers alike for a clean release
  * and for a package it holds nothing about, such as a feature release of Java the ecosystem never packaged, so a
@@ -96,10 +97,12 @@ public record OsvScan(String base, HttpClient client) {
         this.requireKnown(queried, found.stream().map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet()));
         Map<String, JsonNode> details = found.stream().map(Map.Entry::getValue).distinct()
             .collect(Collectors.toUnmodifiableMap(id -> id, this::vulnerability));
-        return found.stream()
+        Map<String, List<OsvAdvisory>> held = found.stream()
             .map(entry -> Map.entry(entry.getKey(), Objects.requireNonNull(details.get(entry.getValue()))))
             .filter(entry -> !entry.getValue().has("withdrawn"))
             .map(entry -> OsvAdvisory.of(entry.getValue(), entry.getKey(), module))
+            .collect(Collectors.groupingBy(finding -> finding.advisory().artifact()));
+        return held.values().stream().flatMap(findings -> findings.stream().map(finding -> finding.rated(findings)))
             .sorted(Comparator.comparing(OsvAdvisory::advisory, ReportAdvisory.TRIAGE)).toList();
     }
 

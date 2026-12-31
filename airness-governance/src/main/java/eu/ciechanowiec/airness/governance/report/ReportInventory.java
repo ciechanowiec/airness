@@ -21,7 +21,6 @@ public record ReportInventory(
 
     private static final Pattern PACKAGE_URL = Pattern.compile("^pkg:maven/([^/]+)/([^@]+)@([^?]+)");
     private static final String PRODUCTION = "Production";
-    private static final List<String> SYSTEM_PACKAGES = List.of("pkg:apk/", "pkg:deb/", "pkg:rpm/");
 
     public ReportInventory {
         packages = List.copyOf(packages);
@@ -73,7 +72,8 @@ public record ReportInventory(
     }
 
     /**
-     * The container image findings no release of the image can fix yet, which the build accepts until one can.
+     * The container image findings no release of the image can fix yet, as {@link ReportMitigation.Kind#AWAITING_FIX}
+     * describes.
      *
      * @return advisories awaiting a fix, most severe first
      */
@@ -140,7 +140,7 @@ public record ReportInventory(
         if (!uses.isEmpty()) {
             return String.join(", ", uses);
         }
-        return SYSTEM_PACKAGES.stream().anyMatch(artifact::startsWith) || this.inImage(artifact) ? "Container image"
+        return ReportImagePackage.systemPackage(artifact) || this.inImage(artifact) ? "Container image"
             : "Not determined";
     }
 
