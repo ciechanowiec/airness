@@ -58,8 +58,10 @@ import { loadFontFacesInPage, usedFontFamiliesInPage } from './font-settle.js'
 //
 // WHY IMAGES ARE PART OF IT. A rule that judges an image reads its natural size and whether it loaded,
 // and a lazy image below the fold has not started loading when the page settles. Every lazy image, marked so
-// that `image-lazy` can still tell it, is therefore asked to load now, and every image's decode is awaited. A
-// decode that fails is swallowed here: the image rule reports the broken image, with its element named.
+// that `image-lazy` can still tell it, is therefore asked to load now, and every image's decode is awaited. The mark
+// names the window the page was first measured in, since WebKit goes on naming the largest paint once the window
+// is resized, where a picture that came into view is not one a reader waited for. A decode that fails is swallowed here:
+// the image rule reports the broken image, with its element named.
 //
 // A picture with a `srcset` picks another file when the window grows, and the browser asks for that one only after it
 // laid the page out again, so the decode answers for the file shown before. Once the page holds still, every image is
@@ -124,6 +126,8 @@ declare const document: {
   readonly querySelectorAll: (selectors: string) => ArrayLike<PageElement>
   readonly images: ArrayLike<PageImage>
 }
+declare const innerHeight: number
+declare const innerWidth: number
 declare const requestAnimationFrame: (callback: () => void) => number
 declare const setTimeout: (callback: () => void, delayMs: number) => unknown
 
@@ -173,7 +177,7 @@ const isSettledInPage = async ([budgetMs, shouldWaitForMotion, quietFrames]: Set
       Array.from(document.images, async (image: PageImage): Promise<void> => {
         if (image.loading === 'lazy') {
           image.setAttribute('loading', 'eager')
-          image.setAttribute('data-airness-lazy', '')
+          image.setAttribute('data-airness-lazy', [innerWidth, innerHeight].join('x'))
         }
         await image.decode()
       }),

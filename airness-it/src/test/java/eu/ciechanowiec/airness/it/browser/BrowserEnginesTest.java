@@ -32,6 +32,12 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void mainPicturePassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("main-picture");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void fragmentRequestsPassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("fragment-requests");
         assertEquals(0, run.status(), run::toString);

@@ -118,6 +118,7 @@ declare const PerformanceObserver: {
 declare const CSS: { readonly escape: (text: string) => string }
 declare const scrollY: number
 declare const innerHeight: number
+declare const innerWidth: number
 declare const getComputedStyle: (element: DesignElement, pseudo?: string) => DesignStyle
 
 const paintedOf = (layers: readonly Layer[]): ColorBytes => {
@@ -330,13 +331,14 @@ const largestPaintOf = async (): Promise<DesignElement | undefined> => {
   })
 }
 
-// Whether the largest thing painted is a picture loaded lazily, with no picture about as large loaded at once beside it:
+// Whether the largest thing painted is a picture loaded lazily on the screen the page opened with, with no picture about as large loaded at once beside it:
 // among equal pictures of a grid, the one the engine names is whichever was painted first. A story shows a component
 // and no page, so nothing in it is the main picture of one.
 const isLazyMain = (largest: DesignElement): boolean => {
   if (
     largest.tagName.toLowerCase() !== 'img' ||
-    largest.getAttribute('data-airness-lazy') === null ||
+    largest.getAttribute('data-airness-lazy') !== [innerWidth, innerHeight].join('x') ||
+    largest.getBoundingClientRect().top + scrollY >= innerHeight ||
     Reflect.get(globalThis, '__STORYBOOK_PREVIEW__') !== undefined
   ) {
     return false
