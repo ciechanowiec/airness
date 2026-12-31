@@ -271,6 +271,7 @@ A later step may strengthen an earlier one but never weaken it.
 . xref:#extended-verification[Extended verification] runs every xref:#check[check] of xref:#default-verification[Default verification] and adds, among others:
 .. the known-vulnerability scan of the dependencies and container images,
 .. the xref:#check[checks] of the whole commit history and of secrets,
+.. the check that a test covers each condition of the https://jqlang.org[jq^] filters,
 .. the scanners of shell scripts, https://docs.docker.com/reference/dockerfile/[Dockerfiles^], workflows, https://azure.microsoft.com/products/devops/pipelines[Azure Pipelines^] definitions, and https://opentofu.org[OpenTofu^] configurations with their tests,
 .. the build and boot of container images, and the scan of the applications in them for known mistakes.
 . A third level, [[delta-verification]]_Delta verification_, is xref:#extended-verification[Extended verification] with the xref:#browser-sweep[browser sweep] narrowed to the pages that a change reaches, in https://www.chromium.org[Chromium^] only. Its verdict doesn't cover the whole application.

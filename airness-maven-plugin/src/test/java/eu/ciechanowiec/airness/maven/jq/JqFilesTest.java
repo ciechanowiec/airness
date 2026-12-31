@@ -159,6 +159,57 @@ class JqFilesTest {
     }
 
     @Test
+    void namesEveryConditionAndListedValueNoTestNoticesMissing() {
+        this.write(
+            "status.jq", """
+                def ready:
+                  if .state == "done" and .errors == 0 then "yes"
+                  elif .state | IN("queued", "running") then "wait"
+                  else "no" end;
+                """
+        );
+        this.write(
+            "status.jqtest", """
+                include "status"; ready
+                {"state":"done","errors":0}
+                "yes"
+
+                include "status"; ready
+                {"state":"queued","errors":0}
+                "wait"
+                """
+        );
+        assertEquals(
+            List.of(
+                "status.jq:2: every test passes without `.errors == 0`",
+                "status.jq:3: every test passes with true in place of `.state | IN(\"queued\", \"running\")`",
+                "status.jq:3: every test passes without `\"running\"`"
+            ),
+            offences(JqFiles.of(this.root).conditions())
+        );
+        assertEquals(List.of(), this.offences(), "a test covers the function all the same");
+    }
+
+    @Test
+    void asksAboutNoConditionOfAModuleThatServesTests() {
+        this.write("src/test/checks.jq", "def whole: has(\"a\") and has(\"b\");\n");
+        this.write("src/test/checks.jqtest", "include \"checks\"; whole\n{\"a\":1,\"b\":2}\ntrue\n");
+        assertEquals(List.of(), offences(JqFiles.of(this.root).conditions()));
+    }
+
+    @Test
+    void asksAboutNoConditionWithoutAModuleOrWhileATestFails() {
+        assertEquals(List.of(), JqFiles.of(this.root).conditions());
+        this.write(MODULE, GREETING);
+        this.write(TESTS, INFORMAL_TEST.replace("Hello", "Hi"));
+        List<String> offences = offences(JqFiles.of(this.root).conditions());
+        assertAll(
+            () -> assertEquals(1, offences.size(), offences::toString),
+            () -> assertTrue(offences.getFirst().startsWith("greeting.jqtest: "), offences::toString)
+        );
+    }
+
+    @Test
     void stopsAFilterThatNeverEnds() {
         this.write("endless.jq", "def endless: def again: again; again;\n");
         Path test = this.write("endless.jqtest", "include \"endless\"; endless\nnull\nnull\n");
@@ -220,7 +271,11 @@ class JqFilesTest {
     }
 
     private List<String> offences() {
-        return JqFiles.of(this.root).findings().stream().map(Findings::offences).flatMap(List::stream).toList();
+        return offences(JqFiles.of(this.root).findings());
+    }
+
+    private static List<String> offences(List<Findings> findings) {
+        return findings.stream().map(Findings::offences).flatMap(List::stream).toList();
     }
 
     @SneakyThrows

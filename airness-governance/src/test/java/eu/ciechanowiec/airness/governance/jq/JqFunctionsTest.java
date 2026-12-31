@@ -65,7 +65,7 @@ class JqFunctionsTest {
 
     @Test
     void readsNoFunctionWhereTheKeywordNamesAKeyAFieldOrAVariable() {
-        assertEquals(List.of(), read(".def, {def: 1, a: 2}, $def, @def, other::def, undef; \"é\" | é"));
+        assertEquals(List.of(), read(".def, {def: 1, a: 2}, {if, def}, $def, @def, other::def, undef; \"é\" | é"));
     }
 
     @Test
