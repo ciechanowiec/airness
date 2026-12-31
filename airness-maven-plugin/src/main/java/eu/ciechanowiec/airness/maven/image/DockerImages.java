@@ -39,19 +39,21 @@ public record DockerImages(String scanner, HostDocker docker) {
      * The Docker client, as the path names its executable and the toolchain manifest names the tool.
      */
     public static final String DOCKER = "docker";
+    /**
+     * What lists an image's packages in the scanner's container, which the {@code image} gate runs alike: no
+     * vulnerability database is read, and Java archives are left to the dependency scan.
+     */
+    public static final String PACKAGES_SCRIPT = "cat > /tmp/image.tar && exec trivy image --quiet"
+        + " --skip-version-check --disable-telemetry --input /tmp/image.tar --format cyclonedx"
+        + " --skip-files '**/*.jar' --skip-files '**/*.war' --skip-files '**/*.ear'";
     private static final String DIGEST_SEPARATOR = "@";
-    private static final String CONTENTS_SCRIPT = "/eu/ciechanowiec/airness/image/image-contents.sh";
+    private static final String CONTENTS_RESOURCE = "/eu/ciechanowiec/airness/image/image-contents.sh";
     private static final String IMAGE = "image";
     private static final String INSPECT = "inspect";
     private static final String OUTPUT = "--output";
     private static final String NETWORK = "--network";
     private static final String NONE = "none";
     private static final String ENTRYPOINT = "--entrypoint";
-    // What runs inside the scanner image, as the image gate runs it: no vulnerability database is read, and Java
-    // archives are left to the dependency scan.
-    private static final String TRIVY_SCRIPT = "cat > /tmp/image.tar && exec trivy image --quiet --skip-version-check"
-        + " --disable-telemetry --input /tmp/image.tar --format cyclonedx --skip-files '**/*.jar'"
-        + " --skip-files '**/*.war' --skip-files '**/*.ear'";
 
     /**
      * The installed harness's scanner on the host's Docker client.
@@ -130,7 +132,7 @@ public record DockerImages(String scanner, HostDocker docker) {
 
     private JsonNode scanned(String reference, Path archive) {
         this.docker.run(List.of(DOCKER, "save", OUTPUT, archive.toString(), reference), Optional.empty());
-        JsonNode document = ReportJson.parse(this.scanner(TRIVY_SCRIPT, archive));
+        JsonNode document = ReportJson.parse(this.scanner(PACKAGES_SCRIPT, archive));
         if (!NpmEvidence.CYCLONEDX.equals(document.path(NpmEvidence.FORMAT).asText())) {
             throw new IllegalStateException("The scanner listed no CycloneDX document for " + reference);
         }
@@ -194,12 +196,12 @@ public record DockerImages(String scanner, HostDocker docker) {
      * @throws IllegalStateException when the plugin carries none
      */
     public static String contentsScript() {
-        URL resource = Optional.ofNullable(DockerImages.class.getResource(CONTENTS_SCRIPT))
-            .orElseThrow(() -> new IllegalStateException("The plugin jar carries no " + CONTENTS_SCRIPT));
+        URL resource = Optional.ofNullable(DockerImages.class.getResource(CONTENTS_RESOURCE))
+            .orElseThrow(() -> new IllegalStateException("The plugin jar carries no " + CONTENTS_RESOURCE));
         try (InputStream script = resource.openStream()) {
             return new String(script.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException exception) {
-            throw new UncheckedIOException("Could not read " + CONTENTS_SCRIPT, exception);
+            throw new UncheckedIOException("Could not read " + CONTENTS_RESOURCE, exception);
         }
     }
 

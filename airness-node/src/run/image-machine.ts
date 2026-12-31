@@ -36,8 +36,10 @@ export interface ImageMachine {
   readonly remove: (tag: string) => void
   /** The Trivy image the installed harness pins, undefined when the gate runs outside `mvn verify`. */
   readonly trivyImage: () => string | undefined
-  /** Trivy's CycloneDX list of the packages the image holds, printed on standard output. */
-  readonly catalogue: (tag: string, scanner: string) => RunResult
+  /** The script that lists an image's packages, undefined when the gate runs outside `mvn verify`. */
+  readonly packagesScript: () => string | undefined
+  /** Trivy's CycloneDX list of the packages the image holds, which the script prints on standard output. */
+  readonly catalogue: (tag: string, scanner: string, script: string) => RunResult
   /** The script that reads an image's files, undefined when the gate runs outside `mvn verify`. */
   readonly contentsScript: () => string | undefined
   /** What the script printed over the image's files, exported from a container that never starts. */
@@ -59,6 +61,9 @@ export interface ImageMachine {
 
 /** The variable through which `airness:node-gate` names the scanner image the installed harness pins. */
 export const TRIVY_IMAGE_VARIABLE: string = 'AIRNESS_TRIVY_IMAGE'
+
+/** The variable through which `airness:node-gate` hands over the script that lists an image's packages. */
+export const PACKAGES_SCRIPT_VARIABLE: string = 'AIRNESS_IMAGE_PACKAGES_SCRIPT'
 
 /** The variable through which `airness:node-gate` hands over the script that reads an image's files. */
 export const CONTENTS_SCRIPT_VARIABLE: string = 'AIRNESS_IMAGE_CONTENTS_SCRIPT'
@@ -98,13 +103,6 @@ const CONTENTS_SCRIPT: string =
   'docker run --rm --interactive --cap-drop=ALL --security-opt=no-new-privileges --network none ' +
   '--entrypoint sh "$3" -c "$4" < "$1"; status=$?; ' +
   '[ -z "$container" ] || docker rm --force --volumes "$container" > /dev/null; exit "$status"'
-
-// What runs inside the scanner image: the saved image is listed without a vulnerability database, and Java
-// archives are left to the dependency scan.
-const TRIVY_SCRIPT: string =
-  'cat > /tmp/image.tar && exec trivy image --quiet --skip-version-check --disable-telemetry ' +
-  "--input /tmp/image.tar --format cyclonedx --skip-files '**/*.jar' --skip-files '**/*.war' " +
-  "--skip-files '**/*.ear'"
 
 // The harness's own entry points, each named by its literal specifier, which the dead-code gate follows.
 const bootScript = (): string => fileURLToPath(import.meta.resolve('#harness/run/image-boot-main'))
@@ -160,10 +158,11 @@ export const SYSTEM_IMAGE_MACHINE: ImageMachine = {
     }
   },
   trivyImage: (): string | undefined => process.env[TRIVY_IMAGE_VARIABLE],
-  catalogue: (tag: string, scanner: string): RunResult => {
+  packagesScript: (): string | undefined => process.env[PACKAGES_SCRIPT_VARIABLE],
+  catalogue: (tag: string, scanner: string, script: string): RunResult => {
     const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-image-'))
     try {
-      return run('sh', ['-c', CATALOGUE_SCRIPT, 'sh', path.join(directory, 'image.tar'), tag, scanner, TRIVY_SCRIPT], {
+      return run('sh', ['-c', CATALOGUE_SCRIPT, 'sh', path.join(directory, 'image.tar'), tag, scanner, script], {
         cwd: process.cwd(),
         timeoutMs: CATALOGUE_TIMEOUT_MS,
       })

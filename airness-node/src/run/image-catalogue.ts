@@ -15,7 +15,12 @@ import { type RunResult, tailOf } from '#src/exec'
 import type { GateContext } from '#src/gate-result'
 import { asRecord, parseJsonc } from '#src/json-shapes'
 import { type Member, writeJson } from '#src/project'
-import { CONTENTS_SCRIPT_VARIABLE, type ImageMachine, TRIVY_IMAGE_VARIABLE } from './image-machine.js'
+import {
+  CONTENTS_SCRIPT_VARIABLE,
+  type ImageMachine,
+  PACKAGES_SCRIPT_VARIABLE,
+  TRIVY_IMAGE_VARIABLE,
+} from './image-machine.js'
 import type { ScanRequest } from './image-scan.js'
 
 const EVIDENCE_CONTRACT: number = 2
@@ -39,6 +44,9 @@ export interface CatalogueOutcome {
 }
 
 const NOTHING: CatalogueOutcome = { findings: [], evidence: [], tools: [] }
+
+/** A value the build hands over, or why the gate cannot go on without it. */
+type Handed = { readonly value: string } | { readonly problem: readonly string[] }
 
 /** What the image's own files say, or why they could not be read. */
 type Contents =
@@ -71,21 +79,30 @@ const isCycloneDx = (text: string): boolean => {
   }
 }
 
+const handedOver = (value: string | undefined, variable: string, refusal: string): Handed =>
+  value === undefined || value.length === 0
+    ? {
+        problem: [
+          `${refusal}, because ${variable} hands over nothing; run the gate through \`mvn verify -Pextended\`, ` +
+            'which passes what Airness pins',
+        ],
+      }
+    : { value }
+
 const RUNTIME_LINE: RegExp = /^runtime\t[^\t\n]+\t(?<runtime>\/[^\t\n]+)$/gmu
 
 // The files of the image, and the version of each runtime found among them, as the runtime itself states it. The
 // closing step reads both, and refuses a runtime that printed no version.
 const contentsOf = (machine: ImageMachine, dockerfile: string, tag: string, scanner: string): Contents => {
-  const script: string | undefined = machine.contentsScript()
-  if (script === undefined || script.length === 0) {
-    return {
-      problem: [
-        `${dockerfile}: the files of the image cannot be read, because ${CONTENTS_SCRIPT_VARIABLE} hands over no ` +
-          'script; run the gate through `mvn verify -Pextended`, which passes it',
-      ],
-    }
+  const script: Handed = handedOver(
+    machine.contentsScript(),
+    CONTENTS_SCRIPT_VARIABLE,
+    `${dockerfile}: the files of the image cannot be read`,
+  )
+  if ('problem' in script) {
+    return script
   }
-  const read: RunResult = machine.contents(tag, scanner, script)
+  const read: RunResult = machine.contents(tag, scanner, script.value)
   if (read.code !== 0) {
     return {
       problem: [
@@ -121,18 +138,16 @@ export const catalogue = (run: ImageRun, dockerfile: string, tag: string): Catal
   if (context.evidenceDirectory === undefined) {
     return NOTHING
   }
-  const scanner: string | undefined = machine.trivyImage()
-  if (scanner === undefined || scanner.length === 0) {
-    return {
-      findings: [
-        `${dockerfile}: the packages of the image cannot be listed, because ${TRIVY_IMAGE_VARIABLE} names no ` +
-          'scanner image; run the gate through `mvn verify -Pextended`, which passes the image Airness pins',
-      ],
-      evidence: [],
-      tools: [],
-    }
+  const refusal: string = `${dockerfile}: the packages of the image cannot be listed`
+  const scanner: Handed = handedOver(machine.trivyImage(), TRIVY_IMAGE_VARIABLE, refusal)
+  if ('problem' in scanner) {
+    return { findings: scanner.problem, evidence: [], tools: [] }
   }
-  const listed: RunResult = machine.catalogue(tag, scanner)
+  const script: Handed = handedOver(machine.packagesScript(), PACKAGES_SCRIPT_VARIABLE, refusal)
+  if ('problem' in script) {
+    return { findings: script.problem, evidence: [], tools: [] }
+  }
+  const listed: RunResult = machine.catalogue(tag, scanner.value, script.value)
   if (listed.code !== 0 || !isCycloneDx(listed.stdout)) {
     return {
       findings: [
@@ -140,12 +155,12 @@ export const catalogue = (run: ImageRun, dockerfile: string, tag: string): Catal
         ...tailOf(listed.output),
       ],
       evidence: [],
-      tools: [scanner],
+      tools: [scanner.value],
     }
   }
-  const read: Contents = contentsOf(machine, dockerfile, tag, scanner)
+  const read: Contents = contentsOf(machine, dockerfile, tag, scanner.value)
   if ('problem' in read) {
-    return { findings: read.problem, evidence: [], tools: [scanner] }
+    return { findings: read.problem, evidence: [], tools: [scanner.value] }
   }
   const name: string = imageEvidenceName(member, dockerfile)
   writeJson(path.join(context.evidenceDirectory, name), {
@@ -155,5 +170,5 @@ export const catalogue = (run: ImageRun, dockerfile: string, tag: string): Catal
     contents: read.contents,
     versions: read.versions,
   })
-  return { findings: [], evidence: [name], tools: [scanner] }
+  return { findings: [], evidence: [name], tools: [scanner.value] }
 }
