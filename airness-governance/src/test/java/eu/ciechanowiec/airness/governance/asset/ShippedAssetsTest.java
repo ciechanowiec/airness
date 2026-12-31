@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.governance.Findings;
+import eu.ciechanowiec.airness.governance.GitFixture;
 import eu.ciechanowiec.airness.governance.SelfModules;
+import eu.ciechanowiec.airness.governance.Verdicts;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -27,7 +30,9 @@ import org.junit.jupiter.api.Test;
 class ShippedAssetsTest {
 
     private static final Path RESOURCES = SelfModules.repository().resolve("airness-assets/src/main/resources");
-    private static final Set<AssetPolicy> BODILESS = Set.of(AssetPolicy.FORBIDDEN, AssetPolicy.REFERENCE);
+    private static final Set<AssetPolicy> BODILESS = Set.of(
+        AssetPolicy.FORBIDDEN, AssetPolicy.RETIRED, AssetPolicy.REFERENCE
+    );
 
     @Test
     void shipsABodyForEveryRowAndARowForEveryBody() {
@@ -62,6 +67,19 @@ class ShippedAssetsTest {
             List.of(),
             additions.stream().filter(addition -> !addable.contains(addition)).toList(),
             "an addition to anything but a pinned root file is one no tree is ever held to"
+        );
+    }
+
+    @Test
+    void refusesTheRegistryScriptInANodeProjectThatOptedOutOfIt() {
+        String script = "web/.airness/npm-registry.py";
+        Path root = new GitFixture("assets-registry-script").write(script, "print('serving')\n").root();
+        AssetSite project = new AssetSite("web", AssetLocation.NODE_PROJECT, Set.of(Layer.NODE));
+        List<Findings> findings = new AssetCheck(root, catalogue(), List.of(script), List.of(project)).findings();
+        assertEquals(
+            List.of(script + " (delete it, with whatever in the project runs or reads it)"),
+            Verdicts.offences(findings, "must not be in the tree"),
+            "the harness-registry goal leaves a project to the registry the script starts, its lockfile included"
         );
     }
 

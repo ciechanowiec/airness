@@ -32,6 +32,7 @@ class AssetSyncTest {
         .airness/agent-guide.md\tPINNED
         .gitignore\tSEED
         rewrite.yml\tFORBIDDEN
+        old.py\tRETIRED
         """;
 
     private static final String CANONICAL = "root = true\n";
@@ -131,14 +132,16 @@ class AssetSyncTest {
         AssetCatalogue catalogue = new AssetFixture(this.shipped, MANIFEST)
             .ship(EDITORCONFIG, CANONICAL).ship(GUIDE, "guide\n").ship(GITIGNORE, SEEDED).catalogue();
         assertEquals(
-            List.of("rewrite.yml"),
+            List.of("rewrite.yml", "old.py"),
             new AssetSync(root, catalogue, List.of(), List.of(AssetSite.root(Set.of()))).forbidden(),
             "whether or not the tree holds it"
         );
         assertEquals(
-            List.of(),
-            new AssetSync(root, catalogue, List.of("rewrite.yml"), List.of(AssetSite.root(Set.of()))).forbidden(),
-            "a file the project took over is its own"
+            List.of("old.py"),
+            new AssetSync(
+                root, catalogue, List.of("rewrite.yml", "old.py"), List.of(AssetSite.root(Set.of()))
+            ).forbidden(),
+            "a forbidden file the project took over is its own, and a retired one cannot be taken over"
         );
     }
 
