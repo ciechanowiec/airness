@@ -21,6 +21,8 @@ export interface DigitCell {
   readonly text: string
   /** The widest each digit is drawn in it, as a share of its font size, by the digit. */
   readonly widths: Readonly<Record<string, number>>
+  /** How far a width may be off, as a share of the font size: two pixels where the engine rounds its edges, or 0. */
+  readonly rounding: number
 }
 
 /** One colour as it is drawn: red, green, blue and alpha, each from 0 to 255. */
