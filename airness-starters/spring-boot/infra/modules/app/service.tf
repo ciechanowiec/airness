@@ -27,12 +27,13 @@ resource "random_password" "database" {
 }
 
 # imgproxy answers only addresses signed with this key and salt, which the application shares.
-resource "random_id" "images_key" {
-  byte_length = 32
+# OpenTofu prints the id of every resource, and the id of a random_id is its value, so a secret is never one.
+resource "random_bytes" "images_key" {
+  length = 32
 }
 
-resource "random_id" "images_salt" {
-  byte_length = 32
+resource "random_bytes" "images_salt" {
+  length = 32
 }
 
 resource "aws_secretsmanager_secret" "app" {
@@ -46,8 +47,8 @@ resource "aws_secretsmanager_secret_version" "app" {
   secret_string = jsonencode({
     APP_DATABASE_PASSWORD = random_password.database.result
     OIDC_CLIENT_SECRET    = aws_cognito_user_pool_client.app.client_secret
-    APP_IMAGES_KEY        = random_id.images_key.hex
-    APP_IMAGES_SALT       = random_id.images_salt.hex
+    APP_IMAGES_KEY        = random_bytes.images_key.hex
+    APP_IMAGES_SALT       = random_bytes.images_salt.hex
   })
 }
 
