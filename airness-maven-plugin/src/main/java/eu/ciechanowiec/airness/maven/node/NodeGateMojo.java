@@ -84,6 +84,8 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
     // The image gate lists the packages of every image it builds with the scanner image the installed harness pins,
     // which a project cannot replace.
     private static final String TRIVY_VARIABLE = "AIRNESS_TRIVY_IMAGE";
+    // It lists them with the command that lists the packages of every image the build names.
+    private static final String PACKAGES_VARIABLE = "AIRNESS_IMAGE_PACKAGES_SCRIPT";
     // It reads the files of the image with the script the installed harness carries, for what that scanner leaves out.
     private static final String CONTENTS_VARIABLE = "AIRNESS_IMAGE_CONTENTS_SCRIPT";
     // It scans every application it boots with the engine and the commit of the templates the installed harness pins.
@@ -243,6 +245,7 @@ public final class NodeGateMojo extends AbstractGovernanceMojo {
         }
         if (IMAGE_GATE.equals(gate.id())) {
             environment.put(TRIVY_VARIABLE, ScannerTools.image("trivy"));
+            environment.put(PACKAGES_VARIABLE, DockerImages.PACKAGES_SCRIPT);
             environment.put(CONTENTS_VARIABLE, DockerImages.contentsScript());
             environment.put(NUCLEI_VARIABLE, ScannerTools.image("nuclei"));
             environment.put(TEMPLATES_VARIABLE, NucleiTemplates.pinned().commit());

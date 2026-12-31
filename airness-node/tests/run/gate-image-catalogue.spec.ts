@@ -37,9 +37,9 @@ describe('the packages of the images the gate builds', PROCESS_TIME, () => {
         expect(result.ok).toBe(true)
         expect(result.evidence).toEqual(['image-Dockerfile.json', 'image-web.Dockerfile.json'])
         expect(recorded.events).toEqual([
-          `catalogue airness-image-0:verification with ${TRIVY}`,
+          `catalogue airness-image-0:verification with ${TRIVY} to list the packages`,
           'remove airness-image-0:verification',
-          `catalogue airness-image-1:verification with ${TRIVY}`,
+          `catalogue airness-image-1:verification with ${TRIVY} to list the packages`,
           'remove airness-image-1:verification',
         ])
         const written: unknown = JSON.parse(readFileSync(path.join(directory, 'image-web.Dockerfile.json'), 'utf8'))
@@ -96,18 +96,25 @@ describe('the packages of the images the gate builds', PROCESS_TIME, () => {
     },
   )
 
-  it('fail when no scanner image is named, naming the command that passes the pinned one', async () => {
-    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
-      await withEvidence(async (directory: string): Promise<void> => {
-        const { machine, recorded }: Machine = stand({ trivy: undefined })
-        const result: GateResult = await image(memberAt(root), { evidenceDirectory: directory }, machine)
-        expect(result.ok).toBe(false)
-        expect(result.findings[0]).toContain('AIRNESS_TRIVY_IMAGE names no scanner image')
-        expect(result.findings[0]).toContain('mvn verify -Pextended')
-        expect(recorded.events).toEqual(['remove airness-image-0:verification'])
+  it.each([
+    [{ trivy: undefined }, 'AIRNESS_TRIVY_IMAGE hands over nothing'],
+    [{ packagesScript: undefined }, 'AIRNESS_IMAGE_PACKAGES_SCRIPT hands over nothing'],
+    [{ packagesScript: '' }, 'AIRNESS_IMAGE_PACKAGES_SCRIPT hands over nothing'],
+  ])(
+    'fail without what the build hands over, naming the command that passes it: %o',
+    async (options: Parameters<typeof stand>[0], finding: string) => {
+      await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+        await withEvidence(async (directory: string): Promise<void> => {
+          const { machine, recorded }: Machine = stand(options)
+          const result: GateResult = await image(memberAt(root), { evidenceDirectory: directory }, machine)
+          expect(result.ok).toBe(false)
+          expect(result.findings[0]).toContain(finding)
+          expect(result.findings[0]).toContain('mvn verify -Pextended')
+          expect(recorded.events).toEqual(['remove airness-image-0:verification'])
+        })
       })
-    })
-  })
+    },
+  )
 
   it('are written under a name unique to the member, naming the Dockerfile from the node project', async () => {
     await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
@@ -153,7 +160,7 @@ describe('the packages of the images the gate builds', PROCESS_TIME, () => {
 
   it.each([
     [{ contents: answered('tar: short read', 1) }, 'could not be read (exit code 1)'],
-    [{ script: undefined }, 'AIRNESS_IMAGE_CONTENTS_SCRIPT hands over no script'],
+    [{ contentsScript: undefined }, 'AIRNESS_IMAGE_CONTENTS_SCRIPT hands over nothing'],
   ])('fail an image whose files cannot be read: %j', async (options: Parameters<typeof stand>[0], finding: string) => {
     await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
       await withEvidence(async (directory: string): Promise<void> => {
