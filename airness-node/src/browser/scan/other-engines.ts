@@ -26,18 +26,17 @@ import { coversEveryEngine } from '#src/change/change-scope-policy'
 import type { BrowserFinding } from './browser-findings.js'
 import { contextOptionsOf } from './reopening-options.js'
 import { engineOf, scanPageInPlace } from './scanner.js'
+import { type SessionState, sessionStateIn } from './session-state.js'
 
 const OTHER_ENGINES: readonly BrowserType[] = [firefox, webkit]
 
 // What one engine may add to the time of the test that asked for the scan.
 const ENGINE_ALLOWANCE_MS: number = 60_000
 
-type StorageState = Awaited<ReturnType<BrowserContext['storageState']>>
-
 /** The address of a page, and what a browser needs to open it as the specification sees it. */
 interface Reopening {
   readonly url: string
-  readonly storageState: StorageState
+  readonly storageState: SessionState
   readonly endpoint: string
   readonly options: BrowserContextOptions
 }
@@ -50,7 +49,7 @@ const scanIn = async (engine: BrowserType, reopening: Reopening): Promise<readon
   try {
     const context: BrowserContext = await browser.newContext({
       ...reopening.options,
-      storageState: reopening.storageState,
+      storageState: sessionStateIn(reopening.storageState, engine.name(), reopening.url),
     })
     const page: Page = await context.newPage()
     const answer: Response | null = await page.goto(reopening.url)

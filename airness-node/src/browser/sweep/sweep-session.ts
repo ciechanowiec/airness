@@ -5,7 +5,19 @@
 // proves its session on the first route that opens only with it, and asks that route again after every later
 // visit; the decisions are the pure ones of `sweep-visitors.ts`. Once it has crawled, the pages it opened are asked
 // again as the unprivileged account, whose answers the same module judges.
-import { type APIRequestContext, type APIResponse, type Page, request, type TestInfo } from '@playwright/test'
+import {
+  type APIRequestContext,
+  type APIResponse,
+  expect,
+  type Page,
+  type Response,
+  type Route,
+  request,
+  type TestInfo,
+  test,
+} from '@playwright/test'
+import { engineOf } from '#src/browser/scan/scanner'
+import { cookiesKeptBack, isSessionState, NO_SESSION, type SessionState } from '#src/browser/scan/session-state'
 import {
   type Discovery,
   type DiscoveryReport,
@@ -19,7 +31,14 @@ import {
   readJson,
   type SweepLocation,
 } from './sweep-shared.js'
-import { endedSessionProblems, type GuardedAnswer, isOwnAnswer, opensOnlyWithSession } from './sweep-visitors.js'
+import {
+  endedSessionProblems,
+  type GuardedAnswer,
+  isOwnAnswer,
+  opensOnlyWithSession,
+  sessionFile,
+  unheldSessionProblems,
+} from './sweep-visitors.js'
 import type { UnprivilegedSession } from './unprivileged-session.js'
 
 // The browser surface the page function below touches, declared for the reason `settle.ts` records.
@@ -107,6 +126,46 @@ export const endedSessionIn = async (
     : endedSessionProblems(probe, await statusOf(context, probe)).map(
         (problem: string): string => `signed in: ${problem}`,
       )
+
+const shownInstead = async (page: Page, probe: string): Promise<string | undefined> => {
+  const opened: Page = await page.context().newPage()
+  try {
+    // The document alone answers whether the session reached the application.
+    await opened.route('**/*', async (route: Route): Promise<void> => {
+      await (route.request().isNavigationRequest() ? route.continue() : route.abort())
+    })
+    const answer: Response | null = await opened.goto(`${origin}${probe}`, { waitUntil: 'commit' })
+    return answer?.ok() === true ? answer.url().replace(origin, '') : undefined
+  } finally {
+    await opened.close()
+  }
+}
+
+/**
+ * Fail a signed-in pass whose engine does not hold the session, before it judges the sign-in page in the place of every
+ * page it was given. The route that proves the session is opened by the engine itself, because a request context sends
+ * cookies an engine keeps back. The discovery finds that route, so nothing is asked before it. A cookie whose name alone
+ * keeps it from the engine is the one case the project cannot mend, so it is told rather than failed.
+ * @param page the test's page, in the session.
+ */
+export const expectHeldSession = async (page: Page): Promise<void> => {
+  const probe: string | undefined = readJson(
+    discoveryReportFile(test.info(), 'signed-in'),
+    isDiscoveryReport,
+  )?.probeRoute
+  const problems: readonly string[] =
+    probe === undefined ? [] : unheldSessionProblems(engineOf(page), probe, await shownInstead(page, probe))
+  const saved: SessionState = readJson(sessionFile(test.info().project.outputDir), isSessionState) ?? NO_SESSION
+  const keptBack: readonly string[] = cookiesKeptBack(saved, engineOf(page), origin)
+  if (problems.length > 0 && keptBack.length > 0) {
+    process.stdout.write(
+      `[airness-sweep] notice: ${engineOf(page)} sends no cookie named ${keptBack.join(', ')} over plain HTTP, so ` +
+        'the pages behind the sign-in are not judged in it\n',
+    )
+    return
+  }
+  expect(problems, 'the engine holds the signed-in session').toEqual([])
+}
 
 const isSessionProbe = async (page: Page, route: string, watch: SessionWatch): Promise<boolean> => {
   const signedIn: number | undefined = await statusOf(page.request, route)
