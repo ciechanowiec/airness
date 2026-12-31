@@ -119,11 +119,9 @@ public final class AzurePipelinesMojo extends AbstractRepositoryMojo {
     ) {
 
         static Definitions of(Path root, AzureDefinitions definitions) {
-            boolean windows = definitions.files().stream().map(Repository::read)
-                .anyMatch(PipelineScripts::namesWindows);
             PipelineSchema schema = PipelineSchema.shipped();
             Reader reader = new Reader(
-                root, schema, new PipelineConditions(schema.conditional()), new PipelineScripts(windows)
+                root, schema, new PipelineConditions(schema.conditional()), PipelineScripts.over(definitions)
             );
             List<Definitions> each = Stream.concat(
                 definitions.pipelines().stream().map(file -> reader.read(file, reader.schema()::pipeline)),

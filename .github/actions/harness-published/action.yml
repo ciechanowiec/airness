@@ -31,6 +31,8 @@ runs:
             *) echo "The availability check of $1 returned HTTP $status." >&2; exit 1 ;;
           esac
         }
+        settings="$(sh .airness/toolchain.sh env jq)"
+        eval "${settings}"
         version="$(jq --exit-status --raw-output '.version' airness-node/package.json)"
         case "$version" in
           *-SNAPSHOT)

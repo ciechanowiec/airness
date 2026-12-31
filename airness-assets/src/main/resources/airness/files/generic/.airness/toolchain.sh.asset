@@ -3,9 +3,10 @@
 # privileges, only curl, tar and a SHA-256 tool, and installs into ~/.airness/toolchain/<digest>, named by the
 # digest of the manifest and this script, so the toolchains of different Airness versions sit side by side.
 #
-#   sh .airness/toolchain.sh install              installs every tool the manifest pins for this platform
-#   sh .airness/toolchain.sh env                  installs, then prints the settings that activate the toolchain,
-#                                                 for eval "$(sh .airness/toolchain.sh env)"
+#   sh .airness/toolchain.sh install [<tool>...]  installs every tool the manifest pins for this platform, or only
+#                                                 the tools named
+#   sh .airness/toolchain.sh env [<tool>...]      installs the same, then prints the settings that activate it, for
+#                                                 eval "$(sh .airness/toolchain.sh env)"
 #   sh .airness/toolchain.sh run <command>...     installs, then runs the command with the toolchain activated
 #   sh .airness/toolchain.sh fetch <tool> <file>  writes the archive of a tool scoped to the dev container image,
 #                                                 for the Linux of this machine's processor, to the file
@@ -24,8 +25,8 @@ fail() {
 }
 
 usage() {
-    printf 'Usage: sh .airness/toolchain.sh install | env | run <command>... | fetch <tool> <file>%s\n' \
-        ' | mirror <directory>' >&2
+    printf 'Usage: sh .airness/toolchain.sh install [<tool>...] | env [<tool>...] | run <command>...%s\n' \
+        ' | fetch <tool> <file> | mirror <directory>' >&2
     exit 2
 }
 
@@ -148,6 +149,25 @@ unpack() {
     fi
 }
 
+# Narrows the tools that are installed and activated to the ones named, each of which has to be a tool of the manifest
+# that is installed where the installer runs, so a caller never goes on without a tool it asked for.
+select_tools() {
+    selection=''
+    for named in "$@"; do
+        if ! printf '%s\n' "${tools}" | grep -Fqx -e "${named}"; then
+            fail "The toolchain manifest ${manifest} pins no tool named ${named}"
+        fi
+        scope_of "${named}"
+        if [ "${applies}" = false ]; then
+            fail "The toolchain manifest scopes ${named} to ${scope}, so it is not installed here"
+        fi
+        selection="${selection}${selection:+
+}${named}"
+    done
+    tools="${selection}"
+    selected=true
+}
+
 install_tool() {
     tool="${1}"
     directory="$(pin "${tool}" directory)"
@@ -206,7 +226,9 @@ install_toolchain() {
     done <<TOOLS
 ${tools}
 TOOLS
-    : > "${root}/.installed"
+    if [ "${selected}" = false ]; then
+        : > "${root}/.installed"
+    fi
     rm -rf "${lock}"
     trap - EXIT INT TERM
 }
@@ -323,17 +345,20 @@ installer="$(sha256 < "${0}")"
 digest="$(printf '%s %s' "${pins}" "${installer}" | sha256)"
 digest="$(printf '%s' "${digest}" | cut -c 1-16)"
 root="${HOME}/.airness/toolchain/${digest}"
+selected=false
 
 case "${1-}" in
     install)
-        if [ "$#" -ne 1 ]; then
-            usage
+        shift
+        if [ "$#" -gt 0 ]; then
+            select_tools "$@"
         fi
         install_toolchain
         ;;
     env)
-        if [ "$#" -ne 1 ]; then
-            usage
+        shift
+        if [ "$#" -gt 0 ]; then
+            select_tools "$@"
         fi
         install_toolchain
         activate

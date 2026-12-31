@@ -7,6 +7,8 @@ runs:
       shell: bash
       run: |
         set -eu
+        settings="$(sh .airness/toolchain.sh env jq)"
+        eval "${settings}"
         image="$(jq --exit-status --raw-output '.airness.browserImage' airness-node/package.json)"
         # The registry drops a connection now and then, so a failed pull is tried twice more.
         for pause in 15 60; do

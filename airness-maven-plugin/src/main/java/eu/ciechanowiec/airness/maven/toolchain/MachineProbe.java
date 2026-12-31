@@ -30,6 +30,7 @@ final class MachineProbe implements ToolProbe {
         DOCKER, List.of(DOCKER, VERSION, "--format", "{{.Client.Version}}"),
         "compose", List.of(DOCKER, "compose", VERSION, "--short"),
         "buildx", List.of(DOCKER, "buildx", VERSION),
+        "jq", List.of("jq", "--" + VERSION),
         "node", List.of("node", "--" + VERSION),
         "opentofu", List.of("tofu", VERSION),
         "pnpm", List.of("pnpm", "--" + VERSION)

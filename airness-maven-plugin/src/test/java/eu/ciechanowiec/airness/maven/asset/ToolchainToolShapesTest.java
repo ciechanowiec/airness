@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class ToolchainToolShapesTest {
 
+    private static final String RUN = "run";
     private static final int FAILURE = 1;
     // Kit and the scoped tool, each downloaded once.
     private static final int BOTH_DOWNLOADED = 2;
@@ -46,7 +47,7 @@ class ToolchainToolShapesTest {
         this.fixture.server().serve("/dist/single-linux", executable);
         List<String> keys = List.of("single.executable=single");
         this.fixture.pin(this.fixture.archiveSha256(), this.tool("single", "single-linux", executable, keys));
-        InstallerRun run = this.fixture.run("run", "single", "called");
+        InstallerRun run = this.fixture.run(RUN, "single", "called");
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertEquals("single called\n", run.output()),
@@ -63,7 +64,7 @@ class ToolchainToolShapesTest {
         byte[] archive = ArchiveServer.archive(entries);
         this.fixture.server().serve("/dist/flat.tgz", archive);
         this.fixture.pin(this.fixture.archiveSha256(), this.tool("flat", "flat.tgz", archive, List.of("flat.bin=.")));
-        InstallerRun run = this.fixture.run("run", "flat");
+        InstallerRun run = this.fixture.run(RUN, "flat");
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertEquals("flat\n", run.output())
@@ -80,7 +81,7 @@ class ToolchainToolShapesTest {
         this.fixture.server().serve("/dist/zipped.zip", archive);
         List<String> keys = List.of("zipped.bin=.");
         this.fixture.pin(this.fixture.archiveSha256(), this.tool("zipped", "zipped.zip", archive, keys));
-        InstallerRun run = this.fixture.run("run", "zipped");
+        InstallerRun run = this.fixture.run(RUN, "zipped");
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertEquals("zipped\n", run.output())
@@ -100,7 +101,7 @@ class ToolchainToolShapesTest {
         List<String> keys = List.of("browser.directory=browsers/browser-7", "browser.variable=BROWSERS");
         this.fixture.pin(this.fixture.archiveSha256(), this.tool("browser", "browser.zip", archive, keys));
         InstallerRun run = this.fixture.run(
-            "run", "sh", "-c",
+            RUN, "sh", "-c",
             "echo \"$BROWSERS\" && ls \"$BROWSERS\" && \"$BROWSERS/browser-7/browser-linux/browser\""
                 + " && (browser || echo apart)"
         );
@@ -134,7 +135,7 @@ class ToolchainToolShapesTest {
         this.fixture.server().serve("/dist/spread.tgz", archive);
         List<String> keys = List.of("spread.layout=flat", "spread.bin=.");
         this.fixture.pin(this.fixture.archiveSha256(), this.tool("spread", "spread.tgz", archive, keys));
-        InstallerRun run = this.fixture.run("run", "spread");
+        InstallerRun run = this.fixture.run(RUN, "spread");
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertEquals("spread\n", run.output())
@@ -160,13 +161,49 @@ class ToolchainToolShapesTest {
         this.fixture.server().serve("/dist/inner-linux", executable);
         List<String> keys = List.of("inner.executable=inner", "inner.scope=devcontainer");
         this.fixture.pin(this.fixture.archiveSha256(), this.tool("inner", "inner-linux", executable, keys));
-        InstallerRun run = this.fixture.run("run", "sh", "-c", "inner || echo absent");
+        InstallerRun run = this.fixture.run(RUN, "sh", "-c", "inner || echo absent");
         boolean inside = Files.exists(MARKER);
         assertAll(
             () -> assertEquals(0, run.status(), run.error()),
             () -> assertEquals(inside ? "inner\n" : "absent\n", run.output()),
             () -> assertEquals(inside, Files.exists(this.fixture.toolchain().resolve("inner"))),
             () -> assertEquals(inside ? BOTH_DOWNLOADED : 1, this.fixture.server().requests())
+        );
+    }
+
+    @Test
+    void installsAndActivatesOnlyTheToolsNamed() {
+        byte[] executable = "#!/bin/sh\necho \"single $*\"\n".getBytes(UTF_8);
+        this.fixture.server().serve("/dist/single-linux", executable);
+        List<String> keys = List.of("single.executable=single");
+        this.fixture.pin(this.fixture.archiveSha256(), this.tool("single", "single-linux", executable, keys));
+        InstallerRun named = this.fixture.shell(
+            "eval \"$(sh '" + this.fixture.installer() + "' env single)\" && single called && (kit || echo absent)"
+        );
+        int downloaded = this.fixture.server().requests();
+        InstallerRun whole = this.fixture.run(RUN, "kit", "after");
+        assertAll(
+            () -> assertEquals("single called\nabsent\n", named.output(), named.error()),
+            () -> assertEquals(1, downloaded, "only the tool named is downloaded"),
+            () -> assertEquals("kit after\n", whole.output(), "a later installation adds the rest"),
+            () -> assertEquals(BOTH_DOWNLOADED, this.fixture.server().requests())
+        );
+    }
+
+    @Test
+    void refusesANamedToolItWouldNotInstall() {
+        byte[] executable = "#!/bin/sh\n".getBytes(UTF_8);
+        List<String> keys = List.of("base.executable=base", "base.scope=image");
+        this.fixture.pin(this.fixture.archiveSha256(), this.tool("base", "base-linux", executable, keys));
+        InstallerRun scoped = this.fixture.run("install", "kit", "base");
+        InstallerRun unknown = this.fixture.run("env", "k.t");
+        assertAll(
+            () -> assertEquals(FAILURE, scoped.status()),
+            () -> assertTrue(scoped.error().contains("scopes base to image"), scoped.error()),
+            () -> assertEquals(FAILURE, unknown.status()),
+            () -> assertTrue(unknown.error().contains("pins no tool named k.t"), unknown.error()),
+            () -> assertEquals("", unknown.output()),
+            () -> assertEquals(0, this.fixture.server().requests())
         );
     }
 

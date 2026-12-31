@@ -1,5 +1,6 @@
 package eu.ciechanowiec.airness.maven.report;
 
+import eu.ciechanowiec.airness.maven.DirectoryTree;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.Writer;
@@ -8,10 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.stream.Stream;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.io.xpp3.MavenXpp3Writer;
 
@@ -65,11 +64,7 @@ record PluginScanFiles(Path directory) {
 
     private void clear() throws IOException {
         if (Files.exists(this.directory)) {
-            try (Stream<Path> files = Files.walk(this.directory)) {
-                for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.delete(file);
-                }
-            }
+            DirectoryTree.delete(this.directory);
         }
     }
 

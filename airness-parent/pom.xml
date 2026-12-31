@@ -321,6 +321,7 @@
                             <goal>markdown</goal>
                             <goal>owned-file-denial</goal>
                             <goal>data-files</goal>
+                            <goal>jq</goal>
                         </goals>
                     </execution>
                     <!--

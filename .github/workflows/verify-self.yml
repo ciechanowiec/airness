@@ -49,6 +49,8 @@ jobs:
         id: image
         run: |
           set -eu
+          settings="$(sh .airness/toolchain.sh env jq)"
+          eval "${settings}"
           image="$(jq --exit-status --raw-output '.image' .devcontainer/devcontainer.json)"
           if docker manifest inspect "${image}" > /dev/null 2>&1; then
             echo "${image} is published"
@@ -149,7 +151,7 @@ jobs:
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
-        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        # its address may carry. Only this step reads the mirror, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         uses: ./.github/actions/start-devcontainer
@@ -311,7 +313,7 @@ jobs:
       - name: 'Start the dev container'
         if: ${{ steps.harness.outputs.ready == 'true' }}
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
-        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        # its address may carry. Only this step reads the mirror, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         uses: ./.github/actions/start-devcontainer
@@ -344,7 +346,7 @@ jobs:
       - name: 'Check the application in its own dev container'
         if: ${{ steps.harness.outputs.ready == 'true' }}
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
-        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        # its address may carry. Only this step reads the mirror, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         run: |
@@ -427,7 +429,7 @@ jobs:
       # other failure, such as an archive the server lacks or a checksum that differs, fails the job at once.
       - name: 'Install the pinned toolchain and hold it to its manifest'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
-        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        # its address may carry. Only this step reads the mirror, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         run: |
@@ -533,7 +535,7 @@ jobs:
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
-        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        # its address may carry. Only this step reads the mirror, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         uses: ./.github/actions/start-devcontainer
@@ -616,7 +618,7 @@ jobs:
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
-        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        # its address may carry. Only this step reads the mirror, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         uses: ./.github/actions/start-devcontainer

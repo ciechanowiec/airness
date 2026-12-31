@@ -1,5 +1,7 @@
 package eu.ciechanowiec.airness.maven.azure;
 
+import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.action.AzureDefinitions;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -7,7 +9,6 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.nodes.MappingNode;
 import org.yaml.snakeyaml.nodes.Node;
 import org.yaml.snakeyaml.nodes.NodeTuple;
@@ -37,12 +38,25 @@ public record PipelineScripts(boolean windows) {
     );
 
     /**
+     * A finder for the definitions of one repository, which together say whether a script may run on Windows.
+     *
+     * @param definitions the definitions
+     * @return the finder
+     */
+    public static PipelineScripts over(AzureDefinitions definitions) {
+        return new PipelineScripts(
+            definitions.files().stream().map(file -> Repository.readText(file).orElse(""))
+                .anyMatch(PipelineScripts::namesWindows)
+        );
+    }
+
+    /**
      * Whether the text of a definition names a Windows pool.
      *
      * @param text the definition
      * @return whether a hosted Windows image or the demand for a Windows agent stands in it
      */
-    public static boolean namesWindows(String text) {
+    static boolean namesWindows(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
         return lower.contains("windows-") || lower.contains("windows_nt");
     }
@@ -107,13 +121,7 @@ public record PipelineScripts(boolean windows) {
     private static Optional<InlineScript> script(Node node) {
         return Optional.of(node).filter(ScalarNode.class::isInstance).map(ScalarNode.class::cast)
             .filter(scalar -> !scalar.getValue().isBlank())
-            .map(PipelineScripts::placed);
-    }
-
-    // The first line of a literal block stands below the line its key is on.
-    private static InlineScript placed(ScalarNode scalar) {
-        boolean block = scalar.getScalarStyle() == DumperOptions.ScalarStyle.LITERAL;
-        return new InlineScript(PipelineNodes.line(scalar) + (block ? 1 : 0), block, scalar.getValue());
+            .map(InlineScript::of);
     }
 
     /**
