@@ -61,6 +61,7 @@ const EXEMPTIBLE_RULES: readonly string[] = [
   'emoji-icon',
   'line-cramped',
   'heading-detached',
+  'pill-wrapped',
   'focus-forced-colors',
   'section-obscured',
   'dialog-scroll-through',

@@ -18,10 +18,7 @@ import {
   restingCandidates,
   restingPageFindings,
 } from '@/browser/scan/browser-rules'
-import { BODY, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
-
-const messages = (candidates: readonly CandidateFinding[]): readonly string[] =>
-  candidates.map((candidate: CandidateFinding): string => `${candidate.rule}: ${candidate.message}`)
+import { BODY, messages, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
 
 // The candidates one rule of the resting scan finds on a page, read from every rule's candidates.
 const candidatesOf = (rule: string, snapshot: LayoutSnapshot): readonly CandidateFinding[] =>

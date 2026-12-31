@@ -3,7 +3,12 @@
 
 import { type JudgedPage, judgeLayout, LAYOUT_RULES } from '@/browser/layout/layout-defects'
 import type { FlowStyle, LayoutBorder, LayoutNode, LayoutRect, LayoutSnapshot } from '@/browser/layout/layout-snapshot'
-import { type DeclaredExemption, staleExemptions, type UsedExemption } from '@/browser/scan/browser-exemptions'
+import {
+  type CandidateFinding,
+  type DeclaredExemption,
+  staleExemptions,
+  type UsedExemption,
+} from '@/browser/scan/browser-exemptions'
 import { type BrowserFinding, findingLine, type Viewport } from '@/browser/scan/browser-findings'
 import { LAYOUT_MINIMUM_GAP } from '@/settings'
 
@@ -173,6 +178,7 @@ export const EXEMPTIBLE_RULES: readonly string[] = [
   'emoji-icon',
   'line-cramped',
   'heading-detached',
+  'pill-wrapped',
   'focus-forced-colors',
   'section-obscured',
   'dialog-scroll-through',
@@ -250,3 +256,6 @@ export const BODY: LayoutNode = nodeOf({
   tag: 'body',
   rects: [rect(0, 0, PHONE.width, BODY_HEIGHT)],
 })
+
+export const messages = (candidates: readonly CandidateFinding[]): readonly string[] =>
+  candidates.map((candidate: CandidateFinding): string => `${candidate.rule}: ${candidate.message}`)

@@ -6,7 +6,7 @@ import { findJustifiedText, findLongLines, findUnevenWrap } from '@/browser/layo
 import type { LayoutNode, LayoutRect, LayoutSnapshot, LayoutWord } from '@/browser/layout/layout-snapshot'
 import type { CandidateFinding } from '@/browser/scan/browser-exemptions'
 import { restingCandidates } from '@/browser/scan/browser-rules'
-import { BODY, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
+import { BODY, messages, nodeOf, rect, snapshotOf } from '../../helpers/layout-fixture.js'
 
 // Every character is 8px wide, every space 4px, every line 20px tall with its text 18px of it.
 const CHARACTER: number = 8
@@ -59,9 +59,6 @@ const paragraph = (words: readonly LayoutWord[], fields: Partial<LayoutNode> = {
 
 const pageOf = (...nodes: readonly LayoutNode[]): LayoutSnapshot =>
   snapshotOf([BODY, ...nodes], { width: 1280, height: 800 })
-
-const messages = (candidates: readonly CandidateFinding[]): readonly string[] =>
-  candidates.map((candidate: CandidateFinding): string => `${candidate.rule}: ${candidate.message}`)
 
 // Nine eight-letter words and the eight spaces between them: 80 characters.
 const EIGHTY: readonly Word[] = latin(8, 8, 8, 8, 8, 8, 8, 8, 8)
