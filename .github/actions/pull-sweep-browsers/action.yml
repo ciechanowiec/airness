@@ -8,4 +8,12 @@ runs:
       run: |
         set -eu
         image="$(jq --exit-status --raw-output '.airness.browserImage' airness-node/package.json)"
+        # The registry drops a connection now and then, so a failed pull is tried twice more.
+        for pause in 15 60; do
+          if docker exec "${AIRNESS_DEVCONTAINER}" docker pull "${image}"; then
+            exit 0
+          fi
+          echo "The pull failed. The next attempt starts in ${pause} seconds."
+          sleep "${pause}"
+        done
         docker exec "${AIRNESS_DEVCONTAINER}" docker pull "${image}"
