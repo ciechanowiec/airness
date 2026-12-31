@@ -1,5 +1,6 @@
 // The access declarations and reported permissions the access-boundary specs judge, shared by those specs.
 import type { AccessReport } from '@/access-boundary.js'
+import { INHERITED_ACCESS_REPORT_MARKER } from '@/payload-defaults.js'
 import type { DeclaredAccess } from '@/payload-settings.js'
 
 export const NOTHING_DECLARED: readonly DeclaredAccess[] = []
@@ -24,3 +25,7 @@ export type ReportedPermission = NonNullable<AccessReport['collections']>[string
 // Typed as the bare `true` itself, since a constant read from another module keeps its declared type rather than
 // the one its value narrows it to.
 export const OPEN: Extract<ReportedPermission, true> = true
+
+// The probe's output, whose report follows whatever the plugins printed.
+export const printed = (report: unknown): string =>
+  `plugin chatter\n${INHERITED_ACCESS_REPORT_MARKER}${JSON.stringify(report)}\n`

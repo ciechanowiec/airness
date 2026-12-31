@@ -8,8 +8,8 @@
 // stay silent beside them. `repaired` holds the same markup laid out correctly, a header that sticks over
 // the page as the disclosure pass scrolls, and a dynamic route its own spec covers with the combined
 // helper. `unmeasured` holds a dynamic route scanned with axe alone.
-import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { writeModule } from '#browser/page-files'
 import { writeTitle } from '#browser/page-title'
 
 const ARGUMENT_OFFSET: number = 2
@@ -196,11 +196,6 @@ const ITEM_SPECS: Readonly<Record<Exclude<Mode, 'defects'>, string>> = {
     '})',
     '',
   ].join('\n'),
-}
-
-const writeModule = (file: string, source: string): void => {
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, source)
 }
 
 const writePages = (directory: string, pages: Readonly<Record<string, string>>, styles: string): void => {

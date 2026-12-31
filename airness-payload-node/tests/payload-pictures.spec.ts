@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { INHERITED_ACCESS_REPORT_MARKER } from '@/payload-defaults.js'
 import {
   findKeptPictureMetadata,
   type PictureHandlingReport,
   parsePictureHandlingReport,
   pictureHandlingOf,
 } from '@/payload-pictures.js'
+import { printed } from './helpers/access-reports.js'
 
 const reportOf = (collections: readonly unknown[]): PictureHandlingReport => pictureHandlingOf({ collections })
-
-const printed = (report: unknown): string =>
-  `plugin chatter\n${INHERITED_ACCESS_REPORT_MARKER}${JSON.stringify(report)}\n`
 
 const PIXELS: { readonly limitInputPixels: number } = { limitInputPixels: 100_000_000 }
 

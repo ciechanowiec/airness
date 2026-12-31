@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RunResult } from '@/exec.js'
 import { type BootRequest, type BootRuntime, type BootVerdict, bootImage, parseBootRequest } from '@/run/image-boot.js'
+import { answered } from '../helpers/run-result.js'
 
 const REQUEST: BootRequest = {
   image: 'airness-image-ab12:verification',
@@ -79,8 +80,6 @@ interface MachineOptions {
   readonly body?: string
   readonly environment?: Readonly<Record<string, string>>
 }
-
-const answered = (stdout: string, code: number = 0): RunResult => ({ code, output: stdout, stdout })
 
 const SERVED_PORT: number = 41_234
 

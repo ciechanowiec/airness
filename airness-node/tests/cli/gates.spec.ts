@@ -118,6 +118,16 @@ describe('source-rules', PROCESS_TIME, () => {
     })
   })
 
+  it('fails a function three files write out alike, naming every place', () => {
+    const helper: string = 'const half = (value: number): number => value / 2\nexport const part: number = half(1)\n'
+    withPlanted({ 'src/a.ts': helper, 'src/b.ts': helper, 'src/c.ts': helper }, (root: string) => {
+      expect(sourceRules(memberAt(root)).findings).toEqual([
+        'src/a.ts:1 [copied-function] half is written out alike in 3 files; ' +
+          'export it from one module and import it there, also in src/b.ts:1, src/c.ts:1',
+      ])
+    })
+  })
+
   it('reads only the declared source roots', () => {
     withPlanted({ 'other/read.ts': "import { total } from '../src/total.js'\nexport { total }\n" }, (root: string) => {
       expect(sourceRules(memberAt(root)).findings).toEqual([])

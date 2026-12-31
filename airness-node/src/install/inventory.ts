@@ -5,6 +5,7 @@
 
 import type { InstalledPackage } from './installed-packages.js'
 import {
+  byText,
   coordinateText,
   isLink,
   type Lockfile,
@@ -48,8 +49,6 @@ export interface Inventory {
   readonly lockfile: string
   readonly packages: readonly InventoryEntry[]
 }
-
-const byText = (left: string, right: string): number => left.localeCompare(right, 'en')
 
 const coordinateOf = (key: string): string => coordinateText(splitPackageKey(key))
 

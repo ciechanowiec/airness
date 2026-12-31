@@ -331,6 +331,7 @@
     "#browser/answer-pages": "./scripts/browser/visual-answer-pages.ts",
     "#browser/axe-pages": "./scripts/browser/visual-axe-pages.ts",
     "#browser/client-components": "./scripts/browser/visual-client-components.ts",
+    "#browser/page-files": "./scripts/browser/page-files.ts",
     "#browser/page-title": "./scripts/browser/page-title.ts",
     "#browser/field-text-cases": "./scripts/browser/field-text-cases.ts",
     "#browser/design-pages": "./scripts/browser/visual-design-pages.ts",

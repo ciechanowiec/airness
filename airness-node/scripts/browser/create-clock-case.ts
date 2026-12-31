@@ -6,8 +6,9 @@
 //
 // Run after `create-a11y-page.ts`, which gives the case its server address, root layout and Next
 // configuration; this replaces its home page with one linking to every page here.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { writeModule } from '#browser/page-files'
 import { writeTitle } from '#browser/page-title'
 import { asRecord } from '#harness/json-shapes'
 
@@ -98,11 +99,6 @@ test('the application runs at the verification clock', async ({ page }) => {
   await expect(page.getByText('Signed in')).toBeVisible()
 })
 `
-
-const writeModule = (file: string, source: string): void => {
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, source)
-}
 
 const appRoot: string = path.join(directory, 'src', 'app')
 writeModule(path.join(appRoot, 'page.tsx'), HOME_PAGE)
