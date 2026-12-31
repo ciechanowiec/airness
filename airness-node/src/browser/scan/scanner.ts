@@ -39,6 +39,7 @@ import {
 } from './browser-rules.js'
 import { hasMarkedLayerView, unmarkLayerView, VIEW_ROOT_SELECTOR } from './browser-scope.js'
 import { STRESS_VIEWPORTS } from './browser-viewports.js'
+import { choosePictures } from './picture-choice.js'
 import { undecidedContrastFindings } from './sweep-text-contrast.js'
 
 // Collected beside the scan, and read where a sweep pass reads the scan.
@@ -393,6 +394,7 @@ const scanMarkedPage = async (
     async (earlier: Promise<readonly PageScan[]>, viewport: Viewport): Promise<readonly PageScan[]> => {
       const done: readonly PageScan[] = await earlier
       await page.setViewportSize(viewport)
+      await choosePictures(page, engineOf(page))
       const place: FindingPlace = placeOf(page, viewport, 'resting')
       const unsettled: readonly BrowserFinding[] = await settleFindings(page, place)
       const judged: PlaceScan = await judgeRestingPlace(page, place)
