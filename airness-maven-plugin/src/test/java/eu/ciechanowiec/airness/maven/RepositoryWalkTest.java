@@ -49,6 +49,7 @@ class RepositoryWalkTest {
         ),
         Map.entry(PLUGIN + "lifecycle/Closing.java", "one node project" + GIT_FALLBACK),
         Map.entry(PLUGIN + "lifecycle/InputSelection.java", "Maven's resource roots, through Maven's own file filters"),
+        Map.entry(PLUGIN + "DirectoryTree.java", "a directory the harness wrote, to delete it"),
         Map.entry(PLUGIN + "JavaParents.java", SOURCE_ROOTS_OF_A_MODULE),
         Map.entry(PLUGIN + "image/ModuleImages.java", "the image lists it writes under the build directory"),
         Map.entry(PLUGIN + "starter/NewMojo.java", "the top of the directory a new application is written into"),
@@ -59,7 +60,6 @@ class RepositoryWalkTest {
         Map.entry(PLUGIN + "node/project/NodeManifests.java", "one module" + GIT_FALLBACK),
         Map.entry(PLUGIN + "lifecycle/PackageRoots.java", SOURCE_ROOTS_OF_A_MODULE),
         Map.entry(PLUGIN + "cloud/ModuleSources.java", "the modules of a root module in the scanner's staged tree"),
-        Map.entry(PLUGIN + "report/PluginScanFiles.java", "the plugin scan inputs it writes under the build directory"),
         Map.entry(PLUGIN + "report/ReportPublication.java", "the report directory, for earlier report pairs"),
         Map.entry(
             PLUGIN + "scanner/ScannerTree.java", "the scanner cache beneath the home directory and a staged tree in it"

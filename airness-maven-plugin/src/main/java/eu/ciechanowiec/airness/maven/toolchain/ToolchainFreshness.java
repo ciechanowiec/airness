@@ -14,7 +14,7 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
  * The freshness of the toolchain one Airness release pins, against the releases each tool's publisher lists.
  *
  * <p>A release is on a line, the number before its first dot: a Temurin feature, a major release of Maven, Node,
- * pnpm and Docker, a year of Ubuntu. Every tool reports the newest release of its own line and the newest of all,
+ * pnpm, jq and Docker, a year of Ubuntu. Every tool reports the newest release of its own line and the newest of all,
  * when they are newer than the pin. A pin fails the bound once two newer lines than its own are listed. Temurin, Node
  * and Ubuntu list only their long-term-support lines, so for them that is two newer long-term-support releases. A
  * listing that cannot be read fails the bound for its tool rather than passing it.

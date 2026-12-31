@@ -98,6 +98,8 @@ jobs:
           JOB_ENV: ${{ toJSON(env) }}
         run: |
           set -eu
+          settings="$(sh .airness/toolchain.sh env jq)"
+          eval "${settings}"
           mapfile -t forwarded < <(jq --raw-output 'to_entries[] | "--remote-env", "\(.key)=\(.value)"' <<< "${JOB_ENV}")
           devcontainer exec --workspace-folder . "${forwarded[@]}" mvn --batch-mode clean verify
       - name: 'Assume the stage role'

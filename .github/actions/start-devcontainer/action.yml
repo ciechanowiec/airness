@@ -13,5 +13,7 @@ runs:
         # starts its dev container with adds the retries of a throttled runner to these options.
         MAVEN_ARGS='-Dmaven.repo.local=/home/airness/.m2/repository -Dmaven.repo.local.tail=' \
           sh .devcontainer/ci-start.sh > "${RUNNER_TEMP}/devcontainer.json"
+        settings="$(sh .airness/toolchain.sh env jq)"
+        eval "${settings}"
         container="$(tail -n 1 "${RUNNER_TEMP}/devcontainer.json" | jq --exit-status --raw-output '.containerId')"
         echo "AIRNESS_DEVCONTAINER=${container}" >> "${GITHUB_ENV}"

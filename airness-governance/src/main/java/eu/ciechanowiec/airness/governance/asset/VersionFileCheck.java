@@ -42,7 +42,9 @@ public final class VersionFileCheck {
     );
     private static final String MISE_REPAIR = "mise reads the .tool-versions Airness writes";
     // The names the version managers know each pinned tool by. mise may write a backend ahead of the name.
-    private static final Set<String> PINNED = Set.of("java", "maven", "node", "nodejs", "pnpm", "opentofu", "tofu");
+    private static final Set<String> PINNED = Set.of(
+        "java", "jq", "maven", "node", "nodejs", "pnpm", "opentofu", "tofu"
+    );
     private static final Pattern BACKEND = Pattern.compile("^.*[:/]");
     private static final Pattern SPACE = Pattern.compile("\\s+");
     private static final String COMMENT = "#";

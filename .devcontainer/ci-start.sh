@@ -13,8 +13,11 @@
 # MAVEN_ARGS the caller sets, and the dev container hands MAVEN_ARGS to every build it runs. In GitHub Actions they
 # are also written to GITHUB_ENV, so that the later steps of the job hand the same options to the container.
 #
-# A mirror of the toolchain archives that AIRNESS_TOOLCHAIN_MIRROR names reaches the image build, which
-# .devcontainer/build.sh runs before the container starts.
+# The machine itself gets the jq of the toolchain, which a later step of the job activates to read or write JSON
+# outside the container.
+#
+# A mirror of the toolchain archives that AIRNESS_TOOLCHAIN_MIRROR names serves that jq and reaches the image build,
+# which .devcontainer/build.sh runs before the container starts.
 set -eu
 
 repository="$(cd "$(dirname "${0}")/.." && pwd)"
@@ -31,6 +34,7 @@ if [ -n "${GITHUB_ENV-}" ]; then
     printf 'MAVEN_ARGS=%s\n' "${MAVEN_ARGS}" >> "${GITHUB_ENV}"
 fi
 
-# The installation reports on standard error, so the standard output stays what devcontainer up prints.
+# Both installations report on standard error, so the standard output stays what devcontainer up prints.
+sh "${repository}/.airness/toolchain.sh" install jq
 npm install --global @devcontainers/cli@0.93.0 >&2
 devcontainer up --workspace-folder "${repository}"

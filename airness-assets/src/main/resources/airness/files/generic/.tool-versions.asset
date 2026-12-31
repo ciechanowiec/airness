@@ -1,1 +1,2 @@
 maven @toolchain:maven.version@
+jq @toolchain:jq.version@

@@ -39,7 +39,7 @@ jobs:
 
       - name: 'Build the dev container image'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
-        # its address may carry. Only this step installs the toolchain, so only it receives the secret.
+        # its address may carry. Only this step reads the mirror, so only it receives the secret.
         env:
           AIRNESS_TOOLCHAIN_MIRROR: ${{ secrets.AIRNESS_TOOLCHAIN_MIRROR }}
         run: sh .devcontainer/build.sh
@@ -50,6 +50,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          settings="$(sh .airness/toolchain.sh env jq)"
+          eval "${settings}"
           image="$(jq --exit-status --raw-output '.image' .devcontainer/devcontainer.json)"
           printf '%s' "${GITHUB_TOKEN}" | docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
           docker tag "${image}" "${image}-${ARCHITECTURE}"
@@ -73,6 +75,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          settings="$(sh .airness/toolchain.sh env jq)"
+          eval "${settings}"
           image="$(jq --exit-status --raw-output '.image' .devcontainer/devcontainer.json)"
           printf '%s' "${GITHUB_TOKEN}" | docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
           docker buildx imagetools create --tag "${image}" "${image}-amd64" "${image}-arm64"

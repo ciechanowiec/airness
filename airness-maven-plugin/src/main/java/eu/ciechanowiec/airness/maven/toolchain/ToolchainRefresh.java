@@ -15,7 +15,7 @@ import java.util.function.UnaryOperator;
 /**
  * Moves every tool of the toolchain manifest to the newest release of its pinned line.
  *
- * <p>A move stays on the pinned line, the Temurin feature, the major release of Maven, Node, pnpm and Docker, the
+ * <p>A move stays on the pinned line, the Temurin feature, the major release of Maven, Node, pnpm, jq and Docker, the
  * year of Ubuntu, because a release of a newer line changes what the harness builds with and is a change of its
  * own, which freshness reporting names. A Playwright browser moves to the release and revision the Playwright of the
  * harness drives instead, whatever its line, because that Playwright starts no other. Each move rewrites the

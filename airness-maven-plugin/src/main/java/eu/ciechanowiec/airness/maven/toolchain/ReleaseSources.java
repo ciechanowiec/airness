@@ -21,8 +21,9 @@ import java.util.stream.Stream;
  * <p>Temurin is listed by the GitHub repository each feature is published in and downloaded from, whose latest
  * release is its newest build. Only long-term-support features are read, every fourth one, so a feature release
  * that Adoptium supports for six months is never offered. Maven is listed by its Maven Central metadata, Docker
- * Engine by the directory of its static archives, Docker Compose, Docker Buildx, OpenTofu and the Nuclei templates by
- * the release feeds of their GitHub repositories, which no anonymous rate limit throttles, Node by its release index,
+ * Engine by the directory of its static archives, Docker Compose, Docker Buildx, OpenTofu, jq and the Nuclei templates
+ * by the release feeds of their GitHub repositories, which no anonymous rate limit throttles, Node by its release
+ * index,
  * where only a long-term-support release is read, pnpm by the npm registry's listing of its native executable, and
  * Ubuntu Base by the directory of its releases, where only a long-term-support release, an April release of an even
  * year, is read. A browser is listed by the Playwright of the harness, which drives the release of it that its driver
@@ -50,7 +51,7 @@ public record ReleaseSources(Map<String, String> addresses, PublisherAnswers ans
     private static final String UNPUBLISHED = "";
     private static final Pattern MAVEN = Pattern.compile("<version>([^<]+)</version>");
     private static final Pattern DOCKER = Pattern.compile("docker-(\\d+(?:\\.\\d+)+)\\.tgz");
-    private static final Pattern TAG = Pattern.compile("/releases/tag/v?(\\d+(?:\\.\\d+)+)\"");
+    private static final Pattern TAG = Pattern.compile("/releases/tag/(?:v|jq-)?(\\d+(?:\\.\\d+)+)\"");
     private static final Pattern UBUNTU = Pattern.compile("href=\"(\\d\\d)\\.04((?:\\.\\d+)?)/\"");
     private static final Pattern TEMURIN = Pattern.compile(
         "/releases/tag/jdk-(\\d+(?:\\.\\d+)*)(?:\\+|%2B)(\\d+)(?![\\d-])"
@@ -99,6 +100,7 @@ public record ReleaseSources(Map<String, String> addresses, PublisherAnswers ans
             case "opentofu" -> this.read(
                 GITHUB, "opentofu/opentofu/releases.atom", listing -> matches(TAG, listing)
             );
+            case "jq" -> this.read(GITHUB, "jqlang/jq/releases.atom", listing -> matches(TAG, listing));
             case NucleiTemplates.NAME -> this.read(
                 GITHUB, "projectdiscovery/nuclei-templates/releases.atom", listing -> matches(TAG, listing)
             );

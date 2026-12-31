@@ -83,7 +83,9 @@ class ToolchainActivationTest {
         assertAll(
             () -> assertEquals(USAGE, none.status()),
             () -> assertEquals(USAGE, bare.status()),
-            () -> assertTrue(none.error().startsWith("Usage: sh .airness/toolchain.sh install | env | run"))
+            () -> assertTrue(
+                none.error().startsWith("Usage: sh .airness/toolchain.sh install [<tool>...] | env [<tool>...] | run")
+            )
         );
     }
 }

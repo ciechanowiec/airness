@@ -42,7 +42,7 @@ class ParentPlacementTest {
                     "dependency-freshness", "docker", "dockerfile-upgrades", "editorconfig", "encoding",
                     "entry-files",
                     "environment",
-                    "ignore-patterns", "image-assets", "indentation", "instruction-references",
+                    "ignore-patterns", "image-assets", "indentation", "instruction-references", "jq",
                     "license-metadata",
                     "linear-history", "markdown",
                     "module-complete",

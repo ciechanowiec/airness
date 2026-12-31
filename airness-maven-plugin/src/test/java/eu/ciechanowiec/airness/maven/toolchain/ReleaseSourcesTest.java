@@ -31,7 +31,8 @@ class ReleaseSourcesTest {
     private static final Map<String, String> PATHS = Map.of(
         JDK, temurin(25), "maven", "/central/org/apache/maven/apache-maven/maven-metadata.xml",
         "docker", "/docker/linux/static/stable/x86_64/", "compose", "/github/docker/compose/releases.atom",
-        "opentofu", "/github/opentofu/opentofu/releases.atom", "node", "/nodejs/index.json",
+        "opentofu", "/github/opentofu/opentofu/releases.atom", "jq", "/github/jqlang/jq/releases.atom", "node",
+        "/nodejs/index.json",
         "pnpm", "/npm/@pnpm/exe", "ubuntu", "/ubuntu/ubuntu-base/releases/"
     );
 
@@ -84,6 +85,7 @@ class ReleaseSourcesTest {
         Map<String, String> listings = Map.of(
             JDK, LATEST, "maven", "<version>3.10.3</version>", "docker", "docker-29.11.0.tgz",
             "compose", "/releases/tag/v5.8.1\"", "opentofu", "/releases/tag/v1.13.12\"",
+            "jq", "/releases/tag/jq-1.8.2\"",
             "node", "[{\"version\": \"v26.13.1\", \"lts\": \"Name\"}]", "pnpm", "{\"versions\": {\"12.23.0\": {}}}",
             "ubuntu", "href=\"26.04.1/\""
         );
@@ -131,7 +133,7 @@ class ReleaseSourcesTest {
     }
 
     @Test
-    void readsMavenDockerComposeBuildxOpenTofuAndTheNucleiTemplatesFromTheirListings() {
+    void readsMavenDockerComposeBuildxOpenTofuJqAndTheNucleiTemplatesFromTheirListings() {
         this.serve(
             "/central/org/apache/maven/apache-maven/maven-metadata.xml",
             "<versions><version>3.10.2</version><version>3.10.3</version><version>4.0.0-rc-7</version></versions>"
@@ -151,11 +153,16 @@ class ReleaseSourcesTest {
             "<link href=\"https://x/releases/tag/v1.14.0-beta1\"/><link href=\"https://x/releases/tag/v1.13.12\"/>"
         );
         this.serve(
+            "/github/jqlang/jq/releases.atom",
+            "<link href=\"https://x/releases/tag/jq-1.8.3rc1\"/><link href=\"https://x/releases/tag/jq-1.8.2\"/>"
+        );
+        this.serve(
             "/github/projectdiscovery/nuclei-templates/releases.atom", "<link href=\"https://x/releases/tag/v10.5.5\"/>"
         );
         assertAll(
             () -> assertEquals(List.of("10.5.5"), this.sources.releases("nuclei-templates", "10.5.4")),
             () -> assertEquals(List.of("1.13.12"), this.sources.releases("opentofu", "1.13.11")),
+            () -> assertEquals(List.of("1.8.2"), this.sources.releases("jq", "1.8.1")),
             () -> assertEquals(List.of("3.10.2", "3.10.3", "4.0.0-rc-7"), this.sources.releases("maven", "3.10.2")),
             () -> assertEquals(List.of("29.10.2", "29.11.0"), this.sources.releases("docker", "29.10.2")),
             () -> assertEquals(List.of("5.8.1"), this.sources.releases("compose", "5.8.1")),

@@ -43,6 +43,10 @@
 # OpenTofu is the official release archive, with the SHA-256 values its SHA256SUMS file lists. It applies the
 # infrastructure of a repository, and the image Extended verification checks that infrastructure in holds the same
 # release, so what is applied is what was checked.
+# jq is the single executable its release publishes, with the SHA-256 values its sha256sum.txt lists. It runs the jq
+# filters of a repository wherever a script calls them, and the build tests them with it, so a filter runs in the
+# release it was tested with. Beside its own MIT license, the executable holds decNumber under ICU, code of David Gay
+# under dtoa and Oniguruma under BSD-2-Clause.
 # Docker Engine is the static release archive, which Docker publishes without checksums, so its SHA-256 values are
 # computed over the archives. It runs only inside the dev container, as the daemon of the containers a build starts
 # there, so the dev container needs it for Linux alone. Docker Compose and Docker Buildx are the single executables
@@ -128,6 +132,16 @@ opentofu.archive.macos-arm64=tofu_1.13.14_darwin_arm64.tar.gz
 opentofu.sha256.macos-arm64=69c4cf501e9baf654238978d96f5fef4d08c9be5e012d22a7c259f3928114047
 opentofu.layout=flat
 opentofu.bin=.
+jq.version=1.8.2
+jq.license=MIT AND ICU AND dtoa AND BSD-2-Clause
+jq.base=https://github.com/jqlang/jq/releases/download/jq-1.8.2/
+jq.archive.linux-x64=jq-linux-amd64
+jq.sha256.linux-x64=b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f
+jq.archive.linux-arm64=jq-linux-arm64
+jq.sha256.linux-arm64=8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309
+jq.archive.macos-arm64=jq-macos-arm64
+jq.sha256.macos-arm64=2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e
+jq.executable=jq
 docker.version=29.10.2
 docker.license=Apache-2.0
 docker.scope=devcontainer

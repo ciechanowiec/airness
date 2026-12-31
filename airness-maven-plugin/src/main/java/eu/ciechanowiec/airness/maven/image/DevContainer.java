@@ -14,6 +14,7 @@ import eu.ciechanowiec.airness.governance.report.SuppressionEntry;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvAdvisory;
 import eu.ciechanowiec.airness.maven.report.evidence.OsvScan;
 import eu.ciechanowiec.airness.maven.report.evidence.RuntimeQueries;
+import eu.ciechanowiec.airness.maven.toolchain.manifest.ToolchainManifest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -44,9 +45,8 @@ import java.util.stream.Stream;
  * the toolchain the build runs on: the JDK in every repository, and Node.js, with pnpm, where a module declares node
  * projects. pnpm stays in the list as the npm package it is published as, under a name OSV files no advisory by. Java
  * archives are left to the dependency scan, and Maven to the lookup of the toolchain, which doesn't cover the
- * libraries Maven bundles. The other archives of the toolchain, Chromium among them, belong to no ecosystem OSV reads,
- * so the toolchain's freshness check is what holds
- * them current.
+ * libraries Maven bundles. The scanner finds nothing in the executable of jq, so the toolchain manifest adds it to the
+ * list. Chromium belongs to no ecosystem OSV reads, so the toolchain's freshness check is what holds it current.
  *
  * @param image     the image the list was made from, as the dev container configuration names it
  * @param inventory what the image holds
@@ -75,6 +75,7 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
     public static final String CONFIGURATION = ".devcontainer/devcontainer.json";
 
     private static final String DOCKERFILE = ".devcontainer/Dockerfile";
+    private static final String JQ = "jq";
     private static final String IMAGE = "image";
     private static final String COMPONENTS = "components";
     private static final String PROPERTIES = "properties";
@@ -101,7 +102,7 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
         try {
             DevContainer listed = of(JSON.readTree(resource(RESOURCE)));
             return new DevContainer(
-                listed.image(), listed.inventory(), PackageSuppressions.parsed(resource(ASSESSED)).entries()
+                listed.image(), withJq(listed.inventory()), PackageSuppressions.parsed(resource(ASSESSED)).entries()
             );
         } catch (JsonMappingException exception) {
             throw new IllegalStateException("The list of the dev container holds no JSON tree: " + RESOURCE, exception);
@@ -118,6 +119,17 @@ public record DevContainer(String image, ImageInventory inventory, List<Suppress
      */
     static DevContainer of(JsonNode list) {
         return new DevContainer(list.path(IMAGE).asText(), ImageInventory.of(list), List.of());
+    }
+
+    // The scanner recognizes no package in the single executable jq is, so the toolchain manifest names it here.
+    private static ImageInventory withJq(ImageInventory listed) {
+        String version = ToolchainManifest.shipped().version(JQ);
+        ImagePackage jq = new ImagePackage(
+            RuntimeQueries.TOOLCHAIN + JQ + '@' + version, JQ, version, false, JQ, version, List.of()
+        );
+        return new ImageInventory(
+            listed.distribution(), listed.release(), Stream.concat(listed.packages().stream(), Stream.of(jq)).toList()
+        );
     }
 
     private static String resource(String name) {

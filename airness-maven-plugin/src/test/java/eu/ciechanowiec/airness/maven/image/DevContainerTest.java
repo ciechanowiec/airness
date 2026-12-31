@@ -171,7 +171,12 @@ class DevContainerTest {
         DevContainer shipped = DevContainer.shipped();
         assertAll(
             () -> assertTrue(shipped.image().startsWith("ghcr.io/ciechanowiec/airness-devcontainer:")),
-            () -> assertTrue(shipped.assessed().stream().allMatch(shipped::names))
+            () -> assertTrue(shipped.assessed().stream().allMatch(shipped::names)),
+            () -> assertTrue(
+                shipped.inventory().queries("Dockerfile").stream()
+                    .anyMatch(query -> query.artifact().startsWith("pkg:generic/toolchain/jq@")),
+                "the jq of the toolchain is asked about, which the scanner doesn't list"
+            )
         );
     }
 

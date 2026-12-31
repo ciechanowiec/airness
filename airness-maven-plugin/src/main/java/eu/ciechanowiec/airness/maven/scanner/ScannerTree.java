@@ -2,6 +2,7 @@ package eu.ciechanowiec.airness.maven.scanner;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.scanner.ScannerInventory;
+import eu.ciechanowiec.airness.maven.DirectoryTree;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.FileVisitor;
@@ -13,7 +14,6 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -210,11 +210,7 @@ record ScannerTree(Path directory, Path input) {
     }
 
     private void delete() throws IOException {
-        try (Stream<Path> paths = Files.walk(this.location())) {
-            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(path);
-            }
-        }
+        DirectoryTree.delete(this.location());
     }
 
     /**

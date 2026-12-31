@@ -91,6 +91,17 @@ class RuntimeQueriesTest {
     }
 
     @Test
+    void asksAboutTheJqOfTheToolchainAsItsRepository() {
+        String jq = "pkg:generic/toolchain/jq@1.8.2";
+        assertAll(
+            () -> assertEquals(
+                Optional.of(new OsvQuery(jq, "GIT", "https://github.com/jqlang/jq", "jq-1.8.2")), RuntimeQueries.of(jq)
+            ),
+            () -> assertTrue(RuntimeQueries.runtime(jq))
+        );
+    }
+
+    @Test
     void leavesEveryOtherPackageToItsOwnQuery() {
         assertAll(
             () -> assertEquals(Optional.empty(), RuntimeQueries.of("pkg:npm/pnpm@12.31.0")),
