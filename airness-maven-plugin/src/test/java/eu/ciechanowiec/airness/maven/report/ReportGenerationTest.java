@@ -69,6 +69,7 @@ class ReportGenerationTest {
         assertTrue(adocent.document().contains("Copyright 2026 Ada"), adocent.document());
         assertEquals(List.of(), written.text().offences());
         assertEquals(List.of("init", "lint", "convert"), adocent.goals());
+        assertEquals(adocent.goals(), adocent.goalsInRepository(), "adocent would commit under a person's identity");
     }
 
     @Test

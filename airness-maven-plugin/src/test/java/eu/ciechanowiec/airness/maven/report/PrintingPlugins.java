@@ -35,6 +35,7 @@ final class PrintingPlugins implements BuildPluginManager {
     private final String failing;
     private final List<String> goals;
     private final List<String> documents;
+    private final List<String> repositories;
 
     PrintingPlugins() {
         this("");
@@ -49,10 +50,20 @@ final class PrintingPlugins implements BuildPluginManager {
         this.failing = failing;
         this.goals = new ArrayList<>();
         this.documents = new ArrayList<>();
+        this.repositories = new ArrayList<>();
     }
 
     List<String> goals() {
         return List.copyOf(this.goals);
+    }
+
+    /**
+     * The goals that found a Git repository in the directory of the document, in which adocent commits nothing.
+     *
+     * @return the goals
+     */
+    List<String> goalsInRepository() {
+        return List.copyOf(this.repositories);
     }
 
     String document() {
@@ -101,6 +112,8 @@ final class PrintingPlugins implements BuildPluginManager {
         Path project = session.getCurrentProject().getBasedir().toPath();
         this.goals.add(execution.getGoal());
         this.documents.add(Files.readString(project.resolve("README.adoc")));
+        Stream.of(execution.getGoal()).filter(_ -> Files.isDirectory(project.resolve(".git")))
+            .forEach(this.repositories::add);
         if (this.failing.equals(execution.getGoal())) {
             throw new MojoFailureException("adocent found errors in README.adoc");
         }
