@@ -92,18 +92,20 @@ public final class SessionPolicy {
      * @param response the response
      * @param chain    the filters and the handler after this one
      * @throws IOException      when the response cannot be written
-     * @throws ServletException when a later filter or the handler fails
+     * @throws ServletException when the request is not HTTP, or a later filter or the handler fails
      */
     public void filter(
         ServletRequest request, ServletResponse response, FilterChain chain
     ) throws IOException, ServletException {
+        if (!(request instanceof HttpServletRequest asked && response instanceof HttpServletResponse answer)) {
+            throw new ServletException("A session is held to its limits over HTTP alone");
+        }
         Optional<OAuth2AuthenticationToken> reader = Optional.ofNullable(
             SecurityContextHolder.getContext().getAuthentication()
         ).filter(OAuth2AuthenticationToken.class::isInstance)
             .map(OAuth2AuthenticationToken.class::cast)
             .filter(_ -> request.getDispatcherType() == DispatcherType.REQUEST);
-        boolean held = reader.isEmpty()
-            || this.held((HttpServletRequest) request, (HttpServletResponse) response, reader.orElseThrow());
+        boolean held = reader.isEmpty() || this.held(asked, answer, reader.orElseThrow());
         if (held) {
             chain.doFilter(request, response);
         }

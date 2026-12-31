@@ -19,6 +19,8 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authorize
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.session.FindByIndexNameSessionRepository;
@@ -62,6 +64,8 @@ public final class WebSecurity {
     private static final String READINESS = HEALTH + "/readiness";
 
     private static final int UNLIMITED = -1;
+
+    private static final char NUL = '\0';
 
     // Two years, in seconds. The header is written on every response, where the framework's default writes it
     // on a secure request alone: behind the proxy that terminates TLS for a deployment the application sees
@@ -116,6 +120,20 @@ public final class WebSecurity {
                             .maxAgeInSeconds(TRANSPORT_SECURITY)
                     )
             ).build();
+    }
+
+    /**
+     * Answers what every request is held to before the chain reads it. Beside what the framework refuses,
+     * a parameter whose value holds the NUL character is refused as a bad request: no field of a form
+     * writes one, and the database stores none, so it would fail the query it reaches.
+     *
+     * @return the firewall in front of the chain
+     */
+    @Bean
+    HttpFirewall firewall() {
+        StrictHttpFirewall firewall = new StrictHttpFirewall();
+        firewall.setAllowedParameterValues(value -> value.indexOf(NUL) < 0);
+        return firewall;
     }
 
     /**

@@ -98,6 +98,13 @@ class TaskListPagesTest {
         assertTrue(page.contains("No task matches what you searched for."));
     }
 
+    // The database stores no such character, so the search would fail in the query it reaches.
+    @Test
+    void refusesASearchHoldingANulCharacter(@LocalServerPort int port) {
+        HttpResponse<String> answer = Caller.signedIn(port, this.reader(), Accounts.SECRET).get("/tasks?search=%00");
+        assertEquals(HttpStatus.BAD_REQUEST.value(), answer.statusCode());
+    }
+
     @Test
     void answersHtmxMovingATaskWithTheChangedRowAlone(@LocalServerPort int port) {
         String email = this.reader();
