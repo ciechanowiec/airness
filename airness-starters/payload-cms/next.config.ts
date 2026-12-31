@@ -33,13 +33,10 @@ const nextConfig: NextConfig = {
   // The Dockerfile copies `.next/standalone`, which `next build` produces only under this setting.
   output: 'standalone',
   // sharp loads the binary of the platform it runs on by a name it computes at run time, which the tracing
-  // cannot follow, so the standalone server would carry only the host's. The image runs on Alpine Linux, so
-  // the musl binaries pnpm-workspace.yaml installs are traced into every server route as well.
+  // cannot follow, so the standalone server would carry only the host's. The image runs on Debian, so the
+  // glibc binaries pnpm-workspace.yaml installs are traced into every server route as well.
   outputFileTracingIncludes: {
-    '/**/*': [
-      './node_modules/.pnpm/@img+sharp-linuxmusl-*/**/*',
-      './node_modules/.pnpm/@img+sharp-libvips-linuxmusl-*/**/*',
-    ],
+    '/**/*': ['./node_modules/.pnpm/@img+sharp-linux-*/**/*', './node_modules/.pnpm/@img+sharp-libvips-linux-*/**/*'],
   },
   // The site and the admin panel each have a root layout, so no layout can wrap a 404 page for an address neither
   // claims; src/app/global-not-found.tsx draws that page whole instead of Next.js's bare built-in one.

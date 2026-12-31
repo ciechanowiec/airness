@@ -33,6 +33,46 @@ export const memberDockerfiles = (member: Member): readonly string[] =>
       isDockerfile(file) && !file.startsWith(DEVELOPMENT_CONTAINER) && existsSync(path.join(member.root, file)),
   )
 
+/** A C library a native package is built against, as pnpm names it. */
+export type CLibrary = 'glibc' | 'musl'
+
+const FROM_INSTRUCTION: RegExp = /^FROM\s+(?:--\S+\s+)*(?<image>\S+)(?:\s+AS\s+(?<name>\S+))?$/iu
+const ALPINE: RegExp = /alpine/iu
+
+// A stage of a Dockerfile: the image or the earlier stage it starts from, and its own name, empty without one.
+interface Stage {
+  readonly from: string
+  readonly name: string
+}
+
+const stagesOf = (dockerfile: string): readonly Stage[] =>
+  instructions(dockerfile)
+    .map((line: string): RegExpExecArray | null => FROM_INSTRUCTION.exec(line))
+    .filter((match: RegExpExecArray | null): match is RegExpExecArray => match !== null)
+    .map(
+      (match: RegExpExecArray): Stage => ({
+        from: match.groups?.['image'] ?? '',
+        name: (match.groups?.['name'] ?? '').toLowerCase(),
+      }),
+    )
+
+// The image the last of the stages is built on, through any earlier stage it starts from.
+const baseOf = (stages: readonly Stage[]): string => {
+  const from: string = stages.at(-1)?.from ?? ''
+  const earlier: number = stages
+    .slice(0, -1)
+    .findLastIndex((stage: Stage): boolean => stage.name === from.toLowerCase())
+  return earlier === -1 ? from : baseOf(stages.slice(0, earlier + 1))
+}
+
+/**
+ * The C library the image of a Dockerfile runs on: musl on Alpine Linux, and glibc on every other base.
+ * @param dockerfile the Dockerfile's text.
+ * @returns the library of the image the final stage is built on, through any earlier stage it starts from.
+ */
+export const cLibraryOf = (dockerfile: string): CLibrary =>
+  ALPINE.test(baseOf(stagesOf(dockerfile))) ? 'musl' : 'glibc'
+
 // A command that installs packages from a registry, as each package manager spells it: `npm ci`, `npm install` and
 // `npm i`, `pnpm install`, `pnpm i`, `pnpm add`, `pnpm fetch` and `pnpm deploy`, `yarn` alone, `yarn install` and
 // `yarn add`, and `bun install`, `bun i` and `bun add`.

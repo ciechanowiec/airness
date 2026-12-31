@@ -1,6 +1,7 @@
 // What a node project installs: every package from the registry configured for it, and the harness as the module's
 // parents decide, read from the project's lockfile, its npm configuration, the harness's own manifest, and the versions
 // airness:node-gate supplies from the module's parent chain.
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { isNextApp } from '#src/facets'
 import { failed, type GateResult, passed } from '#src/gate-result'
@@ -13,6 +14,7 @@ import {
 import { asRecord, asStringRecord, readKey } from '#src/json-shapes'
 import { layerPackagesFor } from '#src/layer'
 import { harnessDirectory, type Member, readJson, readText } from '#src/project'
+import { type CLibrary, cLibraryOf, memberDockerfiles } from '#src/run/dockerfiles'
 import { accessibilityLevelFindings } from '#src/settings-findings'
 import { coverageCandidates } from '#src/vitest/coverage-policy'
 import { presentWorkingTreeFiles } from '#src/working-tree'
@@ -42,9 +44,19 @@ const harnessPins = (): Readonly<Record<string, string>> => {
   return asStringRecord(readKey(manifest, 'dependencies'))
 }
 
+const C_LIBRARIES: readonly CLibrary[] = ['glibc', 'musl']
+
+// The C libraries the images of a member run on. A member without a Dockerfile is held to the one of Alpine Linux.
+const imageLibraries = (member: Member): readonly CLibrary[] => {
+  const used: readonly CLibrary[] = memberDockerfiles(member).map(
+    (file: string): CLibrary => cLibraryOf(readFileSync(path.join(member.root, file), 'utf8')),
+  )
+  return used.length === 0 ? ['musl'] : C_LIBRARIES.filter((library: CLibrary): boolean => used.includes(library))
+}
+
 // A Next.js application installs the Linux builds of native packages its image ships, which nothing else needs.
 const platformFindings = (member: Member, installation: InstallConfigInputs): readonly string[] =>
-  isNextApp(member) ? supportedArchitectureFindings(installation) : []
+  isNextApp(member) ? supportedArchitectureFindings(installation, imageLibraries(member)) : []
 
 // What the member's manifest states beside the harness: its Node range and what its workspace states alike.
 const statedFindings = (member: Member): readonly string[] =>

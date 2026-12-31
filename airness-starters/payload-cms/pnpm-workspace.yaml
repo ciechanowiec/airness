@@ -1,8 +1,8 @@
 allowBuilds:
   esbuild: true
 
-# The image runs the standalone server `mvn clean verify` builds on the host, on Alpine Linux, so the install
-# also takes the Linux musl binaries of the native packages beside the host's own, for both processor families
+# The image runs the standalone server `mvn clean verify` builds on the host, on Debian, so the install also
+# takes the Linux glibc binaries of the native packages beside the host's own, for both processor families
 # an image is built for. next.config.ts traces the ones the server loads by a name it computes at run time.
 supportedArchitectures:
   os:
@@ -14,7 +14,7 @@ supportedArchitectures:
     - arm64
   libc:
     - current
-    - musl
+    - glibc
 
 # pnpm refuses a package published more recently than this many minutes, the window a compromised
 # publish is most dangerous in. Only the harness packages are excused, the one exclusion the harness

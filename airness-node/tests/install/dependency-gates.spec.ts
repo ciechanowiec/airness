@@ -90,6 +90,19 @@ describe('wiring', PROCESS_TIME, () => {
     })
   })
 
+  it('asks for the C library the image of the application runs on', async () => {
+    const files: Readonly<Record<string, string>> = {
+      'pnpm-lock.yaml': LOCKFILE,
+      'pnpm-workspace.yaml': WORKSPACE,
+      Dockerfile: 'FROM gcr.io/distroless/nodejs26-debian13:nonroot\n',
+    }
+    await withProject(files, (root: string): void => {
+      process.env['AIRNESS_HARNESS_VERSIONS'] = '@airness/node=2.0.0'
+      expect(findingsOf(wiring({ ...memberAt(root), hasOwnRuntime: true }))).toContain('libc current and glibc')
+      delete process.env['AIRNESS_HARNESS_VERSIONS']
+    })
+  })
+
   it('refuses a package from git or from a tarball its registry does not serve, read through the .npmrc', () => {
     const files: Readonly<Record<string, string>> = {
       'pnpm-lock.yaml': lockfileWith([

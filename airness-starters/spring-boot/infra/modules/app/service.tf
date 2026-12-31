@@ -226,15 +226,6 @@ resource "aws_ecs_task_definition" "app" {
         for name in local.app_secrets : { name = name, valueFrom = "${local.secret_arn}:${name}::" }
       ]
       dependsOn = [{ containerName = "images", condition = "HEALTHY" }]
-      healthCheck = {
-        command = [
-          "CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:${local.container_port}/actuator/health/liveness"
-        ]
-        interval    = 30
-        timeout     = 5
-        retries     = 3
-        startPeriod = 120
-      }
       logConfiguration = {
         logDriver = "awslogs"
         options   = merge(local.log_options, { "awslogs-stream-prefix" = "app" })
