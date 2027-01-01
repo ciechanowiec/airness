@@ -20,7 +20,7 @@ import org.eclipse.aether.SessionData;
 import org.junit.jupiter.api.Test;
 
 /**
- * Stack-layer plugin dependencies must not split the reactor's closing and once-only state.
+ * Dependencies a module adds to the plugin must not split the reactor's closing and once-only state.
  */
 class SessionRealmsTest {
 

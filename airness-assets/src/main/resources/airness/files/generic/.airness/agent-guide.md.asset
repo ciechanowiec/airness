@@ -37,7 +37,7 @@ Do not treat a domain omitted from one command's output as ungoverned. The paren
 
 ### Managed Files
 
-Each managed path follows one policy. `mvn airness:assets-sync` creates missing files and restores outdated ones, and Default verification fails on a missing or outdated pinned file or managed section, or a missing seed. A layer's files reach the root when any module carries the layer, and a node project's directory once it holds a `package.json`.
+Each managed path follows one policy. `mvn airness:assets-sync` creates missing files and restores outdated ones, and Default verification fails on a missing or outdated pinned file or managed section, or a missing seed. A layer's files reach the root when any module carries the layer, and a node project's directory once it holds a `package.json`. The layers come from every `pom.xml` a commit would carry, whichever module the build starts in. A `pom.xml` Maven cannot build is named in a warning, and `assets-sync` then writes nothing when that file may be a module of this repository: it inherits an Airness parent or another project here, or cannot be read.
 
 | Policy | Paths | Rule |
 | --- | --- | --- |

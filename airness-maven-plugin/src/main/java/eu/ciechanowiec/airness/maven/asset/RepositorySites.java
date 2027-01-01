@@ -18,20 +18,16 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
-import org.apache.maven.model.building.ModelProblem;
-import org.apache.maven.project.DefaultProjectBuildingRequest;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
-import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
-import org.apache.maven.project.ProjectBuildingResult;
 
 /**
  * The directories of a repository that receive managed files, with the layers present in each.
@@ -79,8 +75,8 @@ public final class RepositorySites {
      * Reads the sites of the repository from every project file in it.
      *
      * <p>A project file Maven cannot build into a model is left out rather than failing the read. It is none of
-     * this build's modules, which Maven built before any goal ran, and a module that cannot be built carries no
-     * stack: the build that selects it fails on that file in its own words.
+     * this build's modules, which Maven built before any goal ran, so its layers do not count here, and the build
+     * that selects it fails on that file in its own words.
      *
      * @param builder the Maven project builder
      * @param request the session's project building request
@@ -88,31 +84,26 @@ public final class RepositorySites {
      * @return the root site first, then one site per node project directory
      */
     public static List<AssetSite> read(ProjectBuilder builder, ProjectBuildingRequest request, Path root) {
-        List<File> poms = projectFiles(root);
-        ProjectBuildingRequest models = new DefaultProjectBuildingRequest(request);
-        models.setProcessPlugins(false);
-        models.setResolveDependencies(false);
-        return of(
-            root, results(builder, poms, models).stream()
-                .filter(RepositorySites::built)
-                .map(ProjectBuildingResult::getProject)
-                .toList()
-        );
+        return of(root, RepositoryModels.read(builder, request, root, projectFiles(root)).projects());
     }
 
-    private static List<ProjectBuildingResult> results(
-        ProjectBuilder builder, List<File> poms, ProjectBuildingRequest request
+    /**
+     * Reads the sites as {@link #read(ProjectBuilder, ProjectBuildingRequest, Path)} does, and says which project
+     * files it left out. The goals that check and write the managed files ask this way, since a module left out
+     * there may be the one that carries a layer, and the other goals of a build need not repeat it.
+     *
+     * @param builder the Maven project builder
+     * @param request the session's project building request
+     * @param root    the repository root
+     * @param leftOut told of each project file left out
+     * @return the root site first, then one site per node project directory
+     */
+    static List<AssetSite> read(
+        ProjectBuilder builder, ProjectBuildingRequest request, Path root, Consumer<LeftOutProject> leftOut
     ) {
-        try {
-            return builder.build(poms, false, request);
-        } catch (ProjectBuildingException exception) {
-            return Optional.ofNullable(exception.getResults()).orElse(List.of());
-        }
-    }
-
-    private static boolean built(ProjectBuildingResult result) {
-        return Optional.ofNullable(result.getProject()).isPresent() && result.getProblems().stream()
-            .noneMatch(problem -> problem.getSeverity() != ModelProblem.Severity.WARNING);
+        RepositoryModels models = RepositoryModels.read(builder, request, root, projectFiles(root));
+        models.leftOut().forEach(leftOut);
+        return of(root, models.projects());
     }
 
     /**

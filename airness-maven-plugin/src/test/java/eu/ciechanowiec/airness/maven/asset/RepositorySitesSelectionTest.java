@@ -6,6 +6,7 @@ import static eu.ciechanowiec.airness.maven.asset.RepositorySitesTest.pom;
 import static eu.ciechanowiec.airness.maven.asset.RepositorySitesTest.sorted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.asset.AssetLocation;
 import eu.ciechanowiec.airness.governance.asset.AssetSite;
@@ -15,8 +16,11 @@ import eu.ciechanowiec.airness.maven.shipped.ReportMavenFixture;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,13 +53,40 @@ class RepositorySitesSelectionTest {
             )
         );
         write(root.resolve("docs/orphan").resolve(PACKAGE), PACKAGE_BODY);
+        write(
+            root.resolve("docs/governed/pom.xml"), pom(
+                "<parent><groupId>eu.ciechanowiec</groupId><artifactId>airness-parent-node</artifactId>"
+                    + "<version>0</version></parent><artifactId>governed</artifactId>", ""
+            )
+        );
+        write(
+            root.resolve("docs/below/pom.xml"), pom(
+                "<parent><groupId>com.example</groupId><artifactId>platform</artifactId><version>9</version>"
+                    + "<relativePath/></parent><artifactId>below</artifactId>", ""
+            )
+        );
+        List<LeftOutProject> leftOut = new ArrayList<>();
         try (ReportMavenFixture maven = new ReportMavenFixture(this.directory)) {
             assertEquals(
                 MONOREPO_SITES,
-                sorted(RepositorySites.read(maven.builder(), maven.request(), root)),
+                sorted(RepositorySites.read(maven.builder(), maven.request(), root, leftOut::add)),
                 "a project file no build of this repository can read carries no stack and stops nothing"
             );
         }
+        assertEquals(
+            Map.of(
+                "docs/example/pom.xml", true, "docs/orphan/pom.xml", false, "docs/below/pom.xml", true,
+                "docs/governed/pom.xml", true
+            ),
+            leftOut.stream().collect(
+                Collectors.toMap(project -> project.file().toString(), LeftOutProject::mayCarryLayer)
+            ),
+            "a file nobody can read and one below a project of the repository may be modules, and a sample is none"
+        );
+        assertTrue(
+            leftOut.stream().anyMatch(project -> project.description().contains("com.example:absent:pom:1")),
+            () -> "the reason of Maven is given: " + leftOut
+        );
     }
 
     @Test

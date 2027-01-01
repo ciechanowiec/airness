@@ -49,8 +49,7 @@
         which is why airness-annotations once bound no analyzer at all. airness-error-prone follows it,
         because every later module compiles with the checks it ships. None of the first five modules
         depends on another, so declaration order alone decides, and SelfHarnessMirrorTest holds it here.
-        airness-payload-assets follows airness-assets, before airness-parent: the self-build plugin scan
-        there resolves the plugin dependencies of every module, airness-parent-payload's included.
+        airness-payload-assets follows airness-assets, and the plugin carries the files of both.
     -->
     <modules>
         <module>airness-config</module>
