@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -48,7 +49,8 @@ record FindingView(List<SoftwareFinding> findings, Map<String, ReportedComponent
             awaiting.stream().flatMap(finding -> finding.finding().accounts().stream())
                 .anyMatch(account -> account.base().isEmpty()),
             "fixDays", awaiting.stream().flatMap(finding -> finding.finding().accounts().stream())
-                .filter(account -> !account.base().isEmpty()).findFirst().map(_ -> String.valueOf(FixDeadline.DAYS))
+                .map(SoftwareFinding.Account::base).filter(Predicate.not(String::isEmpty)).findFirst()
+                .map(_ -> String.valueOf(FixDeadline.DAYS))
                 .orElse("")
         );
     }
