@@ -71,6 +71,22 @@ class SoftwareComponentsTest {
     }
 
     @Test
+    void namesADeclaredFileByItsOwnName() {
+        String font = "file:src/main/resources/fonts/Serif.ttf";
+        ReportInventory inventory = new ReportInventory(
+            List.of(used(font, MIT, new ReportUse(MODULE, ReportUse.PRODUCTION, ReportUse.BUNDLED))), List.of(),
+            INVENTORY.policy()
+        );
+        SoftwareComponent found = SoftwareComponents.of(inventory, OWN).read(
+            ReportJson.parse("{\"components\": [{\"bom-ref\": \"" + font + "\", \"type\": \"file\"}]}")
+        ).getFirst();
+        assertEquals("Serif.ttf", found.name());
+        assertEquals("", found.version());
+        assertEquals(ComponentGroup.INCLUDED, found.group());
+        assertTrue(found.bundled());
+    }
+
+    @Test
     void readsLicensesUsesAndPlaces() {
         List<SoftwareComponent> components = read(LISTED);
         SoftwareComponent kit = components.getFirst();

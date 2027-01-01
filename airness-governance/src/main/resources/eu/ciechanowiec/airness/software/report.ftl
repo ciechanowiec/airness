@@ -133,7 +133,7 @@ The build creates a container image of ${name}.
 | [[direct-dependency]]Direct dependency | ${direct} | ${name} itself uses the component.
 | [[transitive-dependency]]Transitive dependency | ${included?size - direct - bundled} | Another component requires the component.
 <#if (bundled > 0)>
-| [[bundled-component]]Bundled component | ${bundled} | Another component contains the component, often without stating its version.
+| [[bundled-component]]Bundled component | ${bundled} | Another component or the source code of ${name} contains the component, or the build adds it, often without a stated version.
 </#if>
 |===
 </#if>
@@ -149,7 +149,7 @@ The report covers only the components in the xref:#groups[component groups]. The
 <#if !images?has_content>
 . the software on which ${name} runs, such as the operating system<#if java> and the https://dev.java[Java^] runtime</#if>,
 </#if>
-. third-party code that was copied into the source code of ${name},
+. third-party code that was copied into the source code of ${name} without a statement of its license,
 . third-party code that an included component or a development tool adds to ${name} during the build,
 . libraries bundled with the build tool https://maven.apache.org[Maven^],
 . separate services that ${name} or its tests use, such as databases.
@@ -232,7 +232,7 @@ Most licenses require the copyright notice and the license text to be included i
 <#if missing?has_content>
 . *Missing license texts*
 +
-<#if !texts?has_content>Most licenses require the copyright notice and the license text to be included in the distribution. </#if>xref:#missing-texts[${opening(missing?size)} included ${pick(missing?size, "component", "components")}] ${pick(missing?size, "doesn't", "don't")} contain the required license text. The text has to be obtained from another source, usually the website of the component.
+<#if !texts?has_content>Most licenses require the copyright notice and the license text to be included in the distribution. </#if>xref:#missing-texts[${opening(missing?size)} included ${pick(missing?size, "component", "components")}] ${pick(missing?size, "doesn't", "don't")} contain the required license text. The file `THIRD-PARTY-NOTICES.txt`, which the build writes for the distribution, contains the standard text of each license that has one. Any other text has to be obtained from another source, usually the website of the component.
 </#if>
 <#if source?has_content>
 . *Source code*

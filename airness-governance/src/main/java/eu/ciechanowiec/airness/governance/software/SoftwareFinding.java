@@ -4,6 +4,7 @@ import eu.ciechanowiec.airness.governance.report.ReportSeverity;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * A known vulnerability the search matched to components of the project.
@@ -14,14 +15,17 @@ import java.util.Locale;
  * @param description the database's description, empty when it has none
  * @param status      what the build makes of it
  * @param accounts    the affected components, each group with what is recorded about it
+ * @param holders     the reference of the listed component that holds an affected one no list names, by the name of
+ *                    the affected one
  */
 public record SoftwareFinding(
     String identity, String address, ReportSeverity severity, String description, Status status,
-    List<Account> accounts
+    List<Account> accounts, Map<String, String> holders
 ) {
 
     public SoftwareFinding {
         accounts = List.copyOf(accounts);
+        holders = Map.copyOf(holders);
     }
 
     /**

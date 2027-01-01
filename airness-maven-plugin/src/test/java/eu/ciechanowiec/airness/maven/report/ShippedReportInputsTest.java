@@ -14,6 +14,7 @@ import eu.ciechanowiec.airness.maven.report.evidence.OsvStub;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
+import eu.ciechanowiec.airness.maven.shipped.NoticedPackages;
 import eu.ciechanowiec.airness.maven.shipped.ReportMavenFixture;
 import eu.ciechanowiec.airness.maven.shipped.ShippedFixtures;
 import eu.ciechanowiec.airness.maven.shipped.ShippedScenario;
@@ -91,6 +92,40 @@ class ShippedReportInputsTest {
             List.of("Apache License, Version 2.0"), entry(packages, ShippedFixtures.SNAKEYAML).licenses(),
             "a nested archive takes the licenses its published POM declares"
         );
+    }
+
+    @Test
+    void listsWhatOnlyTheNoticesName() {
+        MavenProject module = this.scenario().module();
+        Path build = Path.of(module.getBuild().getDirectory());
+        String loader = "org.springframework.boot:spring-boot-loader:jar:4.2.1";
+        ReportJson.write(
+            build.resolve("airness/notices/components.json"), Map.of(
+                "components", List.of(
+                    Map.of("kind", "file", "name", "src/main/resources/fonts/Serif.ttf", "declared", "OFL-1.1 OR MIT"),
+                    Map.of("kind", "file", "name", "rake-13.0.6.gem", "declared", MIT),
+                    Map.of("kind", "maven", "name", STDLIB, "declared", MIT),
+                    Map.of(
+                        "kind", "maven", "name", loader, "declared", MIT, "archive", this.directory.resolve("jffi.jar")
+                            .toString()
+                    ), Map.of("kind", "npm", "name", "pkg:npm/kit@1.0.0", "declared", MIT)
+                )
+            )
+        );
+        List<ReportPackage> noticed = NoticedPackages.read(
+            MODULE, build, this.module(module).packages().stream().filter(
+                entry -> !entry.coordinate().equals(loader) && !entry.coordinate().startsWith("file:")
+            ).toList()
+        );
+        assertEquals(
+            List.of("file:src/main/resources/fonts/Serif.ttf", loader),
+            noticed.stream().map(ReportPackage::coordinate).toList(), "a gem and a dependency are listed already"
+        );
+        assertEquals(List.of("OFL-1.1", MIT), noticed.getFirst().licenses());
+        assertEquals(
+            List.of(new ReportUse(MODULE, ReportUse.PRODUCTION, ReportUse.BUNDLED)), noticed.getFirst().uses()
+        );
+        assertTrue(this.read(module).keySet().containsAll(Set.of(loader, "file:src/main/resources/fonts/Serif.ttf")));
     }
 
     @Test

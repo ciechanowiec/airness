@@ -163,7 +163,7 @@ class ReportGenerationTest {
     private static ReportModule advisoryModule(String name, Optional<ReportMitigation> mitigation) {
         String coordinate = "example:" + name + ":pom:1";
         ReportAdvisory advisory = new ReportAdvisory(
-            "GHSA-0000-0000-0001", "HIGH", "pkg:npm/kit@1.0.0", "A finding.", mitigation, List.of()
+            "GHSA-0000-0000-0001", "HIGH", "pkg:npm/kit@1.0.0", "A finding.", mitigation, List.of(), ""
         );
         return new ReportModule(coordinate, List.of(), List.of(advisory), module().evidence());
     }

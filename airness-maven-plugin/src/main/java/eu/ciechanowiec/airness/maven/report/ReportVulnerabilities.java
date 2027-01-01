@@ -8,7 +8,9 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportLicenses;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 
@@ -20,6 +22,7 @@ final class ReportVulnerabilities {
 
     private static final String MODIFIED = "NVD API Last Modified";
     private static final String ERRORS = "analysisExceptions";
+    private static final String FILE = "filePath";
 
     static List<ReportAdvisory> read(Path file, Instant started) {
         JsonNode document = ReportJson.read(file);
@@ -30,7 +33,14 @@ final class ReportVulnerabilities {
         if (!dependencies.isArray() || !scan.path(ERRORS).isEmpty()) {
             throw new IllegalStateException("Incomplete vulnerability evidence: " + file);
         }
-        return dependencies.valueStream().flatMap(ReportVulnerabilities::advisories).toList();
+        Map<String, String> archives = dependencies.valueStream().collect(
+            Collectors.toUnmodifiableMap(
+                dependency -> dependency.path(FILE).asText(), dependency -> packages(dependency).findFirst().orElse(""),
+                (first, _) -> first
+            )
+        );
+        return dependencies.valueStream().flatMap(dependency -> advisories(dependency, carrier(dependency, archives)))
+            .toList();
     }
 
     /**
@@ -49,15 +59,27 @@ final class ReportVulnerabilities {
             );
     }
 
-    private static Stream<ReportAdvisory> advisories(JsonNode dependency) {
-        String artifact = dependency.path("packages").valueStream().map(entry -> entry.path("id").asText())
-            .findFirst().orElseGet(() -> ReportJson.required(dependency, "fileName"));
+    private static Stream<String> packages(JsonNode dependency) {
+        return dependency.path("packages").valueStream().map(entry -> entry.path("id").asText());
+    }
+
+    // The scanner finds a library packed inside an archive at a path beneath the archive's own.
+    private static String carrier(JsonNode dependency, Map<String, String> archives) {
+        String file = dependency.path(FILE).asText();
+        return archives.entrySet().stream().filter(archive -> !archive.getKey().isEmpty())
+            .filter(archive -> file.startsWith(archive.getKey() + '/')).map(Map.Entry::getValue).findFirst().orElse("");
+    }
+
+    private static Stream<ReportAdvisory> advisories(JsonNode dependency, String carrier) {
+        String artifact = packages(dependency).findFirst().orElseGet(() -> ReportJson.required(dependency, "fileName"));
         return Stream.concat(
             dependency.path("vulnerabilities").valueStream().map(
-                entry -> advisory(entry, artifact, Optional.empty())
+                entry -> advisory(entry, artifact, Optional.empty(), carrier)
             ),
             dependency.path("suppressedVulnerabilities").valueStream().map(
-                entry -> advisory(entry, artifact, Optional.of(ReportMitigation.of(entry.path("notes").asText())))
+                entry -> advisory(
+                    entry, artifact, Optional.of(ReportMitigation.of(entry.path("notes").asText())), carrier
+                )
             )
         );
     }
@@ -72,10 +94,12 @@ final class ReportVulnerabilities {
             .findFirst().orElse("Unknown");
     }
 
-    private static ReportAdvisory advisory(JsonNode entry, String artifact, Optional<ReportMitigation> mitigation) {
+    private static ReportAdvisory advisory(
+        JsonNode entry, String artifact, Optional<ReportMitigation> mitigation, String carrier
+    ) {
         return new ReportAdvisory(
             ReportJson.required(entry, "name"), severity(entry), artifact, entry.path("description").asText(),
-            mitigation, List.of()
+            mitigation, List.of(), carrier
         );
     }
 }

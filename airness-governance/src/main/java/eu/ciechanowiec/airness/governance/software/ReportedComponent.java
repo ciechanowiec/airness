@@ -5,6 +5,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
@@ -14,8 +15,11 @@ import java.util.function.Predicate;
  * @param component the component
  * @param texts     the numbers of the license texts it provides
  * @param free      whether its license can be met without a text
+ * @param holder    the listed component that holds this one inside itself, for one the list doesn't hold
  */
-public record ReportedComponent(int number, SoftwareComponent component, List<Integer> texts, boolean free) {
+public record ReportedComponent(
+    int number, SoftwareComponent component, List<Integer> texts, boolean free, Optional<ReportedComponent> holder
+) {
 
     private static final Map<String, String> REGISTRIES = Map.of(
         "npm", "https://www.npmjs.com/package/%s/v/%s", "gem", "https://rubygems.org/gems/%s/versions/%s",
@@ -29,15 +33,18 @@ public record ReportedComponent(int number, SoftwareComponent component, List<In
     /**
      * Something a scanner names that is no component of the list, such as a file.
      *
-     * @param name the name as the scanner writes it
+     * @param name   the name as the scanner writes it
+     * @param holder the listed component that holds it inside itself, if any
      * @return the entry, which has no place to link to
      */
-    static ReportedComponent unlisted(String name) {
+    static ReportedComponent unlisted(String name, Optional<ReportedComponent> holder) {
         return new ReportedComponent(
             0, new SoftwareComponent(
-                new SoftwareComponent.Identity(name, name, "", ""), ComponentGroup.DEVELOPMENT, "",
-                LicenseClass.NOT_JUDGED, false, false, List.of()
-            ), List.of(), false
+                new SoftwareComponent.Identity(name, name, "", ""),
+                holder.map(ReportedComponent::component).map(SoftwareComponent::group)
+                    .orElse(ComponentGroup.DEVELOPMENT),
+                "", LicenseClass.NOT_JUDGED, false, false, holder.map(ReportedComponent::images).orElse(List.of())
+            ), List.of(), false, holder
         );
     }
 
@@ -102,10 +109,11 @@ public record ReportedComponent(int number, SoftwareComponent component, List<In
     /**
      * What the project uses it for, as the template names it.
      *
-     * @return the key of the group, empty for something the list doesn't hold
+     * @return the key of the group, which a component inside a listed one shares with it, empty for anything else the
+     *         list doesn't hold
      */
     public String group() {
-        return this.listed() ? this.component.group().key() : "";
+        return this.listed() || this.holder.isPresent() ? this.component.group().key() : "";
     }
 
     /**

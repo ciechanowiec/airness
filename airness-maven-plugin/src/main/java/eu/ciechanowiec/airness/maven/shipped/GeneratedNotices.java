@@ -197,11 +197,20 @@ public final class GeneratedNotices {
      *
      * @return the components, none when the module ships no third-party component
      */
-    @SneakyThrows
     public List<ListedComponent> listed() {
+        return this.entries().stream().map(ListedComponent::of).toList();
+    }
+
+    /**
+     * The entries of the components file.
+     *
+     * @return the entries, none when the module ships no third-party component
+     */
+    @SneakyThrows
+    List<JsonNode> entries() {
         Path components = this.directory.resolve(COMPONENTS);
-        return Files.isRegularFile(components)
-            ? JSON.readTree(components.toFile()).path(LIST).valueStream().map(ListedComponent::of).toList() : List.of();
+        return Files.isRegularFile(components) ? JSON.readTree(components.toFile()).path(LIST).valueStream().toList()
+            : List.of();
     }
 
     static ObjectNode location(String kind) {
