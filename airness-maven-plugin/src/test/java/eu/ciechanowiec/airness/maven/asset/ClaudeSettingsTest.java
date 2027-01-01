@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Verifies how the deny rules of an agent runtime settings file are read and removed.
+ * Verifies how the deny rules of an agent runtime settings file are read and removed, and how its enabled plugins
+ * are read.
  */
 class ClaudeSettingsTest {
 
@@ -99,5 +100,45 @@ class ClaudeSettingsTest {
         Files.writeString(settings, "{\"permissions\": {\"deny\": [\"Edit(.editorconfig)\"]}}");
         ClaudeSettings.removeDenials(settings, retired);
         assertTrue(Files.notExists(settings), "a file that held nothing else goes");
+    }
+
+    @Test
+    void readsNoPluginFromAbsentSettings(@TempDir Path root) {
+        createRepository(root);
+        assertEquals(List.of(), ClaudeSettings.enabledPlugins(root));
+    }
+
+    @Test
+    void readsNoPluginFromSettingsThatNameNone(@TempDir Path root) {
+        createRepository(root);
+        writeShared(root, "{\"model\": \"opus\"}");
+        assertEquals(List.of(), ClaudeSettings.enabledPlugins(root));
+    }
+
+    @Test
+    void readsOnlyThePluginsSetToTrue(@TempDir Path root) {
+        createRepository(root);
+        writeShared(root, "{\"enabledPlugins\": {\"design@official\": true, \"review@official\": false}}");
+        assertEquals(List.of("design@official"), ClaudeSettings.enabledPlugins(root));
+    }
+
+    @Test
+    @SneakyThrows
+    void readsNoPluginFromSettingsGitIgnores(@TempDir Path root) {
+        createRepository(root);
+        writeShared(root, "{\"enabledPlugins\": {\"design@official\": true}}");
+        Files.writeString(root.resolve(".gitignore"), "/.claude/settings.json\n");
+        assertEquals(List.of(), ClaudeSettings.enabledPlugins(root));
+    }
+
+    @SneakyThrows
+    private static void createRepository(Path root) {
+        Process git = new ProcessBuilder("git", "init", "--quiet", root.toString()).start();
+        assertEquals(0, git.waitFor());
+    }
+
+    @SneakyThrows
+    private static void writeShared(Path root, String content) {
+        Files.writeString(Files.createDirectories(root.resolve(".claude")).resolve("settings.json"), content);
     }
 }
