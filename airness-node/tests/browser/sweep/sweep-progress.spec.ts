@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { runLogLine } from '@/browser/run-log.js'
 import {
   heartbeatSlot,
   isProgressLine,
@@ -41,6 +42,11 @@ describe('the progress a running browser suite shows live', () => {
       '[airness-sweep] sweep workers: 3, the fewest that this machine allows',
       true,
     ])
+  })
+
+  it('passes on a line a specification marked for the run log, and the same line unmarked no further', () => {
+    const line: string = 'publicAccess entry "pages.read.layout.**" covers the granted layout.hero.heading'
+    expect([runLogLine(line), line].map((each: string): boolean => isProgressLine(each))).toEqual([true, false])
   })
 
   it('keeps the servers and the tests themselves out of the live log', () => {

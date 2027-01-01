@@ -128,6 +128,15 @@ class PayloadSiteTest {
     }
 
     @Test
+    void theAccessBoundarySpecPrintsTheFieldsASubtreeDeclarationCovers() {
+        Execution check = PayloadBrowser.result();
+        assertEquals(
+            2, check.count("publicAccess entry \"posts[.]read[.]title[.][*][*]\" covers the granted title$"),
+            check::toString
+        );
+    }
+
+    @Test
     void aWriteAnySignedInAccountMayMakeFailsTheBuildUntilItIsDeclared() {
         Execution check = PayloadBrowser.undeclaredGrant();
         assertEquals(1, check.status(), check::toString);
