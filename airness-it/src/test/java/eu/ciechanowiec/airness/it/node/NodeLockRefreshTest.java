@@ -9,13 +9,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.ConsumerSteps;
 import eu.ciechanowiec.airness.it.Execution;
-import eu.ciechanowiec.airness.it.Harness;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -183,9 +180,11 @@ class NodeLockRefreshTest {
         // A lock written before a harness version bump, which records an earlier @airness/node version than the one
         // package.json asks for and the registry serves.
         private static final Execution BUMPED = refreshed(
-            AUTO.write(LOCK, CURRENT_LOCK.replace(Harness.version(), "0.0.1-earlier")), "bumped", ""
+            AUTO.write(LOCK, NodeLibraryFixtures.earlierLock()), "bumped", ""
         );
-        private static final boolean BUMPED_MOVED = !AUTO.fileMatches(LOCK, "0[.]0[.]1-earlier") && locked();
+        private static final boolean BUMPED_MOVED = !AUTO.fileMatches(
+            LOCK, Pattern.quote(NodeLibraryFixtures.EARLIER_VERSION)
+        ) && locked();
         // A node project's first build, before anything wrote its lock.
         private static final Execution MISSING = refreshed(AUTO.delete(LOCK), "missing", "");
         private static final boolean MISSING_WRITTEN = locked();
@@ -219,11 +218,7 @@ class NodeLockRefreshTest {
 
         // The goal alone, run in the auto case under the CI value given.
         private static Execution refreshed(Consumer auto, String name, String ci, String... options) {
-            return auto.maven(
-                "node_lock_refresh_" + name, Map.of(
-                    "CI", ci, "pnpm_config_store_dir", Harness.scratch().resolve(".pnpm-store").toString()
-                ), Stream.concat(Stream.of(options), Stream.of("airness:harness-registry")).toArray(String[]::new)
-            );
+            return NodeLibraryFixtures.refreshed(auto, "node_lock_refresh_" + name, ci, options);
         }
 
         private static boolean locked() {
