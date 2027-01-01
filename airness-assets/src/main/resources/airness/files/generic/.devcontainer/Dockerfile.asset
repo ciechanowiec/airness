@@ -48,8 +48,8 @@ RUN update-ca-certificates \
         unzip=6.0-29ubuntu1 \
     && rm -rf /var/lib/apt/lists/*
 
-# The libraries and fonts the pinned Chromium needs, which renders the compliance report and runs the browser
-# sweep: the list Playwright installs with install-deps for this Ubuntu release, at the versions of the snapshot.
+# The libraries and fonts the pinned Chromium needs, which runs the browser sweep: the list Playwright installs with
+# install-deps for this Ubuntu release, at the versions of the snapshot.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
         fonts-freefont-ttf=20211204+svn4273-4build1 \

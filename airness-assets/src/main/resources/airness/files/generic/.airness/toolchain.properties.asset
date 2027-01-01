@@ -33,10 +33,9 @@
 # executable pnpm publishes for each platform as the npm package @pnpm/exe.<platform>, whose tarball holds it beside
 # its package.json, and its SHA-256 values are computed over those tarballs, whose sha512 integrity the npm registry
 # also records. The node gates of a build run both from the path, as every other tool.
-# Chromium is the browser that prints the compliance report and runs the browser sweep outside its container: the
-# Chrome for Testing build, and its headless shell, that the Playwright of the harness drives, under the names and
-# the revision Playwright gives them, and in the directories Playwright looks for them in, so their release moves
-# when that Playwright does. Playwright publishes no checksums, so their SHA-256 values are computed over the archives
+# Chromium is the browser that runs the browser sweep outside its container: the Chrome for Testing build, and its
+# headless shell, that the Playwright of the harness drives, under the names and the revision Playwright gives them,
+# and in the directories Playwright looks for them in, so their release moves when that Playwright does. Playwright publishes no checksums, so their SHA-256 values are computed over the archives
 # its download host serves. Each archive holds the BSD-3-Clause license of the Chromium project and the licenses of
 # the components it carries, and Chrome for Testing also Google's proprietary Widevine module, so no single license
 # expression names either.
