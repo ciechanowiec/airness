@@ -10,25 +10,27 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import eu.ciechanowiec.airness.governance.Repository;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.StreamSupport;
 import lombok.experimental.UtilityClass;
 
 /**
- * Reads and removes the deny rules of an agent runtime settings file.
+ * Reads the deny rules and the enabled plugins of an agent runtime settings file, and removes deny rules.
  *
  * <p>The runtime accepts comments and trailing commas in its settings, so they are accepted here too. A
- * file that is absent, or that the runtime could not read either, carries no rule, which is what the
- * runtime then enforces.
+ * file that is absent, or that the runtime could not read either, carries no rule and enables no plugin, which is
+ * what the runtime then enforces.
  */
 @UtilityClass
-final class ClaudeSettings {
+public final class ClaudeSettings {
 
     /**
      * The shared settings file at the repository root.
@@ -37,6 +39,7 @@ final class ClaudeSettings {
 
     private static final String PERMISSIONS = "permissions";
     private static final String DENY = "deny";
+    private static final String PLUGINS = "enabledPlugins";
     // Two spaces a level, one rule a line, and a space after each colon only, as the file is ordinarily written.
     private static final DefaultIndenter INDENT = new DefaultIndenter("  ", "\n");
     private static final DefaultPrettyPrinter PRINTER = new DefaultPrettyPrinter()
@@ -62,6 +65,23 @@ final class ClaudeSettings {
                     .map(JsonNode::asText)
                     .toList()
             ).orElseGet(List::of);
+    }
+
+    /**
+     * The plugins the shared settings of a repository enable. Settings Git ignores reach no other checkout, so they
+     * count as absent.
+     *
+     * @param root the working tree root
+     * @return the plugins set to true, each as {@code <name>@<marketplace>}, in the order of the file
+     */
+    public static List<String> enabledPlugins(Path root) {
+        return Repository.trackedFiles(root).stream()
+            .filter(root.resolve(SHARED)::equals)
+            .flatMap(file -> read(file).stream())
+            .flatMap(settings -> settings.path(PLUGINS).properties().stream())
+            .filter(plugin -> plugin.getValue().booleanValue())
+            .map(Map.Entry::getKey)
+            .toList();
     }
 
     /**

@@ -32,7 +32,10 @@ import java.util.stream.Stream;
  */
 public final class SkillLinks {
 
-    private static final Path SKILLS = Path.of(".agents", "skills");
+    /**
+     * The directory that holds the skills of a repository.
+     */
+    static final Path SKILLS = Path.of(".agents", "skills");
     private static final Path CLAUDE = Path.of(".claude");
     private static final Path LINKS = CLAUDE.resolve("skills");
     private static final Path COPILOT = Path.of(".github", "skills");
@@ -74,6 +77,15 @@ public final class SkillLinks {
         this.entries = names(files, LINKS, _ -> true);
         this.copilotOnly = names(files, COPILOT, _ -> true);
         this.nested = files.stream().flatMap(this::nested).distinct().sorted().toList();
+    }
+
+    /**
+     * The names of the skills the repository holds.
+     *
+     * @return the name of each directory of {@code .agents/skills}
+     */
+    Set<String> skills() {
+        return Set.copyOf(this.skills);
     }
 
     /**

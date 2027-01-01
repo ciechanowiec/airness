@@ -44,7 +44,7 @@ final class GenericRuleFixtures {
         """;
 
     private static final String SETTINGS = """
-        {"permissions": {"deny": ["Edit(.editorconfig)"]}}
+        {"permissions": {"deny": ["Edit(.editorconfig)"]}, "enabledPlugins": {"Release_Notes@example": true}}
         """;
 
     private static final String SKILL = """

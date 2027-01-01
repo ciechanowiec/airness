@@ -37,6 +37,16 @@ class SkillRulesBatchTest {
         );
     }
 
+    @Test
+    void skillsNameTheEnabledPluginWithTheNameOfASkill() {
+        assertTrue(
+            Run.BATCH.matches(
+                "the plugin Release_Notes@example has the name of the skill [.]agents/skills/Release_Notes [(]set"
+            ),
+            Run.BATCH::toString
+        );
+    }
+
     /**
      * The report-only build of the consumer that carries every planted defect.
      */
