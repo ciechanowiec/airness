@@ -3,16 +3,17 @@
 //
 // Airness writes this file ONCE, when it is absent, and the project owns it afterwards. It is a
 // starting point rather than a rule: the security-header spec the e2e gate runs asks whether the
-// running application sends a DECISION, not whether it sends this one. Narrowing `connect-src`,
+// running application sends a sound DECISION, not whether it sends this one. Narrowing `connect-src`,
 // adding the origins the site actually loads from, and changing the framing rule for a page meant to be
 // embedded are all the project's to make.
 //
 // A nonce reaches only pages rendered per request. Read headers() in the root layout when this
 // policy is used, so build-time prerendering cannot leave scripts without their required nonce.
 //
-// One line should not be relaxed: `script-src` without `'unsafe-inline'`. That directive is what makes
-// the rest mean anything - a policy readmitting inline script readmits the injection a policy exists to
-// stop - and it is the one thing the sweep refuses.
+// One line should not be relaxed: `script-src`. That directive is what makes the rest mean anything - a
+// policy readmitting inline script, or script from anywhere, readmits the injection a policy exists to
+// stop. The sweep therefore refuses `'unsafe-inline'` there and, without `'strict-dynamic'`, a source
+// such as `https:` or `*`.
 //
 // A project that already has a middleware or a proxy (next-intl installs one, for instance) never receives
 // this file, and neither does one whose routes are not under src. Fold the headers into the hook it has

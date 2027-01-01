@@ -65,6 +65,107 @@ describe('shared HTML header baseline', () => {
   })
 })
 
+const policyProblems = (policy: string): readonly string[] =>
+  securityHeaderProblems(
+    { ...baseline, 'x-frame-options': 'DENY', 'content-security-policy': policy },
+    'development',
+    GET,
+  )
+
+describe('script sources of the content security policy', () => {
+  it.each([
+    ["script-src 'self' 'unsafe-inline'", 'script-src'],
+    ["default-src 'self' 'unsafe-inline'", 'default-src'],
+    ["script-src 'self'; script-src-elem 'unsafe-inline'", 'script-src-elem'],
+    ["script-src 'self'; script-src-attr 'unsafe-inline'", 'script-src-attr'],
+    ["default-src 'self'; script-src-elem 'unsafe-inline'", 'script-src-elem'],
+    ["script-src 'UNSAFE-INLINE'", 'script-src'],
+    ["Script-Src\t'self'  'Unsafe-Inline'", 'script-src'],
+    ["script-src 'unsafe-inline'; script-src 'self'", 'script-src'],
+    ["script-src 'nonce-QUJD' 'unsafe-inline'", 'script-src'],
+    ["script-src 'self' 'unsafe-inline'https://cdn.example.com", 'script-src'],
+    ["script-src 'unsafe-inline''nonce-QUJD'", 'script-src'],
+    ["frame-ancestors 'none', script-src 'unsafe-inline'", 'script-src'],
+    ["script-src\u{A0}'self', script-src 'unsafe-inline'", 'script-src'],
+  ])('refuses inline script in %s', (policy: string, directive: string) => {
+    expect(policyProblems(policy)).toEqual([`${directive} must not allow 'unsafe-inline'`])
+  })
+  it.each([
+    '*',
+    'https:',
+    'HTTPS:',
+    'http:',
+    'wss:',
+    'ws:',
+    'data:',
+    '*:443',
+    '*:*',
+    'https://*',
+    'https://*:*',
+    'https://*/scripts/',
+  ])('refuses %s wherever a script element takes its sources from', (source: string) => {
+    const refusal = (directive: string): readonly unknown[] => [
+      expect.stringContaining(`${directive} must not allow ${source.toLowerCase()}, `),
+    ]
+    expect(policyProblems(`script-src 'self' ${source}`)).toEqual(refusal('script-src'))
+    expect(policyProblems(`default-src 'self' ${source}`)).toEqual(refusal('default-src'))
+    expect(policyProblems(`script-src 'self'; script-src-elem ${source}`)).toEqual(refusal('script-src-elem'))
+  })
+  it.each([
+    "script-src 'none'",
+    "script-src 'self' 'nonce-QUJD' 'strict-dynamic'",
+    "script-src 'sha256-QUJD='",
+    "script-src 'nonce-QUJD' 'strict-dynamic' https: http:",
+    "script-src 'self' https://cdn.example.com https://*.example.com *.example.com:443 blob:",
+    "default-src * data: 'unsafe-inline'; script-src 'self'",
+    "script-src 'self'; style-src 'unsafe-inline'; img-src * data:",
+    "script-src 'self'; script-src 'unsafe-inline'",
+    "script-src 'self'; script-src-attr *",
+    "img-src *, script-src 'self'",
+    "script-src 'self'\nframe-ancestors 'none'",
+    "default-src 'self', script-src https: 'unsafe-inline'",
+    "script-src 'nonce-QUJD' 'strict-dynamic', default-src https: 'unsafe-inline'",
+    "script-src 'self'; img-src\u{A0}'self'",
+  ])('accepts %s', (policy: string) => {
+    expect(policyProblems(policy)).toEqual([])
+  })
+  it('refuses what every policy of the response admits, whichever directive and source admit it', () => {
+    expect(policyProblems("default-src 'unsafe-inline', script-src 'unsafe-inline'")).toEqual([
+      "default-src must not allow 'unsafe-inline'",
+      "script-src must not allow 'unsafe-inline'",
+    ])
+    expect(policyProblems('default-src http:\nscript-src https:')).toEqual([
+      expect.stringContaining('default-src must not allow http:, '),
+      expect.stringContaining('script-src must not allow https:, '),
+    ])
+  })
+  it("excuses an origin only in the directive that names 'strict-dynamic'", () => {
+    expect(policyProblems("script-src 'nonce-QUJD' 'strict-dynamic'; script-src-elem https:")).toEqual([
+      expect.stringContaining('script-src-elem must not allow https:, '),
+    ])
+  })
+  it('judges the general directive although both narrower ones are declared', () => {
+    expect(policyProblems("script-src https:; script-src-elem 'self'; script-src-attr 'none'")).toEqual([
+      expect.stringContaining('script-src must not allow https:, '),
+    ])
+  })
+  it.each(["script-src\u{A0}'self'", "default-src\u{A0}'self'", "script-src 'self'\u{A0}https://cdn.example.com"])(
+    'reads no directive a browser ignores for a character outside ASCII: %s',
+    (policy: string) => {
+      expect(policyProblems(policy)).toEqual(['constrain script through script-src or default-src'])
+    },
+  )
+  it.each([',', '\n'])('reads a framing decision from any policy, joined by %j', (separator: string) => {
+    expect(
+      securityHeaderProblems(
+        { ...baseline, 'content-security-policy': `script-src 'self'${separator}Frame-Ancestors 'none'` },
+        'development',
+        GET,
+      ),
+    ).toEqual([])
+  })
+})
+
 describe('caching decisions in the baseline', () => {
   it('reports a page that declares no caching, on any server', () => {
     const { 'cache-control': _declared, ...undeclared } = baseline

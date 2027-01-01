@@ -12,20 +12,108 @@
 import type { ServedBy } from './browser-server-policy.js'
 import { cachingProblems, type Exchange } from './caching-headers.js'
 
-const directive = (policy: string, name: string): string | undefined =>
-  policy
-    .split(';')
-    .map((part: string): string => part.trim())
-    .find((part: string): boolean => part === name || part.startsWith(`${name} `))
+// One policy, as its directives: each the directive's name, then the sources it names.
+type ContentPolicy = readonly (readonly string[])[]
 
-const scriptProblems = (policy: string): readonly string[] => {
-  const sources: string | undefined = directive(policy, 'script-src') ?? directive(policy, 'default-src')
+const ASCII: RegExp = /^\p{ASCII}*$/u
+
+// A browser compares directive names, keywords, schemes and hosts without case, so the value is read in lower case.
+// It splits a directive at ASCII white space alone and ignores one that holds a character outside ASCII, such as the
+// no-break space of a policy pasted from a web page. A response may send several policies, which Playwright joins
+// with a comma, or with a line feed in the `headers()` of a navigation in Chromium.
+const policiesOf = (value: string): readonly ContentPolicy[] =>
+  value
+    .toLowerCase()
+    .split(/[,\n]/u)
+    .map(
+      (policy: string): ContentPolicy =>
+        policy
+          .split(';')
+          .filter((part: string): boolean => ASCII.test(part))
+          .map((part: string): readonly string[] => part.trim().split(/[\t\f\r ]+/u)),
+    )
+
+// A browser reads the first of two directives of one name and ignores the second.
+const sourcesOf = (policy: ContentPolicy, name: string): readonly string[] | undefined =>
+  policy.find(([declared]: readonly string[]): boolean => declared === name)?.slice(1)
+
+// The directive that governs script where no narrower one does, or undefined when the policy leaves script free.
+const generalDirective = (policy: ContentPolicy): string | undefined =>
+  ['script-src', 'default-src'].find((name: string): boolean => sourcesOf(policy, name) !== undefined)
+
+// The schemes that admit a script whoever wrote it: those any server answers under, with `ws:` and `wss:`, under
+// which WebKit loads a script over HTTP or HTTPS too, and `data:`, whose address carries the code itself. `blob:` is none of
+// them, because only a script makes such an address.
+const ANY_ORIGIN_SCHEMES: ReadonlySet<string> = new Set(['https:', 'http:', 'wss:', 'ws:', 'data:'])
+
+// The host `*`, with or without a scheme, a port and a path. A wildcard below a named domain, as in
+// `*.example.com`, still names whose scripts it admits.
+const ANY_HOST: RegExp = /^(?:[a-z][a-z\d+.-]*:\/\/)?\*(?:[:/].*)?$/u
+
+const isAnyOrigin = (source: string): boolean => ANY_ORIGIN_SCHEMES.has(source) || ANY_HOST.test(source)
+
+// A browser ignores `'unsafe-inline'` beside a nonce or a hash, but a malformed one brings it back into force, so the
+// keyword is refused there too. WebKit also reads it where the space after it is missing, so it is looked for inside
+// each source.
+const inlineProblems = (name: string, sources: readonly string[]): readonly string[] =>
+  sources.some((source: string): boolean => source.includes("'unsafe-inline'"))
+    ? [`${name} must not allow 'unsafe-inline'`]
+    : []
+
+// Under 'strict-dynamic' a browser ignores every scheme and host, which then serve only browsers that don't know it.
+const originProblems = (name: string, sources: readonly string[]): readonly string[] =>
+  sources.includes("'strict-dynamic'")
+    ? []
+    : sources
+        .filter((source: string): boolean => isAnyOrigin(source))
+        .map(
+          (source: string): string =>
+            `${name} must not allow ${source}, which admits a script from anywhere; name 'self' or exact origins, ` +
+            'or admit scripts by nonce or hash',
+        )
+
+/** The ways one policy fails to hold script back, apart by kind. */
+interface ScriptProblems {
+  readonly inline: readonly string[]
+  readonly origin: readonly string[]
+}
+
+// `script-src-elem` overrides the general directive for script elements and `script-src-attr` for event-handler
+// attributes. The general one is judged beside them all the same, because it still governs workers, and every script
+// in a browser that doesn't know the narrower two. No handler is loaded from an address, so the origins
+// `script-src-attr` names admit nothing.
+const policyProblems = (policy: ContentPolicy, general: string): ScriptProblems => {
+  const loading: readonly string[] = [general, 'script-src-elem']
+  return {
+    inline: [...loading, 'script-src-attr'].flatMap((name: string): readonly string[] =>
+      inlineProblems(name, sourcesOf(policy, name) ?? []),
+    ),
+    origin: loading.flatMap((name: string): readonly string[] => originProblems(name, sourcesOf(policy, name) ?? [])),
+  }
+}
+
+// A browser runs a script only when every policy of the response admits it, so one policy that refuses a kind of
+// script makes up for the others.
+const sharedProblems = (problems: readonly (readonly string[])[]): readonly string[] =>
+  problems.every((found: readonly string[]): boolean => found.length > 0) ? problems.flat() : []
+
+const scriptProblems = (value: string): readonly string[] => {
+  const judged: readonly ScriptProblems[] = policiesOf(value).flatMap(
+    (policy: ContentPolicy): readonly ScriptProblems[] => {
+      const general: string | undefined = generalDirective(policy)
+      return general === undefined ? [] : [policyProblems(policy, general)]
+    },
+  )
   return [
-    ...(policy.length === 0 ? ['content-security-policy must be declared'] : []),
-    ...(sources === undefined ? ['constrain script through script-src or default-src'] : []),
-    ...(sources?.includes("'unsafe-inline'") === true ? ["script sources must not allow 'unsafe-inline'"] : []),
+    ...(value.length === 0 ? ['content-security-policy must be declared'] : []),
+    ...(judged.length === 0 ? ['constrain script through script-src or default-src'] : []),
+    ...sharedProblems(judged.map(({ inline }: ScriptProblems): readonly string[] => inline)),
+    ...sharedProblems(judged.map(({ origin }: ScriptProblems): readonly string[] => origin)),
   ]
 }
+
+const declaresFraming = (value: string): boolean =>
+  policiesOf(value).some((policy: ContentPolicy): boolean => sourcesOf(policy, 'frame-ancestors') !== undefined)
 
 /**
  * The shortest Strict-Transport-Security lifetime the production server may declare, in seconds: one year.
@@ -157,7 +245,7 @@ export const securityHeaderProblems = (
   return [
     ...(headers['x-content-type-options'] === 'nosniff' ? [] : ['x-content-type-options must be nosniff']),
     ...(headers['referrer-policy'] === undefined ? ['referrer-policy must be declared'] : []),
-    ...(headers['x-frame-options'] === undefined && directive(policy, 'frame-ancestors') === undefined
+    ...(headers['x-frame-options'] === undefined && !declaresFraming(policy)
       ? ['declare a framing decision through x-frame-options or frame-ancestors']
       : []),
     ...scriptProblems(policy),
