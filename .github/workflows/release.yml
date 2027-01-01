@@ -106,9 +106,9 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-
 
       - name: 'List the libraries the Maven repository was restored with'
-        run: |
-          mkdir -p ~/.m2/repository
-          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) | sort > "${RUNNER_TEMP}/maven-restored"
+        uses: ./.github/actions/list-maven-repository
+        with:
+          list: 'maven-restored'
 
       # The user settings name the Maven Central credentials by their variables, which the publishing step alone
       # hands the build. The dev container reads them from the Maven directory it shares with the runner.
@@ -402,15 +402,17 @@ jobs:
       # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
       # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
       # runner would answer with HTTP 429.
+      - name: 'List the libraries the Maven repository holds now'
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/list-maven-repository
+        with:
+          list: 'maven-kept'
+
       - name: 'Find what the build downloaded'
         id: maven-downloads
         if: ${{ !cancelled() }}
         run: |
           set -eu
-          # Maven dates a download by the server's copy, so a library is new when its file was not listed at the
-          # restore, whatever its date.
-          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -not -path '*/eu/ciechanowiec/*' \
-            | sort > "${RUNNER_TEMP}/maven-kept"
           if comm -13 "${RUNNER_TEMP}/maven-restored" "${RUNNER_TEMP}/maven-kept" | grep -q .; then
             echo 'value=true' >> "${GITHUB_OUTPUT}"
           fi
@@ -716,9 +718,9 @@ jobs:
           key: ${{ needs.central-answers.outputs.records_key }}
 
       - name: 'List the libraries the Maven repository was restored with'
-        run: |
-          mkdir -p ~/.m2/repository
-          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) | sort > "${RUNNER_TEMP}/maven-restored"
+        uses: ./.github/actions/list-maven-repository
+        with:
+          list: 'maven-restored'
 
       - name: 'Start the dev container'
         # The mirror of the toolchain archives, when the repository has one, in a secret that masks the credentials
@@ -785,15 +787,17 @@ jobs:
       # The Maven repository is kept for the next run only when this run downloaded a library it lacked, so a
       # library the build newly needs is asked of Maven Central once rather than on every run, which a throttled
       # runner would answer with HTTP 429.
+      - name: 'List the libraries the Maven repository holds now'
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/list-maven-repository
+        with:
+          list: 'maven-kept'
+
       - name: 'Find what the build downloaded'
         id: maven-downloads
         if: ${{ !cancelled() }}
         run: |
           set -eu
-          # Maven dates a download by the server's copy, so a library is new when its file was not listed at the
-          # restore, whatever its date.
-          find ~/.m2/repository -type f \( -name '*.jar' -o -name '*.pom' \) -not -path '*/eu/ciechanowiec/*' \
-            | sort > "${RUNNER_TEMP}/maven-kept"
           if comm -13 "${RUNNER_TEMP}/maven-restored" "${RUNNER_TEMP}/maven-kept" | grep -q .; then
             echo 'value=true' >> "${GITHUB_OUTPUT}"
           fi
