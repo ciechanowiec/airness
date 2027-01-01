@@ -52,7 +52,8 @@ final class UnwrappedText {
             unwrapped.append(paragraph(plain.substring(written, gap.start()), page)).append(gap.group());
             written = gap.end();
         }
-        return unwrapped.append(paragraph(plain.substring(written), page)).toString();
+        // A line without an indent can join the one before it and leave the rest with an indent they share.
+        return dedented(unwrapped.append(paragraph(plain.substring(written), page)).toString());
     }
 
     private static String paragraph(String block, int page) {

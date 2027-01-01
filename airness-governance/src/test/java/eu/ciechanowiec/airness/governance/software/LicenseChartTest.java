@@ -54,6 +54,17 @@ class LicenseChartTest {
         );
     }
 
+    @Test
+    void countsTheLicensesOfAChoiceThatIsTooLongForALabel() {
+        List<String> labels = LicenseChart.of(
+            List.of(
+                licensed("EPL-2.0 OR GPL-2.0-with-classpath-exception"),
+                licensed("EPL-2.0 OR GPL-2.0-with-classpath-exception OR BSD-3-Clause")
+            )
+        ).bars().stream().map(Bar::label).toList();
+        assertEquals(List.of("EPL-2.0 or another", "EPL-2.0 or 2 others"), labels);
+    }
+
     private static SoftwareComponent licensed(String license) {
         return SoftwareReports.component("kit", "1", ComponentGroup.INCLUDED, license);
     }

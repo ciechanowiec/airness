@@ -69,9 +69,21 @@ public record LicenseChart(
         String line = new AsciiDocText().plain(license);
         String words = line.isEmpty() ? "Not stated"
             : line.replace(LicenseExpression.DISJUNCTION, " or ").replace(LicenseExpression.CONJUNCTION, " and ");
-        if (words.length() <= LONGEST_LABEL) {
-            return words;
-        }
+        return words.length() <= LONGEST_LABEL ? words : shortened(line, words);
+    }
+
+    private static String shortened(String license, String words) {
+        List<String> choice = List.of(license.split(LicenseExpression.DISJUNCTION, -1));
+        boolean counted = choice.size() > 1 && choice.getFirst().length() < LONGEST_LABEL / 2;
+        return counted ? counted(choice) : cut(words);
+    }
+
+    // A choice is told by its first license and how many more it has, so two long choices don't look alike.
+    private static String counted(List<String> choice) {
+        return choice.getFirst() + (choice.size() == 2 ? " or another" : " or " + (choice.size() - 1) + " others");
+    }
+
+    private static String cut(String words) {
         String cut = words.substring(0, LONGEST_LABEL - 2);
         int end = cut.lastIndexOf(' ');
         return (end < 0 ? cut : cut.substring(0, end)) + " ...";
