@@ -23,6 +23,9 @@ rules:
   Readability.ParagraphSentences: off
   Structure.DominantSubsection: off
   Structure.SectionBodyLength: off
+  # Throughout January, this rule takes every full date of the year before for a mistyped year, and the report states
+  # when a reason was documented. Remove the entry with the release of adocent that no longer has the rule.
+  LanguageTool.DATE_NEW_YEAR: off
 
 convert:
   pdf:

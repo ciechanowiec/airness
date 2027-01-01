@@ -184,7 +184,8 @@ class SoftwareReportDocumentTest {
             .getOrDefault(".adocent/adocent.yaml", "");
         for (
             String rule : List.of(
-                "Readability.ParagraphSentences", "Structure.DominantSubsection", "Structure.SectionBodyLength"
+                "Readability.ParagraphSentences", "Structure.DominantSubsection", "Structure.SectionBodyLength",
+                "LanguageTool.DATE_NEW_YEAR"
             )
         ) {
             assertTrue(settings.contains("\n  " + rule + ": off\n"), settings);
