@@ -13,6 +13,10 @@ import org.apache.maven.project.MavenProject;
  * followed by the self additions the catalogue ships, so each clone of the harness installs into a local
  * Maven repository of its own. Every goal that checks or writes a pinned file asks here, so the check, the
  * repair and the repository policy never disagree about which reading applies.
+ *
+ * <p>The catalogue holds the files of every layer, because the plugin itself depends on each artifact that ships
+ * them. A layer that only the parent of its stack added to the plugin would be missing in a build that starts in a
+ * module with another parent, and the repository's files would then be judged without it.
  */
 @UtilityClass
 final class TreeCatalogue {

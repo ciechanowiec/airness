@@ -15,7 +15,7 @@ import java.util.stream.Stream;
  * <p>A layer declares its generated files in {@code airness/generated/<layer>.txt} on the plugin
  * classpath, one path per line, optionally followed by a tab and the location it applies to ({@code ROOT}
  * unless stated), exactly as a managed-file manifest places a file. A layer with no such file declares
- * none, which is how a layer published from another repository adds its own. Each declaration is placed
+ * none. Each declaration is placed
  * at every site carrying its layer at its location, so a generated file of a node project is named
  * in each node project rather than once at the root. One file per layer is read, so a layer has
  * one owner: a second jar shipping the same declaration would be shadowed by the first.

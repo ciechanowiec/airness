@@ -40,10 +40,15 @@ class HarnessSupportTest {
             .toList();
         assertEquals(
             List.of(Layer.GENERIC, Layer.JAVA, Layer.NODE),
-            agents.stream().map(ManagedAsset::owner).toList(),
-            "every layer the repository ships contributes its own block to the root instructions"
+            agents.stream().map(ManagedAsset::owner).filter(HarnessSupportTest::general).toList(),
+            "every general layer contributes its own block to the root instructions, beside those of the stacks"
         );
         assertTrue(agents.stream().allMatch(asset -> asset.policy() == AssetPolicy.SECTION));
+    }
+
+    // A layer that refines another is the layer of a stack, whose own registration test holds its files.
+    private static boolean general(Layer layer) {
+        return Stream.of(Layer.values()).noneMatch(layer::refines);
     }
 
     @Test

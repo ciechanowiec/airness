@@ -87,6 +87,9 @@ class StackConfinementTest {
             "the reactor modules, the npm-only one kept out of Central"
         ),
         new Entry(
+            "airness-maven-plugin/pom.xml", Set.of(ASSETS_MODULE), "the stack's managed files, which the plugin carries"
+        ),
+        new Entry(
             PLUGIN + "repository/EditorconfigMojo.java", Set.of(STARTER, "payload-types.ts"),
             "the types generated for the stack's starter, which keep the formatting their generator gives them"
         ),

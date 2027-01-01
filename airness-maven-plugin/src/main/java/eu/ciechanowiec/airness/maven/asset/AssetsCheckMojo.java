@@ -67,7 +67,10 @@ public final class AssetsCheckMojo extends AbstractRepositoryMojo {
         exempt.forEach(path -> this.getLog().info("This project owns " + path + " rather than the harness"));
         Path root = this.repositoryRoot();
         AssetCatalogue catalogue = TreeCatalogue.of(this.project(), root);
-        List<AssetSite> sites = RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root);
+        List<AssetSite> sites = RepositorySites.read(
+            this.builder, this.session().getProjectBuildingRequest(), root,
+            leftOut -> this.getLog().warn(leftOut.description())
+        );
         List<Findings> assets = new AssetCheck(root, catalogue, exempt, sites).findings();
         List<Findings> versions = new VersionFileCheck(root, catalogue, exempt, sites).findings();
         List<Findings> licenses = new RootLicenseCheck(root).findings();

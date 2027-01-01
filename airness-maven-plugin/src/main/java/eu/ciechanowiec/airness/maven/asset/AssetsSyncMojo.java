@@ -8,12 +8,14 @@ import eu.ciechanowiec.airness.governance.markdown.SkillLinks;
 import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
@@ -79,9 +81,11 @@ public final class AssetsSyncMojo extends AbstractMojo {
      * <p>Every branch says something. A goal a project is told to run and then review has to
      * distinguish "nothing needed writing" from "this project was not the one to write it", and a
      * silent exit with an empty diff reads identically to both.
+     *
+     * @throws MojoFailureException when a module whose layers decide the files cannot be read
      */
     @Override
-    public void execute() {
+    public void execute() throws MojoFailureException {
         if (this.skip) {
             this.getLog().info("Skipping Airness because skipTests is true");
         } else if (RepositoryProjects.owns(this.session().getTopLevelProject(), this.project())) {
@@ -95,9 +99,14 @@ public final class AssetsSyncMojo extends AbstractMojo {
         }
     }
 
-    private void write() {
+    private void write() throws MojoFailureException {
         Path root = Repository.rootFrom(this.project().getBasedir().toPath());
-        List<AssetSite> sites = RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root);
+        List<LeftOutProject> leftOut = new ArrayList<>();
+        List<AssetSite> sites = RepositorySites.read(
+            this.builder, this.session().getProjectBuildingRequest(), root, leftOut::add
+        );
+        leftOut.forEach(unread -> this.getLog().warn(unread.description()));
+        refuseMissingLayers(leftOut);
         List<String> unmanagedFiles = CommaList.entries(this.unmanaged);
         AssetSync assets = new AssetSync(root, TreeCatalogue.of(this.project(), root), unmanagedFiles, sites);
         List<String> files = assets.write();
@@ -117,6 +126,19 @@ public final class AssetsSyncMojo extends AbstractMojo {
         denials.forEach(rule -> this.getLog().info("Removed " + rule + " from " + ClaudeSettings.SHARED));
         if (written.isEmpty() && denials.isEmpty()) {
             this.getLog().info("Every file the harness owns was already in place");
+        }
+    }
+
+    // Without the layers of such a module the run would take their blocks out of the files they share.
+    private static void refuseMissingLayers(List<LeftOutProject> leftOut) throws MojoFailureException {
+        List<String> modules = leftOut.stream().filter(LeftOutProject::mayCarryLayer)
+            .map(unread -> unread.file().toString()).toList();
+        if (!modules.isEmpty()) {
+            throw new MojoFailureException(
+                "Wrote no managed file, because Maven cannot build " + String.join(", ", modules)
+                    + ", which may carry a layer whose files this run would remove. Repair each file named, or move one"
+                    + " that is no module of this repository to a resource directory"
+            );
         }
     }
 

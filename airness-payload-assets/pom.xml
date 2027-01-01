@@ -6,8 +6,9 @@
 
     <!--
         The Payload stack's inputs to the generic managed-file and generated-file mechanisms, read off the plugin
-        classpath: airness-parent-payload adds this jar to airness-maven-plugin, so the catalogue sees
-        airness/manifest/payload.tsv and the list of generated files sees airness/generated/payload.txt. It holds
+        classpath: airness-maven-plugin depends on this jar, so the catalogue sees airness/manifest/payload.tsv and
+        the list of generated files sees airness/generated/payload.txt. The
+        files reach only a repository with a module that inherits airness-parent-payload. The jar holds
         resources only and is built like airness-assets, under the aggregator's own checks.
     -->
     <parent>

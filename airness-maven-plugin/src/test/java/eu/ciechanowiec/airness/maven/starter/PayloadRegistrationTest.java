@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
 import eu.ciechanowiec.airness.governance.asset.AssetLocation;
 import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.asset.Layer;
+import eu.ciechanowiec.airness.governance.asset.ManagedAsset;
 import eu.ciechanowiec.airness.maven.FixtureProjects;
 import eu.ciechanowiec.airness.maven.HarnessVersions;
 import eu.ciechanowiec.airness.maven.LocalRepository;
@@ -82,6 +84,24 @@ class PayloadRegistrationTest {
             ),
             RepositorySites.of(root, List.of(plain, payload)),
             "one directory is one site, carrying the union of what every module listing it says it is"
+        );
+    }
+
+    @Test
+    void carriesTheManagedFilesOfTheStackWhicheverParentTheRunningModuleInherits() {
+        AssetCatalogue catalogue = new AssetCatalogue(RepositorySites.class.getClassLoader());
+        assertTrue(
+            catalogue.select(AssetLocation.ROOT, Set.of(Layer.GENERIC, Layer.NODE, Layer.PAYLOAD)).stream()
+                .filter(asset -> "AGENTS.md".equals(asset.path())).map(ManagedAsset::owner)
+                .anyMatch(Layer.PAYLOAD::equals),
+            "the stack contributes its own block to the root instructions"
+        );
+        ManagedAsset configuration = catalogue
+            .select(AssetLocation.NODE_PROJECT, Set.of(Layer.NODE, Layer.PAYLOAD)).stream()
+            .filter(asset -> "eslint.config.mjs".equals(asset.path())).findFirst().orElseThrow();
+        assertEquals(
+            Layer.PAYLOAD, configuration.owner(),
+            "a build that starts beside the Payload module must not fall back to the file of the node layer"
         );
     }
 

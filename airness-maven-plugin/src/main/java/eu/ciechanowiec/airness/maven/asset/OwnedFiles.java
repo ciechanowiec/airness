@@ -17,7 +17,7 @@ import lombok.experimental.UtilityClass;
  *
  * <p>Which files they are follows the layers of the whole repository, read the way the managed files read them,
  * so a build started inside one member names the files a build started at the root names. The generic layer
- * declares no generated file of its own, and a stack layer adds its files to the plugin classpath.
+ * declares no generated file of its own, and the plugin carries the lists of every stack layer.
  */
 @UtilityClass
 public final class OwnedFiles {

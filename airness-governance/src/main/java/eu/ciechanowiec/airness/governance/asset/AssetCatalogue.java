@@ -18,8 +18,7 @@ import java.util.stream.Stream;
  * <p>Each layer has a manifest of its own, {@code airness/manifest/<layer>.tsv}, and ships its
  * bodies where {@link AssetBodies} reads them. A row names a path, a policy, optionally a location
  * ({@code ROOT} unless stated), and optionally {@code OVERRIDES <layer>}. The generic manifest is
- * required. The others are read when the classpath carries them, which is how a layer published from
- * another repository adds its files.
+ * required. A layer without a manifest on the classpath adds no file.
  *
  * <p>A manifest deliberately carries no checksum: a checksum in the manifest would be a second spelling
  * of what the shipped bytes already say, and the two would eventually disagree, at which point the

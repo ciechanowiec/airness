@@ -23,8 +23,8 @@
     <name>airness-parent-payload</name>
     <description>
         The parent a Payload CMS module inherits: the node parent, plus the Payload gates the @airness/payload npm
-        package ships, each run by airness:node-gate, and the Payload stack's managed files. A consumer inheriting
-        it declares pom packaging and depends on the @airness/payload npm package at this parent's version.
+        package ships, each run by airness:node-gate. A consumer inheriting it declares pom packaging and depends
+        on the @airness/payload npm package at this parent's version.
     </description>
 
     <properties>
@@ -37,18 +37,6 @@
             <plugin>
                 <groupId>eu.ciechanowiec</groupId>
                 <artifactId>airness-maven-plugin</artifactId>
-                <!--
-                    The Payload stack's managed files and generated-file declarations, on the classpath the asset
-                    catalogue and the list of generated files read. The version is the Airness release's rather than
-                    project.version, which in a consumer is the consumer's own.
-                -->
-                <dependencies>
-                    <dependency>
-                        <groupId>eu.ciechanowiec</groupId>
-                        <artifactId>airness-payload-assets</artifactId>
-                        <version>${airness.version}</version>
-                    </dependency>
-                </dependencies>
                 <!--
                     One node-gate execution per Payload gate, each running the gate the @airness/payload package
                     ships. The precondition runs once the dependencies are installed, before anything else is
