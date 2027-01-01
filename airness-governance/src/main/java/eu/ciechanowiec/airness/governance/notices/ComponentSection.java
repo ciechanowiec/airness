@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.governance.notices;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -9,7 +10,9 @@ import java.util.Set;
 /**
  * The section of the notices that presents one component: its kind and full identity, the license the product takes
  * it under with where that license's full text is, the other licenses it is offered under, where its source is
- * obtained, the copyright lines read from its source and, verbatim, the license files it carries itself.
+ * obtained, the copyright lines read from its source and, verbatim, the license files it carries itself. A text that
+ * an earlier file carries word for word is named with that file instead of quoted again, since many components
+ * carry the same one.
  */
 final class ComponentSection {
 
@@ -22,6 +25,7 @@ final class ComponentSection {
 
     private final Set<String> quoted;
     private final int textsPart;
+    private final Map<String, String> places;
 
     /**
      * Names what the sections refer to.
@@ -32,10 +36,11 @@ final class ComponentSection {
     ComponentSection(Collection<String> quoted, int textsPart) {
         this.quoted = Set.copyOf(quoted);
         this.textsPart = textsPart;
+        this.places = new HashMap<>();
     }
 
     /**
-     * Writes the section of one component.
+     * Writes the section of one component, after those of the components numbered before it.
      *
      * @param out      the notices
      * @param numbered the component
@@ -59,13 +64,13 @@ final class ComponentSection {
         Optional.ofNullable(component.notices().get(NoticeComponent.SOURCE_COPYRIGHTS)).ifPresent(
             copyrights -> copyrights(out, copyrights)
         );
-        this.files(out, component, texts);
+        this.files(out, numbered, texts);
         out.blank();
     }
 
-    // The files the component carries, each verbatim between markers, or that it carries none.
-    private void files(PlainText out, NoticeComponent component, List<String> texts) {
-        List<Map.Entry<String, String>> files = component.notices().entrySet().stream()
+    // The files the component carries, or that it carries none.
+    private void files(PlainText out, NumberedComponent numbered, List<String> texts) {
+        List<Map.Entry<String, String>> files = numbered.component().notices().entrySet().stream()
             .filter(notice -> !NoticeComponent.SOURCE_COPYRIGHTS.equals(notice.getKey()))
             .sorted(Map.Entry.comparingByKey()).toList();
         if (files.isEmpty()) {
@@ -73,9 +78,17 @@ final class ComponentSection {
             return;
         }
         out.blank().line("  Files the component carries:");
-        files.forEach(
-            file -> out.blank().line("  ---- begin " + file.getKey() + " ----")
-                .line(PlainText.normalized(file.getValue())).line("  ---- end " + file.getKey() + " ----")
+        files.forEach(file -> this.file(out, file.getKey(), PlainText.normalized(file.getValue()), numbered.mark()));
+    }
+
+    // A text stands verbatim between markers where it comes first, and every later file that carries it points there.
+    private void file(PlainText out, String name, String text, String mark) {
+        Optional<String> place = Optional.ofNullable(
+            this.places.putIfAbsent(text, PlainText.kept(name) + " of " + PlainText.kept(mark))
+        );
+        place.ifPresentOrElse(
+            earlier -> out.blank().wrapped(INDENT, PlainText.kept(name) + ": the same text as " + earlier + '.'),
+            () -> out.blank().line("  ---- begin " + name + " ----").line(text).line("  ---- end " + name + " ----")
         );
     }
 

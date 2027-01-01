@@ -221,6 +221,40 @@ class ThirdPartyNoticesTest {
     }
 
     @Test
+    void quotesATextThatSeveralFilesShareOnceAndPointsTheLaterFilesToIt() {
+        NoticeComponent first = new NoticeComponent(
+            "org.example:first:jar:1.0", List.of("MIT"), "", Map.of("LICENSE", "Shared terms\n", "NOTICE", "First")
+        );
+        NoticeComponent second = new NoticeComponent(
+            "org.example:second:jar:1.0", List.of("MIT"), "",
+            Map.of("META-INF/LICENSE", "Shared terms  \r\n", "NOTICE", "Second")
+        );
+        String text = new ThirdPartyNotices(POLICY, List.of(second, first), PRODUCT).text();
+        assertAll(
+            () -> assertEquals(text.indexOf("\nShared terms\n"), text.lastIndexOf("\nShared terms\n")),
+            () -> assertTrue(
+                text.contains(
+                    """
+                        [2] org.example:second 1.0
+                        --------------------------------------------------------------------------------
+                          Kind:       Java library (Maven)
+                                      org.example:second:jar:1.0
+                          License:    MIT, full text under "LICENSE TEXT: MIT"
+
+                          Files the component carries:
+
+                          META-INF/LICENSE: the same text as LICENSE of [1].
+
+                          ---- begin NOTICE ----
+                        Second
+                          ---- end NOTICE ----
+                        """
+                )
+            )
+        );
+    }
+
+    @Test
     void presentsTheCopyrightsReadFromTheSourceTheSourceAddressAndTheKindOfEachComponent() {
         String text = new ThirdPartyNotices(POLICY, ALL, PRODUCT).text();
         assertAll(

@@ -22,17 +22,18 @@ import org.jspecify.annotations.Nullable;
  * <p>It names no component of the base image a product ships in as a container image, and says so in its opening:
  * those stay under the licenses that image carries.
  *
- * <p>It is written from the data the license check judges, so the product and the software report cannot
- * disagree about what it holds. It is written for a reader who opens it without knowing what it is: it opens by
- * saying so and by showing how to find one's way, then follows in parts. A summary counts the components under each
- * license. An index lists every component by kind, numbered, with its version and the license the product takes it
- * under, which for a component offered under a choice is the permissive one. A section per component, under the
- * same number, names its kind and full identity, that license and the others it is offered under, where its source
- * is obtained when its license asks for that, the copyright lines read from its source, and the license and notice
- * files it carries itself, each verbatim under its own name, so no text reads as the product's own and none
- * overwrites another. The components shipped under the GNU Lesser General Public License are listed again with the
- * permission that license asks the product's terms to grant. The canonical text of every license named closes the
- * file, once each, which answers for the many components that carry no license file of their own.
+ * <p>It is written from the data the license check judges, so the product and the software report cannot disagree about
+ * what it holds. It is written for a reader who opens it without knowing what it is: it opens by saying so and by
+ * showing how to find one's way, then follows in parts. A summary counts the components under each license. An index
+ * lists every component by kind, numbered, with its version and the license the product takes it under, which for a
+ * component offered under a choice is the permissive one. A section per component, under the same number, names its
+ * kind and full identity, that license and the others it is offered under, where its source is obtained when its
+ * license asks for that, the copyright lines read from its source, and the license and notice files it carries itself,
+ * each verbatim under its own name, so no text reads as the product's own and none overwrites another. A text that
+ * several files share stands once, and the later files name the first. The components shipped under the GNU Lesser
+ * General Public License are listed again with the permission that license asks the product's terms to grant. The
+ * canonical text of every license named closes the file, once each, which answers for the many components that carry no
+ * license file of their own.
  *
  * <p>The text is deterministic: the same components in any order give the same bytes, which is what lets the
  * finished-archive check compare the copy a product carries with the one generated.
