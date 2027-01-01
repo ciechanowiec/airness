@@ -139,6 +139,7 @@ final class GenericRuleFixtures {
             .edit("AGENTS.md", instructions -> instructions + MISSING_GUIDE)
             .write(".claude/settings.json", SETTINGS)
             .write(".agents/skills/Release_Notes/SKILL.md", SKILL)
+            .write("docs/skills-lock.json", "{}\n")
             .write("docs/guide.md", GUIDE)
             .write("Dockerfile", DOCKERFILE)
             .write(".github/workflows/ci.yml", WORKFLOW)

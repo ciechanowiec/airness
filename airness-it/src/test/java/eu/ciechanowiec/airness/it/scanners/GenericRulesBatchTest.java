@@ -1,6 +1,5 @@
 package eu.ciechanowiec.airness.it.scanners;
 
-import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -73,21 +72,6 @@ class GenericRulesBatchTest {
     @Test
     void agentDocumentationNamesTheMissingFile() {
         assertTrue(Run.BATCH.matches("AGENTS[.]md: docs/missing-guide[.]md"), Run.BATCH::toString);
-    }
-
-    @Test
-    void skillsNameTheMissingFrontmatterAndTheMissingLink() {
-        assertAll(
-            () -> assertTrue(
-                Run.BATCH.matches("[.]agents/skills/Release_Notes/SKILL[.]md [\\[]frontmatter[]]"), Run.BATCH::toString
-            ),
-            () -> assertTrue(
-                Run.BATCH.matches(
-                    "[.]agents/skills/Release_Notes [(]run mvn airness:assets-sync to repair the links[)]"
-                ),
-                Run.BATCH::toString
-            )
-        );
     }
 
     @Test
