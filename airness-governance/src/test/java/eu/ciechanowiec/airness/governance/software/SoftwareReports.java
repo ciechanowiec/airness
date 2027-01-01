@@ -52,6 +52,10 @@ final class SoftwareReports {
             List.of(
                 finding(
                     "CVE-2026-1", ReportSeverity.LOW, SoftwareFinding.Status.ACCEPTED, List.of(accepted("parser.js"))
+                ),
+                new SoftwareFinding(
+                    "CVE-2026-9", "", ReportSeverity.HIGH, "", SoftwareFinding.Status.ACCEPTED,
+                    List.of(accepted("inner 5.5")), Map.of("inner 5.5", "kit")
                 )
             ), source(List.of("build pipelines")), evidence(List.of(), true, Set.of())
         );
@@ -135,7 +139,7 @@ final class SoftwareReports {
         return new SoftwareFinding(
             identity, "https://example.org/" + identity, severity, severity == ReportSeverity.UNRATED ? ""
                 : "A *flaw*.",
-            status, accounts
+            status, accounts, Map.of()
         );
     }
 

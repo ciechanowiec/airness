@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -33,7 +34,7 @@ final class ReportView {
             index -> new ReportedComponent(
                 index + 1, report.components().get(index),
                 texts.getOrDefault(report.components().get(index).reference(), List.of()),
-                this.conditions.free(report.components().get(index).license())
+                this.conditions.free(report.components().get(index).license()), Optional.empty()
             )
         ).toList();
     }

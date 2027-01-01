@@ -43,6 +43,6 @@ class ReportCountsTest {
     }
 
     private static ReportAdvisory advisory(String identity, String severity, String artifact) {
-        return new ReportAdvisory(identity, severity, artifact, "A defect.", Optional.empty(), List.of());
+        return new ReportAdvisory(identity, severity, artifact, "A defect.", Optional.empty(), List.of(), "");
     }
 }

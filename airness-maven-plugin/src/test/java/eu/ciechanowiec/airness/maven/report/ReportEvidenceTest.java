@@ -96,6 +96,25 @@ class ReportEvidenceTest {
     }
 
     @Test
+    void namesTheArchiveThatCarriesAnAffectedLibrary() {
+        Path file = this.directory.resolve("scan.json");
+        Map<String, Object> archive = Map.of(
+            "fileName", "tool-1.jar", "filePath", "/repository/tool-1.jar", "packages",
+            List.of(Map.of("id", "pkg:maven/org.tool/tool@1"))
+        );
+        Map<String, Object> inside = Map.of(
+            "fileName", "tool-1.jar (shaded: org.inner:client:5)", "filePath",
+            "/repository/tool-1.jar/META-INF/maven/org.inner/client/pom.xml", "packages",
+            List.of(Map.of("id", "pkg:maven/org.inner/client@5")), "vulnerabilities",
+            List.of(Map.of(NAME, "CVE-2026-4444", "severity", "HIGH"))
+        );
+        ReportJson.write(file, scan(List.of(inside, archive)));
+        ReportAdvisory finding = ReportVulnerabilities.read(file, STARTED).getFirst();
+        assertEquals("pkg:maven/org.inner/client@5", finding.artifact());
+        assertEquals("pkg:maven/org.tool/tool@1", finding.carrier());
+    }
+
+    @Test
     void readsSuppressedSeverityFromTheScannersNestedCvssEvidence() {
         Path file = this.directory.resolve("scan.json");
         List<Map<String, Object>> findings = List.of(

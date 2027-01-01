@@ -18,12 +18,12 @@ class ImageRepairTest {
 
     private static final ReportAdvisory OPEN = new ReportAdvisory(
         "GHSA-undici", "HIGH", "pkg:npm/undici@6.28.0", "Request smuggling", Optional.empty(),
-        List.of()
+        List.of(), ""
     );
     private static final ReportAdvisory MITIGATED = new ReportAdvisory(
         "GHSA-glob", "MEDIUM", "pkg:npm/glob@13.0.6", "Path traversal",
         Optional.of(new ReportMitigation("Unused at runtime.", "2026-11-15")),
-        List.of()
+        List.of(), ""
     );
 
     @Test

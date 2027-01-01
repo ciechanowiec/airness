@@ -10,6 +10,7 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportLicenses;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import eu.ciechanowiec.airness.maven.shipped.MavenLicenseMetadata;
 import eu.ciechanowiec.airness.maven.shipped.MavenReportArtifacts;
+import eu.ciechanowiec.airness.maven.shipped.NoticedPackages;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -31,7 +32,8 @@ import org.apache.maven.project.ProjectBuildingRequest;
  * {@code shipped-sbom} goal rewrites for it: a dependency the archive leaves out has the {@code excluded} scope, and
  * what
  * the shipped dependencies carry inside the archive is listed as {@link CarriedReportInputs} describes. The tools that
- * serve the whole build, which {@link BuildTools} names, are listed under one module.
+ * serve the whole build, which {@link BuildTools} names, are listed under one module. What only the module's notices
+ * name, such as a font it declares, is listed as {@link NoticedPackages} reads it.
  */
 public final class ReportInputs {
 
@@ -120,12 +122,15 @@ public final class ReportInputs {
         CarriedReportInputs carried = CarriedReportInputs.read(project, this.metadata, dependencies);
         ImageReportInputs shipped = this.images.apply(project);
         NpmReportInputs npm = NpmReportInputs.read(project, this.started, this.osv, shipped.language());
-        List<ReportPackage> packages = npm.packages(
+        List<ReportPackage> resolved = npm.packages(
             Stream.of(
                 dependencies, carried.packages(), PluginReportInputs.read(project, build, this.started),
                 owner ? tools.packages(project.getId()) : List.<ReportPackage>of()
             ).flatMap(List::stream).toList()
         );
+        List<ReportPackage> packages = Stream.concat(
+            resolved.stream(), NoticedPackages.read(project.getId(), build, resolved).stream()
+        ).toList();
         Path scan = build.resolve("dependency-check-report.json");
         List<ReportAdvisory> advisories = ReportVulnerabilities.read(scan, this.started);
         List<ReportAdvisory> runtimes = PackageExceptions.judged(

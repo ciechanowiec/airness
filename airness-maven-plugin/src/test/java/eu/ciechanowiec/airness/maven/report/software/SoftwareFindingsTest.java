@@ -11,6 +11,7 @@ import eu.ciechanowiec.airness.governance.software.SoftwareComponent;
 import eu.ciechanowiec.airness.governance.software.SoftwareFinding;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -53,7 +54,7 @@ class SoftwareFindingsTest {
             List.of(
                 new ReportAdvisory(
                     "ALPINE-CVE-2026-2", "Unknown", "pkg:apk/alpine/tls@3.5?distro=3.24.1", " ",
-                    Optional.of(waiting), List.of("GHSA-aaaa-bbbb-cccc", "CVE-2026-2")
+                    Optional.of(waiting), List.of("GHSA-aaaa-bbbb-cccc", "CVE-2026-2"), ""
                 )
             )
         ).getFirst();
@@ -90,14 +91,34 @@ class SoftwareFindingsTest {
         assertEquals(List.of("absent 1.0.0"), found.getLast().accounts().getFirst().references());
     }
 
+    @Test
+    void namesTheComponentThatHoldsAPartNoListNames() {
+        SoftwareFinding found = FINDINGS.read(
+            List.of(
+                new ReportAdvisory(
+                    "CVE-2026-5", "HIGH", "pkg:maven/org.inner/client@5.5", "", Optional.empty(), List.of(),
+                    "pkg:maven/org.lib/parser@3.1"
+                ),
+                new ReportAdvisory(
+                    "CVE-2026-5", "HIGH", "pkg:maven/org.inner/core@5.3", "", Optional.empty(), List.of(),
+                    "pkg:maven/org.lib/absent@1.0"
+                )
+            )
+        ).getFirst();
+        assertEquals(Map.of("org.inner:client 5.5", LIBRARY), found.holders());
+        assertEquals(
+            List.of("org.inner:client 5.5", "org.inner:core 5.3"), found.accounts().getFirst().references()
+        );
+    }
+
     private static ReportAdvisory accepted(String artifact, ReportMitigation reason) {
         return new ReportAdvisory(
-            "CVE-2026-1", "HIGH", artifact, "A flaw.", Optional.of(reason), List.of()
+            "CVE-2026-1", "HIGH", artifact, "A flaw.", Optional.of(reason), List.of(), ""
         );
     }
 
     private static ReportAdvisory open(String identity, String severity, String artifact) {
-        return new ReportAdvisory(identity, severity, artifact, "", Optional.empty(), List.of());
+        return new ReportAdvisory(identity, severity, artifact, "", Optional.empty(), List.of(), "");
     }
 
     private static SoftwareComponent component(String reference) {

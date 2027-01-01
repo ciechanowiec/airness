@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.ciechanowiec.airness.governance.report.LicenseClass;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class ReportedComponentTest {
@@ -34,11 +35,11 @@ class ReportedComponentTest {
 
     @Test
     void namesWhatTheListDoesNotHoldWithoutAPlaceInIt() {
-        ReportedComponent file = ReportedComponent.unlisted("bundle.js");
+        ReportedComponent file = ReportedComponent.unlisted("bundle.js", Optional.empty());
         assertFalse(file.listed());
         assertEquals("bundle.js", file.name());
         assertEquals("", file.group());
-        assertTrue(new ReportedComponent(1, file.component(), List.of(), false).listed());
+        assertTrue(new ReportedComponent(1, file.component(), List.of(), false, Optional.empty()).listed());
     }
 
     private static String page(String name, String version, String kind, boolean bundled) {
@@ -46,7 +47,7 @@ class ReportedComponentTest {
             1, new SoftwareComponent(
                 new SoftwareComponent.Identity(name, name, version, kind), ComponentGroup.INCLUDED, "MIT",
                 LicenseClass.PERMISSIVE, true, bundled, List.of()
-            ), List.of(), false
+            ), List.of(), false, Optional.empty()
         ).page();
     }
 }

@@ -2,12 +2,13 @@ package eu.ciechanowiec.airness.maven.report.software;
 
 import eu.ciechanowiec.airness.governance.software.SoftwareComponent;
 import eu.ciechanowiec.airness.maven.report.evidence.PackageUrl;
+import eu.ciechanowiec.airness.maven.shipped.ListedComponent;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * How a registry names a component, read from the reference the SBOM names it by: a package URL, or the coordinate of a
- * Maven artifact.
+ * Maven artifact, or the path of a file the project declares, which its own name stands for.
  *
  * @param name       the name
  * @param version    the version, empty when the reference states none
@@ -25,6 +26,9 @@ record ComponentNames(String name, String version, String kind, String classifie
     private static final Pattern REGISTRY = Pattern.compile("[?&]repository_url=([^&#]+)");
 
     static ComponentNames of(String reference) {
+        if (reference.startsWith(ListedComponent.FILE_REFERENCE)) {
+            return new ComponentNames(reference.substring(reference.lastIndexOf('/') + 1), "", "file", "");
+        }
         return reference.startsWith(PURL) ? addressed(reference) : coordinate(reference.split(":", -1));
     }
 

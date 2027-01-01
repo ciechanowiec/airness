@@ -14,10 +14,11 @@ import java.util.stream.Stream;
  * @param description the advisory's description
  * @param mitigation  the recorded account, or empty while the advisory is open
  * @param aliases     the advisory's other identifiers, such as the CVE a distribution's advisory answers
+ * @param carrier     the package URL of the archive that holds the affected artifact inside itself, or empty
  */
 public record ReportAdvisory(
     String identity, String severity, String artifact, String description, Optional<ReportMitigation> mitigation,
-    List<String> aliases
+    List<String> aliases, String carrier
 ) {
 
     /**
@@ -77,7 +78,7 @@ public record ReportAdvisory(
     public ReportAdvisory merge(ReportAdvisory other) {
         List<String> names = Stream.concat(this.aliases.stream(), other.aliases.stream()).distinct().sorted().toList();
         return new ReportAdvisory(
-            this.identity, this.severity, this.artifact, this.description, this.mitigation, names
+            this.identity, this.severity, this.artifact, this.description, this.mitigation, names, this.carrier
         );
     }
 
@@ -89,7 +90,8 @@ public record ReportAdvisory(
      */
     public ReportAdvisory covered(ReportMitigation account) {
         return new ReportAdvisory(
-            this.identity, this.severity, this.artifact, this.description, Optional.of(account), this.aliases
+            this.identity, this.severity, this.artifact, this.description, Optional.of(account), this.aliases,
+            this.carrier
         );
     }
 

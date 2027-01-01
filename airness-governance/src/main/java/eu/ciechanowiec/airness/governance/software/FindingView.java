@@ -61,8 +61,12 @@ record FindingView(List<SoftwareFinding> findings, Map<String, ReportedComponent
         return new ListedFinding(
             finding, references.stream().map(
                 reference -> Optional.ofNullable(this.components.get(reference))
-                    .orElseGet(() -> ReportedComponent.unlisted(reference))
+                    .orElseGet(() -> ReportedComponent.unlisted(reference, this.holder(finding, reference)))
             ).toList()
         );
+    }
+
+    private Optional<ReportedComponent> holder(SoftwareFinding finding, String name) {
+        return Optional.ofNullable(finding.holders().get(name)).map(this.components::get);
     }
 }

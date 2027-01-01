@@ -66,7 +66,7 @@ class ReportInventoryTest {
         ReportAdvisory first = open("CVE-2026-0008", HIGH);
         ReportAdvisory second = new ReportAdvisory(
             first.identity(), first.severity(), first.artifact(), first.description(), first.mitigation(),
-            List.of("GHSA-aaaa-bbbb-cccc")
+            List.of("GHSA-aaaa-bbbb-cccc"), ""
         );
         assertEquals(first.key(), second.key());
         assertEquals(List.of("GHSA-aaaa-bbbb-cccc"), first.merge(second).aliases());

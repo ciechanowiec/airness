@@ -86,7 +86,7 @@ record SoftwareFindings(Map<String, List<String>> references, LocalDate today) {
                     entry.getValue().stream().distinct().toList(), entry.getKey().base(), entry.getKey().fixed(),
                     entry.getKey().reason(), entry.getKey().day()
                 )
-            ).toList()
+            ).toList(), this.holders(advisories)
         );
     }
 
@@ -96,9 +96,21 @@ record SoftwareFindings(Map<String, List<String>> references, LocalDate today) {
         if (!artifact.startsWith(PURL)) {
             return Stream.of(artifact);
         }
+        return this.references.getOrDefault(ComponentNames.of(artifact).key(), List.of(unlisted(artifact))).stream();
+    }
+
+    private static String unlisted(String artifact) {
         ComponentNames names = ComponentNames.of(artifact);
-        return this.references.getOrDefault(names.key(), List.of((names.name() + ' ' + names.version()).strip()))
-            .stream();
+        return (names.name() + ' ' + names.version()).strip();
+    }
+
+    // A library packed inside another one is no component of its own, but the one that holds it is.
+    private Map<String, String> holders(Collection<ReportAdvisory> advisories) {
+        return advisories.stream().filter(advisory -> advisory.artifact().startsWith(PURL))
+            .filter(advisory -> advisory.carrier().startsWith(PURL)).flatMap(
+                advisory -> this.references.getOrDefault(ComponentNames.of(advisory.carrier()).key(), List.of())
+                    .stream().limit(1).map(reference -> Map.entry(unlisted(advisory.artifact()), reference))
+            ).collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue, (first, _) -> first));
     }
 
     private Recorded recorded(ReportAdvisory advisory) {

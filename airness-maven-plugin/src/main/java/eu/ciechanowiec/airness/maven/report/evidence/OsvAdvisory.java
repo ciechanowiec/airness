@@ -69,7 +69,7 @@ public record OsvAdvisory(
         return new OsvAdvisory(
             new ReportAdvisory(
                 identity, severity, query.artifact(), description, Optional.empty(),
-                identifiers.stream().filter(name -> !name.equals(identity)).sorted().toList()
+                identifiers.stream().filter(name -> !name.equals(identity)).sorted().toList(), ""
             ),
             identifiers, query.fixedIn(vulnerability), published(vulnerability)
         );
@@ -96,7 +96,8 @@ public record OsvAdvisory(
         return new OsvAdvisory(
             new ReportAdvisory(
                 this.advisory.identity(), rating.severity(), this.advisory.artifact(),
-                this.advisory.description(), this.advisory.mitigation(), this.advisory.aliases()
+                this.advisory.description(), this.advisory.mitigation(), this.advisory.aliases(),
+                this.advisory.carrier()
             ), this.identifiers, this.fixed, this.published
         );
     }

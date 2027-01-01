@@ -30,7 +30,11 @@ public record ListedComponent(
     Optional<Coordinate> carrier, ShippedPackage.Edges edges
 ) {
 
-    private static final String FILE_REFERENCE = "file:";
+    /**
+     * What the reference of a declared file starts with.
+     */
+    public static final String FILE_REFERENCE = "file:";
+
     private static final String VERSION = "version";
     private static final String COORDINATE = "coordinate";
     private static final String CARRIER = "carrier";

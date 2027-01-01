@@ -4,7 +4,7 @@
 <#function opening number><#return counted(number)?cap_first></#function>
 <#function listed items><#if items?size < 3><#return items?join(" and ")></#if><#return items[0..<items?size - 1]?join(", ") + ", and " + items?last></#function>
 <#function versioned component among><#return component.name + (among?filter(other -> other.name == component.name)?size > 1)?then(" " + component.version, "")></#function>
-<#function reference component among><#if !component.listed()><#return adoc.code(component.name)></#if><#return "xref:#component-" + component.number?c + "[" + adoc.code(versioned(component, among)) + "]"></#function>
+<#function reference component among><#if component.holder().isPresent()><#return adoc.code(component.name) + ", which is part of " + reference(component.holder().get(), among)></#if><#if !component.listed()><#return adoc.code(component.name)></#if><#return "xref:#component-" + component.number?c + "[" + adoc.code(versioned(component, among)) + "]"></#function>
 <#function references components><#return listed(components?map(component -> reference(component, components)))></#function>
 <#function versionOf component><#return component.version?has_content?then(adoc.code(component.version), "Not stated")></#function>
 <#function licenseOf component><#return component.license?has_content?then(adoc.licenses(component.license), "Not stated")></#function>

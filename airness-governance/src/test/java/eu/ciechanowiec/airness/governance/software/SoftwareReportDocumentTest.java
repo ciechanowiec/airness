@@ -57,7 +57,9 @@ class SoftwareReportDocumentTest {
             "`+EPL-2.0+` or `+Apache-2.0+`", "== Missing License Texts",
             "https://central.sonatype.com/artifact/org.sample/parser/2.0[`+2.0+`^]", "| Yes | Not required",
             "None of the included xref:#component[components] contains its license text.",
-            "in `+parser.js+`. The database describes", "| Low | Not determined |"
+            "in `+parser.js+`. The database describes", "| Low | Not determined |",
+            "in `+inner 5.5+`, which is part of xref:#component-3[`+kit+`]. The database contains",
+            "| High | Development"
         );
         assertLacks(SoftwareReports.library(), "A gold bar", "The word _and_");
     }
@@ -168,7 +170,7 @@ class SoftwareReportDocumentTest {
         SoftwareReport bare = SoftwareReports.bare();
         SoftwareFinding finding = new SoftwareFinding(
             "jquery issue: 11974", "", ReportSeverity.LOW, "", SoftwareFinding.Status.OPEN,
-            List.of(SoftwareReports.awaiting("", false, "kit"))
+            List.of(SoftwareReports.awaiting("", false, "kit")), Map.of()
         );
         SoftwareReport report = new SoftwareReport(
             bare.project(), bare.components(), bare.licenses(), List.of(), List.of(finding), bare.source(),

@@ -13,6 +13,7 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportLicenses;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
+import eu.ciechanowiec.airness.maven.shipped.ListedComponent;
 import eu.ciechanowiec.airness.maven.shipped.ReportLicenseChoice;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -206,12 +207,23 @@ final class ReportSbom {
                 ReportLicenseChoice.from(entry.licenses()), properties(entry)
             );
         }
+        return entry.coordinate().startsWith(ListedComponent.FILE_REFERENCE) ? file(entry) : artifact(entry);
+    }
+
+    private static Map<String, Object> file(ReportPackage entry) {
+        return Map.of(
+            "type", "file", "bom-ref", entry.coordinate(), "name",
+            entry.coordinate().substring(ListedComponent.FILE_REFERENCE.length()), "licenses",
+            ReportLicenseChoice.from(entry.licenses()), "properties", properties(entry)
+        );
+    }
+
+    private static Map<String, Object> artifact(ReportPackage entry) {
         String[] coordinate = entry.coordinate().split(":", -1);
-        List<Map<String, Object>> licenses = ReportLicenseChoice.from(entry.licenses());
         return Map.of(
             "type", "library", "bom-ref", entry.coordinate(), "group", coordinate[0],
-            "name", coordinate[1], "version", coordinate[coordinate.length - 1], "licenses", licenses,
-            "properties", properties(entry)
+            "name", coordinate[1], "version", coordinate[coordinate.length - 1], "licenses",
+            ReportLicenseChoice.from(entry.licenses()), "properties", properties(entry)
         );
     }
 
