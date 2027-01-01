@@ -66,6 +66,8 @@ A clone at `/work/airness` installs into `~/.m2/clones/work/airness` and reads t
 
 ## Coding Style & Naming Conventions
 
+Write the harness in Java where reasonable.
+
 Prefer focused classes and explanatory Javadoc for public APIs.
 
 Give agent features parity across Claude Code, Codex and GitHub Copilot where practical: prefer the form all three share, add an agent-specific file only where one lacks it, and accept a gap that a build check covers.
