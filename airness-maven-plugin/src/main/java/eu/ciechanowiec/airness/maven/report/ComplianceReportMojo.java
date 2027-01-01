@@ -12,7 +12,7 @@ import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
 
 /**
- * Regenerates dependency evidence, lists the images every module ships from its own base directory, and writes an
+ * Regenerates dependency evidence, lists the images every module ships from its own base directory, and writes a
  * software report outside full verification.
  */
 @Mojo(

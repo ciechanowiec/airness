@@ -18,6 +18,17 @@ class UnwrappedTextTest {
     }
 
     @Test
+    void removesTheIndentLeftOnceALineWithoutOneJoinedTheLineBefore() {
+        assertEquals(
+            "The above copyright notice and this permission notice shall be included in all copies of it.\n\nEnd.",
+            UnwrappedText.of(
+                " The above copyright notice and this permission notice "
+                    + "shall be\nincluded in all copies of it.\n\n End.\n"
+            )
+        );
+    }
+
+    @Test
     void joinsAWordDividedAtItsHyphen() {
         assertEquals(
             "Each contributor grants to you a perpetual, worldwide, royalty-free and non-exclusive license.",
