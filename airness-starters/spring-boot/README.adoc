@@ -413,7 +413,7 @@ The font files come from {l-fontsource} packages and ship with the application, 
 The icons come from {l-lucide}, a set of more than a thousand icons. The build copies only the icons that the templates name into the one file `sprite.svg`, so a page downloads one small file instead of the whole set.
 . *Licenses*
 +
-Every package whose code, fonts, or icons the xref:#frontend-resources-definition[frontend resources] carry is a production dependency in `package.json`, so the third-party notices that {l-airness} generates name it with its license. The notices list the {l-maven} dependencies too, and {l-maven} packages them into the JAR at `BOOT-INF/classes/META-INF/THIRD-PARTY-NOTICES.txt`, which the application doesn't serve.
+Every package whose code, fonts, or icons the xref:#frontend-resources-definition[frontend resources] carry is a production dependency in `package.json`, so the third-party notices that {l-airness} generates name it with its license. The notices list the {l-maven} dependencies too, and {l-maven} packages them into the JAR at `META-INF/THIRD-PARTY-NOTICES.txt`, which the application doesn't serve.
 
 == About the Document
 
