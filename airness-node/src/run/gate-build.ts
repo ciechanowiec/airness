@@ -16,6 +16,7 @@ import { MANIFEST, type Member, membersOf, readJson } from '#src/project'
 import { ROOT_MEMBER_PATH } from '#src/workspace'
 import { runApp } from './app-process.js'
 import { developmentCopies } from './development-copies.js'
+import { developmentDrawings } from './development-drawings.js'
 import { memberBin } from './member-tools.js'
 import { buildDirectoryOf, forgetBuild, nextEnvironment, stampBuild, UNRESOLVED_NEXT } from './next-build.js'
 import { type ShippedCarried, shippedCarried } from './shipped-carried.js'
@@ -56,7 +57,10 @@ const shipLicenses = (member: Member, context: GateContext, next: NextOutput | u
   const shipped: readonly string[] = [...packedOutputsOf(location), ...(next === undefined ? [] : [next.static])]
   const breaches: readonly (readonly [string, readonly string[]])[] = [
     [LGPL_SUMMARY, lgplProblems(member.projectRoot, next?.standalone, packages)],
-    [COPIES_SUMMARY, developmentCopies(member.projectRoot, shipped)],
+    [
+      COPIES_SUMMARY,
+      [...developmentCopies(member.projectRoot, shipped), ...developmentDrawings(member.projectRoot, shipped)],
+    ],
   ]
   const broken: readonly (readonly [string, readonly string[]])[] = breaches.filter(
     ([, problems]: readonly [string, readonly string[]]): boolean => problems.length > 0,

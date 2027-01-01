@@ -19,7 +19,7 @@ const OWN_DOCUMENT: RegExp =
   /^(?:licen[cs]e|notice|copying|readme|changelog|history|authors|third[-_]?party)(?:[._-].*)?$|^package\.json$/iu
 
 /** One regular file and its size. */
-interface SizedFile {
+export interface SizedFile {
   readonly file: string
   readonly size: number
 }
@@ -34,8 +34,12 @@ interface Candidate {
 
 const entriesOf = (directory: string): readonly Dirent[] => readdirSync(directory, { withFileTypes: true })
 
-// Every regular file beneath a directory, through no link and into no nested node_modules.
-const filesUnder = (directory: string): readonly SizedFile[] =>
+/**
+ * Every regular file beneath a directory, through no link and into no nested node_modules.
+ * @param directory an existing directory.
+ * @returns the files with their sizes, in directory order.
+ */
+export const filesUnder = (directory: string): readonly SizedFile[] =>
   entriesOf(directory).flatMap((entry: Dirent): readonly SizedFile[] => {
     const file: string = path.join(directory, entry.name)
     if (entry.isDirectory()) {
@@ -46,7 +50,12 @@ const filesUnder = (directory: string): readonly SizedFile[] =>
 
 const digestOf = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex')
 
-const productionOf = (projectRoot: string): ReadonlySet<string> | undefined => {
+/**
+ * The packages the product runs, by name and version.
+ * @param projectRoot the node project directory.
+ * @returns the packages, or undefined when the lockfile is unreadable.
+ */
+export const productionOf = (projectRoot: string): ReadonlySet<string> | undefined => {
   const text: string | undefined = readText(path.join(projectRoot, LOCKFILE))
   const lockfile: Lockfile | undefined = text === undefined ? undefined : readLockfile(text)
   return lockfile === undefined ? undefined : productionKeys(lockfile)
