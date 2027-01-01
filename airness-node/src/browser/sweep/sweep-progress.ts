@@ -6,6 +6,7 @@
 // the sweep prints as it starts, works and finishes, are what the run log streams as they are written.
 // Everything else the suite prints, server logs included, stays in the gate's report.
 import type { Shard, SweepPass } from '#src/browser/browser-run'
+import { isRunLogLine } from '#src/browser/run-log'
 
 /** The prefix of every line the sweep prints about its own progress. */
 const SWEEP_PROGRESS_MARKER: string = '[airness-sweep]'
@@ -24,10 +25,10 @@ const RUN_OPENING: RegExp = /^\s*Running \d+ tests? using \d+ workers?/u
 /**
  * Whether a line of the browser suite's output belongs in the live run log.
  * @param line one line the suite wrote.
- * @returns true for a test's result, the opening of the run, and the sweep's own progress.
+ * @returns true for a test's result, the opening of the run, the sweep's own progress, and a line a layer marked.
  */
 export const isProgressLine = (line: string): boolean =>
-  line.includes(SWEEP_PROGRESS_MARKER) || TEST_RESULT.test(line) || RUN_OPENING.test(line)
+  line.includes(SWEEP_PROGRESS_MARKER) || TEST_RESULT.test(line) || RUN_OPENING.test(line) || isRunLogLine(line)
 
 // The passes in the order a Chromium run takes them; Firefox and WebKit run the engine pass alone.
 const CHROMIUM_PASSES: readonly SweepPass[] = [

@@ -12,6 +12,7 @@
 // That account is the one the browser sweep asks the guarded pages again as, signed in by the member's own
 // `tests/e2e/unprivileged-sign-in.setup.ts`, so a member without that setup is asked anonymously alone.
 import { existsSync } from 'node:fs'
+import { runLogLine } from '@airness/node/run-log'
 import {
   hasUnprivilegedVisitor,
   UNPRIVILEGED_SETUP,
@@ -30,6 +31,7 @@ import {
 } from './access-boundary.js'
 import type { ConfiguredFields } from './configured-fields.js'
 import type { DeclaredAccess } from './payload-settings.js'
+import { subtreeCoverage } from './subtree-coverage.js'
 
 // Payload's own endpoint for what the caller making this request may do; it exists in every Payload application.
 const ACCESS_ENDPOINT: string = '/api/access'
@@ -70,6 +72,12 @@ const builtFields = async (): Promise<ConfiguredFields> => {
   return configured
 }
 
+// Printed before the verdict, so a run that passes shows it too. An entry fails nothing by what it covers.
+const printCoverage = (caller: string, lines: readonly string[]): void => {
+  const marked: readonly string[] = lines.map((line: string): string => runLogLine(`Open to ${caller}: ${line}`))
+  process.stdout.write(marked.map((line: string): string => `${line}\n`).join(''))
+}
+
 test.describe('Access boundary', () => {
   test('an unauthenticated caller receives only the access the project declared', async ({
     request,
@@ -83,6 +91,7 @@ test.describe('Access boundary', () => {
     const report: AccessReport = await reportFor(request, origin)
     const configured: ConfiguredFields = await builtFields()
     const declared: readonly DeclaredAccess[] = declaredAccess('publicAccess')
+    printCoverage('a stranger', subtreeCoverage(report, declared, configured, 'publicAccess'))
 
     expect(report.canAccessAdmin ?? false, 'the admin panel must not admit an unauthenticated caller').toBe(false)
     expect(
@@ -117,10 +126,16 @@ if (hasUnprivilegedVisitor(process.cwd(), existsSync)) {
       ).toBe(true)
       const report: AccessReport = withoutBookkeeping(answered)
       const configured: ConfiguredFields = await builtFields()
+      const anonymous: readonly DeclaredAccess[] = declaredAccess('publicAccess')
       const signedIn: readonly DeclaredAccess[] = declaredAccess('signedInAccess')
+      // An entry of `publicAccess` covers here what a field rule grants an account and refuses a stranger.
+      printCoverage('every signed-in account', [
+        ...subtreeCoverage(report, anonymous, configured, 'publicAccess'),
+        ...subtreeCoverage(report, signedIn, configured, 'signedInAccess'),
+      ])
 
       expect(
-        undeclaredGrants(report, [...declaredAccess('publicAccess'), ...signedIn], configured),
+        undeclaredGrants(report, [...anonymous, ...signedIn], configured),
         `the running application grants these to the account ${UNPRIVILEGED_SETUP} signs in, and so to every ` +
           'signed-in account, and the project has not said it meant to. Close the access rule, or record the grant ' +
           'under airnessPayload.signedInAccess with the reason it is intended',

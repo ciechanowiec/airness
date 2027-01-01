@@ -264,8 +264,13 @@ const isDataless = (granted: Granted, configured: ConfiguredFields): boolean =>
     (field: ConfiguredField): boolean => field.isDataless || field.path !== granted.field,
   )
 
-/** Every permission the report grants over something the configuration actually stores. */
-const dataBearingGrants = (report: AccessReport, configured: ConfiguredFields): readonly Granted[] =>
+/**
+ * Every permission the report grants over something the configuration actually stores.
+ * @param report the body of `/api/access` for the caller.
+ * @param configured the fields of the built configuration, from `configuredFieldsIn`.
+ * @returns the grants, in report order.
+ */
+export const dataBearingGrants = (report: AccessReport, configured: ConfiguredFields): readonly Granted[] =>
   grantedPermissions(report, configured).filter((granted: Granted): boolean => !isDataless(granted, configured))
 
 // A field is matched by name and never by a wildcard the project could write for itself. An entry
@@ -282,6 +287,13 @@ const dataBearingGrants = (report: AccessReport, configured: ConfiguredFields): 
 // literal Payload never reports covers nothing, which fails in the safe direction. A top-level field
 // therefore still has to be named one by one.
 const SUBTREE_DECLARATION: RegExp = /^([^*]+)\.\*\*$/
+
+/**
+ * Whether a declared field is a subtree, which covers what lies beneath the field too.
+ * @param declared the field as an entry writes it.
+ * @returns true for a path that ends in `.**`.
+ */
+export const isSubtreeDeclaration = (declared: string): boolean => SUBTREE_DECLARATION.test(declared)
 
 const coversPath = (declared: string, field: string): boolean => {
   const prefix: string | undefined = SUBTREE_DECLARATION.exec(declared)?.[1]
@@ -302,6 +314,20 @@ const isDeclared = (granted: Granted, declared: readonly DeclaredAccess[]): bool
       (granted.field === undefined || coversField(entry, granted))
     )
   })
+
+/**
+ * The fields one entry covers among those the running application grants.
+ * @param grants what the application grants, from `dataBearingGrants`.
+ * @param entry the entry.
+ * @returns the path of each field, in report order and without repeats.
+ */
+export const coveredFields = (grants: readonly Granted[], entry: DeclaredAccess): readonly string[] => [
+  ...new Set(
+    grants
+      .filter((granted: Granted): boolean => isDeclared(granted, [entry]))
+      .flatMap((granted: Granted): readonly string[] => (granted.field === undefined ? [] : [granted.field])),
+  ),
+]
 
 /**
  * The grants the running application makes to a caller that the project has not recorded. Empty is

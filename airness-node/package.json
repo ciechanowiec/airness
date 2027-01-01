@@ -58,6 +58,10 @@
       "types": "./dist/browser/scan/axe-coverage.d.ts",
       "default": "./dist/browser/scan/axe-coverage.js"
     },
+    "./run-log": {
+      "types": "./dist/browser/run-log.d.ts",
+      "default": "./dist/browser/run-log.js"
+    },
     "./text-escapes": {
       "types": "./dist/text-escapes.d.ts",
       "default": "./dist/text-escapes.js"

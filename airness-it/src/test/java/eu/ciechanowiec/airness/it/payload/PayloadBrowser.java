@@ -224,7 +224,10 @@ final class PayloadBrowser {
                 settings.put("serverUrl", "http://127.0.0.1:" + free.getLocalPort());
             }
             settings.set("unprivilegedRoutes", JsonText.read(UNPRIVILEGED_ROUTES));
-            ArrayNode access = manifest.withObjectProperty("airnessPayload").putArray("signedInAccess");
+            ObjectNode declared = manifest.withObjectProperty("airnessPayload");
+            // A subtree, whose fields the access-boundary specification prints.
+            ((ArrayNode) declared.at("/publicAccess/0/fields")).set(0, "title.**");
+            ArrayNode access = declared.putArray("signedInAccess");
             Map<String, List<String>> locks = Map.of(
                 "create", List.of("*"), "read", List.of("*"), "update", List.of("*"), "delete", List.of()
             );
