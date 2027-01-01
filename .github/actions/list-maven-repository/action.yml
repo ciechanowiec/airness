@@ -1,0 +1,29 @@
+name: 'List the Maven repository'
+description: >-
+  Lists what the Maven repository of the job holds from Maven Central, so a later list shows what the build
+  downloaded in between.
+inputs:
+  list:
+    description: 'the name of the list, which is written into the temporary directory of the runner'
+    required: true
+runs:
+  using: 'composite'
+  steps:
+    # Maven dates a download by the server's copy, so a library is new when its file was not listed before, whatever
+    # its date. Maven also records under which repository name it downloaded a file, and asks for the file again when a
+    # build knows Maven Central under another name, as a consumer does until assets-sync gives it its settings. Such a
+    # download adds no file, only a record, so the records are listed too. The harness itself is left out, because
+    # every job installs its own.
+    - name: 'List the Maven repository'
+      shell: bash
+      env:
+        LIST: ${{ inputs.list }}
+      run: |
+        set -eu
+        mkdir -p ~/.m2/repository
+        cd ~/.m2/repository
+        {
+          find . -type f \( -name '*.jar' -o -name '*.pom' \) -not -path './eu/ciechanowiec/airness*'
+          find . -type f -name _remote.repositories -not -path './eu/ciechanowiec/airness*' \
+            -exec awk '/>/ { print FILENAME ": " $0 }' {} +
+        } | sort > "${RUNNER_TEMP}/${LIST}"
