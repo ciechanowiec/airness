@@ -1,31 +1,29 @@
 package eu.ciechanowiec.airness.maven.node;
 
 import eu.ciechanowiec.airness.governance.GitPlumbing;
-import eu.ciechanowiec.airness.maven.AirnessCoordinates;
 import eu.ciechanowiec.airness.maven.ContinuousIntegration;
-import eu.ciechanowiec.airness.maven.HarnessVersions;
 import eu.ciechanowiec.airness.maven.LocalRepository;
-import eu.ciechanowiec.airness.maven.SnapshotVersions;
+import eu.ciechanowiec.airness.maven.SessionLock;
 import eu.ciechanowiec.airness.maven.node.project.NodeInstallFiles;
+import eu.ciechanowiec.airness.maven.node.project.NodeProjects;
 import eu.ciechanowiec.airness.maven.node.project.NodeProjects.NodeProject;
-import eu.ciechanowiec.airness.maven.node.project.StaleHarnessRoutes;
-import eu.ciechanowiec.airness.maven.node.registry.HarnessLock;
 import eu.ciechanowiec.airness.maven.node.registry.HarnessRegistry;
 import eu.ciechanowiec.airness.maven.node.registry.PackedPackage;
-import eu.ciechanowiec.airness.maven.npm.NodeTools;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
+import java.util.Optional;
+import java.util.concurrent.locks.Lock;
+import java.util.stream.Stream;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
+import org.apache.maven.project.MavenProject;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,8 +40,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Bound at {@code initialize}, before the frozen install of node-dependencies, because every change to the harness
  * under one version changes the integrity a lockfile records. The goal refreshes a lock such an install would refuse,
- * one with merge conflict markers and a missing one, and then fails the build, which rewrote a tracked file. In CI it
- * refreshes nothing and fails. Under a released harness, whose packages install from the public registry, it does
+ * one with merge conflict markers and a missing one, and then fails the build, which rewrote a tracked file. Once it
+ * finds such a lock, it refreshes those of every other module of the build too, so one build repairs them all. In CI
+ * it refreshes nothing and fails. Under a released harness, whose packages install from the public registry, it does
  * nothing.
  */
 @Mojo(name = "harness-registry", defaultPhase = LifecyclePhase.INITIALIZE, threadSafe = true)
@@ -60,31 +59,42 @@ public final class HarnessRegistryMojo extends AbstractNodeMojo {
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
-        List<Path> tarballs = this.prepares() ? this.tarballs() : List.of();
-        List<NodeProject> projects = tarballs.isEmpty() ? List.of() : this.unrouted();
-        if (projects.isEmpty()) {
-            this.getLog().debug("No node project here waits for a package of a SNAPSHOT harness");
-        } else {
-            this.serve(projects, tarballs);
+        // Modules of a parallel build take turns, because the first to find a stale lock refreshes the locks of the
+        // others too.
+        Lock turn = SessionLock.of(this.session().getRepositorySession().getData(), HarnessRegistryMojo.class);
+        turn.lock();
+        try {
+            this.serve(this.needs(this.project(), this.nodeProjects()));
+        } finally {
+            turn.unlock();
         }
     }
 
-    // The projects whose .npmrc names no registry for the harness packages, or one that no longer runs.
-    private List<NodeProject> unrouted() {
-        StaleHarnessRoutes routes = StaleHarnessRoutes.onThisMachine();
-        return this.nodeProjects().projects().stream().filter(project -> !project.outside() && project.hasManifest())
-            .filter(project -> !routes.routed(project.directory().resolve(NodeInstallFiles.NPMRC))).toList();
+    // Nothing in a module whose node projects this build installs no dependency of.
+    private Optional<HarnessModule> needs(MavenProject module, NodeProjects declared) {
+        return Optional.of(module).filter(each -> this.prepares(each, declared)).map(
+            each -> HarnessModule.of(
+                each, declared, this.session().getAllProjects(), LocalRepository.of(this.session())
+            )
+        ).filter(needed -> !needed.idle());
     }
 
-    private void serve(
-        List<NodeProject> projects, List<Path> tarballs
-    ) throws MojoExecutionException, MojoFailureException {
-        refuseCommittable(projects);
+    private void serve(Optional<HarnessModule> needed) throws MojoExecutionException, MojoFailureException {
+        if (needed.isEmpty()) {
+            this.getLog().debug("No node project here waits for a package of a SNAPSHOT harness");
+            return;
+        }
+        HarnessModule own = needed.get();
+        refuseCommittable(own.projects());
         try {
-            List<Path> directories = projects.stream().map(NodeProject::directory).toList();
-            List<PackedPackage> served = this.closedWithSession(HarnessRegistry.start(directories, tarballs)).served();
-            tarballs.forEach(tarball -> this.getLog().info("Serving " + tarball + " until this build ends"));
-            this.refresh(projects, served);
+            List<PackedPackage> served = this.started(directories(own), own.tarballs());
+            LockRefresh refresh = new LockRefresh(this.mode(), this.getLog());
+            List<ServedLock> stale = refresh.stale(own.locks(served, this.buildDirectory()));
+            if (!stale.isEmpty()) {
+                refresh.refresh(
+                    Stream.concat(stale.stream(), this.staleElsewhere(refresh).stream()).toList(), this.tools()
+                );
+            }
         } catch (IOException exception) {
             throw new MojoExecutionException(
                 "Could not serve the npm packages of the harness: " + exception.getMessage(), exception
@@ -92,12 +102,56 @@ public final class HarnessRegistryMojo extends AbstractNodeMojo {
         }
     }
 
+    // The stale locks of the other modules this build selects, so one build refreshes them all. A module whose own
+    // turn would fail before its locks are judged, or whose packages are not packed yet, is left to that turn.
+    private List<ServedLock> staleElsewhere(LockRefresh refresh) throws IOException, MojoFailureException {
+        List<ServedLock> stale = new ArrayList<>();
+        for (MavenProject module : this.session().getProjects()) {
+            NodeProjects declared = NodeProjects.of(
+                module.getBasedir().toPath(), module.getProperties().getProperty(NodeProjects.PROPERTY)
+            );
+            Optional<HarnessModule> needed = this.needs(module, declared)
+                .filter(other -> other.packed() && committable(other.projects()).isEmpty());
+            if (needed.isPresent()) {
+                // In the build directory of this module, because a parallel build may be cleaning the other's now.
+                Path logs = this.buildDirectory().resolve("airness").resolve("reactor-locks")
+                    .resolve(module.getGroupId() + '.' + module.getArtifactId());
+                stale.addAll(this.served(needed.get(), refresh, logs));
+            }
+        }
+        return stale;
+    }
+
+    // Only a project whose lock is refreshed now is routed here, and its module serves the others in its own turn.
+    private List<ServedLock> served(
+        HarnessModule other, LockRefresh refresh, Path logs
+    ) throws IOException, MojoFailureException {
+        List<ServedLock> stale = refresh.stale(other.locks(PackedPackage.all(other.tarballs()), logs));
+        if (!stale.isEmpty()) {
+            this.started(stale.stream().map(each -> each.lock().project()).toList(), other.tarballs());
+        }
+        return stale;
+    }
+
+    private List<PackedPackage> started(List<Path> directories, List<Path> tarballs) throws IOException {
+        List<PackedPackage> served = this.closedWithSession(HarnessRegistry.start(directories, tarballs)).served();
+        tarballs.forEach(tarball -> this.getLog().info("Serving " + tarball + " until this build ends"));
+        return served;
+    }
+
+    private HarnessRegistry closedWithSession(HarnessRegistry registry) {
+        this.session().getRepositorySession().addOnSessionEndedHandler(registry::close);
+        return registry;
+    }
+
+    private static List<Path> directories(HarnessModule module) {
+        return module.projects().stream().map(NodeProject::directory).toList();
+    }
+
     // The route stands until the session ends, so in a file a commit would carry it fails the check that the build
     // changed no such file, in words that never name this one.
     private static void refuseCommittable(List<NodeProject> projects) throws MojoFailureException {
-        List<String> committable = projects.stream().map(NodeProject::directory)
-            .filter(HarnessRegistryMojo::committable).map(directory -> directory.resolve(NodeInstallFiles.NPMRC))
-            .map(Path::toString).toList();
+        List<String> committable = committable(projects);
         if (!committable.isEmpty()) {
             throw new MojoFailureException(
                 "The build routes the packages of a SNAPSHOT harness through " + String.join(", ", committable)
@@ -107,29 +161,15 @@ public final class HarnessRegistryMojo extends AbstractNodeMojo {
         }
     }
 
+    private static List<String> committable(List<NodeProject> projects) {
+        return projects.stream().map(NodeProject::directory).filter(HarnessRegistryMojo::committable)
+            .map(directory -> directory.resolve(NodeInstallFiles.NPMRC)).map(Path::toString).toList();
+    }
+
     private static boolean committable(Path directory) {
         return GitPlumbing.attempt(directory, List.of("rev-parse", "--is-inside-work-tree")).isPresent()
             && GitPlumbing.attempt(directory, List.of("check-ignore", "--quiet", "--", NodeInstallFiles.NPMRC))
                 .isEmpty();
-    }
-
-    private HarnessRegistry closedWithSession(HarnessRegistry registry) {
-        this.session().getRepositorySession().addOnSessionEndedHandler(registry::close);
-        return registry;
-    }
-
-    private void refresh(
-        List<NodeProject> projects, List<PackedPackage> served
-    ) throws IOException, MojoExecutionException, MojoFailureException {
-        NodeTools tools = this.tools();
-        LockRefresh refresh = new LockRefresh(this.mode(), this.getLog());
-        for (NodeProject project : projects) {
-            refresh.apply(lock(project, served), tools, project.logs(this.buildDirectory()));
-        }
-    }
-
-    private static HarnessLock lock(NodeProject project, List<PackedPackage> served) {
-        return new HarnessLock(project.directory(), served);
     }
 
     private LockRefresh.Mode mode() {
@@ -137,29 +177,6 @@ public final class HarnessRegistryMojo extends AbstractNodeMojo {
             return LockRefresh.Mode.KEEP;
         }
         return ContinuousIntegration.runs(System.getenv()) ? LockRefresh.Mode.REFUSE : LockRefresh.Mode.REFRESH;
-    }
-
-    // The packages the projects install of the Airness parents in the module's chain, at the versions those have.
-    private List<Path> tarballs() {
-        Set<String> installed = this.nodeProjects().installed();
-        return HarnessVersions.of(this.project()).versions().entrySet().stream()
-            .filter(version -> installed.contains(version.getKey()))
-            .filter(version -> SnapshotVersions.snapshot(version.getValue())).sorted(Map.Entry.comparingByKey())
-            .flatMap(
-                version -> HarnessVersions.artifact(version.getKey())
-                    .map(artifact -> this.tarball(artifact, version.getValue())).stream()
-            ).toList();
-    }
-
-    // The one the module that packs it left in its build directory, as in the reactor of the harness itself, whichever
-    // modules this build selects, or else the installed one.
-    private Path tarball(String artifact, String version) {
-        Path installed = HarnessRegistry.tarball(LocalRepository.of(this.session()), artifact, version);
-        return this.session().getAllProjects().stream()
-            .filter(module -> AirnessCoordinates.GROUP.equals(module.getGroupId()))
-            .filter(module -> artifact.equals(module.getArtifactId()))
-            .map(module -> Path.of(module.getBuild().getDirectory()).resolve(installed.getFileName()))
-            .filter(Files::isRegularFile).findFirst().orElse(installed);
     }
 
     private MavenSession session() {

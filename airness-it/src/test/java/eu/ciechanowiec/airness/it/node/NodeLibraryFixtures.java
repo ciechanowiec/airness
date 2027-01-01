@@ -10,6 +10,8 @@ import eu.ciechanowiec.airness.it.NpmRegistry;
 import eu.ciechanowiec.airness.it.PomEdits;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 
@@ -21,6 +23,11 @@ import lombok.experimental.UtilityClass;
  */
 @UtilityClass
 final class NodeLibraryFixtures {
+
+    /**
+     * A version of the harness before the one under test.
+     */
+    static final String EARLIER_VERSION = "0.0.1-earlier";
 
     private static final String MODULE_RESULTS = "target/airness/node/module";
     private static final String MANIFEST = "package.json";
@@ -62,6 +69,31 @@ final class NodeLibraryFixtures {
      */
     static Consumer lockCase() {
         return Clean.LOCK_CASE;
+    }
+
+    /**
+     * The lockfile of the lock cases as it was before the harness version was raised.
+     *
+     * @return its text, which records {@link #EARLIER_VERSION} of {@code @airness/node}
+     */
+    static String earlierLock() {
+        return lockCase().read("pnpm-lock.yaml").orElseThrow().replace(Harness.version(), EARLIER_VERSION);
+    }
+
+    /**
+     * Runs the goal that refreshes stale lockfiles, alone.
+     *
+     * @param project the project it runs in
+     * @param id      the name of the run
+     * @param ci      the value of the variable {@code CI}
+     * @param options further Maven options
+     * @return the finished run
+     */
+    static Execution refreshed(Consumer project, String id, String ci, String... options) {
+        return project.maven(
+            id, Map.of("CI", ci, "pnpm_config_store_dir", Harness.scratch().resolve(".pnpm-store").toString()),
+            Stream.concat(Stream.of(options), Stream.of("airness:harness-registry")).toArray(String[]::new)
+        );
     }
 
     /**

@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.SneakyThrows;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.logging.SystemStreamLog;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
  * own.
  */
 class LockRefreshTest {
+
+    private static final String LOCK = "pnpm-lock.yaml";
 
     // Records its arguments and the cache it was given, and writes a lock that records no dependency.
     private static final String REFRESHING = """
@@ -50,16 +53,16 @@ class LockRefreshTest {
     void letsTheBuildGoOnWithACurrentLock() {
         this.refused(LockRefresh.Mode.REFRESH, REFRESHING);
         Files.delete(this.directory.resolve("pnpm.args"));
-        this.apply(LockRefresh.Mode.REFUSE, REFRESHING);
+        this.apply(LockRefresh.Mode.REFUSE);
         assertFalse(this.ranPnpm());
     }
 
     @Test
     @SneakyThrows
     void leavesAStaleLockAloneWhileFormatting() {
-        this.apply(LockRefresh.Mode.KEEP, REFRESHING);
+        this.apply(LockRefresh.Mode.KEEP);
         assertFalse(this.ranPnpm());
-        assertFalse(Files.exists(this.directory.resolve("pnpm-lock.yaml")));
+        assertFalse(Files.exists(this.directory.resolve(LOCK)));
     }
 
     @Test
@@ -83,21 +86,74 @@ class LockRefreshTest {
         assertTrue(failure.toString().contains("The refresh did not repair the lock"), failure::toString);
     }
 
+    @Test
+    @SneakyThrows
+    void refreshesEveryStaleLockBeforeItStopsTheBuildOnce() {
+        Path shop = Files.createDirectory(this.directory.resolve("shop"));
+        Path site = Files.createDirectory(this.directory.resolve("site"));
+        MojoFailureException stop = this.refused(LockRefresh.Mode.REFRESH, REFRESHING, shop, site);
+        for (Path project : List.of(shop, site)) {
+            assertTrue(Files.exists(project.resolve(LOCK)), () -> project + " was left to another build");
+            assertTrue(stop.toString().contains(project.resolve(LOCK).toString()), stop::toString);
+        }
+        this.apply(LockRefresh.Mode.REFUSE, REFRESHING, shop, site);
+    }
+
+    @Test
+    @SneakyThrows
+    void refreshesTheOtherLocksAfterOneRefreshFails() {
+        Path broken = Files.createDirectory(this.directory.resolve("broken"));
+        Path site = Files.createDirectory(this.directory.resolve("site"));
+        MojoFailureException stop = this.refused(
+            LockRefresh.Mode.REFRESH, REFRESHING.replace(
+                "printf '%s", "case $PWD in */broken) exit 3;; esac\nprintf '%s"
+            ),
+            broken, site
+        );
+        assertTrue(stop.toString().contains(broken.resolve(LOCK) + " exited 3"), stop::toString);
+        assertTrue(stop.toString().contains("Refreshed " + site.resolve(LOCK)), stop::toString);
+    }
+
+    @Test
+    @SneakyThrows
+    void refreshesTheOtherLocksWhenOneCannotBeWrittenAbout() {
+        Path blocked = Files.createDirectory(this.directory.resolve("blocked"));
+        Files.createFile(blocked.resolve("logs"));
+        Path site = Files.createDirectory(this.directory.resolve("site"));
+        MojoFailureException stop = this.refused(LockRefresh.Mode.REFRESH, REFRESHING, blocked, site);
+        assertTrue(stop.toString().contains("Could not refresh " + blocked.resolve(LOCK)), stop::toString);
+        assertTrue(stop.toString().contains("Refreshed " + site.resolve(LOCK)), stop::toString);
+    }
+
     private boolean ranPnpm() {
         return Files.exists(this.directory.resolve("pnpm.args"));
     }
 
     private MojoFailureException refused(LockRefresh.Mode mode, String pnpm) {
-        return assertThrows(MojoFailureException.class, () -> this.apply(mode, pnpm));
+        return this.refused(mode, pnpm, this.directory);
     }
 
+    private MojoFailureException refused(LockRefresh.Mode mode, String pnpm, Path... projects) {
+        return assertThrows(MojoFailureException.class, () -> this.apply(mode, pnpm, projects));
+    }
+
+    private void apply(LockRefresh.Mode mode) {
+        this.apply(mode, REFRESHING, this.directory);
+    }
+
+    // What the goal does with the locks of one build: it judges them, and refreshes what the mode has it refresh.
     @SneakyThrows
-    private void apply(LockRefresh.Mode mode, String script) {
+    private void apply(LockRefresh.Mode mode, String script, Path... projects) {
         Path pnpm = Files.writeString(this.directory.resolve("pnpm"), script);
         Files.setPosixFilePermissions(pnpm, PosixFilePermissions.fromString("rwxr-xr-x"));
         NodeTools tools = new NodeTools(this.directory.resolve("node"), pnpm, Duration.ofMinutes(1));
-        new LockRefresh(mode, new SystemStreamLog()).apply(
-            new HarnessLock(this.directory, List.of()), tools, this.directory.resolve("logs")
+        LockRefresh refresh = new LockRefresh(mode, new SystemStreamLog());
+        List<ServedLock> stale = refresh.stale(
+            Stream.of(projects)
+                .map(project -> new ServedLock(new HarnessLock(project, List.of()), project.resolve("logs"))).toList()
         );
+        if (!stale.isEmpty()) {
+            refresh.refresh(stale, tools);
+        }
     }
 }

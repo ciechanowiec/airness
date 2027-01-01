@@ -6,16 +6,18 @@ import eu.ciechanowiec.airness.maven.npm.NodeTools;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.logging.Log;
 
 /**
- * Refreshes a stale lockfile against the registry of the build, and then stops the build, because it rewrote a tracked
- * file. The next build runs on the refreshed lock.
+ * Refreshes stale lockfiles against the registry of the build, and then stops the build once, because it rewrote
+ * tracked files. The next build runs on the refreshed locks.
  *
  * @param mode what the build may do with a stale lock
  * @param log  the build log
@@ -28,60 +30,91 @@ record LockRefresh(Mode mode, Log log) {
     );
 
     /**
-     * Judges a lockfile, and refreshes a stale one unless the mode forbids it.
+     * Judges lockfiles, and answers the stale ones the build is to refresh.
      *
-     * @param lock  the lockfile beside the packages the registry serves
-     * @param tools the toolchain's pnpm
-     * @param logs  the directory the output of pnpm goes to
-     * @throws IOException          when a file cannot be read or pnpm cannot be run
-     * @throws MojoFailureException when the lock was stale, refreshed or not
+     * @param locks the lockfiles
+     * @return the stale lockfiles, none when the mode leaves them as they are
+     * @throws IOException          when a file cannot be read
+     * @throws MojoFailureException when a lock is stale and the mode refuses it
      */
-    void apply(HarnessLock lock, NodeTools tools, Path logs) throws IOException, MojoFailureException {
+    List<ServedLock> stale(Iterable<ServedLock> locks) throws IOException, MojoFailureException {
+        List<ServedLock> stale = new ArrayList<>();
+        for (ServedLock each : locks) {
+            if (this.refreshes(each.lock())) {
+                stale.add(each);
+            }
+        }
+        return List.copyOf(stale);
+    }
+
+    private boolean refreshes(HarnessLock lock) throws IOException, MojoFailureException {
         List<String> problems = lock.problems();
         if (problems.isEmpty()) {
             this.log.info("The lockfile " + lock.file() + " records the version and integrity of each served tarball");
-        } else if (this.mode == Mode.REFUSE) {
-            throw failure(
-                problems, "CI refreshes no lock. Build on your own machine, where the build refreshes it, and commit"
-                    + " the lockfile."
-            );
-        } else {
-            problems.forEach(this.log::info);
-            this.repair(lock, tools, logs);
+            return false;
         }
-    }
-
-    private void repair(HarnessLock lock, NodeTools tools, Path logs) throws IOException, MojoFailureException {
+        if (this.mode == Mode.REFUSE) {
+            throw new MojoFailureException(
+                joined(
+                    problems, "CI refreshes no lock. Build on your own machine, where the build refreshes it, and"
+                        + " commit the lockfile."
+                )
+            );
+        }
+        problems.forEach(this.log::info);
         if (this.mode == Mode.KEEP) {
             this.log.info(
                 "This run only formats, so it leaves the lock as it is. The next build that verifies refreshes it."
             );
-        } else {
-            this.refresh(lock, tools, logs);
+        }
+        return this.mode == Mode.REFRESH;
+    }
+
+    /**
+     * Refreshes every stale lockfile, also after the refresh of one failed, and stops the build.
+     *
+     * @param stale the stale lockfiles, at least one
+     * @param tools the toolchain's pnpm
+     * @throws MojoFailureException always, naming each lockfile it refreshed and each it could not
+     */
+    void refresh(Iterable<ServedLock> stale, NodeTools tools) throws MojoFailureException {
+        List<String> refreshed = new ArrayList<>();
+        List<String> failures = new ArrayList<>();
+        for (ServedLock each : stale) {
+            this.failure(each, tools)
+                .ifPresentOrElse(failures::add, () -> refreshed.add(each.lock().file().toString()));
+        }
+        String verdict = refreshed.isEmpty() ? "No lockfile was refreshed."
+            : "Refreshed " + String.join(", ", refreshed) + ", so this build stops here. Build again, and commit what"
+                + " it refreshed with the change that altered the served tarballs or the dependencies.";
+        throw new MojoFailureException(joined(failures, verdict));
+    }
+
+    // Why a lockfile is still stale, or nothing once it is current.
+    private Optional<String> failure(ServedLock stale, NodeTools tools) {
+        try {
+            return this.refreshed(stale, tools);
+        } catch (IOException exception) {
+            return Optional.of("Could not refresh " + stale.lock().file() + ": " + exception);
         }
     }
 
-    private void refresh(HarnessLock lock, NodeTools tools, Path logs) throws IOException, MojoFailureException {
-        Path output = Files.createDirectories(logs).resolve("lock-refresh.log");
-        this.log.info("Refreshing it with " + tools.pnpm());
+    private Optional<String> refreshed(ServedLock stale, NodeTools tools) throws IOException {
+        HarnessLock lock = stale.lock();
+        Path output = Files.createDirectories(stale.logs()).resolve("lock-refresh.log");
+        this.log.info("Refreshing " + lock.file() + " with " + tools.pnpm());
         // pnpm would resolve a package again from the document it cached for a registry address, which names the old
         // integrity, so each refresh has a cache of its own.
-        Path cache = Files.createTempDirectory(logs, "pnpm-cache-");
+        Path cache = Files.createTempDirectory(stale.logs(), "pnpm-cache-");
         int exit = install(lock, tools, output, cache);
         AbstractNodeMojo.replay(output, this.log);
         if (exit != 0) {
-            throw new MojoFailureException(
+            return Optional.of(
                 "The refresh of " + lock.file() + " exited " + exit + "; its output is above and in " + output
             );
         }
         List<String> left = lock.problems();
-        if (!left.isEmpty()) {
-            throw failure(left, "The refresh did not repair the lock.");
-        }
-        throw new MojoFailureException(
-            "Refreshed " + lock.file() + ", a tracked file, so this build stops here. Build again, and commit the"
-                + " lockfile with the change that altered the served tarballs or the dependencies."
-        );
+        return left.isEmpty() ? Optional.empty() : Optional.of(joined(left, "The refresh did not repair the lock."));
     }
 
     // The cache holds hundreds of megabytes, so it goes whatever became of the install.
@@ -93,10 +126,8 @@ record LockRefresh(Mode mode, Log log) {
         }
     }
 
-    private static MojoFailureException failure(List<String> problems, String verdict) {
-        return new MojoFailureException(
-            Stream.concat(problems.stream(), Stream.of(verdict)).collect(Collectors.joining(System.lineSeparator()))
-        );
+    private static String joined(List<String> lines, String last) {
+        return Stream.concat(lines.stream(), Stream.of(last)).collect(Collectors.joining(System.lineSeparator()));
     }
 
     /**
@@ -105,7 +136,7 @@ record LockRefresh(Mode mode, Log log) {
     enum Mode {
 
         /**
-         * Refresh it and stop, as an ordinary build does.
+         * Refresh every stale lock and stop, as an ordinary build does.
          */
         REFRESH,
 

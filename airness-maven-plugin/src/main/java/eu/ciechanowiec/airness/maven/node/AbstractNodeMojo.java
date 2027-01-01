@@ -81,9 +81,21 @@ public abstract class AbstractNodeMojo extends AbstractMojo {
      * @return whether to install
      */
     protected final boolean prepares() {
-        return !RepositoryProjects.harnessParent(this.project())
-            && !this.nodeProjects().none()
-            && (!this.skip || NodeProjects.buildsWithNodeRun(this.project().getBuildPlugins()));
+        return this.prepares(this.project(), this.nodeProjects());
+    }
+
+    /**
+     * Whether the installing goals have work in a module of this build, as {@link #prepares()} answers for the one
+     * being built.
+     *
+     * @param module       the module
+     * @param nodeProjects the node projects it declares
+     * @return whether they install there
+     */
+    final boolean prepares(MavenProject module, NodeProjects nodeProjects) {
+        return !RepositoryProjects.harnessParent(module)
+            && !nodeProjects.none()
+            && (!this.skip || NodeProjects.buildsWithNodeRun(module.getBuildPlugins()));
     }
 
     /**
