@@ -17,19 +17,27 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { type APIRequestContext, expect, request, type TestInfo, test } from '@playwright/test'
 import { BROWSER_ENGINES, enginePassParts, type Shard, type SweepPass } from '#src/browser/browser-run'
-import { unsweptRoutes } from '#src/browser/scan/a11y'
+import type { DeclaredRoute } from '#src/browser/routes/route-map'
+import { declaredRoutes, unsweptRoutes } from '#src/browser/scan/a11y'
 import type { TemplateSample } from '#src/browser/scan/browser-discovery'
 import { type DeclaredExemption, staleExemptions, type UsedExemption } from '#src/browser/scan/browser-exemptions'
 import { type BrowserFinding, distinctFindings, findingLine } from '#src/browser/scan/browser-findings'
-import { completedScanRoutes } from '#src/browser/scan/scan-evidence'
+import { completedScanRoutes, pageTypeScans } from '#src/browser/scan/scan-evidence'
+import {
+  isPageRoute,
+  type RevealedLink,
+  revealedLinkProblems,
+} from '#src/browser/sweep/interaction/revealed-links-policy'
 import { SCROLLING_RULES } from '#src/browser/sweep/interaction/scroll-policy'
 import { TOUCH_RULES } from '#src/browser/sweep/touch/tap-policy'
 import { coversEveryEngine } from '#src/change/change-scope-policy'
 import { writeJson } from '#src/project'
 import { projectDirectory, projectSettings } from '#src/project-settings'
+import { pageTypeLines } from './project-scan/project-scan-policy.js'
 import { RENDERING_RULES } from './render-cost-policy.js'
 import { type SetAsideItem, setAsideItems } from './story/set-aside.js'
 import { neverLoadedAgainLine } from './story/story-timeout.js'
+import { toRoute } from './sweep-discovery-sources.js'
 import { setAsideDirectory } from './sweep-records.js'
 import { type SeededRoute, seedAnswersOf, seededCoverageLines } from './sweep-seeds.js'
 import { endedSessionIn } from './sweep-session.js'
@@ -146,6 +154,7 @@ const MS_PER_SECOND: number = 1000
 
 const NO_DISCOVERY_REPORT: DiscoveryReport = {
   visitedRoutes: [],
+  foundRoutes: [],
   answeredRoutes: [],
   fragmentRoutes: [],
   seededRoutes: [],
@@ -318,6 +327,24 @@ const coverageProblems = (records: readonly SweepRecord[], info: TestInfo): read
     ),
   })
 
+// A page linked only from an open menu, which no visitor's discovery found and no specification scanned.
+const revealedProblems = (records: readonly SweepRecord[], info: TestInfo): readonly string[] => {
+  const declared: readonly DeclaredRoute[] = declaredRoutes()
+  return revealedLinkProblems(
+    records.flatMap((record: SweepRecord): readonly RevealedLink[] =>
+      record.reports.flatMap((report: PassReport): readonly RevealedLink[] => report.revealed),
+    ),
+    (address: string): string | undefined => {
+      const route: string | undefined = toRoute(address)
+      return route !== undefined && isPageRoute(declared, route) ? route : undefined
+    },
+    [
+      ...routesOf(records, (report: DiscoveryReport): readonly string[] => report.foundRoutes),
+      ...completedScanRoutes(info.project.outputDir, new URL(projectSettings.serverUrl).origin),
+    ],
+  )
+}
+
 // The signed-in passes share one session, so one that ended it left every later signed-in visit without it.
 const endedSession = async (records: readonly SweepRecord[], info: TestInfo): Promise<readonly string[]> => {
   const signedIn: SweepRecord | undefined = records.find(
@@ -338,7 +365,12 @@ const endedSession = async (records: readonly SweepRecord[], info: TestInfo): Pr
 const summaryProblems = async (records: readonly SweepRecord[], info: TestInfo): Promise<readonly string[]> =>
   records.some((record: SweepRecord): boolean => record.visitor === 'anonymous' && record.discoveryReport === undefined)
     ? everyRecordProblem(records)
-    : [...everyRecordProblem(records), ...(await endedSession(records, info)), ...coverageProblems(records, info)]
+    : [
+        ...everyRecordProblem(records),
+        ...(await endedSession(records, info)),
+        ...coverageProblems(records, info),
+        ...revealedProblems(records, info),
+      ]
 
 const VISITORS: readonly Visitor[] = hasSignedInVisitor(projectDirectory, existsSync)
   ? ['anonymous', 'signed-in']
@@ -379,7 +411,7 @@ export const expectSweepSummary = async (): Promise<void> => {
   const stale: readonly BrowserFinding[] = distinctFindings(
     (records[0]?.engines ?? []).flatMap((engine: string): readonly BrowserFinding[] => staleIn(engine, reports)),
   )
-  const coverage: string = coverageText(records)
+  const coverage: string = [coverageText(records), ...pageTypeLines(pageTypeScans(info.project.outputDir))].join('\n')
   writeJson(path.join(sweepRoot(info, 'anonymous'), 'report.json'), {
     findings: distinctFindings([
       ...discoveryFindings,

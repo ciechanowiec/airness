@@ -42,7 +42,8 @@ export const leaveEveryPage = async (page: Page): Promise<void> => {
 }
 
 /**
- * Give the running test more time than its budget, for time it spent holding or on a second load. A test that runs
+ * Give the running test more time than its budget, for time it spent holding, on a second load or on passes
+ * it runs beside its own work. A test that runs
  * without a timeout keeps none.
  * @param info the running test.
  * @param ms the time.

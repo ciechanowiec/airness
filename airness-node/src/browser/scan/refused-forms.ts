@@ -6,6 +6,7 @@
 // request but a read is answered here with a refusal, so nothing reaches the application. The refusal carries the
 // page's own document, which holds whatever part the form swaps.
 import type { Browser, BrowserContext, BrowserContextOptions, Dialog, Page, Response, Route } from '@playwright/test'
+import { SAFE_METHODS } from '#src/browser/sweep/interaction/sweep-change'
 import { type BrowserFinding, findingAt } from './browser-findings.js'
 import { distinctForms, formTemplate, type PostedForm } from './refused-forms-policy.js'
 import { engineOf, locationOf } from './scanner.js'
@@ -14,8 +15,6 @@ import { engineOf, locationOf } from './scanner.js'
 const SILENT_REFUSAL_RULE: string = 'refusal-silent'
 
 const REFUSED: number = 422
-
-const READS: ReadonlySet<string> = new Set<string>(['GET', 'HEAD', 'OPTIONS'])
 
 // How long a form may take to ask, how long a mark of the request, such as a busy button, may outlive its answer, and
 // how long the page may take to show the refusal.
@@ -145,7 +144,7 @@ const isSilent = async (context: BrowserContext, url: string, form: PostedForm):
   const opened: Response | null = await page.goto(url)
   const body: string = (await opened?.text()) ?? ''
   const refuse = async (route: Route): Promise<void> => {
-    await (READS.has(route.request().method())
+    await (SAFE_METHODS.has(route.request().method())
       ? route.fallback()
       : route.fulfill({ status: REFUSED, contentType: 'text/html; charset=utf-8', body }))
   }

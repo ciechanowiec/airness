@@ -44,7 +44,7 @@ import {
   smoothScrollMessage,
   type TransformTrack,
 } from './reduced-motion-policy.js'
-import { DISCLOSURES, markDisclosuresInPage } from './sweep-disclosures.js'
+import { DISCLOSURES, markDisclosuresInPage } from './sweep-disclosure-controls.js'
 import { carried } from './sweep-interaction.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.

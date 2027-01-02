@@ -1,6 +1,7 @@
 // Where discovery finds pages beside the links it follows: the sitemaps of the application, and the stories its
 // auxiliary Storybook servers list, which `story/story-reads` then loads.
 import type { APIResponse, Page } from '@playwright/test'
+import { isSkippedSweepRoute } from '#src/browser/scan/a11y'
 import {
   type DiscoveredStory,
   onOrigin,
@@ -22,6 +23,21 @@ export const parseUrl = (href: string): URL | undefined => {
   } catch {
     return undefined
   }
+}
+
+const STATIC_ASSET: RegExp = /\.[a-z\d]+$/iu
+
+/**
+ * The route an address is swept under.
+ * @param href the address, absolute or relative.
+ * @returns its path, or undefined for another origin, a skipped prefix and a static file.
+ */
+export const toRoute = (href: string): string | undefined => {
+  const url: URL | undefined = parseUrl(href)
+  if (url?.origin !== origin) {
+    return undefined
+  }
+  return isSkippedSweepRoute(url.pathname) || STATIC_ASSET.test(url.pathname) ? undefined : url.pathname
 }
 
 const MAX_SITEMAPS: number = 50

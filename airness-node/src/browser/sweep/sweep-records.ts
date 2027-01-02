@@ -12,6 +12,7 @@ import type { BrowserFinding, Viewport } from '#src/browser/scan/browser-finding
 import { isArray, isRecord } from '#src/json-shapes'
 import { writeJson } from '#src/project'
 import { NO_INPUTS, type SweepInputs } from './hostile/hostile-input-policy.js'
+import type { RevealedLink } from './interaction/revealed-links-policy.js'
 import type { SeededRoute } from './sweep-seeds.js'
 import { SWEEP_DIRECTORY, type Visitor, visitorDirectory, visitorOfTags } from './sweep-visitors.js'
 
@@ -78,6 +79,8 @@ export interface PassReport {
   readonly places: number
   readonly locations: readonly string[]
   readonly notes: readonly string[]
+  /** The links its disclosures showed only once they were open, which the summary asks discovery about. */
+  readonly revealed: readonly RevealedLink[]
   /** How long the shard took, which is what its budget allowance is calibrated against. */
   readonly elapsedMs: number
 }
@@ -105,6 +108,8 @@ export interface DiscoveryReport {
   readonly elapsedMs: number
   readonly scope: ScopeRecord
   readonly visitedRoutes: readonly string[]
+  /** Every route the crawl found, including those dropped at the route ceiling. */
+  readonly foundRoutes: readonly string[]
   readonly answeredRoutes: readonly string[]
   /** The htmx fragments the crawled pages requested that rendered, kept apart from the pages swept whole. */
   readonly fragmentRoutes: readonly string[]
@@ -117,6 +122,8 @@ export interface DiscoveryReport {
 /** What visiting one item of a pass yields. */
 export interface Visit extends JudgedPage {
   readonly notes: readonly string[]
+  /** The links a disclosure showed only once it was open, which the disclosure pass alone reads. */
+  readonly revealed?: readonly RevealedLink[]
 }
 
 export const EMPTY_VISIT: Visit = {
@@ -165,6 +172,7 @@ export const merged = (visits: readonly Visit[]): Visit => ({
   used: visits.flatMap((visit: Visit): readonly UsedExemption[] => visit.used),
   declared: visits.flatMap((visit: Visit): readonly DeclaredExemption[] => visit.declared),
   notes: visits.flatMap((visit: Visit): readonly string[] => visit.notes),
+  revealed: visits.flatMap((visit: Visit): readonly RevealedLink[] => visit.revealed ?? []),
 })
 
 export const DESKTOP: Viewport = { width: 1280, height: 800 }
@@ -265,6 +273,7 @@ export const isDiscoveryReport = (value: unknown): value is DiscoveryReport =>
     'notes',
     'locations',
     'visitedRoutes',
+    'foundRoutes',
     'answeredRoutes',
     'fragmentRoutes',
     'seededRoutes',
@@ -284,7 +293,7 @@ export const isPassReport = (value: unknown): value is PassReport =>
   typeof value['pass'] === 'string' &&
   typeof value['engine'] === 'string' &&
   isRecord(value['shard']) &&
-  hasArrays(value, ['findings', 'used', 'declared', 'judgedRules', 'locations', 'notes']) &&
+  hasArrays(value, ['findings', 'used', 'declared', 'judgedRules', 'locations', 'notes', 'revealed']) &&
   hasNumbers(value, ['places', 'elapsedMs'])
 
 /**
@@ -330,6 +339,19 @@ export interface ReportPart {
  */
 export const reportFile = (info: TestInfo, part: ReportPart): string =>
   path.join(engineDirectory(info, part.engine, part.visitor), reportName(part.pass, part.shard))
+
+/**
+ * What the discovery of each visitor reported in this run, anonymous first.
+ * @param info the running test.
+ * @returns each visitor whose discovery left a report, with the report.
+ */
+export const discoveryReports = (info: TestInfo): readonly (readonly [Visitor, DiscoveryReport])[] =>
+  (['anonymous', 'signed-in'] as const).flatMap(
+    (visitor: Visitor): readonly (readonly [Visitor, DiscoveryReport])[] => {
+      const report: DiscoveryReport | undefined = readJson(discoveryReportFile(info, visitor), isDiscoveryReport)
+      return report === undefined ? [] : [[visitor, report]]
+    },
+  )
 
 const signedInFinding = (finding: BrowserFinding): BrowserFinding => ({ ...finding, isSignedIn: true })
 

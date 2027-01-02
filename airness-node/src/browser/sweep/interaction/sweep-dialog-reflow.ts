@@ -27,6 +27,7 @@ import {
   loadLocation,
   locationOfItem,
   merged,
+  type PageStep,
   type PlaceItem,
   passUnits,
   placeAt,
@@ -48,7 +49,8 @@ import {
   isChunkDisclosure,
 } from './dialog-reflow-policy.js'
 import { isOpenedDialogShown } from './sweep-dialogs.js'
-import { type ClickedDialog, clickOpenDialog, DISCLOSURES, markDisclosuresInPage } from './sweep-disclosures.js'
+import { DISCLOSURES, markDisclosuresInPage } from './sweep-disclosure-controls.js'
+import { type ClickedDialog, clickOpenDialog } from './sweep-disclosures.js'
 import { type ReflowScope, type StressMode, stressOpenPage, sweepOpenPage } from './sweep-reflow.js'
 
 /** The rules this pass judges a dialog by: the reflow rules across the widths, and the two text stresses. */
@@ -134,6 +136,26 @@ const dialogReflowVisit = async (page: Page, item: DialogChunk, isChromeOwner: b
   return merged([{ ...EMPTY_VISIT, findings: loaded }, ...judged, await healthOf(page, place)])
 }
 
+const dialogItems = (locations: readonly SweepLocation[]): readonly DialogChunk[] =>
+  locations.flatMap((location: SweepLocation): readonly DialogChunk[] =>
+    STRESS_VIEWPORTS.flatMap((viewport: Viewport): readonly DialogChunk[] => dialogChunksOf({ location, viewport })),
+  )
+
+/**
+ * The dialog reflow pass over one page alone, without the dialogs of the page chrome, which the sweep judges on a
+ * page it reached.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const dialogReflowSteps = (location: SweepLocation): readonly PageStep[] =>
+  dialogItems([location]).map(
+    (item: DialogChunk): PageStep => ({
+      pass: 'dialog-reflow',
+      units: chunkUnits(item),
+      visit: async (page: Page): Promise<Visit> => await dialogReflowVisit(page, item, false),
+    }),
+  )
+
 /**
  * Open each dialog on one shard of the sampled locations at the phone and the desktop widths, and judge what lies
  * inside it while the width sweep resizes the page across the whole range and while the text stresses apply.
@@ -143,10 +165,7 @@ const dialogReflowVisit = async (page: Page, item: DialogChunk, isChromeOwner: b
 export const expectDialogReflow = async (page: Page, shard: Shard): Promise<void> => {
   test.info().skip(!isChromium(page), 'the dialog reflow pass runs in Chromium')
   const discovery: Discovery = readDiscovery(test.info())
-  const items: readonly DialogChunk[] = sampledLocations(discovery).flatMap(
-    (location: SweepLocation): readonly DialogChunk[] =>
-      STRESS_VIEWPORTS.flatMap((viewport: Viewport): readonly DialogChunk[] => dialogChunksOf({ location, viewport })),
-  )
+  const items: readonly DialogChunk[] = dialogItems(sampledLocations(discovery))
   const budget: Budget = armBudget(page, 'dialog-reflow', shard, passUnits(items, chunkUnits))
   await preparePage(page)
   const { visits, taken }: ShardVisits<DialogChunk> = await visitAll(items, {

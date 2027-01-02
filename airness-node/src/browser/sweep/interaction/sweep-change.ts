@@ -64,7 +64,8 @@ const changeInPage = (selector: string): void => {
   field.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
-const SAFE_METHODS: ReadonlySet<string> = new Set<string>(['GET', 'HEAD', 'OPTIONS'])
+/** The methods of a request that changes no data. */
+export const SAFE_METHODS: ReadonlySet<string> = new Set<string>(['GET', 'HEAD', 'OPTIONS'])
 
 const MAX_REDIRECTS: number = 5
 const ANSWER_WAIT_MS: number = 5000

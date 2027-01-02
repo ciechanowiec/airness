@@ -24,6 +24,7 @@ import {
   loadLocation,
   locationOfItem,
   merged,
+  type PageStep,
   type PlaceItem,
   placeAt,
   preparePage,
@@ -197,6 +198,20 @@ export const expectEngineRules = async (page: Page, shard: Shard): Promise<void>
   )
 }
 
+/**
+ * The resting pass over one page alone.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const restingSteps = (location: SweepLocation): readonly PageStep[] =>
+  placeItems([location], edgeViewports).map(
+    (item: PlaceItem, index: number): PageStep => ({
+      pass: 'resting',
+      units: 1,
+      visit: async (page: Page): Promise<Visit> => await watchedRestingVisit(page, item, index),
+    }),
+  )
+
 const darkVisit = async (page: Page, item: PlaceItem, index: number): Promise<Visit> => {
   await page.emulateMedia({ colorScheme: 'dark' })
   const place: FindingPlace = placeAt(page, item.location, item.viewport, 'dark')
@@ -211,6 +226,24 @@ const darkVisit = async (page: Page, item: PlaceItem, index: number): Promise<Vi
   await screenshotOf(page, scan, place, index)
   return merged([{ ...scan, notes: [] }, await healthOf(page, place)])
 }
+
+/**
+ * The dark-scheme pass over one page alone, which has nothing to visit where no stylesheet answers the scheme.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const darkSteps = (location: SweepLocation): readonly PageStep[] =>
+  placeItems(location.hasDarkMedia ? [location] : [], (): readonly Viewport[] => STRESS_VIEWPORTS).map(
+    (item: PlaceItem, index: number): PageStep => ({
+      pass: 'dark-scheme',
+      units: 1,
+      visit: async (page: Page): Promise<Visit> => {
+        const visit: Visit = await darkVisit(page, item, index)
+        await page.emulateMedia({ colorScheme: null })
+        return visit
+      },
+    }),
+  )
 
 /**
  * Judge one shard of every location whose stylesheets answer `prefers-color-scheme` again in the dark

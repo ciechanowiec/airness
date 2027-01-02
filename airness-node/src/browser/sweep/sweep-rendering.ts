@@ -44,6 +44,7 @@ import {
   isChromium,
   loadLocation,
   merged,
+  type PageStep,
   placeAt,
   preparePage,
   readDiscovery,
@@ -389,6 +390,25 @@ const renderingVisit = async (page: Page, item: RenderingPlace): Promise<Visit> 
   }
 }
 
+const renderingPlaces = (locations: readonly SweepLocation[]): readonly RenderingPlace[] =>
+  locations.flatMap((location: SweepLocation): readonly RenderingPlace[] =>
+    STRESS_VIEWPORTS.map((viewport: Viewport): RenderingPlace => ({ location, viewport })),
+  )
+
+/**
+ * The rendering pass over one page alone.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const renderingSteps = (location: SweepLocation): readonly PageStep[] =>
+  renderingPlaces([location]).map(
+    (item: RenderingPlace): PageStep => ({
+      pass: 'rendering',
+      units: 1,
+      visit: async (page: Page): Promise<Visit> => await renderingVisit(page, item),
+    }),
+  )
+
 /**
  * Load one shard of one route per template and one story per component at a phone's width and a desktop's,
  * with normal motion and nothing held still, and judge whether a filter or a mask is computed again on every
@@ -401,10 +421,7 @@ const renderingVisit = async (page: Page, item: RenderingPlace): Promise<Visit> 
 export const expectRendering = async (page: Page, shard: Shard): Promise<void> => {
   test.info().skip(!isChromium(page), 'the rendering pass reads Chromium layers and runs in Chromium')
   const discovery: Discovery = readDiscovery(test.info())
-  const places: readonly RenderingPlace[] = sampledLocations(discovery).flatMap(
-    (location: SweepLocation): readonly RenderingPlace[] =>
-      STRESS_VIEWPORTS.map((viewport: Viewport): RenderingPlace => ({ location, viewport })),
-  )
+  const places: readonly RenderingPlace[] = renderingPlaces(sampledLocations(discovery))
   const budget: Budget = armBudget(page, 'rendering', shard, places.length)
   await preparePage(page)
   const { visits, taken }: ShardVisits<RenderingPlace> = await visitAll(places, {

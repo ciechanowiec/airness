@@ -29,6 +29,7 @@ import {
   isChromium,
   loadLocation,
   merged,
+  type PageStep,
   placeAt,
   preparePage,
   readDiscovery,
@@ -362,7 +363,7 @@ const pointerMediaInPage = (answers: PointerAnswers): void => {
 
 // A page in a context of its own, at the phone's width, without touch: a mouse that can hover clicks in it.
 // It carries the touch context's session, so a signed-in visit stays signed in.
-const openMousePage = async (page: Page): Promise<Page> => {
+const openMousePage = async (page: Page, prepare: (mouse: Page) => Promise<void>): Promise<Page> => {
   const browser: Browser | null = page.context().browser()
   if (browser === null) {
     throw new Error('the touch pass needs the browser of its page to open a context that clicks with a mouse')
@@ -373,9 +374,31 @@ const openMousePage = async (page: Page): Promise<Page> => {
   })
   await context.addInitScript(pointerMediaInPage, MOUSE_POINTER)
   const mouse: Page = await context.newPage()
-  await preparePage(mouse)
+  await prepare(mouse)
   return mouse
 }
+
+/**
+ * The touch pass over one page alone, which needs a context that emulates a touch phone.
+ * @param location the page.
+ * @param prepare what readies the page a mouse clicks in, before anything loads in it.
+ * @returns the pass's visit of it.
+ */
+export const touchSteps = (location: SweepLocation, prepare: (mouse: Page) => Promise<void>): readonly PageStep[] => [
+  {
+    pass: 'touch',
+    units: 1,
+    visit: async (page: Page): Promise<Visit> => {
+      await page.addInitScript(pointerMediaInPage, PHONE_POINTER)
+      const mouse: Page = await openMousePage(page, prepare)
+      try {
+        return await touchVisit({ touch: page, mouse }, location)
+      } finally {
+        await mouse.context().close()
+      }
+    },
+  },
+]
 
 /**
  * Tap, on a touch phone, every element of one shard of one route per template and one story per component
@@ -390,7 +413,7 @@ export const expectTouchResponses = async (page: Page, shard: Shard): Promise<vo
   const budget: Budget = armBudget(page, 'touch', shard, locations.length)
   await page.addInitScript(pointerMediaInPage, PHONE_POINTER)
   await preparePage(page)
-  const mouse: Page = await openMousePage(page)
+  const mouse: Page = await openMousePage(page, preparePage)
   try {
     const { visits, taken }: ShardVisits<SweepLocation> = await visitAll(locations, {
       budget,

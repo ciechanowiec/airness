@@ -6,8 +6,9 @@ import type { DeclaredRoute } from '#src/browser/routes/route-map'
 import { SKIPPED_ROUTE_PREFIXES } from '#src/browser/scan/a11y'
 import { completedScanRoutes } from '#src/browser/scan/scan-evidence'
 import { projectDirectory, projectSettings } from '#src/project-settings'
+import { type DiscoveryReport, discoveryReports } from './sweep-records.js'
 import { seedAnswersOf, uncoveredNotice } from './sweep-seeds.js'
-import { type DiscoveryReport, discoveryReportFile, isDiscoveryReport, origin, readJson } from './sweep-shared.js'
+import { origin } from './sweep-shared.js'
 import { hasSignedInVisitor, type Visitor } from './sweep-visitors.js'
 
 // Whether this visitor's discovery is the last one, after which every route the sweep reaches is known.
@@ -25,11 +26,7 @@ export const noticeUncovered = (declared: readonly DeclaredRoute[], visitor: Vis
   if (!isLastVisitor(visitor)) {
     return
   }
-  const visitors: readonly Visitor[] = visitor === 'signed-in' ? ['anonymous', 'signed-in'] : ['anonymous']
-  const visits: readonly (readonly [Visitor, DiscoveryReport])[] = visitors.flatMap((each: Visitor) => {
-    const report: DiscoveryReport | undefined = readJson(discoveryReportFile(info, each), isDiscoveryReport)
-    return report === undefined ? [] : [[each, report] as const]
-  })
+  const visits: readonly (readonly [Visitor, DiscoveryReport])[] = discoveryReports(info)
   const routesOf = (read: (report: DiscoveryReport) => readonly string[]): readonly string[] =>
     visits.flatMap(([, report]: readonly [Visitor, DiscoveryReport]): readonly string[] => read(report))
   const uncovered: readonly DeclaredRoute[] = uncoveredRoutes({

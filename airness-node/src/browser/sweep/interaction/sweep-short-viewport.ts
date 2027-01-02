@@ -25,12 +25,14 @@ import {
   loadLocation,
   locationOfItem,
   merged,
+  type PageStep,
   passUnits,
   placeAt,
   preparePage,
   readDiscovery,
   type Shard,
   type ShardVisits,
+  type SweepLocation,
   sampledLocations,
   shardLocations,
   type Visit,
@@ -105,6 +107,20 @@ const shortVisit = async (page: Page, item: ShortPlace): Promise<Visit> => {
   // only for the rules judged here; the other passes declare it where the rest are judged.
   return { ...visit, declared: declaredFor(visit.declared, SHORT_VIEWPORT_RULES) }
 }
+
+/**
+ * The short-viewport pass over one page alone, which needs a context that emulates a zoomed desktop.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const shortViewportSteps = (location: SweepLocation): readonly PageStep[] =>
+  shortViewportPlan([location]).map(
+    (item: ShortPlace): PageStep => ({
+      pass: 'short-viewport',
+      units: shortPlaceUnits(item),
+      visit: async (page: Page): Promise<Visit> => await shortVisit(page, item),
+    }),
+  )
 
 /**
  * Visit one shard of one route per template and one story per component at the short windows of a desktop browser

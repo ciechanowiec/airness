@@ -3,7 +3,7 @@
 // and files live in sweep-records.ts and the budget in sweep-budget.ts; every pass reads all three from here.
 import { type Page, test } from '@playwright/test'
 import { allowedOrigins, isAllowedRequest, PAGE_ERROR_RULE } from '#src/browser/browser-health'
-import { REAL_CLOCK, type ShardItem } from '#src/browser/browser-run'
+import { REAL_CLOCK, type ShardItem, type SweepPass } from '#src/browser/browser-run'
 import { outlineElements } from '#src/browser/layout/layout'
 import { LAYOUT_RULES } from '#src/browser/layout/layout-defects'
 import { adoptStyle } from '#src/browser/layout/page-style'
@@ -115,14 +115,22 @@ const fixDateInPage = (instant: number): void => {
   Reflect.set(globalThis, 'Date', FixedDate)
 }
 
-/** Block every request outside the application and its auxiliary servers, and fix the browser's `Date`. */
-export const preparePage = async (page: Page): Promise<void> => {
-  await page.route(
+/**
+ * Block every request outside the application and its auxiliary servers.
+ * @param target the page, or its context, whose guard covers a page that opens another as well.
+ */
+export const guardNetwork = async (target: Pick<Page, 'route'>): Promise<void> => {
+  await target.route(
     (url: URL): boolean => !isAllowedRequest(url.href, ORIGINS),
     async (route): Promise<void> => {
       await route.abort('blockedbyclient')
     },
   )
+}
+
+/** Block every request outside the application and its auxiliary servers, and fix the browser's `Date`. */
+export const preparePage = async (page: Page): Promise<void> => {
+  await guardNetwork(page)
   if (projectSettings.clock !== REAL_CLOCK) {
     await page.addInitScript(fixDateInPage, Date.parse(projectSettings.clock))
   }
@@ -245,6 +253,17 @@ export const screenshotOf = async (page: Page, scan: PlaceScan, place: FindingPl
  * @returns true in Chromium.
  */
 export const isChromium = (page: Page): boolean => engineOf(page) === 'chromium'
+
+/**
+ * One visit a pass makes of one location, apart from the queue its parts share, which is how a page only a project's
+ * own specification reaches is judged by the same passes.
+ */
+export interface PageStep {
+  readonly pass: SweepPass
+  /** The units of work it carries, which scale the time it may take. */
+  readonly units: number
+  readonly visit: (page: Page) => Promise<Visit>
+}
 
 /** A location at one viewport, the item most passes visit. */
 export interface PlaceItem {
