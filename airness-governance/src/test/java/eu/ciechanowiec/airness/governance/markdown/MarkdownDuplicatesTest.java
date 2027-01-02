@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Verifies that a repository states no Markdown text in two places, and that neither a managed block nor the
- * agent-rules block Next.js writes is a copy.
+ * blocks Next.js writes are copies.
  */
 class MarkdownDuplicatesTest {
 
@@ -56,16 +56,46 @@ class MarkdownDuplicatesTest {
     }
 
     @Test
-    void leavesTheNextAgentRulesBlockOutOfTheCopies() {
-        Path root = new GitFixture("markdown-next-block")
-            .write("web/AGENTS.md", "# Web\n\nThe public site.\n\n" + NEXT_BLOCK)
-            .write("cms/AGENTS.md", "# Content\n\nThe content service.\n\n" + NEXT_BLOCK)
-            .write("api/AGENTS.md", NEXT_BLOCK)
-            .write("app/AGENTS.md", NEXT_BLOCK)
+    void leavesTheBlocksNextWritesOutOfTheCopies() {
+        String block = NEXT_BLOCK + NEXT_BLOCK.replace("agent-rules", "agent-upgrade")
+            + NEXT_BLOCK.replace("agent-rules", "agent-feedback");
+        Path root = new GitFixture("markdown-next-blocks")
+            .write("web/AGENTS.md", "# Web\n\nThe public site.\n\n" + block)
+            .write("cms/AGENTS.md", "# Content\n\nThe content service.\n\n" + block)
+            .write("api/AGENTS.md", block)
+            .write("app/AGENTS.md", block)
             .root();
         assertEquals(
             List.of(), MarkdownCheckTest.offences(root, COPIES),
-            "the block next dev writes into every application is neither a file copy nor a paragraph copy"
+            "a block Next.js writes into every application is neither a file copy nor a paragraph copy"
+        );
+    }
+
+    @Test
+    void comparesTheTextBesideTheBlocksNextWrites() {
+        String blocks = NEXT_BLOCK + "\n" + LONG + "\n\n" + NEXT_BLOCK.replace("agent-rules", "agent-upgrade");
+        Path root = new GitFixture("markdown-beside-next")
+            .write("web/AGENTS.md", "# Web\n\n" + blocks)
+            .write("cms/AGENTS.md", "# Content\n\n" + blocks)
+            .root();
+        assertEquals(
+            List.of("web/AGENTS.md:11: the paragraph copies cms/AGENTS.md:11"), MarkdownCheckTest.offences(
+                root, COPIES
+            ),
+            "a paragraph between two blocks of Next.js was written by hand"
+        );
+    }
+
+    @Test
+    void comparesABlockWhoseMarkersDisagree() {
+        String torn = NEXT_BLOCK.replace("END:nextjs-agent-rules", "END:nextjs-agent-upgrade");
+        Path root = new GitFixture("markdown-torn-next")
+            .write("web/AGENTS.md", "# Web\n\n" + torn)
+            .write("cms/AGENTS.md", "# Content\n\n" + torn)
+            .root();
+        assertEquals(
+            List.of("web/AGENTS.md:7: the paragraph copies cms/AGENTS.md:7"), MarkdownCheckTest.offences(root, COPIES),
+            "a block that ends under another name is none Next.js wrote"
         );
     }
 

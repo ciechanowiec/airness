@@ -25,10 +25,11 @@ import org.commonmark.node.Paragraph;
  * catches a paragraph pasted from one file into another.
  *
  * <p>The blocks Airness manages are left out of both readings. Airness writes the same block into every node
- * project of a repository by design, and a project can neither change one nor remove it. The agent-rules block
- * {@code next dev} writes into the {@code AGENTS.md} of each Next.js application is left out for the same reason:
- * Next.js writes it verbatim and adds it again once removed, so two applications of one repository always share
- * it. Only that block, named by its exact markers, is left out, so no other marked text escapes the comparison.
+ * project of a repository by design, and a project can neither change one nor remove it. The blocks {@code next dev}
+ * and {@code next build} write into the {@code AGENTS.md} of each Next.js application, its agent rules, its upgrade
+ * notes and its request for feedback, are left out for the same reason: Next.js writes each verbatim and adds it again
+ * once removed, so two applications of one repository always share it. Only those blocks, each named by its exact
+ * markers, are left out, so no other marked text escapes the comparison.
  */
 @UtilityClass
 final class MarkdownDuplicates {
@@ -36,8 +37,8 @@ final class MarkdownDuplicates {
     private static final int SHORTEST = 80;
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern FRAMEWORK_BLOCK = Pattern.compile(
-        "(?m)^<!-- BEGIN:nextjs-agent-rules -->[ \\t]*\\n(?:.*\\n)*?"
-            + "<!-- END:nextjs-agent-rules -->[ \\t]*(?:\\n|\\z)"
+        "(?m)^<!-- BEGIN:(nextjs-agent-(?:rules|upgrade|feedback)) -->[ \\t]*\\n(?:.*\\n)*?"
+            + "<!-- END:\\1 -->[ \\t]*(?:\\n|\\z)"
     );
 
     /**
