@@ -79,8 +79,39 @@ const tarballPath = (name: string, version: string): string =>
 
 const bytesOf = async (answer: Response): Promise<Buffer> => Buffer.from(await answer.arrayBuffer())
 
-const refused = (address: string, answer: Response): Error =>
-  new Error(`${address} answered ${String(answer.status)} while the harness packages of the images were read`)
+const WEB: ReadonlySet<string> = new Set<string>(['http:', 'https:'])
+
+// An address as an error may show it: a registry of the user's own configuration can carry a password or a token.
+const shown = (address: string): string => {
+  const url: URL | undefined = URL.canParse(address) ? new URL(address) : undefined
+  return url !== undefined && WEB.has(url.protocol)
+    ? `${url.origin}${url.pathname}`
+    : 'a registry without a web address'
+}
+
+const unread = (address: string, outcome: string): Error =>
+  new Error(`${shown(address)} ${outcome} while the harness packages of the images were read`)
+
+// What an address answers. The error of a request that failed is not passed on, because it quotes the whole address.
+const asked = async (address: string): Promise<Response | undefined> => {
+  try {
+    return await fetch(address)
+  } catch {
+    return undefined
+  }
+}
+
+// What an address answers, where it answers as expected.
+const answerOf = async (address: string, expected: readonly number[]): Promise<Response> => {
+  const answer: Response | undefined = await asked(address)
+  if (answer === undefined) {
+    throw unread(address, 'could not be asked')
+  }
+  if (!expected.includes(answer.status)) {
+    throw unread(address, `answered ${String(answer.status)}`)
+  }
+  return answer
+}
 
 // One version of a package: its tarball, and its manifest with the address the registry of the images has it at.
 const versionOf = async (
@@ -89,10 +120,7 @@ const versionOf = async (
   manifest: unknown,
 ): Promise<{ readonly manifest: Readonly<Record<string, unknown>>; readonly tarball: Buffer }> => {
   const { tarball: address }: Record<string, unknown> = asRecord(asRecord(manifest)['dist'])
-  const answer: Response = await fetch(String(address))
-  if (answer.status !== OK) {
-    throw refused(String(address), answer)
-  }
+  const answer: Response = await answerOf(String(address), [OK])
   const tarball: Buffer = await bytesOf(answer)
   const integrity: string = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
   return {
@@ -102,13 +130,9 @@ const versionOf = async (
 }
 
 const packageFiles = async (registry: string, name: string): Promise<readonly (readonly [string, Buffer])[]> => {
-  const address: string = `${registry}${name.replace('/', '%2f')}`
-  const answer: Response = await fetch(address)
+  const answer: Response = await answerOf(`${registry}${name.replace('/', '%2f')}`, [OK, NOT_FOUND])
   if (answer.status === NOT_FOUND) {
     return []
-  }
-  if (answer.status !== OK) {
-    throw refused(address, answer)
   }
   const document: Record<string, unknown> = asRecord(await answer.json())
   const versions: readonly (readonly [string, Awaited<ReturnType<typeof versionOf>>])[] = await Promise.all(
