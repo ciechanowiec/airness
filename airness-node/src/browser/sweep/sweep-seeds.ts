@@ -100,13 +100,13 @@ export const inventorySeeds = (
 ]
 
 /**
- * What requesting a seed came to, when it did not cover the route.
+ * What requesting an address came to, when it did not open the page asked for.
  * @param status the final status of the navigation, or undefined when it did not answer.
- * @param isCredited whether the answer covers the requested address, as `coversItsRoute` decides.
+ * @param isCredited whether the answer covers the requested address, as `coversItsRoute` decides for the crawl.
  * @param landed where the navigation landed.
- * @returns nothing when the route was covered, otherwise the answer in words.
+ * @returns nothing when the address was covered, otherwise the answer in words.
  */
-export const seedAnswer = (status: number | undefined, isCredited: boolean, landed: string): string | undefined => {
+export const unopenedAnswer = (status: number | undefined, isCredited: boolean, landed: string): string | undefined => {
   if (status === undefined) {
     return 'did not answer'
   }

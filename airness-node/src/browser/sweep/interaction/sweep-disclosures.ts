@@ -7,6 +7,7 @@ import { disclosureDefects } from '#src/browser/scan/browser-rules'
 import { isPerceivableWithin } from '#src/browser/scan/perceivable'
 import { axeFindings, judgeRestingPlace, type PlaceScan, settleFindings } from '#src/browser/scan/scanner'
 import { settleForScan } from '#src/browser/settle'
+import { linkedAddresses, readPageLinks } from '#src/browser/sweep/sweep-page-facts'
 import {
   armBudget,
   type Budget,
@@ -22,6 +23,7 @@ import {
   loadLocation,
   locationOfItem,
   merged,
+  type PageStep,
   passUnits,
   placeAt,
   preparePage,
@@ -29,10 +31,12 @@ import {
   readDiscovery,
   type Shard,
   type ShardVisits,
+  type SweepLocation,
   shardLocations,
   type Visit,
   visitAll,
 } from '#src/browser/sweep/sweep-shared'
+import { type RevealedLink, revealedLinks } from './revealed-links-policy.js'
 import { ARIA_RESTING_RULES, ariaVisit } from './sweep-aria.js'
 import { markPresentComposites, restingCompositeVisit, revealedCompositeVisit } from './sweep-composites.js'
 import { DIALOG_SCROLL_RULE, dialogScrollVisit } from './sweep-dialog-scroll.js'
@@ -45,6 +49,7 @@ import {
   type OpenedDialog,
   openedDialog,
 } from './sweep-dialogs.js'
+import { DISCLOSURES, markDisclosuresInPage } from './sweep-disclosure-controls.js'
 import { carried } from './sweep-interaction.js'
 import { type InteractionPlace, interactionPlan, placeUnits } from './sweep-interaction-plan.js'
 
@@ -52,44 +57,6 @@ import { type InteractionPlace, interactionPlan, placeUnits } from './sweep-inte
 declare const document: DomDocument
 declare const location: { readonly href: string }
 declare const history: { readonly length: number }
-
-/**
- * Every control that discloses something, closed. A control that opens a dialog through an HTML invoker
- * command declares it as plainly as `aria-haspopup` does; a button that calls `showModal()` from a handler
- * declares nothing, and no control is activated on a guess.
- */
-export const DISCLOSURES: string =
-  '[aria-expanded="false"], [aria-haspopup]:not([aria-haspopup="false"]), details:not([open]) > summary, ' +
-  '[commandfor][command="show-modal"]'
-
-/**
- * Mark the disclosures it is safe to open: visible, outside forms unless declared `type="button"`, and never a
- * link that navigates. Shared with the reduced-motion check, which opens the first of them.
- * @param selectorAndAttribute the disclosures' selector, and the attribute each is marked with by its index.
- * @returns how many were marked.
- */
-export const markDisclosuresInPage = (selectorAndAttribute: readonly [string, string]): number => {
-  const [selector, attribute]: readonly [string, string] = selectorAndAttribute
-  const isAvailable = (element: DomElement): boolean =>
-    element.checkVisibility() &&
-    element.closest('[inert]') === null &&
-    element.getAttribute('disabled') === null &&
-    element.getAttribute('aria-disabled') !== 'true'
-  const safe: readonly DomElement[] = Array.from(document.querySelectorAll(selector)).filter(
-    (element: DomElement): boolean => {
-      const tag: string = element.tagName.toLowerCase()
-      const href: string | null = element.getAttribute('href')
-      const isNavigating: boolean = tag === 'a' && href !== null && !href.startsWith('#')
-      const isSubmitting: boolean =
-        element.closest('form') !== null && !(tag === 'button' && element.getAttribute('type') === 'button')
-      return isAvailable(element) && !isNavigating && !isSubmitting
-    },
-  )
-  for (const [index, element] of safe.entries()) {
-    element.setAttribute(attribute, String(index))
-  }
-  return safe.length
-}
 
 interface DisclosureFacts {
   readonly url: string
@@ -348,6 +315,36 @@ export const clickOpenDialog = async (page: Page, index: number): Promise<Clicke
   return { opener: labelOfDisclosure(facts) }
 }
 
+const activate = async (
+  page: Page,
+  control: Locator,
+  selector: string,
+  motion: InteractionPlace['motion'],
+): Promise<void> => {
+  if (motion === 'no-preference') {
+    await openWithKeyboard(page, control, selector)
+  } else {
+    await control.click({ timeout: OPENING_TIMEOUT_MS })
+  }
+  await settleForScan(page, motion === 'reduce')
+}
+
+/** An opened disclosure, and the addresses the page linked to before it opened. */
+interface RevealingDisclosure extends Pick<OpenedDisclosure, 'facts' | 'place'> {
+  readonly linked: readonly string[]
+}
+
+// The page as the open disclosure leaves it, with the links only the open disclosure shows.
+const judgeRevealed = async (page: Page, disclosure: RevealingDisclosure, isStory: boolean): Promise<Visit> => {
+  const { place, facts, linked }: RevealingDisclosure = disclosure
+  const at: Pick<RevealedLink, 'location' | 'opener'> = {
+    location: place.location,
+    opener: labelOfDisclosure(facts),
+  }
+  const opened: readonly string[] = isStory ? [] : linkedAddresses(page.url(), await readPageLinks(page))
+  return { ...(await judgeOpened(page, place, isStory)), revealed: revealedLinks(linked, opened, at) }
+}
+
 const driveDisclosure = async (page: Page, item: InteractionPlace, index: number): Promise<DrivenDisclosure> => {
   const selector: string = `[${DISCLOSURE_ATTRIBUTE}="${String(index)}"]`
   const control: Locator = page.locator(selector)
@@ -358,12 +355,8 @@ const driveDisclosure = async (page: Page, item: InteractionPlace, index: number
   await markPresentComposites(page)
   const before: DisclosureFacts = await factsOf(page, selector)
   const facts: TargetFacts | undefined = await targetFacts(page, selector)
-  if (item.motion === 'no-preference') {
-    await openWithKeyboard(page, control, selector)
-  } else {
-    await control.click({ timeout: OPENING_TIMEOUT_MS })
-  }
-  await settleForScan(page, item.motion === 'reduce')
+  const linked: readonly string[] = linkedAddresses(page.url(), await readPageLinks(page))
+  await activate(page, control, selector, item.motion)
   const opened: DisclosureFacts = await openedAfterActivation(page, selector)
   if (opened.url !== before.url || opened.history !== before.history) {
     return {
@@ -383,7 +376,8 @@ const driveDisclosure = async (page: Page, item: InteractionPlace, index: number
     item.viewport,
     `disclosure ${labelOfDisclosure(facts)}${item.motion === 'no-preference' ? ', normal motion' : ''}`,
   )
-  const revealed: Visit = item.motion === 'reduce' ? await judgeOpened(page, place, item.location.isStory) : EMPTY_VISIT
+  const judged: Visit =
+    item.motion === 'reduce' ? await judgeRevealed(page, { place, facts, linked }, item.location.isStory) : EMPTY_VISIT
   const keyboard: readonly Visit[] = await dismissDisclosure({
     wasOpened: opened.expanded === 'true' || opened.isDialogOpen,
     page,
@@ -395,7 +389,7 @@ const driveDisclosure = async (page: Page, item: InteractionPlace, index: number
     facts,
     motion: item.motion,
   })
-  return { visit: merged([revealed, ...keyboard]), isAborted: false }
+  return { visit: merged([judged, ...keyboard]), isAborted: false }
 }
 
 const driveDisclosures = async (
@@ -441,6 +435,20 @@ const disclosureVisit = async (page: Page, item: InteractionPlace): Promise<Visi
   const composites: Visit = await restingComposites(page, item, loadedUrl)
   return merged([{ ...EMPTY_VISIT, findings: loaded }, ...driven, composites, await healthOf(page, place)])
 }
+
+/**
+ * The disclosure pass over one page alone.
+ * @param visited the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const disclosureSteps = (visited: SweepLocation): readonly PageStep[] =>
+  interactionPlan([visited]).places.map(
+    (item: InteractionPlace): PageStep => ({
+      pass: 'disclosures',
+      units: placeUnits(item),
+      visit: async (page: Page): Promise<Visit> => await disclosureVisit(page, item),
+    }),
+  )
 
 const DISCLOSURE_RULES: readonly string[] = [
   ...RESTING_JUDGED,

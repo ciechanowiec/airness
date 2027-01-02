@@ -409,6 +409,7 @@ export const finishPass = (page: Page, finished: FinishedPass): void => {
     places: visits.length,
     locations,
     notes: [...new Set<string>(all.notes)],
+    revealed: all.revealed ?? [],
     elapsedMs: Math.round(performance.now() - budget.startedAt),
   }
   writeJson(reportFile(test.info(), { engine, pass, shard: budget.shard }), report)

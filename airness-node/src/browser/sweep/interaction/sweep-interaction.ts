@@ -41,6 +41,7 @@ import {
   loadLocation,
   locationOfItem,
   merged,
+  type PageStep,
   PROBE_ATTRIBUTE,
   passUnits,
   placeAt,
@@ -355,19 +356,29 @@ const stillChecks = async (page: Page, place: FindingPlace, cap: number): Promis
 
 // What may lead away from the page, so it is asked last, and once, since neither depends on the width of the window: a
 // field that loads a page by itself, and a link that changes the view without loading one.
-const leavingChecks = async (page: Page, item: InteractionPlace, place: FindingPlace): Promise<readonly Visit[]> => {
+const leavingChecks = async (
+  page: Page,
+  item: InteractionPlace,
+  place: FindingPlace,
+  known: readonly string[],
+): Promise<readonly Visit[]> => {
   if (item.motion !== 'reduce' || item.viewport.width !== DESKTOP.width) {
     return []
   }
   const changed: Visit = await changeVisit(page, place, carried)
-  const known: readonly string[] = readDiscovery(test.info())
-    .locations.filter((location: SweepLocation): boolean => !location.isStory)
-    .map((location: SweepLocation): string => new URL(location.url).pathname)
   const viewed: Visit = item.location.isStory ? EMPTY_VISIT : await viewTitleVisit(page, place, known, carried)
   return [changed, viewed]
 }
 
-const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boolean): Promise<Visit> => {
+/** What a visit of the interaction pass takes from the pass it belongs to. */
+interface InteractionScope {
+  /** Whether the visit drives the page chrome too. */
+  readonly drivesChrome: boolean
+  /** The paths of the pages the sweep knows, the only ones a link is followed to. */
+  readonly known: readonly string[]
+}
+
+const interactionVisit = async (page: Page, item: InteractionPlace, scope: InteractionScope): Promise<Visit> => {
   const place: FindingPlace = placeAt(
     page,
     item.location,
@@ -379,7 +390,7 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
     motion: item.motion,
   })
   const unsettled: readonly BrowserFinding[] = await settleFindings(page, place, item.motion === 'reduce')
-  const controls: readonly Locator[] = item.motion === 'reduce' ? await controlsToDrive(page, isFirst) : []
+  const controls: readonly Locator[] = item.motion === 'reduce' ? await controlsToDrive(page, scope.drivesChrome) : []
   // Pointer geometry is judged still. A normal-motion scroll transition may intentionally cover an earlier panel;
   // the independent keyboard walk must reveal focused controls even through those transitions.
   const hovered: readonly Visit[] =
@@ -405,7 +416,7 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
   const health: Visit = await healthOf(page, place)
   // Followed last of all: a link to a section scrolls the page, and one may lead away from it.
   const sections: Visit = isStill ? await sectionLinksVisit(page, place, carried) : EMPTY_VISIT
-  const answered: readonly Visit[] = await leavingChecks(page, item, place)
+  const answered: readonly Visit[] = await leavingChecks(page, item, place, scope.known)
   return merged([
     { ...EMPTY_VISIT, findings: [...loaded, ...unsettled, ...reloaded] },
     ...hovered,
@@ -417,6 +428,21 @@ const interactionVisit = async (page: Page, item: InteractionPlace, isFirst: boo
     ...answered,
   ])
 }
+
+/**
+ * The interaction pass over one page alone, without the page chrome, which the sweep drives on a page it reached.
+ * @param location the page.
+ * @param known the paths of the pages the sweep knows, the only ones a link is followed to.
+ * @returns the pass's visits of it, in order.
+ */
+export const interactionSteps = (location: SweepLocation, known: readonly string[]): readonly PageStep[] =>
+  interactionPlan([location]).places.map(
+    (item: InteractionPlace): PageStep => ({
+      pass: 'interaction',
+      units: placeUnits(item),
+      visit: async (page: Page): Promise<Visit> => await interactionVisit(page, item, { drivesChrome: false, known }),
+    }),
+  )
 
 const INTERACTION_RULES: readonly string[] = [
   'obscured',
@@ -445,6 +471,9 @@ export const expectInteractionStates = async (page: Page, shard: Shard): Promise
   test.info().skip(!isChromium(page), 'the interaction pass runs in Chromium')
   const discovery: Discovery = readDiscovery(test.info())
   const { places, chromePlaces }: InteractionPlan = interactionPlan(discovery.locations)
+  const known: readonly string[] = discovery.locations
+    .filter((location: SweepLocation): boolean => !location.isStory)
+    .map((location: SweepLocation): string => new URL(location.url).pathname)
   const budget: Budget = armBudget(page, 'interaction', shard, passUnits(places, placeUnits))
   await preparePage(page)
   const { visits, taken }: ShardVisits<InteractionPlace> = await visitAll(places, {
@@ -452,7 +481,7 @@ export const expectInteractionStates = async (page: Page, shard: Shard): Promise
     labelOf: itemLabel,
     unitsOf: placeUnits,
     visit: async (item: InteractionPlace, index: number): Promise<Visit> =>
-      await interactionVisit(page, item, chromePlaces.has(index)),
+      await interactionVisit(page, item, { drivesChrome: chromePlaces.has(index), known }),
   })
   finishPass(page, {
     budget,

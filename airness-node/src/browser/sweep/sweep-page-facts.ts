@@ -1,8 +1,16 @@
 // What discovery reads from a settled page, in page functions: the breakpoints and colour schemes its stylesheets
 // respond to, and its controls and links.
 import type { Page } from '@playwright/test'
-import type { AlternateLink } from '#src/browser/scan/browser-discovery'
-import { CONTROLS, type CssRule, type DomDocument, type DomElement } from './sweep-shared.js'
+import { type AlternateLink, localAddress } from '#src/browser/scan/browser-discovery'
+import { breakpointEdges } from '#src/browser/scan/browser-viewports'
+import {
+  CONTROLS,
+  type CssRule,
+  type DomDocument,
+  type DomElement,
+  origin,
+  type SweepLocation,
+} from './sweep-shared.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
 declare const document: DomDocument
@@ -14,12 +22,16 @@ interface MediaFacts {
   readonly hasDarkMedia: boolean
 }
 
-/** What a page links to, its canonical address, and how many controls it has. */
-interface LinkFacts {
+/** The links of a page as written, shown or not, and its canonical address. */
+interface PageLinks {
   /** The page's `<link rel="canonical">` href, or empty. */
   readonly canonical: string
-  readonly controls: number
   readonly hrefs: readonly string[]
+}
+
+/** What a page names beside its links, and how many controls it has. */
+interface LinkFacts {
+  readonly controls: number
   readonly alternates: readonly AlternateLink[]
   /** The `hx-get` values of the page, the fragments htmx would request from it. */
   readonly fragments: readonly string[]
@@ -30,7 +42,7 @@ interface LinkFacts {
 }
 
 /** What discovery reads from a settled page. */
-export type PageFacts = MediaFacts & LinkFacts
+export type PageFacts = MediaFacts & LinkFacts & PageLinks
 
 // Read through the CSSOM, so a breakpoint in any stylesheet the page loaded counts, nested at-rules
 // included. A stylesheet from another origin cannot be read and has already been blocked anyway.
@@ -71,7 +83,7 @@ const mediaFactsInPage = (): MediaFacts => {
   }
 }
 
-// What the page links to and how many controls it has, read in a page function of its own beside the media.
+// What the page names and how many controls it has, read in a page function of its own beside the media.
 const linkFactsInPage = (controls: string): LinkFacts => {
   // What a script or a style holds is no text of the page, and may differ between two answers of one page.
   const shownText: string = Array.from(document.body.querySelectorAll('*:not(script, style, template, noscript)'))
@@ -84,12 +96,7 @@ const linkFactsInPage = (controls: string): LinkFacts => {
     title: document.title.replaceAll(/\s+/gu, ' ').trim(),
     language: document.documentElement.lang.toLowerCase(),
     text: shownText,
-    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '',
     controls: document.querySelectorAll(controls).length,
-    hrefs: Array.from(
-      document.querySelectorAll('a[href]'),
-      (anchor: DomElement): string => anchor.getAttribute('href') ?? '',
-    ),
     alternates: Array.from(
       document.querySelectorAll('link[rel="alternate"][hreflang]'),
       (link: DomElement): AlternateLink => ({
@@ -104,6 +111,33 @@ const linkFactsInPage = (controls: string): LinkFacts => {
   }
 }
 
+const pageLinksInPage = (): PageLinks => ({
+  canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '',
+  hrefs: Array.from(
+    document.querySelectorAll('a[href]'),
+    (anchor: DomElement): string => anchor.getAttribute('href') ?? '',
+  ),
+})
+
+/**
+ * Read the links a page holds, shown or not.
+ * @param page the page.
+ * @returns the links as written, and the page's canonical address.
+ */
+export const readPageLinks = async (page: Page): Promise<PageLinks> => await page.evaluate(pageLinksInPage)
+
+/**
+ * The addresses of the application a page's links name.
+ * @param url the page's URL.
+ * @param links the links as written, and the page's canonical address.
+ * @returns each address on the application's origin.
+ */
+export const linkedAddresses = (url: string, links: PageLinks): readonly string[] =>
+  links.hrefs.flatMap((href: string): readonly string[] => {
+    const address: string | undefined = localAddress(href, url, links.canonical, origin)
+    return address === undefined ? [] : [address]
+  })
+
 /**
  * Read what discovery needs from a settled page: its breakpoints, colour schemes, controls and links.
  * @param page the page, settled.
@@ -112,4 +146,20 @@ const linkFactsInPage = (controls: string): LinkFacts => {
 export const readPageFacts = async (page: Page): Promise<PageFacts> => ({
   ...(await page.evaluate(mediaFactsInPage)),
   ...(await page.evaluate(linkFactsInPage, CONTROLS)),
+  ...(await readPageLinks(page)),
+})
+
+/**
+ * A page of the application as the passes visit it.
+ * @param url the page's URL.
+ * @param facts what was read from it.
+ * @returns the location.
+ */
+export const pageLocation = (url: string, facts: PageFacts): SweepLocation => ({
+  location: new URL(url).pathname,
+  url,
+  isStory: false,
+  edges: breakpointEdges(facts.mediaTexts),
+  hasDarkMedia: facts.hasDarkMedia,
+  controls: facts.controls,
 })

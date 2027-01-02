@@ -39,6 +39,7 @@ import {
   isChromium,
   loadLocation,
   merged,
+  type PageStep,
   placeAt,
   preparePage,
   readDiscovery,
@@ -429,6 +430,15 @@ const scrollVisit = async (page: Page, location: SweepLocation): Promise<Visit> 
     await reducedMotionVisit(page, location),
   ])
 }
+
+/**
+ * The scrolling pass over one page alone, which needs a context that emulates a touch phone.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const scrollingSteps = (location: SweepLocation): readonly PageStep[] => [
+  { pass: 'scrolling', units: 1, visit: async (page: Page): Promise<Visit> => await scrollVisit(page, location) },
+]
 
 /**
  * Cross one shard of one route per template and one story per component from top to bottom and back on a

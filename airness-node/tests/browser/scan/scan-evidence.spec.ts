@@ -2,7 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { clearCompletedScans, completedScanRoutes, recordCompletedScan } from '@/browser/scan/scan-evidence'
+import {
+  clearCompletedScans,
+  completedScanRoutes,
+  isPageTypeJudged,
+  pageTypeScans,
+  recordCompletedScan,
+  recordPageTypeScan,
+} from '@/browser/scan/scan-evidence'
 
 const inDirectory = (check: (directory: string) => void): void => {
   const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-scan-evidence-'))
@@ -83,6 +90,55 @@ describe('completed browser scan evidence', () => {
       expect(() => completedScanRoutes(directory, 'http://localhost:3000')).toThrow()
       writeFileSync(file, JSON.stringify({ url: 'invalid URL', testId: 'test' }))
       expect(() => completedScanRoutes(directory, 'http://localhost:3000')).toThrow()
+    })
+  })
+})
+
+describe('page types only project scans reach', () => {
+  const Type: string = '/items/[slug]'
+
+  it('lets one scan of a type have it judged by every pass', () => {
+    inDirectory((directory: string): void => {
+      expect(isPageTypeJudged(directory, Type)).toBe(false)
+      recordPageTypeScan(directory, { type: Type, shown: Type })
+      expect(isPageTypeJudged(directory, Type)).toBe(true)
+      expect(pageTypeScans(directory)).toEqual([{ type: Type, shown: Type }])
+    })
+  })
+
+  it('leaves a type open to a later scan where an address did not open again', () => {
+    inDirectory((directory: string): void => {
+      recordPageTypeScan(directory, { type: Type, shown: Type, unopened: 'answered 404' })
+      expect(isPageTypeJudged(directory, Type)).toBe(false)
+      recordPageTypeScan(directory, { type: Type, shown: Type })
+      expect(isPageTypeJudged(directory, Type)).toBe(true)
+      expect(pageTypeScans(directory)).toHaveLength(2)
+    })
+  })
+
+  it('forgets the page types of an earlier run', () => {
+    inDirectory((directory: string): void => {
+      expect(pageTypeScans(directory)).toEqual([])
+      recordPageTypeScan(directory, { type: Type, shown: Type })
+      clearCompletedScans(directory)
+      expect(pageTypeScans(directory)).toEqual([])
+    })
+  })
+
+  it('fails where a record cannot be written', () => {
+    inDirectory((directory: string): void => {
+      writeFileSync(path.join(directory, 'airness-page-types'), '')
+      expect(() => {
+        recordPageTypeScan(directory, { type: Type, shown: Type })
+      }).toThrow()
+    })
+  })
+
+  it('refuses a damaged record', () => {
+    inDirectory((directory: string): void => {
+      recordPageTypeScan(directory, { type: Type, shown: Type })
+      writeFileSync(path.join(directory, 'airness-page-types', 'damaged.json'), '{"type":1}')
+      expect(() => pageTypeScans(directory)).toThrow('Invalid page type record')
     })
   })
 })

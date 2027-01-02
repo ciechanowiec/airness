@@ -14,9 +14,10 @@
 // here rather than in the pure policy modules because that package forbids I/O, and here rather than
 // inside the sweep because a project has to write its own scans for the pages the crawl cannot discover
 // - an unlinked page, a state a specification drives, a second role, a custom admin view - and two
-// definitions of a scan would drift. `expectSweptPage` runs both of the sweep's scans, so one call covers
-// such a page. The pages behind a sign-in need no scan of their own: `saveSweepSession` hands the sweep the
-// session a project's sign-in setup made, and the sweep visits the application in it as well.
+// definitions of a scan would drift. `expectSweptPage` runs both of the sweep's resting scans, and
+// every other pass where the sweep visited no page of its type, so one call covers such a page. The pages
+// behind a sign-in need no scan of their own: `saveSweepSession` hands the sweep the session a project's
+// sign-in setup made, and the sweep visits the application in it as well.
 
 export { LAYOUT_SCAN_VIEWPORTS } from '#src/browser/layout/layout'
 export { type SettleOutcome, settleForScan } from '#src/browser/settle'
@@ -40,6 +41,7 @@ import { findUnsweptRoutes, type UnsweptRoute } from '#src/browser/routes/route-
 import { isSkippedRoute } from '#src/browser/routes/route-exclusions'
 import { inventoryRoutes } from '#src/browser/routes/route-inventory'
 import { appRootOf, type DeclaredRoute, declaredRoutesOf } from '#src/browser/routes/route-map'
+import { everyPassFindings } from '#src/browser/sweep/project-scan/project-scan'
 import {
   authorizationProblems,
   SIGN_IN_SETUP,
@@ -114,6 +116,7 @@ export const expectNoAxeDefects = (scan: AxeResults, label: string): void => {
  * coverage check reads it as evidence of both scans. The page is resized in place rather than reloaded,
  * so the state the specification drove it into is what is judged. Its address is then opened again beside it: to send
  * each form htmx posts and have it refused, and, where the run covers every engine, to judge its layout in the others.
+ * Where the sweep visited no page of its type, every pass of the sweep judges that address too, once in the run.
  * @param page the page, already on the route and in the state to judge.
  * @returns nothing; it fails the test with one line per defect.
  */
@@ -125,6 +128,7 @@ export const expectSweptPage = async (page: Page): Promise<void> => {
     ...(await scanPageInPlace(page, true)),
     ...(await silentRefusals(page, contextOptionsOf(test.info().project.use))),
     ...(await scanInOtherEngines(page)),
+    ...(await everyPassFindings(page, { declared: declaredRoutes(), isSkipped: isSkippedSweepRoute })),
   ]
   const findings: readonly string[] = scanned.map((finding: BrowserFinding): string => findingLine(finding))
   expect(findings, `defects on ${locationOf(page)}`).toEqual([])

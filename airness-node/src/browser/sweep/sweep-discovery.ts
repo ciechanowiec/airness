@@ -2,19 +2,12 @@
 import { existsSync } from 'node:fs'
 import { expect, type Page, type Response, type TestInfo, test } from '@playwright/test'
 import { BROKEN_LINK_RULE } from '#src/browser/browser-health'
-import { type DeclaredRoute, resolvedRouteOf } from '#src/browser/routes/route-map'
+import type { DeclaredRoute } from '#src/browser/routes/route-map'
 import { declaredRoutes, isSkippedSweepRoute, MAX_SWEEP_ROUTES } from '#src/browser/scan/a11y'
-import {
-  alternateHrefs,
-  type DiscoveredStory,
-  localAddress,
-  templateSamples,
-} from '#src/browser/scan/browser-discovery'
+import { alternateHrefs, type DiscoveredStory, templateSamples } from '#src/browser/scan/browser-discovery'
 import { type BrowserFinding, type FindingPlace, findingAt } from '#src/browser/scan/browser-findings'
-import { breakpointEdges } from '#src/browser/scan/browser-viewports'
 import { isFragmentDocument } from '#src/browser/scan/htmx-fragments'
 import { repeatedTitles, type TitledPage } from '#src/browser/scan/page-titles'
-import { formTemplate } from '#src/browser/scan/refused-forms-policy'
 import { clearCompletedScans } from '#src/browser/scan/scan-evidence'
 import { engineOf } from '#src/browser/scan/scanner'
 import {
@@ -24,11 +17,12 @@ import {
 } from '#src/browser/sweep/interaction/sweep-unrequested'
 import { projectDirectory, projectSettings } from '#src/project-settings'
 import { distinctInputs, type SweepInputs } from './hostile/hostile-input-policy.js'
+import { pageTypeOf } from './project-scan/project-scan-policy.js'
 import { type StoryFinds, storyLocations } from './story/story-reads.js'
 import { type AnswersSoFar, coversItsRoute, NO_ANSWERS, type PageAnswers, pageAnswers } from './sweep-answers.js'
-import { parseUrl, sitemapPages, storiesOf } from './sweep-discovery-sources.js'
+import { parseUrl, sitemapPages, storiesOf, toRoute } from './sweep-discovery-sources.js'
 import { discoverNotFound, type NotFoundDiscovery } from './sweep-not-found.js'
-import { type PageFacts, readPageFacts } from './sweep-page-facts.js'
+import { linkedAddresses, type PageFacts, pageLocation, readPageFacts } from './sweep-page-facts.js'
 import {
   type Chosen,
   type NamedScope,
@@ -44,8 +38,8 @@ import {
   type Queued,
   type QueuedCrawl,
   queuedRoute,
-  seedAnswer,
   seededRoutesOf,
+  unopenedAnswer,
   withSeeds,
 } from './sweep-seeds.js'
 import {
@@ -88,16 +82,6 @@ import {
 import { type UnprivilegedSession, unprivilegedSession } from './unprivileged-session.js'
 
 const SEED_ROUTE: string = '/'
-
-const STATIC_ASSET: RegExp = /\.[a-z\d]+$/iu
-
-const toRoute = (href: string): string | undefined => {
-  const url: URL | undefined = parseUrl(href)
-  if (url?.origin !== origin) {
-    return undefined
-  }
-  return isSkippedSweepRoute(url.pathname) || STATIC_ASSET.test(url.pathname) ? undefined : url.pathname
-}
 
 // Whether a page the crawl landed on is one it sweeps: on the origin and outside the skipped prefixes. A seeded
 // page with a file extension is a page the inventory declares, so the extension alone does not leave it unswept.
@@ -151,23 +135,16 @@ interface StructuredFacts extends PageFacts {
   readonly structure: string
 }
 
-const routeLocation = (url: string, facts: StructuredFacts): SweepLocation => {
-  return {
-    location: new URL(url).pathname,
-    url,
-    isStory: false,
-    edges: breakpointEdges(facts.mediaTexts),
-    hasDarkMedia: facts.hasDarkMedia,
-    controls: facts.controls,
-    structure: structureOf(facts.structure),
-  }
-}
+const routeLocation = (url: string, facts: StructuredFacts): SweepLocation => ({
+  ...pageLocation(url, facts),
+  structure: structureOf(facts.structure),
+})
 
 // A route that did not answer OK: a broken link when a link or the sitemap named it. A seed was named by no link,
 // so it is no broken link; what it answered is kept for the coverage finding the route then draws.
 const unanswered = (page: Page, next: CrawlState, queued: Queued, response: Response | null): CrawlState => {
   if (queued.from === INVENTORY_SOURCE) {
-    return answeredSeed(next, queued.route, seedAnswer(response?.status(), false, ''))
+    return answeredSeed(next, queued.route, unopenedAnswer(response?.status(), false, ''))
   }
   const reason: string = response === null ? 'did not answer' : `answered ${String(response.status())}`
   return queued.route === SEED_ROUTE
@@ -197,12 +174,6 @@ const titledPage = (route: string, { title, language, text }: StructuredFacts): 
   language,
   text: structureOf(text),
 })
-
-const linkedAddresses = (url: string, facts: PageFacts): readonly string[] =>
-  [...facts.hrefs, ...alternateHrefs(facts.alternates)].flatMap((href: string): readonly string[] => {
-    const address: string | undefined = localAddress(href, url, facts.canonical, origin)
-    return address === undefined ? [] : [address]
-  })
 
 const settledRead = async (
   page: Page,
@@ -234,7 +205,7 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
       credited: isCredited ? new Set<string>([...next.credited, queued.route]) : next.credited,
     },
     queued.route,
-    seedAnswer(response.status(), isCredited, landed.origin === origin ? landed.pathname : landed.href),
+    unopenedAnswer(response.status(), isCredited, landed.origin === origin ? landed.pathname : landed.href),
   )
   if (!isSweptLanding(page.url(), queued.from === INVENTORY_SOURCE)) {
     return answered
@@ -262,7 +233,7 @@ const crawlRoute = async (page: Page, next: CrawlState, queued: Queued): Promise
       titled: [...settled.titled, titledPage(location.location, facts)],
       findings: [...settled.findings, ...answers.findings],
     },
-    linkedAddresses(url, facts),
+    linkedAddresses(url, { ...facts, hrefs: [...facts.hrefs, ...alternateHrefs(facts.alternates)] }),
     queued.route,
   )
 }
@@ -360,12 +331,19 @@ const discoveryOf = (
     stories: read.stories,
     locations: [...routes, ...read.locations],
     samples: templateSamples(names, declared),
-    inputs: distinctInputs(
-      inputs,
-      (path: string): string => resolvedRouteOf(declared, path)?.route ?? formTemplate(path),
-    ),
+    inputs: distinctInputs(inputs, (path: string): string => pageTypeOf(declared, path)),
   }
 }
+
+type CrawledRoutes = Pick<DiscoveryReport, 'answeredRoutes' | 'fragmentRoutes' | 'foundRoutes' | 'seededRoutes'>
+
+// The routes the crawl found, and what it learned of them.
+const crawledRoutes = (crawled: CrawlState): CrawledRoutes => ({
+  foundRoutes: [...crawled.seen, ...crawled.dropped],
+  answeredRoutes: [...crawled.credited],
+  fragmentRoutes: [...crawled.fragments],
+  seededRoutes: seededRoutesOf(crawled.seeded),
+})
 
 const NO_NOT_FOUND: NotFoundDiscovery = { locations: [], problems: [], findings: [] }
 
@@ -471,9 +449,7 @@ export const expectDiscoveredSite = async (page: Page): Promise<void> => {
   const discovery: Discovery = discoveryOf(finds, read, declared, crawled.inputs)
   const report: DiscoveryReport = {
     visitedRoutes: found.reachable.map((location: SweepLocation): string => location.location),
-    answeredRoutes: [...crawled.credited],
-    fragmentRoutes: [...crawled.fragments],
-    seededRoutes: seededRoutesOf(crawled.seeded),
+    ...crawledRoutes(crawled),
     findings: visitedAs(
       [...crawled.findings, ...titleFindings(page, crawled), ...missing.findings, ...read.findings],
       visitor,

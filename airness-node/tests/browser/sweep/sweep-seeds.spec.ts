@@ -7,11 +7,11 @@ import {
   inventorySeeds,
   type QueuedCrawl,
   queuedRoute,
-  seedAnswer,
   seedAnswersOf,
   seededCoverageLines,
   seededRoutesOf,
   uncoveredNotice,
+  unopenedAnswer,
   withSeeds,
 } from '@/browser/sweep/sweep-seeds.js'
 
@@ -116,16 +116,16 @@ describe('how seeds join the crawl', () => {
 
 describe('what requesting a seed came to', () => {
   it('covers a seed that answered its own page', () => {
-    expect(seedAnswer(200, true, '/help')).toBeUndefined()
+    expect(unopenedAnswer(200, true, '/help')).toBeUndefined()
   })
 
   it('names a temporary forward, which covers only where it landed', () => {
-    expect(seedAnswer(200, false, '/login')).toBe('was forwarded to /login')
+    expect(unopenedAnswer(200, false, '/login')).toBe('was forwarded to /login')
   })
 
   it('names a status that is not a page, and a request nothing answered', () => {
-    expect(seedAnswer(404, false, '')).toBe('answered 404')
-    expect(seedAnswer(undefined, false, '')).toBe('did not answer')
+    expect(unopenedAnswer(404, false, '')).toBe('answered 404')
+    expect(unopenedAnswer(undefined, false, '')).toBe('did not answer')
   })
 })
 

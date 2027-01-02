@@ -39,6 +39,7 @@ import {
   loadLocation,
   locationOfItem,
   merged,
+  type PageStep,
   type PlaceItem,
   placeAt,
   preparePage,
@@ -218,6 +219,33 @@ const stressVisit = async (page: Page, item: PlaceItem, mode: StressMode): Promi
   return merged([{ ...stressed, findings: [...loaded, ...stressed.findings] }, await healthOf(page, place)])
 }
 
+const stressedVisit = async (page: Page, item: PlaceItem): Promise<Visit> =>
+  merged([
+    await stressVisit(page, item, 'text-spacing'),
+    // WCAG 1.4.4 asks for text enlarged at a desktop width; a phone's narrow column is the reflow
+    // criterion's question, which the baseline's 320 px and the width sweep already ask.
+    ...(item.viewport.width === DESKTOP.width ? [await stressVisit(page, item, 'text-resize')] : []),
+  ])
+
+const stressItems = (locations: readonly SweepLocation[]): readonly PlaceItem[] =>
+  locations.flatMap((location: SweepLocation): readonly PlaceItem[] =>
+    STRESS_VIEWPORTS.map((viewport: Viewport): PlaceItem => ({ location, viewport })),
+  )
+
+/**
+ * The text-stress pass over one page alone.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const textStressSteps = (location: SweepLocation): readonly PageStep[] =>
+  stressItems([location]).map(
+    (item: PlaceItem): PageStep => ({
+      pass: 'text-stress',
+      units: 1,
+      visit: async (page: Page): Promise<Visit> => await stressedVisit(page, item),
+    }),
+  )
+
 /**
  * Apply the WCAG text-spacing overrides, then double every text size, and judge the reflow each time,
  * on one shard of the sampled locations.
@@ -227,22 +255,13 @@ const stressVisit = async (page: Page, item: PlaceItem, mode: StressMode): Promi
 export const expectTextStress = async (page: Page, shard: Shard): Promise<void> => {
   test.info().skip(!isChromium(page), 'the text-stress pass runs in Chromium')
   const discovery: Discovery = readDiscovery(test.info())
-  const items: readonly PlaceItem[] = sampledLocations(discovery).flatMap(
-    (location: SweepLocation): readonly PlaceItem[] =>
-      STRESS_VIEWPORTS.map((viewport: Viewport): PlaceItem => ({ location, viewport })),
-  )
+  const items: readonly PlaceItem[] = stressItems(sampledLocations(discovery))
   const budget: Budget = armBudget(page, 'text-stress', shard, items.length)
   await preparePage(page)
   const { visits, taken }: ShardVisits<PlaceItem> = await visitAll(items, {
     budget,
     labelOf: itemLabel,
-    visit: async (item: PlaceItem): Promise<Visit> =>
-      merged([
-        await stressVisit(page, item, 'text-spacing'),
-        // WCAG 1.4.4 asks for text enlarged at a desktop width; a phone's narrow column is the reflow
-        // criterion's question, which the baseline's 320 px and the width sweep already ask.
-        ...(item.viewport.width === DESKTOP.width ? [await stressVisit(page, item, 'text-resize')] : []),
-      ]),
+    visit: async (item: PlaceItem): Promise<Visit> => await stressedVisit(page, item),
   })
   finishPass(page, {
     budget,
@@ -409,6 +428,19 @@ const sweepLocation = async (page: Page, location: SweepLocation): Promise<Visit
   const swept: Visit = await sweepOpenPage(page, location, PAGE_SCOPE)
   return merged([{ ...swept, findings: [...loaded, ...swept.findings] }, await healthOf(page, place)])
 }
+
+/**
+ * The width sweep over one page alone.
+ * @param location the page.
+ * @returns the pass's visits of it, in order.
+ */
+export const widthSteps = (location: SweepLocation): readonly PageStep[] => [
+  {
+    pass: 'width-sweep',
+    units: sweepWidths().length,
+    visit: async (page: Page): Promise<Visit> => await sweepLocation(page, location),
+  },
+]
 
 /**
  * Resize one shard of one route per template and every story across the whole width range, and report
