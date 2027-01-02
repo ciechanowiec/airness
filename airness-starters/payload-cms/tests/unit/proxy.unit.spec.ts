@@ -104,14 +104,14 @@ describe('an address holding a NUL character', () => {
   )
 })
 
+const respondToMethod = (method: string, address: string): NextResponse =>
+  proxy(new NextRequest(new Request(`http://localhost:3000${address}`, { method })))
+
 // Next.js answers each of these 500 before any page or route handler runs.
 describe('a request Next.js itself would fail on', () => {
   it.each(['/_next/%FF', '/posts/%', '/%E0%A4%A'])('is refused at the undecodable address %s', (address: string) => {
     expect(statusOf(address)).toBe(400)
   })
-
-  const written = (method: string, address: string): NextResponse =>
-    proxy(new NextRequest(new Request(`http://localhost:3000${address}`, { method })))
 
   it.each([
     ['POST', '/robots.txt'],
@@ -119,7 +119,7 @@ describe('a request Next.js itself would fail on', () => {
     ['POST', '/favicon.ico'],
     ['POST', '/fonts/harbour.ttf'],
   ])('is refused when it is a %s to the static file %s', (method: string, address: string) => {
-    const response: NextResponse = written(method, address)
+    const response: NextResponse = respondToMethod(method, address)
     expect(response.status).toBe(405)
     expect(response.headers.get('allow')).toBe('GET, HEAD')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
@@ -131,7 +131,7 @@ describe('a request Next.js itself would fail on', () => {
     ['POST', '/posts/version-1.2'],
     ['POST', '/api/export.json'],
   ])('is no %s to %s, which is passed on', (method: string, address: string) => {
-    expect(written(method, address).status).toBe(200)
+    expect(respondToMethod(method, address).status).toBe(200)
   })
 })
 

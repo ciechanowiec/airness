@@ -38,6 +38,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/**/*': ['./node_modules/.pnpm/@img+sharp-linux-*/**/*', './node_modules/.pnpm/@img+sharp-libvips-linux-*/**/*'],
   },
+  // The tracing takes in the tests of thread-stream, which the logger of Payload uses, and through them a package only
+  // Vitest brings, which would ship without a notice.
+  outputFileTracingExcludes: {
+    '/**/*': ['./node_modules/.pnpm/thread-stream@*/node_modules/thread-stream/test/**/*'],
+  },
   // The site and the admin panel each have a root layout, so no layout can wrap a 404 page for an address neither
   // claims; src/app/global-not-found.tsx draws that page whole instead of Next.js's bare built-in one.
   experimental: {
