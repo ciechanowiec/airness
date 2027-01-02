@@ -202,7 +202,7 @@ describe('the grants a field storing nothing makes', () => {
       },
     },
   }
-  const Dataless: ConfiguredFields = { media: [{ path: 'banner', isDataless: true }] }
+  const Dataless: ConfiguredFields = { media: [{ path: 'banner', isDataless: true, captions: [] }] }
 
   it('dropsThePathTheConfigurationStoresNothingBehind', () => {
     expect(undeclaredGrants(Media, declaring('media', 'read'), Dataless)).not.toContain('media.read.banner')
@@ -223,8 +223,8 @@ describe('the grants a field storing nothing makes', () => {
   it('keepsADataFieldThatSharesItsPathWithTheControlThatShowsIt', () => {
     const shown: ConfiguredFields = {
       media: [
-        { path: 'banner', isDataless: false },
-        { path: 'banner', isDataless: true },
+        { path: 'banner', isDataless: false, captions: [] },
+        { path: 'banner', isDataless: true, captions: [] },
       ],
     }
     expect(undeclaredGrants(Media, declaring('media', 'read'), shown)).toContain('media.read.banner')
@@ -247,7 +247,7 @@ describe('the grants a field storing nothing makes', () => {
     const report: AccessReport = {
       collections: { media: { read: OPEN, fields: { sizes: { read: OPEN } } } },
     }
-    const dataless: ConfiguredFields = { media: [{ path: 'sizes', isDataless: true }] }
+    const dataless: ConfiguredFields = { media: [{ path: 'sizes', isDataless: true, captions: [] }] }
     expect(staleDeclarations(report, declaringFields('media', 'read', ['sizes.**']), dataless)).toHaveLength(1)
   })
 })

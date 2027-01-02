@@ -145,6 +145,15 @@ class PayloadSiteTest {
     }
 
     @Test
+    void aDeclaredFieldItsLabelKeepsForEditorsFailsTheBuild() {
+        Execution check = PayloadBrowser.undeclaredGrant();
+        assertTrue(
+            check.matches("opens the field .*title.*, which the admin panel describes as .*Title [(]for editors[)]"),
+            check::toString
+        );
+    }
+
+    @Test
     void aSignInThatSignsNobodyInFailsTheBuildInsteadOfPassingWithoutPermissions() {
         Execution check = PayloadBrowser.brokenSignIn();
         assertEquals(1, check.status(), check::toString);

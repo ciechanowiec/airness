@@ -1,6 +1,6 @@
 // The fields of a built Payload configuration, each named by the path `/api/access` reports it under, for what the
 // report leaves out.
-import { asText, isArray, readKey } from '@airness/node/json-shapes'
+import { asText, isArray, isRecord, readKey } from '@airness/node/json-shapes'
 
 /** What joins the names on the way to a nested field. */
 export const PATH_SEPARATOR: string = '.'
@@ -10,6 +10,11 @@ export interface ConfiguredField {
   readonly path: string
   /** Whether Payload reports the field but stores nothing behind it. */
   readonly isDataless: boolean
+  /**
+   * What the admin panel says about the field: its label and its description, in every language the configuration
+   * writes them in, and those of each container without a name around it, whose fields it heads.
+   */
+  readonly captions: readonly string[]
 }
 
 /** The fields of each entity of the built configuration, keyed by the entity's slug. */
@@ -36,6 +41,26 @@ const nameOf = (subject: unknown): string | undefined => {
 const prefixUnder = (prefix: string, name: string | undefined): string =>
   name === undefined ? prefix : `${prefix}${name}${PATH_SEPARATOR}`
 
+// A text, or one for each language. Payload also takes a function, which answers only in the panel.
+const textsOf = (written: unknown): readonly string[] =>
+  (isRecord(written) ? Object.values(written) : [written]).filter(
+    (text: unknown): text is string => typeof text === 'string',
+  )
+
+// A tab writes its description beside its label, and every other field within its `admin` block. An array names its rows
+// apart, one and several.
+const captionsOf = (subject: unknown): readonly string[] =>
+  [
+    readKey(subject, 'label'),
+    readKey(subject, 'description'),
+    readKey(readKey(subject, 'admin'), 'description'),
+    readKey(readKey(subject, 'labels'), 'singular'),
+    readKey(readKey(subject, 'labels'), 'plural'),
+  ].flatMap((written: unknown): readonly string[] => textsOf(written))
+
+const captionsUnder = (subject: unknown, captions: readonly string[]): readonly string[] =>
+  nameOf(subject) === undefined ? [...captions, ...captionsOf(subject)] : []
+
 /** Where in the configuration a list of fields stands. */
 interface Place {
   /** The prefix the paths of its fields are composed under. */
@@ -44,6 +69,8 @@ interface Place {
   readonly enclosingBlocks: readonly unknown[]
   /** The blocks the configuration declares once, which a blocks field may name by slug. */
   readonly sharedBlocks: readonly unknown[]
+  /** What the containers without a name around the list say, since no path names them. */
+  readonly captions: readonly string[]
 }
 
 /** A list of child fields, and where it stands. */
@@ -68,6 +95,7 @@ const blockFieldsOf = (field: unknown, place: Place): readonly ChildFields[] => 
         fields: readKey(block, 'fields'),
         prefix: `${prefixUnder(place.prefix, nameOf(field))}${asText(readKey(block, 'slug'))}${PATH_SEPARATOR}`,
         enclosingBlocks: [...place.enclosingBlocks, block],
+        captions: [],
       }),
     )
 }
@@ -91,28 +119,44 @@ const childFieldsOf = (field: unknown, place: Place): readonly ChildFields[] => 
         ...place,
         fields: readKey(tab, 'fields'),
         prefix: prefixUnder(place.prefix, nameOf(tab)),
+        captions: captionsUnder(tab, place.captions),
       }),
     )
   }
-  return [{ ...place, fields: readKey(field, 'fields'), prefix: prefixUnder(place.prefix, nameOf(field)) }]
+  return [
+    {
+      ...place,
+      fields: readKey(field, 'fields'),
+      prefix: prefixUnder(place.prefix, nameOf(field)),
+      captions: captionsUnder(field, place.captions),
+    },
+  ]
 }
 
 // A tab set has no name of its own, and each of its named tabs is reported as a field. Any other field without a
 // name, presentational or a UI control, is reported by nothing, so it names no path.
-const namedIn = (field: unknown, prefix: string): readonly ConfiguredField[] => {
+const namedIn = (field: unknown, { prefix, captions }: Place): readonly ConfiguredField[] => {
   const type: unknown = readKey(field, 'type')
   const tabs: unknown = readKey(field, 'tabs')
   return (type === TABS_FIELD_TYPE && isArray(tabs) ? tabs : [field]).flatMap(
     (subject: unknown): readonly ConfiguredField[] => {
       const name: string | undefined = nameOf(subject)
-      return name === undefined ? [] : [{ path: `${prefix}${name}`, isDataless: type === UI_FIELD_TYPE }]
+      return name === undefined
+        ? []
+        : [
+            {
+              path: `${prefix}${name}`,
+              isDataless: type === UI_FIELD_TYPE,
+              captions: [...captions, ...captionsOf(subject)],
+            },
+          ]
     },
   )
 }
 
 const configuredInFields = (fields: unknown, place: Place): readonly ConfiguredField[] =>
   (isArray(fields) ? fields : []).flatMap((field: unknown): readonly ConfiguredField[] => [
-    ...namedIn(field, place.prefix),
+    ...namedIn(field, place),
     ...childFieldsOf(field, place).flatMap((child: ChildFields): readonly ConfiguredField[] =>
       configuredInFields(child.fields, child),
     ),
@@ -140,7 +184,7 @@ export const configuredFieldsIn = (config: unknown): ConfiguredFields => {
   )
   return entities.reduce<ConfiguredFields>((earlier: ConfiguredFields, entity: unknown): ConfiguredFields => {
     const slug: string = asText(readKey(entity, 'slug'))
-    const place: Place = { prefix: '', enclosingBlocks: [], sharedBlocks }
+    const place: Place = { prefix: '', enclosingBlocks: [], sharedBlocks, captions: [] }
     return { ...earlier, [slug]: [...(earlier[slug] ?? []), ...configuredInFields(readKey(entity, 'fields'), place)] }
   }, {})
 }

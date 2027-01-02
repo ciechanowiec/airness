@@ -1,5 +1,6 @@
 // What each `.**` entry of the access declarations covers, for a reader to check. Such an entry also covers a field
-// added beneath it later, and no check can tell a field meant for editors from one meant for everybody.
+// added beneath it later, and no check can tell a field meant for editors from one meant for everybody unless its label or
+// description says so.
 import {
   type AccessReport,
   coveredFields,

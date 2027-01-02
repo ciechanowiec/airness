@@ -1,4 +1,5 @@
-// The published posts, with the update rule that forgot to ask who the account is.
+// The published posts, with the update rule that forgot to ask who the account is and a title only
+// editors should read.
 import type { Access, CollectionConfig } from 'payload'
 import { anyone, nobody } from '@/access'
 
@@ -15,5 +16,5 @@ export const Posts: CollectionConfig = {
     delete: nobody,
     readVersions: nobody,
   },
-  fields: [{ name: 'title', type: 'text', required: true }],
+  fields: [{ name: 'title', type: 'text', label: 'Title (for editors)', required: true }],
 }
