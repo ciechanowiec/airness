@@ -60,12 +60,47 @@ export const legalFiles = (directory: string): Readonly<Record<string, string>> 
       ),
   )
 
-/**
- * The notice files at the top level of an installed package.
- * @param directory the installed package's directory.
- * @returns each readable file's text keyed by its name, sorted by name; a file that breaks a rule is left out.
- */
-export const packageNotices = (directory: string): Readonly<Record<string, string>> =>
-  Object.fromEntries(
-    Object.entries(legalFiles(directory)).filter(([, text]: readonly [string, string]): boolean => text.length > 0),
+const README: RegExp = /^readme(?:\.(?:md|markdown))?$/iu
+const HEADING: RegExp = /^(?<level>#{1,6})\s+(?<title>\S.*)$/u
+const LICENSING: RegExp = /\blicen[cs](?:es?|ing)\b/iu
+
+const levelOf = (line: string): number => HEADING.exec(line)?.groups?.['level']?.length ?? Number.POSITIVE_INFINITY
+
+// The section of a README about licenses, from its heading to the next one of its level or above, quoted as it stands.
+const licensingSection = (text: string): string => {
+  const lines: readonly string[] = text.split(/\r?\n/u)
+  const start: number = lines.findIndex((line: string): boolean =>
+    LICENSING.test(HEADING.exec(line)?.groups?.['title'] ?? ''),
   )
+  const level: number = levelOf(lines[start] ?? '')
+  const following: readonly string[] = lines.slice(start + 1)
+  const next: number = following.findIndex((line: string): boolean => levelOf(line) <= level)
+  const body: readonly string[] = next === -1 ? following : following.slice(0, next)
+  return start === -1 ? '' : [lines[start], ...body].join('\n').trim()
+}
+
+// What the README of a package without a legal file says of its licenses. A package that wraps a prebuilt binary often
+// names there, and nowhere else, the licenses of the libraries inside it.
+const readmeNotice = (directory: string): readonly (readonly [string, string])[] =>
+  readdirSync(directory, { withFileTypes: true })
+    .filter((entry: Dirent): boolean => entry.isFile() && README.test(entry.name))
+    .slice(0, 1)
+    .map((entry: Dirent): readonly [string, string] => [
+      `${entry.name}, its section on licenses`,
+      licensingSection(textOf(path.join(directory, entry.name))),
+    ])
+
+/**
+ * The notice files at the top level of an installed package, or, where it has none, the section of its README about
+ * licenses.
+ * @param directory the installed package's directory.
+ * @returns each readable text keyed by the name of its file, sorted by name; a file that breaks a rule is left out.
+ */
+export const packageNotices = (directory: string): Readonly<Record<string, string>> => {
+  const files: readonly (readonly [string, string])[] = Object.entries(legalFiles(directory))
+  return Object.fromEntries(
+    (files.length > 0 ? files : readmeNotice(directory)).filter(
+      ([, text]: readonly [string, string]): boolean => text.length > 0,
+    ),
+  )
+}

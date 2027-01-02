@@ -57,6 +57,7 @@ class RepositoryWalkTest {
             PLUGIN + "node/project/NodeBuildInputs.java", "a node project's checked source roots, judged against Git"
         ),
         Map.entry(PLUGIN + "node/project/NodeGeneratedArtefacts.java", "one node project, for its workspace members"),
+        Map.entry(PLUGIN + "npm/TracedPackages.java", "the standalone output a Next.js build wrote"),
         Map.entry(PLUGIN + "node/project/NodeManifests.java", "one module" + GIT_FALLBACK),
         Map.entry(PLUGIN + "lifecycle/PackageRoots.java", SOURCE_ROOTS_OF_A_MODULE),
         Map.entry(PLUGIN + "cloud/ModuleSources.java", "the modules of a root module in the scanner's staged tree"),

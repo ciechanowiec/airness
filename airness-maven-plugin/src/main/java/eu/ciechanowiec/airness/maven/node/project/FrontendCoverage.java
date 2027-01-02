@@ -55,7 +55,6 @@ public final class FrontendCoverage {
      */
     static final List<String> CHECKED = Stream.concat(SCRIPTS.stream(), STYLESHEETS.stream()).toList();
     private static final List<String> UNREAD = List.of(".sass", ".less");
-    private static final String INSTALLED = "node_modules";
     private static final String STORYBOOK = ".storybook";
     private static final String DEPENDENCY = "; if it is a third-party distribution, take it from a dependency "
         + "(a WebJar, or an npm package the build copies) instead of keeping a copy";
@@ -158,7 +157,9 @@ public final class FrontendCoverage {
     }
 
     private static boolean installed(Path relative) {
-        return StreamSupport.stream(relative.spliterator(), false).map(Path::toString).anyMatch(INSTALLED::equals);
+        return StreamSupport.stream(relative.spliterator(), false).map(Path::toString).anyMatch(
+            NodeManifests.MODULES::equals
+        );
     }
 
     /**

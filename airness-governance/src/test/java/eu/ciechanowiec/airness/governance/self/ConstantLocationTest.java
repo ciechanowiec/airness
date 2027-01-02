@@ -75,6 +75,9 @@ class ConstantLocationTest {
             PLUGIN, "components", "the list of the notices' components file and the component array of an SBOM"
         ),
         new Exemption(
+            PLUGIN, "licenses", "a field of a CycloneDX component and the field old npm manifests list licenses in"
+        ),
+        new Exemption(
             PLUGIN, "properties",
             "a field of a CycloneDX component and a field of Spring Boot configuration metadata"
         ),

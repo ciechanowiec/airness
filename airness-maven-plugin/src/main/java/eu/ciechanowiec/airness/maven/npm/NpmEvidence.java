@@ -129,6 +129,17 @@ public record NpmEvidence(String module, String key, Path directory, Path result
     }
 
     /**
+     * The packages those outputs ship although the notices name only what production dependencies bring.
+     *
+     * @param project the module
+     * @return one verdict per node project
+     */
+    public static List<Findings> traced(MavenProject project) {
+        return of(project).stream()
+            .map(evidence -> TracedPackages.in(evidence.carried().outputs(), evidence.packages())).toList();
+    }
+
+    /**
      * The verdicts of the license policy over every npm package a module's node projects resolve or ship.
      *
      * @param project the module
