@@ -3,17 +3,38 @@
 // bindings do is proven by the integration suite against a real daemon.
 
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { freePorts } from '#src/browser/browser-origin'
-import { type RunResult, run, runStreaming } from '#src/exec'
+import {
+  claimOwnership,
+  isOwnershipFailure,
+  type OwnershipFailure,
+  ownerLabelArguments,
+  type RunOwner,
+} from '#src/browser/run-ownership'
+import { type RunResult, run, runStreaming, tailOf } from '#src/exec'
 import { asRecord, isArray } from '#src/json-shapes'
 import { pause, subscribeToStops } from '#src/process-tree'
 import type { Member } from '#src/project'
 import { streamApp } from './app-process.js'
 import type { BootRequest, BootRuntime, BootVerdict } from './image-boot.js'
+import {
+  ANSWERING_SCRIPT,
+  CONFIGURATION_SECRET,
+  type HarnessRegistry,
+  IGNORED_CONFIGURATION,
+  REGISTRY_CONFIGURATION,
+  REGISTRY_HOST,
+  REGISTRY_PORT,
+  routedDockerfile,
+  SERVED_DIRECTORY,
+  SERVED_SEPARATOR,
+  type ServedFiles,
+  servedFiles,
+} from './image-registry.js'
 import { askOnce } from './image-request.js'
 import { pinsOf, type ScannerBuild, type ScannerPins } from './image-scanner.js'
 import { IMAGE_VERIFICATION_ON, IMAGE_VERIFICATION_VARIABLE } from './services-description.js'
@@ -29,8 +50,21 @@ export interface BootOutcome {
 export interface ImageMachine {
   /** A tag of this run's own for the image of one Dockerfile. */
   readonly tag: () => string
-  /** Build the image of one Dockerfile of the member, with the node project's directory as the build context. */
-  readonly build: (member: Member, dockerfile: string, tag: string) => Promise<RunResult>
+  /**
+   * Build the image of one Dockerfile of the member, with the node project's directory as the build context, and with
+   * the registry of an unpublished harness within its reach when there is one.
+   */
+  readonly build: (
+    member: Member,
+    dockerfile: string,
+    tag: string,
+    registry: HarnessRegistry | undefined,
+  ) => Promise<RunResult>
+  /**
+   * Serve the packages of the unpublished harness the member installs to every image build of this run, from a container
+   * of the scanner image; or why they cannot be served.
+   */
+  readonly serveHarness: (member: Member, scanner: string) => Promise<HarnessRegistry | OwnershipFailure>
   /** What `docker image inspect` prints for the image's configuration, its user and exposed ports among it, as JSON. */
   readonly metadata: (tag: string) => RunResult
   readonly remove: (tag: string) => void
@@ -138,17 +172,136 @@ const report = (line: string): void => {
   }
 }
 
+// The Dockerfile a build reads in place of the member's, and what the build needs to reach the registry. Docker reads the
+// ignore file beside the Dockerfile it is given, and without one the ignore file of the context.
+const routedArguments = (
+  context: string,
+  dockerfile: string,
+  directory: string,
+  registry: HarnessRegistry,
+): readonly string[] => {
+  const routed: string = path.join(directory, 'Dockerfile')
+  const config: string = path.join(directory, 'npmrc')
+  const ignored: string | undefined = [`${dockerfile}.dockerignore`, path.join(context, '.dockerignore')].find(
+    (file: string): boolean => existsSync(file),
+  )
+  const patterns: string = ignored === undefined ? '' : readFileSync(ignored, 'utf8')
+  writeFileSync(routed, routedDockerfile(readFileSync(dockerfile, 'utf8')))
+  writeFileSync(config, REGISTRY_CONFIGURATION)
+  writeFileSync(`${routed}.dockerignore`, `${patterns}\n${IGNORED_CONFIGURATION}\n`)
+  return [
+    '--file',
+    routed,
+    `--add-host=${REGISTRY_HOST}:${registry.address}`,
+    `--secret=id=${CONFIGURATION_SECRET},src=${config}`,
+  ]
+}
+
+const harnessFilesOf = async (member: Member): Promise<ServedFiles | OwnershipFailure> => {
+  try {
+    const files: ServedFiles = await servedFiles(member.projectRoot)
+    return files.size > 0
+      ? files
+      : { problem: 'the registry the .npmrc of the node project names holds no SNAPSHOT of the harness', details: [] }
+  } catch (error: unknown) {
+    return { problem: 'the harness packages could not be read', details: [`| ${String(error)}`] }
+  }
+}
+
+// The packages are copied into the container before it starts, so no directory of the host is mounted into it, and no
+// port of it is published. It answers itself once before any build asks it, and its address is printed last. The
+// scanner image is one every run has anyway, and its BusyBox listens and answers.
+const REGISTRY_SCRIPT: string =
+  'name="$1"; files="$2"; asked="$3"; shift 3; docker create --name "$name" "$@" > /dev/null && ' +
+  'docker cp "$files/." "$name:/" > /dev/null && docker start "$name" > /dev/null && ' +
+  'docker exec "$name" sh -c \'for _ in $(seq 50); do wget -q -O /dev/null "$1" && exit 0; sleep 0.2; done; exit 1\' ' +
+  'sh "$asked" && docker inspect --format \'{{(index .NetworkSettings.Networks "bridge").IPAddress}}\' "$name"'
+
+const startedRegistry = (name: string, owner: RunOwner, files: ServedFiles, scanner: string): RunResult => {
+  const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-registry-'))
+  try {
+    mkdirSync(path.join(directory, SERVED_DIRECTORY))
+    writeFileSync(path.join(directory, 'answer.sh'), ANSWERING_SCRIPT)
+    for (const [file, content] of files) {
+      writeFileSync(path.join(directory, SERVED_DIRECTORY, file), content)
+    }
+    const [asked = '']: readonly string[] = [...files.keys()]
+    const listening: readonly string[] = ['-lk', '-p', String(REGISTRY_PORT), '-e', 'sh', '/answer.sh']
+    return run(
+      'sh',
+      [
+        '-c',
+        REGISTRY_SCRIPT,
+        'sh',
+        name,
+        directory,
+        `http://127.0.0.1:${String(REGISTRY_PORT)}/${asked.replaceAll(SERVED_SEPARATOR, '/')}`,
+        ...ownerLabelArguments(owner),
+        '--init',
+        '--network=bridge',
+        '--cap-drop=ALL',
+        '--security-opt=no-new-privileges',
+        '--memory=256m',
+        '--pids-limit=128',
+        '--entrypoint=nc',
+        scanner,
+        ...listening,
+      ],
+      // The image may still have to be pulled, as it is for the listing.
+      { cwd: process.cwd(), timeoutMs: CATALOGUE_TIMEOUT_MS },
+    )
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
 /** The machine itself. */
 export const SYSTEM_IMAGE_MACHINE: ImageMachine = {
   tag: (): string => `airness-image-${randomBytes(TAG_BYTES).toString('hex')}:verification`,
   // The context is the node project's directory, which holds the lockfile and the workspace file a member of a pnpm
   // workspace installs by; for the project itself it is the member's own directory.
-  build: async (member: Member, dockerfile: string, tag: string): Promise<RunResult> =>
-    await runStreaming(
-      'docker',
-      ['build', '--progress=plain', '--file', path.join(member.path, dockerfile), '--tag', tag, '.'],
-      { cwd: member.projectRoot, onLine: report },
-    ),
+  build: async (
+    member: Member,
+    dockerfile: string,
+    tag: string,
+    registry: HarnessRegistry | undefined,
+  ): Promise<RunResult> => {
+    const file: string = path.join(member.path, dockerfile)
+    const directory: string = mkdtempSync(path.join(tmpdir(), 'airness-image-'))
+    try {
+      const source: readonly string[] =
+        registry === undefined
+          ? ['--file', file]
+          : routedArguments(member.projectRoot, path.join(member.projectRoot, file), directory, registry)
+      return await runStreaming('docker', ['build', '--progress=plain', ...source, '--tag', tag, '.'], {
+        cwd: member.projectRoot,
+        onLine: report,
+      })
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  },
+  serveHarness: async (member: Member, scanner: string): Promise<HarnessRegistry | OwnershipFailure> => {
+    const files: ServedFiles | OwnershipFailure = await harnessFilesOf(member)
+    if ('problem' in files) {
+      return files
+    }
+    const owner: RunOwner | OwnershipFailure = claimOwnership(process.cwd())
+    if (isOwnershipFailure(owner)) {
+      return owner
+    }
+    const name: string = `airness-registry-${randomBytes(TAG_BYTES).toString('hex')}`
+    const close = (): void => {
+      run('docker', ['rm', '--force', '--volumes', name], { cwd: process.cwd() })
+    }
+    const started: RunResult = startedRegistry(name, owner, files, scanner)
+    const address: string = started.stdout.trim()
+    if (started.code === 0 && address.length > 0) {
+      return { address, close }
+    }
+    close()
+    return { problem: 'the container that serves the harness packages did not start', details: tailOf(started.output) }
+  },
   metadata: (tag: string): RunResult =>
     run('docker', ['image', 'inspect', '--format', '{{json .Config}}', tag], { cwd: process.cwd() }),
   remove: (tag: string): void => {

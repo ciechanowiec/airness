@@ -1,8 +1,10 @@
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { OwnershipFailure } from '@/browser/run-ownership.js'
 import type { RunResult } from '@/exec.js'
 import type { GateResult } from '@/gate-result.js'
 import type { Member } from '@/project.js'
-import { doesInstallPackages, isDockerfile, memberDockerfiles } from '@/run/dockerfiles.js'
+import { isDockerfile, memberDockerfiles } from '@/run/dockerfiles.js'
 import { image } from '@/run/gate-image.js'
 import type { BootRequest, BootVerdict } from '@/run/image-boot.js'
 import { scannerBuild } from '@/run/image-scanner.js'
@@ -15,6 +17,7 @@ import {
   NUCLEI,
   SCANNER_ID,
   stand,
+  TRIVY,
   withProject,
 } from '../helpers/image-machine-stand.js'
 import { PROCESS_TIME } from '../helpers/process-time.js'
@@ -36,41 +39,17 @@ const INSTALLING: string =
   'FROM node:26-alpine\nCOPY package.json pnpm-lock.yaml ./\nRUN corepack enable && pnpm install --frozen-lockfile\n' +
   'EXPOSE 3000\n'
 
+// The lockfile of a node project that installs one package.
+const locked = (resolved: string): string =>
+  `lockfileVersion: '9.0'\nimporters:\n  .: {}\npackages:\n  '${resolved}':\n    resolution: {integrity: sha512-AA==}\n` +
+  `snapshots:\n  '${resolved}': {}\n`
+
+const SNAPSHOT: Readonly<Record<string, string>> = {
+  Dockerfile: INSTALLING,
+  'pnpm-lock.yaml': locked('@airness/node@9.8.8-SNAPSHOT'),
+}
+
 describe('the Dockerfiles that build a member', PROCESS_TIME, () => {
-  it.each([
-    'RUN npm ci',
-    'RUN npm install',
-    'RUN npm i --omit=dev',
-    'RUN pnpm install --frozen-lockfile',
-    'RUN pnpm i',
-    'RUN pnpm add left-pad',
-    'RUN pnpm fetch',
-    'RUN pnpm deploy --filter=web /out',
-    'RUN yarn',
-    'RUN yarn install --immutable',
-    'RUN yarn add left-pad',
-    'RUN bun install',
-    'RUN bun i',
-    'RUN bun add left-pad',
-    'RUN corepack enable && pnpm install',
-    'run npm ci',
-    'RUN apk add --no-cache git \\\n    && npm ci',
-  ])('reads %j as a build that installs packages', (instruction: string) => {
-    expect(doesInstallPackages(`FROM node:26-alpine\n${instruction}\n`)).toBe(true)
-  })
-
-  it.each([
-    'COPY package.json ./',
-    'RUN node --version',
-    'RUN apk add --no-cache git',
-    '# RUN npm ci',
-    'CMD ["npm", "start"]',
-    'RUN npm run build',
-    'RUN yarnpkg-checker --version',
-  ])('reads %j as a build that installs no package', (instruction: string) => {
-    expect(doesInstallPackages(`FROM node:26-alpine\n${instruction}\n`)).toBe(false)
-  })
-
   it('recognises the three spellings of a Dockerfile', () => {
     expect(['Dockerfile', 'docker/Dockerfile.web', 'web.Dockerfile'].every(isDockerfile)).toBe(true)
     expect(isDockerfile('docker/compose.yaml')).toBe(false)
@@ -105,69 +84,87 @@ describe('the image gate', PROCESS_TIME, () => {
     })
   })
 
-  // A SNAPSHOT harness package is served only by the build's loopback registry, which no Docker build can reach.
-  it.each([
-    { block: 'devDependencies', name: '@airness/node' },
-    { block: 'dependencies', name: '@airness/node' },
-  ])('waits for a released harness while $block names $name at a SNAPSHOT version', async ({ block, name }) => {
-    await withProject({ Dockerfile: INSTALLING }, async (root: string): Promise<void> => {
+  // A SNAPSHOT harness package is published nowhere, so the builds reach it through the gate alone.
+  it('serves an unpublished harness to every build, and closes it after the last', async () => {
+    await withProject({ ...SNAPSHOT, 'web.Dockerfile': DOCKERFILE }, async (root: string): Promise<void> => {
       const { machine, recorded }: Machine = stand()
-      const result: GateResult = await image(
-        memberAt(root, {
-          ...SERVED,
-          [block]: { [name]: '9.8.8-SNAPSHOT' },
-        }),
-        undefined,
-        machine,
-      )
-      expect(result.isApplicable).toBe(false)
-      expect(result.summary).toContain(`${name}@9.8.8-SNAPSHOT`)
-      expect(recorded.built).toEqual([])
+      const result: GateResult = await image(memberAt(root, SERVED), undefined, machine)
+      expect(result.ok).toBe(true)
+      expect(result.summary).toContain('every Dockerfile (Dockerfile, web.Dockerfile)')
+      expect(recorded.built).toEqual([
+        'Dockerfile=airness-image-0:verification from the-registry',
+        'web.Dockerfile=airness-image-1:verification from the-registry',
+      ])
+      expect(recorded.boots).toHaveLength(2)
+      expect(recorded.events.filter((event: string): boolean => event.startsWith('serve '))).toEqual([
+        `serve from ${TRIVY}`,
+      ])
+      expect(recorded.events.at(-1)).toBe('close the registry')
     })
   })
 
-  // An image that installs nothing reaches no registry, so a SNAPSHOT harness keeps nothing from building it.
-  it('builds and boots an image that installs no package while the harness is a SNAPSHOT', async () => {
-    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+  it('serves a harness the lockfile of the whole node project resolves to the image of a member', async () => {
+    const files: Readonly<Record<string, string>> = {
+      'pnpm-lock.yaml': locked('@airness/node@9.8.8-SNAPSHOT'),
+      'web/Dockerfile': INSTALLING,
+    }
+    await withProject(files, async (root: string): Promise<void> => {
       const { machine, recorded }: Machine = stand()
-      const result: GateResult = await image(
-        memberAt(root, { ...SERVED, devDependencies: { '@airness/node': '9.8.8-SNAPSHOT' } }),
-        undefined,
-        machine,
-      )
+      await image({ ...memberAt(path.join(root, 'web'), SERVED), projectRoot: root }, undefined, machine)
+      expect(recorded.built).toEqual(['Dockerfile=airness-image-0:verification from the-registry'])
+    })
+  })
+
+  it('closes the registry of an unpublished harness when an image does not build', async () => {
+    await withProject(SNAPSHOT, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand({ build: (): RunResult => answered('no such package', 1) })
+      const result: GateResult = await image(memberAt(root, SERVED), undefined, machine)
+      expect(result.ok).toBe(false)
+      expect(recorded.events.at(-1)).toBe('close the registry')
+    })
+  })
+
+  it('serves no harness to an image that runs no command', async () => {
+    await withProject({ ...SNAPSHOT, Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand()
+      const result: GateResult = await image(memberAt(root, SERVED), undefined, machine)
       expect(result.ok).toBe(true)
       expect(recorded.built).toEqual(['Dockerfile=airness-image-0:verification'])
     })
   })
 
-  it('builds only the Dockerfiles that install no package while the harness is a SNAPSHOT, and names the rest', async () => {
-    await withProject({ Dockerfile: INSTALLING, 'web.Dockerfile': DOCKERFILE }, async (root: string): Promise<void> => {
-      const { machine, recorded }: Machine = stand()
-      const result: GateResult = await image(
-        memberAt(root, { ...SERVED, devDependencies: { '@airness/node': '9.8.8-SNAPSHOT' } }),
-        undefined,
-        machine,
-      )
-      expect(result.ok).toBe(true)
-      expect(recorded.built).toEqual(['web.Dockerfile=airness-image-0:verification'])
-      expect(result.summary).toContain('Dockerfile installs packages, and is built once the harness is released')
+  it('fails, and builds nothing, when an unpublished harness cannot be served', async () => {
+    await withProject(SNAPSHOT, async (root: string): Promise<void> => {
+      const unserved: OwnershipFailure = { problem: 'the registry did not start', details: ['| no bridge'] }
+      const { machine, recorded }: Machine = stand({ unserved })
+      const result: GateResult = await image(memberAt(root, SERVED), undefined, machine)
+      expect(result.isApplicable).not.toBe(false)
+      expect(result.findings).toEqual([
+        'the images of . cannot install the unpublished harness, because the registry did not start',
+        '| no bridge',
+      ])
+      expect(recorded.built).toEqual([])
+    })
+  })
+
+  it('fails a verification that names no image to serve an unpublished harness from, and builds outside one', async () => {
+    await withProject(SNAPSHOT, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand({ trivy: undefined })
+      const verified: GateResult = await image(memberAt(root, SERVED), { evidenceDirectory: root }, machine)
+      expect(verified.findings[0]).toContain('AIRNESS_TRIVY_IMAGE names no image to serve them from')
+      expect(recorded.built).toEqual([])
+      await image(memberAt(root, SERVED), undefined, machine)
+      expect(recorded.built).toEqual(['Dockerfile=airness-image-0:verification'])
     })
   })
 
   it.each([
-    { what: 'a released harness', dependencies: { '@airness/node': '1.0.11' } },
-    {
-      what: 'a SNAPSHOT of a package that is not the harness',
-      dependencies: { 'left-pad': '1.0.0-SNAPSHOT' },
-    },
-  ])('builds and boots the image of a member that installs $what', async ({ dependencies }) => {
-    await withProject({ Dockerfile: DOCKERFILE }, async (root: string): Promise<void> => {
+    { what: 'a released harness', resolved: '@airness/node@1.0.11' },
+    { what: 'a SNAPSHOT of a package that is not the harness', resolved: 'left-pad@1.0.0-SNAPSHOT' },
+  ])('serves no harness to the image of a project that installs $what', async ({ resolved }) => {
+    await withProject({ ...SNAPSHOT, 'pnpm-lock.yaml': locked(resolved) }, async (root: string): Promise<void> => {
       const { machine, recorded }: Machine = stand()
-      const result: GateResult = await image(
-        memberAt(root, { ...SERVED, devDependencies: dependencies }),
-        undefined,
-        machine,
-      )
+      const result: GateResult = await image(memberAt(root, SERVED), undefined, machine)
       expect(result.ok).toBe(true)
       expect(recorded.built).toEqual(['Dockerfile=airness-image-0:verification'])
     })
@@ -186,10 +183,23 @@ describe('the image gate', PROCESS_TIME, () => {
           serverUrl: 'http://127.0.0.1:8080',
           serverUrlVariables: ['APP_ORIGIN'],
           probes: ['/'],
+          beyond: { undecodable: '/%FF' },
           scan: { scanner: SCANNER_ID, exemptions: [] },
         },
       ])
       expect(recorded.removed).toEqual(['airness-image-0:verification'])
+    })
+  })
+
+  it.each([
+    { files: { 'public/a b/c.txt': 'x', 'public/.keep': '', 'public/z.txt': 'x' }, staticFile: '/a%20b/c.txt' },
+    { files: { 'src/app/page.tsx': '' }, staticFile: undefined },
+  ])('asks a Next.js application beside its pages for $staticFile', async ({ files, staticFile }) => {
+    await withProject({ Dockerfile: DOCKERFILE, ...files }, async (root: string): Promise<void> => {
+      const { machine, recorded }: Machine = stand()
+      const member: Member = { ...memberAt(root, SERVED), hasOwnRuntime: true }
+      await image(member, undefined, machine)
+      expect(recorded.boots[0]?.beyond).toEqual({ undecodable: '/_next/%FF', staticFile })
     })
   })
 

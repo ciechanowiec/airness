@@ -20,6 +20,7 @@ const defects = async (answers: Readonly<Record<string, Reading>>): Promise<read
     },
     ORIGIN,
     ['/'],
+    { undecodable: '/_next/%FF', staticFile: '/file.txt' },
   )
 
 const MAP: Reading = page('{"version":3,"sources":["a.ts"],"mappings":"AAAA"}')
@@ -78,6 +79,31 @@ describe('what an application gets wrong', () => {
       [request]: page('x\n\tat org.sample.Shop.open(Shop.java:12)', 500),
     })
     expect(findings).toEqual([expect.stringContaining(`/: a ${what} is answered 500 with a stack trace`)])
+  })
+
+  it.each([
+    ['/_next/%FF', '/_next/%FF: a GET with an undecodable address is answered 500'],
+    ['POST /file.txt', '/file.txt: a POST to a static file is answered 500'],
+  ])(
+    'is a failure of its own where %s is answered 500, beside every page',
+    async (request: string, finding: string) => {
+      expect(await defects({ [request]: page('Internal Server Error', 500) })).toEqual([
+        expect.stringContaining(finding),
+      ])
+    },
+  )
+
+  it('asks no static file of an application that ships none, and asks beside the pages once', async () => {
+    const asked: string[] = []
+    const read: Read = async (url: string, request?: ReadingRequest): Promise<Reading> => {
+      // eslint-disable-next-line functional/immutable-data -- what the application was asked is what this reads
+      asked.push(`${request?.method ?? 'GET'} ${url.replace(ORIGIN, '')}`)
+      await Promise.resolve()
+      return NOTHING
+    }
+    await defectFindings(read, ORIGIN, ['/', '/en'], { undecodable: '/%FF', staticFile: undefined })
+    expect(asked.filter((request: string): boolean => request.endsWith('%FF'))).toEqual(['GET /%FF'])
+    expect(asked.filter((request: string): boolean => request.startsWith('POST'))).toHaveLength(4)
   })
 
   it('is the source map a script of the page names, found past a redirect', async () => {

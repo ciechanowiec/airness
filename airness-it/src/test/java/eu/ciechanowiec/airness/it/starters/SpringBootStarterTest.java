@@ -112,8 +112,6 @@ class SpringBootStarterTest {
         assertTrue(verified.matches("Node gate e2e in [.] passed"), verified::toString);
     }
 
-    // The image copies what the build made rather than installing packages, so it is built and booted under a SNAPSHOT
-    // harness as well, whose packages no registry a Docker build reaches holds.
     @Test
     void theImageOfTheSpringBootApplicationBootsAgainstEmptyServices() {
         Execution verified = StarterFixtures.springBootVerification();

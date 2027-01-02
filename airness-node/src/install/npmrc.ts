@@ -153,7 +153,7 @@ const withSlash = (url: string): string => (url.endsWith('/') ? url : `${url}/`)
  * @param name the package name.
  * @returns the registry URL, ending in a slash.
  */
-const registryFor = (config: NpmConfig, name: string): string => {
+export const registryFor = (config: NpmConfig, name: string): string => {
   const scope: string | undefined = name.startsWith('@') ? name.slice(0, name.indexOf('/')) : undefined
   const scoped: string | undefined = scope === undefined ? undefined : config.get(`${scope}:registry`)
   return withSlash(scoped ?? config.get('registry') ?? DEFAULT_REGISTRY)

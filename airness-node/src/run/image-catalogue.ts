@@ -21,6 +21,7 @@ import {
   PACKAGES_SCRIPT_VARIABLE,
   TRIVY_IMAGE_VARIABLE,
 } from './image-machine.js'
+import type { HarnessRegistry } from './image-registry.js'
 import type { ScanRequest } from './image-scan.js'
 
 const EVIDENCE_CONTRACT: number = 2
@@ -33,6 +34,8 @@ export interface ImageRun {
   readonly context: GateContext
   /** How a booted application is scanned, undefined when the gate runs outside `mvn verify`. */
   readonly scan: ScanRequest | undefined
+  /** What serves an unpublished harness to the builds, undefined when no build needs it. */
+  readonly registry: HarnessRegistry | undefined
 }
 
 /** What listing the packages of one image came back with. */

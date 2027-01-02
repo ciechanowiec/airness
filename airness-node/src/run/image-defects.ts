@@ -28,6 +28,17 @@ interface Malformed {
   readonly request: SentRequest | undefined
 }
 
+/**
+ * What is asked once of an application beside its pages, where a framework answers before any page or route handler of
+ * the project runs.
+ */
+export interface BeyondPages {
+  /** An address whose escape is no character, which no page needs to own. */
+  readonly undecodable: string
+  /** A static file the project ships, undefined when it ships none or the gate doesn't know where. */
+  readonly staticFile: string | undefined
+}
+
 const MALFORMED: readonly Malformed[] = [
   { what: 'GET with an address that names nothing', suffix: '%25%25', request: undefined },
   {
@@ -56,9 +67,14 @@ const FIRST_SERVER_ERROR: number = 500
 // Whether a body shows a frame of a stack trace.
 const containsStackTrace = (body: string): boolean => FRAMES.some((frame: RegExp): boolean => frame.test(body))
 
-const malformedFindings = async (read: Read, origin: string, path: string): Promise<readonly string[]> => {
+const malformedFindings = async (
+  read: Read,
+  origin: string,
+  path: string,
+  sent: readonly Malformed[],
+): Promise<readonly string[]> => {
   const findings: readonly (readonly string[])[] = await Promise.all(
-    MALFORMED.map(async (malformed: Malformed): Promise<readonly string[]> => {
+    sent.map(async (malformed: Malformed): Promise<readonly string[]> => {
       const reading: Reading = await read(`${origin}${path}${malformed.suffix}`, malformed.request)
       if (!('body' in reading)) {
         return [`${path}: a ${malformed.what} got no answer: ${reading.problem}; answer it with a client error`]
@@ -81,6 +97,18 @@ const malformedFindings = async (read: Read, origin: string, path: string): Prom
   )
   return findings.flat()
 }
+
+const UNDECODABLE: Malformed = { what: 'GET with an undecodable address', suffix: '', request: undefined }
+const WRITTEN_FILE: Malformed = {
+  what: 'POST to a static file',
+  suffix: '',
+  request: withBody('POST', 'text/plain', 'x'),
+}
+
+const beyondFindings = async (read: Read, origin: string, beyond: BeyondPages): Promise<readonly string[]> => [
+  ...(await malformedFindings(read, origin, beyond.undecodable, [UNDECODABLE])),
+  ...(beyond.staticFile === undefined ? [] : await malformedFindings(read, origin, beyond.staticFile, [WRITTEN_FILE])),
+]
 
 const REDIRECTS: number = 5
 const FIRST_REDIRECT: number = 300
@@ -188,22 +216,25 @@ const sourceMapFindings = async (read: Read, origin: string, path: string): Prom
 }
 
 /**
- * What the application gets wrong at each path.
+ * What the application gets wrong at each path, and beside its pages.
  * @param read asks the application one address.
  * @param origin the origin it is served on.
  * @param paths the paths.
+ * @param beyond what is asked once, whatever the paths.
  * @returns the findings.
  */
 export const defectFindings = async (
   read: Read,
   origin: string,
   paths: readonly string[],
+  beyond: BeyondPages,
 ): Promise<readonly string[]> => {
-  const findings: readonly (readonly string[])[] = await Promise.all(
-    paths.flatMap((path: string): readonly Promise<readonly string[]>[] => [
+  const findings: readonly (readonly string[])[] = await Promise.all([
+    ...paths.flatMap((path: string): readonly Promise<readonly string[]>[] => [
       sourceMapFindings(read, origin, path),
-      malformedFindings(read, origin, path),
+      malformedFindings(read, origin, path, MALFORMED),
     ]),
-  )
+    beyondFindings(read, origin, beyond),
+  ])
   return findings.flat()
 }
