@@ -6,6 +6,7 @@ import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import javax.inject.Inject;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -26,6 +27,9 @@ import org.jspecify.annotations.Nullable;
  * after that gate. It judges them as {@code npm-dependencies} judges every other npm package, writes the notices and
  * the components file again with them, and copies the notices into every standalone output, from where a container
  * image takes them. The SBOM, which is completed at {@code verify}, reads the same components file.
+ *
+ * <p>It also fails on a package of the standalone output that only a development dependency brings, because no notice
+ * names it.
  *
  * <p>An archive the module packed before keeps the notices it was packed with, which the check of its content goes on
  * comparing, since a Next.js build is no part of it.
@@ -71,6 +75,8 @@ public final class ShippedPackagesMojo extends AbstractGovernanceMojo {
             ComponentSources.of(this.repositories, current, this.getLog()), current.getProjects(), this.getLog()
         ).generate(this.project(), output, false);
         generated.carry(NpmEvidence.outputs(this.project()));
-        return NpmEvidence.licenses(this.project());
+        return Stream.concat(
+            NpmEvidence.licenses(this.project()).stream(), NpmEvidence.traced(this.project()).stream()
+        ).toList();
     }
 }

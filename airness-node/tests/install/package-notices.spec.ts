@@ -63,4 +63,18 @@ describe('the notice files of an installed package', () => {
       },
     )
   })
+
+  it('quotes the licensing section of a README where the package holds no legal file', () => {
+    const section: string =
+      '## Licensing\n\n| Library | Used under |\n|---|---|\n| cairo | MPL-1.1 |\n\n### Notes\n\nSee each.'
+    const readme: string = `# libvips\n\nPrebuilt.\n\n${section}\n\n## Release\n\nRun it.\n`
+    withPackage({ 'README.md': readme }, (directory: string): void => {
+      expect(packageNotices(directory)).toEqual({ 'README.md, its section on licenses': section })
+      writeFileSync(path.join(directory, 'LICENSE'), 'Terms\n')
+      expect(Object.keys(packageNotices(directory))).toEqual(['LICENSE'])
+    })
+    withPackage({ 'README.md': '# libvips\n\nIts license is MIT.\n' }, (directory: string): void => {
+      expect(packageNotices(directory)).toEqual({})
+    })
+  })
 })

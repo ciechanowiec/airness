@@ -28,7 +28,16 @@ import org.jspecify.annotations.Nullable;
 @UtilityClass
 public final class NodeManifests {
 
-    static final String MANIFEST = "package.json";
+    /**
+     * The file that describes an npm package.
+     */
+    public static final String MANIFEST = "package.json";
+
+    /**
+     * The directory npm packages are installed in.
+     */
+    public static final String MODULES = "node_modules";
+
     private static final Set<String> PRUNED = Set.of("node_modules", "target", ".git", "dist", ".next", "build");
 
     /**
