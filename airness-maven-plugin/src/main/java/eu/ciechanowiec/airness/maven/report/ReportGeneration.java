@@ -102,7 +102,10 @@ public record ReportGeneration(ReportSource initial, ReportProject project, List
         unchanged(root, source);
         List<ReportPackage> packages = ReportAggregation.packages(modules);
         ReportInventory inventory = this.inventory(modules, packages);
-        String sbom = ReportSbom.assemble(packages, modules);
+        String sbom = DescribedSbom.of(
+            ReportSbom.assemble(packages.stream().map(this::named).toList(), modules), model.project(),
+            source.generatedAt()
+        );
         ReportNames names = new ReportNames(this.project.name(), source.commit());
         WritingProject.Printed printed = writing.printed(
             model.of(modules, inventory, source, new SoftwareReportModel.Sbom(names.sbom(), sbom))
@@ -112,6 +115,14 @@ public record ReportGeneration(ReportSource initial, ReportProject project, List
         new ReportPublication(root, directory, names).publish(sbom, printed.pdf());
         unchanged(root, source);
         return new Written(directory.resolve(names.report()), inventory.failures(), printed.findings());
+    }
+
+    // Each license as the policy names it, which is the SPDX identifier wherever there is one.
+    private ReportPackage named(ReportPackage entry) {
+        return new ReportPackage(
+            entry.coordinate(), entry.licenses().stream().map(this.project.policy()::display).toList(), entry.uses(),
+            entry.notices()
+        );
     }
 
     ReportInventory inventory(List<ReportModule> modules, List<ReportPackage> packages) {

@@ -20,6 +20,11 @@ public record ReportSource(String commit, String fingerprint, String generatedAt
     public static final String DIRTY = "The examined source code contained changes that aren't part of the "
         + "xref:#source-commit[stated Git commit].";
 
+    /**
+     * How the draft reason of an image whose components nobody listed ends.
+     */
+    public static final String UNEXAMINED_IMAGE = "because the build didn't examine the image.";
+
     public ReportSource {
         draftReasons = List.copyOf(draftReasons);
     }
@@ -31,6 +36,17 @@ public record ReportSource(String commit, String fingerprint, String generatedAt
      */
     public boolean dirty() {
         return this.draftReasons.contains(DIRTY);
+    }
+
+    /**
+     * Whether a complete build ran the checks and enforced them. Uncommitted changes and an unexamined image make the
+     * report a draft, but say nothing against the checks.
+     *
+     * @return whether no draft reason is about the checks
+     */
+    public boolean checked() {
+        return this.draftReasons.stream()
+            .allMatch(reason -> DIRTY.equals(reason) || reason.endsWith(UNEXAMINED_IMAGE));
     }
 
     /**

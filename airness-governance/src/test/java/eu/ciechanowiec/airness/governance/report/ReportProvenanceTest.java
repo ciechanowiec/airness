@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.governance.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,6 +41,17 @@ class ReportProvenanceTest {
         assertEquals(clean.commit(), dirty.commit());
         assertNotEquals(clean.fingerprint(), dirty.fingerprint());
         assertEquals(ReportSource.DIRTY, dirty.draftReasons().getFirst());
+    }
+
+    @Test
+    void holdsOnlyAReasonAboutTheChecksAgainstTheirResults() {
+        String image = "The components of the image are missing, " + ReportSource.UNEXAMINED_IMAGE;
+        assertTrue(drafted(ReportSource.DIRTY, image).checked(), "the checks of a complete build ran and passed");
+        assertFalse(drafted(image, "The build reported the problems it found without failing.").checked());
+    }
+
+    private static ReportSource drafted(String... reasons) {
+        return new ReportSource("commit", "fingerprint", "now", List.of(reasons));
     }
 
     @Test

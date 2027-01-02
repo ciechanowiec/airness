@@ -79,7 +79,6 @@ public record SoftwareReportModel(
         JsonNode document = ReportJson.parse(sbom.text());
         List<SoftwareComponent> components = SoftwareComponents.of(inventory, this.own).read(document);
         Instant created = Instant.parse(source.generatedAt());
-        boolean checked = source.draftReasons().stream().allMatch(ReportSource.DIRTY::equals);
         return new SoftwareReport(
             this.project, components,
             new SoftwareReport.Licenses(inventory.policy(), SharedLicenses.of(files(components, inventory))),
@@ -89,7 +88,7 @@ public record SoftwareReportModel(
             SourceSurvey.of(this.root, this.generated).read(source.commit(), source.dirty()),
             new SoftwareEvidence(
                 created, scanned(modules), sbom.file(), ReportJson.hash(sbom.text()),
-                source.draftReasons(), checked, this.traits
+                source.draftReasons(), source.checked(), this.traits
             )
         );
     }
