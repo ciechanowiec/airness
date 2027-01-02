@@ -56,7 +56,26 @@ public record TestDuties(Path root, List<Path> files, List<Path> roots, Map<Path
         return this.roots.stream().filter(module -> !planned.contains(this.directory(module))).map(
             module -> (module.toString().isEmpty() ? "." : module) + ": no test plans this root module whole; add a run"
                 + " block with command = plan that names no module, target or expect_failures, overrides no module, and"
-                + " leaves the values of the committed .tfvars files as they are"
+                + " leaves the values of the committed .tfvars files as they are" + this.offline(module)
+        );
+    }
+
+    private String offline(Path module) {
+        String providers = this.aws(this.directory(module)).stream().sorted()
+            .map(alias -> alias.isEmpty() ? "provider \"aws\"" : "provider \"aws\" with alias = \"" + alias + '"')
+            .collect(Collectors.joining(" and "));
+        return providers.isEmpty() ? ""
+            : ". Plan it with the real AWS provider: its test file holds no mock_provider \"aws\", declares "
+                + providers
+                + ", each with access_key and secret_key = \"none\", skip_credentials_validation,"
+                + " skip_metadata_api_check and skip_requesting_account_id = true, a region, max_retries = 1"
+                + " and nothing else, and answers the data sources that ask AWS with override_data";
+    }
+
+    private Set<String> aws(Path module) {
+        return OfflineAws.needed(
+            module, this.files.stream().filter(OpentofuFiles::configuration).filter(file -> parent(file).equals(module))
+                .toList()
         );
     }
 
@@ -85,6 +104,7 @@ public record TestDuties(Path root, List<Path> files, List<Path> roots, Map<Path
     private boolean whole(TestRun run) {
         Set<String> committed = this.assigned(run.tested());
         return this.roots.contains(this.root.relativize(run.tested())) && run.whole(committed)
+            && OfflineAws.planned(run.source(), this.aws(run.tested()))
             && this.assigned(run.tested().resolve("tests")).stream().noneMatch(committed::contains);
     }
 

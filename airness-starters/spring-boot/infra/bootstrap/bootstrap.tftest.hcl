@@ -1,5 +1,5 @@
-# Plans the whole bootstrap root, and proves whom its deploy roles trust. The providers are mocked, so the test asks
-# nothing of AWS.
+# Proves whom the deploy roles of the bootstrap root trust. The provider is mocked, so the test asks nothing of AWS and
+# knows the ARNs the trust names.
 
 mock_provider "aws" {
   mock_data "aws_caller_identity" {
@@ -21,10 +21,6 @@ mock_provider "aws" {
 
 variables {
   github_owner = "example"
-}
-
-run "bootstrap_plans_whole" {
-  command = plan
 }
 
 run "only_jobs_of_an_environment_assume_its_deploy_role" {

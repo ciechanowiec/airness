@@ -1,51 +1,46 @@
-# Plans the whole stage environment with the values its configuration sets. The providers are mocked, so the test asks
-# nothing of AWS, and a mocked resource gets a random text, so the ones AWS names by an ARN get a valid one.
+# Plans the whole stage environment with the values its configuration sets.
+# The AWS provider is the real one, because a mock answers values a new account only knows once they are applied. It holds
+# no account, so the test asks nothing of AWS, and the data sources that would ask get their answers here.
 
-mock_provider "aws" {
-  mock_data "aws_caller_identity" {
-    defaults = { account_id = "123456789012" }
-  }
-  mock_resource "aws_lb" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:loadbalancer/app/mock/0123456789abcdef" }
-  }
-  mock_resource "aws_lb_target_group" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:targetgroup/mock/0123456789abcdef" }
-  }
-  mock_resource "aws_lb_listener" {
-    defaults = { arn = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:listener/app/mock/0123456789abcdef/0123456789abcdef" }
-  }
-  mock_resource "aws_acm_certificate" {
-    defaults = { arn = "arn:aws:acm:eu-central-1:123456789012:certificate/mock" }
-  }
-  mock_resource "aws_iam_role" {
-    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
-  }
-  mock_resource "aws_sesv2_email_identity" {
-    defaults = { arn = "arn:aws:ses:eu-central-1:123456789012:identity/app.example.com" }
-  }
-  mock_resource "aws_sns_topic" {
-    defaults = { arn = "arn:aws:sns:eu-central-1:123456789012:mock" }
-  }
-  mock_resource "aws_cognito_user_pool" {
-    defaults = { id = "eu-central-1_mock" }
-  }
+provider "aws" {
+  region                      = "eu-central-1"
+  max_retries                 = 1
+  access_key                  = "none"
+  secret_key                  = "none"
+  skip_credentials_validation = true
+  skip_metadata_api_check     = true
+  skip_requesting_account_id  = true
 }
 
-mock_provider "aws" {
-  alias = "us_east_1"
+provider "aws" {
+  alias                       = "us_east_1"
+  region                      = "us-east-1"
+  max_retries                 = 1
+  access_key                  = "none"
+  secret_key                  = "none"
+  skip_credentials_validation = true
+  skip_metadata_api_check     = true
+  skip_requesting_account_id  = true
+}
 
-  mock_resource "aws_acm_certificate" {
-    defaults = { arn = "arn:aws:acm:us-east-1:123456789012:certificate/mock" }
-  }
-  mock_resource "aws_wafv2_web_acl" {
-    defaults = { arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/mock/mock" }
-  }
-  mock_resource "aws_sns_topic" {
-    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:mock" }
-  }
-  mock_resource "aws_cloudwatch_log_group" {
-    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:aws-waf-logs-mock" }
-  }
+override_data {
+  target = module.app.data.aws_caller_identity.current
+  values = { account_id = "123456789012" }
+}
+
+override_data {
+  target = module.app.data.aws_ecr_repository.app
+  values = { repository_url = "123456789012.dkr.ecr.eu-central-1.amazonaws.com/app" }
+}
+
+override_data {
+  target = module.app.data.aws_cloudfront_response_headers_policy.security
+  values = { id = "67f7725c-6f97-4210-82d7-5512b31e9d03" }
+}
+
+override_data {
+  target = module.app.data.aws_ec2_managed_prefix_list.cloudfront
+  values = { id = "pl-0123456789abcdef0" }
 }
 
 mock_provider "random" {}
