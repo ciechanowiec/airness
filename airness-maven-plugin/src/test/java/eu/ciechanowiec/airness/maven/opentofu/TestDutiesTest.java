@@ -26,6 +26,7 @@ class TestDutiesTest {
     private static final String VALUES = "infra/live/terraform.tfvars";
     private static final String TEST = "infra/live/live.tftest.hcl";
     private static final String WHOLE = "run \"plans\" {\n  command = plan\n}\n";
+    private static final String LOCK = "provider \"registry.opentofu.org/hashicorp/aws\" {\n  version = \"6.0.0\"\n}\n";
     private static final String RESOURCE = "resource \"terraform_data\" \"value\" {}\n";
     private static final String VARIABLE = """
         variable "size" {
@@ -138,6 +139,89 @@ class TestDutiesTest {
             List.of("infra/live: no test plans this root module whole"), findings.stream().map(TestDutiesTest::head)
                 .toList()
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "%1$s%2$s", "%1$s%2$smock_provider \"random\" {}\n",
+            "%1$s%2$soverride_data {\n  target = data.aws_caller_identity.current\n}\n"
+        }
+    )
+    void admitsAPlanWithEachRealAwsProviderOfTheRootKeptFromAnyAccount(String providers) {
+        this.awsRoot();
+        Path test = this.write(
+            TEST, providers.formatted(aws(""), aws("  alias = \"us_east_1\"\n  max_retries = 1\n")) + WHOLE
+        );
+
+        assertEquals(List.of(), this.findings(Map.of(LIVE, List.of(test))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "mock_provider \"aws\" {}\nmock_provider \"aws\" {\n  alias = \"us_east_1\"\n}\n", "", "%1$s",
+            "%1$s%2$smock_provider \"aws\" {\n  alias = \"mocked\"\n}\n", "%1$s%3$s", "%1$s%4$s", "%1$s%5$s",
+            "%1$sprovider \"aws\" {\n  alias = \"us_east_1\"\n}\n"
+        }
+    )
+    void refusesAPlanWithAMockedAMissingOrAReachingAwsProvider(String providers) {
+        this.awsRoot();
+        String alias = "  alias = \"us_east_1\"\n";
+        String test = providers.formatted(
+            aws(""), aws(alias), aws(alias).replace("\"none\"", "\"AKIA\""), aws(alias + "  profile = \"live\"\n"),
+            aws(alias + "  assume_role {\n    role_arn = \"arn\"\n  }\n")
+        ) + "run \"plans\" {\n  assert {\n    condition = true\n  }\n}\n";
+
+        List<String> findings = this.findings(Map.of(LIVE, List.of(this.write(TEST, test))));
+
+        assertAll(
+            () -> assertEquals(1, findings.size(), findings::toString),
+            () -> assertTrue(
+                findings.getFirst().contains("provider \"aws\" and provider \"aws\" with alias = \"us_east_1\""),
+                findings::toString
+            )
+        );
+    }
+
+    @Test
+    void readsTheAwsProvidersOfTheJsonSyntaxAndLeavesAModuleTestItsMocks() {
+        this.write("infra/live/.terraform.lock.hcl", LOCK);
+        this.write("infra/live/main.tf.json", "{\"module\": {\"size\": {\"source\": \"../size\"}}}\n");
+        this.write("infra/size/main.tf", RESOURCE);
+        String real = "{\"region\": \"eu-central-1\", \"access_key\": \"none\", \"secret_key\": \"none\","
+            + " \"skip_credentials_validation\": true, \"skip_metadata_api_check\": true,"
+            + " \"skip_requesting_account_id\": true}";
+        Path whole = this.write(
+            "infra/live/a.tftest.json", "{\"provider\": {\"aws\": " + real + "}, \"run\": {\"plans\": {}}}\n"
+        );
+        Path mocked = this.write(
+            "infra/size/size.tftest.hcl",
+            "mock_provider \"aws\" {}\nrun \"sizes\" {\n  assert {\n    condition = true\n  }\n}\n"
+        );
+
+        assertEquals(List.of(), this.findings(Map.of(LIVE, List.of(whole), SIZE, List.of(mocked))));
+    }
+
+    private void awsRoot() {
+        this.write("infra/live/.terraform.lock.hcl", LOCK);
+        this.write(
+            MAIN, "provider \"aws\" {\n  region = \"eu-central-1\"\n}\nprovider \"aws\" {\n  alias = \"us_east_1\"\n}\n"
+                + RESOURCE
+        );
+    }
+
+    private static String aws(String more) {
+        return """
+            provider "aws" {
+              region                      = "eu-central-1"
+              access_key                  = "none"
+              secret_key                  = "none"
+              skip_credentials_validation = true
+              skip_metadata_api_check     = true
+              skip_requesting_account_id  = true
+            %s}
+            """.formatted(more);
     }
 
     @Test

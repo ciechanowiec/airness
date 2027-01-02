@@ -21,7 +21,7 @@ final class JsonSyntax {
     private static final int TYPED = 2;
     private static final Map<String, Integer> LABELS = Map.of(
         "resource", TYPED, "data", TYPED, "ephemeral", TYPED, "variable", 1, "output", 1, "check", 1, "module", 1,
-        "run", 1
+        "run", 1, "provider", 1, "mock_provider", 1
     );
 
     static Block read(String text) {

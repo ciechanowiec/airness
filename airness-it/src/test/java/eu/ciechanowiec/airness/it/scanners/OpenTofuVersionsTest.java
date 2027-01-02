@@ -102,6 +102,25 @@ class OpenTofuVersionsTest {
             image: postgres:18-alpine
         """;
 
+    // A whole plan whose AWS provider knows every value at once.
+    private static final String MOCKED = """
+        mock_provider "aws" {}
+
+        run "plans" {
+          command = plan
+        }
+        """;
+
+    @Test
+    void aPlanWithAMockedAwsProviderIsNoPlanOfTheRoot() {
+        assertTrue(
+            Run.OUTDATED.matches(
+                "infra/live: no test plans this root module whole.*Plan it with the real AWS provider"
+            ),
+            Run.OUTDATED::toString
+        );
+    }
+
     @Test
     void theConfigurationFails() {
         assertEquals(1, Run.OUTDATED.status(), Run.OUTDATED::toString);
@@ -151,6 +170,7 @@ class OpenTofuVersionsTest {
                 Harness.repository().resolve("airness-starters/spring-boot/infra/environments/prod").resolve(LOCK),
                 "infra/live/" + LOCK
             ).write("infra/live/main.tf", LIVE).write("infra/database/main.tf", DATABASE).write("compose.yaml", COMPOSE)
+            .write("infra/live/live.tftest.hcl", MOCKED)
             .maven("opentofu_versions", "airness:opentofu");
     }
 }
