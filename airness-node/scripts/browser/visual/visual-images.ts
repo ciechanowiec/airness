@@ -8,6 +8,8 @@ const PHOTO_HEIGHT: number = 120
 // A source ten times denser than the photo's box, more than the densest screen draws.
 const POSTER_WIDTH: number = 1600
 const POSTER_HEIGHT: number = 1200
+const MIDDLE_WIDTH: number = 800
+const MIDDLE_HEIGHT: number = 600
 // A source drawn at its own size whose every pixel differs, so no compression shrinks it below its raw bytes.
 const GRAIN_WIDTH: number = 240
 const GRAIN_HEIGHT: number = 180
@@ -107,10 +109,15 @@ export const grain = (width: number, height: number): Buffer => {
  */
 export const visualImages = (): Readonly<Record<string, Buffer>> => ({
   'photo.png': photo(PHOTO_WIDTH, PHOTO_HEIGHT),
+  'middle.png': photo(MIDDLE_WIDTH, MIDDLE_HEIGHT),
   'poster.png': photo(POSTER_WIDTH, POSTER_HEIGHT),
   'grain.png': grain(GRAIN_WIDTH, GRAIN_HEIGHT),
   'calm.png': photo(GRAIN_WIDTH, GRAIN_HEIGHT),
 })
+
+const capped = (sizes: string): string =>
+  '<div className="capped"><img src="/poster.png" srcSet="/middle.png 800w, /poster.png 1600w" ' +
+  `sizes="${sizes}" alt="Wide photo" width={1600} height={1200} /></div>`
 
 /**
  * The pages of the image rules, each body as a defect and the same markup repaired, which the visual fixture
@@ -147,6 +154,12 @@ export const IMAGE_PAGES: Readonly<Record<string, { readonly defect: string; rea
     valid:
       '<img src="/photo.png" srcSet="/photo.png 160w, /poster.png 1600w" sizes="160px" alt="Fitted photo" ' +
       'width={160} height={120} />',
+  },
+  // A photograph as wide as the window until its container stops it at 1280px, which only a wider window shows; the
+  // repair states where it stops.
+  'image-sizes-wide': {
+    defect: capped('100vw'),
+    valid: capped('(min-width: 1280px) 1280px, 100vw'),
   },
   // A file at the size of its box whose pixels no compression shrinks weighs about 24 bits a pixel; the same
   // size in a file that compresses well weighs a fraction of one.

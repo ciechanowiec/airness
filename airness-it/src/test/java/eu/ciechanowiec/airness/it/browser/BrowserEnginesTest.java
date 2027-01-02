@@ -32,6 +32,30 @@ class BrowserEnginesTest {
     }
 
     @Test
+    void scanParityPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("scan-parity");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
+    void outerWidthsPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("outer-widths");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
+    void wholePagesPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("whole-pages");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
+    void scrollbarLoopPassesInEveryPinnedEngine() {
+        Execution run = BrowserFixtures.contract("scrollbar-loop");
+        assertEquals(0, run.status(), run::toString);
+    }
+
+    @Test
     void mainPicturePassesInEveryPinnedEngine() {
         Execution run = BrowserFixtures.contract("main-picture");
         assertEquals(0, run.status(), run::toString);

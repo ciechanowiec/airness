@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   COMPOSITE_OWNERS,
   INTERACTIVE_ROLES,
-  isWalkComplete,
   OPERABLE_SELECTOR,
   type PointerCandidate,
   pointerOnlyMessage,
@@ -109,20 +108,6 @@ describe('a pointer-only element', () => {
       pointerOnlySignal(candidate({ ...POINTER, isRendered: false })),
       pointerOnlySignal(candidate({ tag: 'body', ...POINTER, isRoot: true })),
     ]).toEqual([undefined, undefined, undefined, undefined])
-  })
-})
-
-describe('a keyboard walk', () => {
-  it('crossed the page when focus left the document or came back to the first stop before the cap', () => {
-    expect(isWalkComplete({ reached: 4, cap: 6, hasWrapped: true })).toBe(true)
-  })
-
-  it('did not cross the page when it ran out of stops', () => {
-    expect(isWalkComplete({ reached: 6, cap: 6, hasWrapped: true })).toBe(false)
-  })
-
-  it('did not cross the page when focus stayed on a later stop, as inside an embedded frame', () => {
-    expect(isWalkComplete({ reached: 3, cap: 6, hasWrapped: false })).toBe(false)
   })
 })
 

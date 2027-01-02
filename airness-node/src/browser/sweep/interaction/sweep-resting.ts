@@ -4,6 +4,7 @@ import { type Page, test } from '@playwright/test'
 import { enginePassParts } from '#src/browser/browser-run'
 import type { BrowserFinding, FindingPlace, Viewport } from '#src/browser/scan/browser-findings'
 import { BASELINE_VIEWPORTS, pageViewports, STRESS_VIEWPORTS } from '#src/browser/scan/browser-viewports'
+import { outerScan, type PageScan } from '#src/browser/scan/outer-scan'
 import {
   axeFindings,
   engineOf,
@@ -73,6 +74,17 @@ const restingAriaVisit = async (page: Page, item: PlaceItem, index: number): Pro
   return merged([visit, await ariaVisit(page, place, item.location.isStory), await classSilencedVisit(page, place)])
 }
 
+// The widths beyond the baseline, asked last of the page the visit loaded, since they resize it. A story renders one
+// component apart from the page that gives it its picture and its width, so only pages are asked.
+const outerVisit = async (page: Page, item: PlaceItem): Promise<Visit> => {
+  if (item.location.isStory || !isStressViewport(item.viewport)) {
+    return EMPTY_VISIT
+  }
+  const place: FindingPlace = placeAt(page, item.location, item.viewport, 'resting')
+  const outer: PageScan = await outerScan(page, place, false)
+  return merged([{ ...outer, notes: [] }, await healthOf(page, place)])
+}
+
 // The resting visit loads, settles and judges a page with no input at all, which is what a change of context
 // the reader did not ask for is measured against. Only the Chromium resting pass watches: it visits every
 // location, and the finding holds for the page whatever the engine.
@@ -84,7 +96,7 @@ const watchedRestingVisit = async (page: Page, item: PlaceItem, index: number): 
       await watch.stop(item.location.url),
       placeAt(page, item.location, item.viewport, 'resting'),
     )
-    return merged([visit, { ...EMPTY_VISIT, findings: changed }])
+    return merged([visit, { ...EMPTY_VISIT, findings: changed }, await outerVisit(page, item)])
   } catch (error: unknown) {
     // A story that did not finish ends its visit early, and the watch must not run on over the next page.
     await watch.stop(item.location.url)

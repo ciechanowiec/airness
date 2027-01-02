@@ -10,7 +10,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { type Browser, type Page, type PinnedServer, startPinnedServer } from '#browser/pinned-server'
 import { photo } from '#browser/visual-images'
 import type { BrowserFinding } from '#harness/browser/scan/browser-findings'
-import { scanPageInPlace } from '#harness/browser/scan/scanner'
+import { scanPageInPlace } from '#harness/browser/scan/page-scan'
 
 const OK: number = 200
 const SHAPES: number = 50

@@ -238,6 +238,8 @@ h1, p { margin: 0; }
 .tiny { font-size: 10px; }
 .legible { font-size: 12px; }
 .cover { object-fit: cover; }
+.capped { width: min(100vw, 1280px); margin-inline: calc(50% - min(50vw, 640px)); }
+.capped img { display: block; width: 100%; height: auto; }
 .fluid { width: 100%; max-width: 160px; height: auto; }
 @font-face { font-family: Broken; src: url('/missing.woff2') format('woff2'); }
 .broken-font { font-family: Broken, sans-serif; }

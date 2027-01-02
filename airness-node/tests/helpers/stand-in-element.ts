@@ -13,6 +13,9 @@ export type BoxAt = (position: string | undefined) => { readonly left: number; r
 export class StandInElement implements ReservableElement, StickableElement {
   private readonly boxAt: BoxAt
 
+  readonly tagName: string
+  readonly children: ReservableElement[] = []
+  parentElement: ReservableElement | null = null
   readonly written: string[] = []
   readonly attributes: Map<string, string> = new Map<string, string>()
   readonly declarations: Map<string, readonly [string, string]> = new Map<string, readonly [string, string]>()
@@ -29,8 +32,9 @@ export class StandInElement implements ReservableElement, StickableElement {
     },
   }
 
-  constructor(style: string | null, boxAt: BoxAt = (): undefined => undefined) {
+  constructor(style: string | null, boxAt: BoxAt = (): undefined => undefined, tagName: string = 'IMG') {
     this.boxAt = boxAt
+    this.tagName = tagName
     if (style !== null) {
       this.attributes.set('style', style)
     }
@@ -40,8 +44,20 @@ export class StandInElement implements ReservableElement, StickableElement {
     return this.attributes.get(name) ?? null
   }
 
-  cloneNode(): ReservableElement {
-    return new StandInElement(null)
+  // A copy holds the attributes and no child, as a shallow copy does.
+  cloneNode(): StandInElement {
+    const copy: StandInElement = new StandInElement(null, this.boxAt, this.tagName)
+    for (const [name, value] of this.attributes) {
+      copy.attributes.set(name, value)
+    }
+    return copy
+  }
+
+  append(node: ReservableElement): void {
+    this.children.push(node)
+    if (node instanceof StandInElement) {
+      node.parentElement = this
+    }
   }
 
   // Removing the attribute removes its declarations, as a document does.

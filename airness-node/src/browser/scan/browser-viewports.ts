@@ -34,6 +34,28 @@ export const SHORT_VIEWPORTS: readonly [Viewport, Viewport] = [
 /** The phone and desktop viewports the text-stress passes and the axe scans run at. */
 export const STRESS_VIEWPORTS: readonly Viewport[] = [PHONE, { width: 1280, height: 800 }]
 
+/** A phone narrower than the baseline's, as most Android phones are, at which text over a picture is judged too. */
+export const NARROW_PHONE: Viewport = { width: 360, height: 800 }
+
+/** A desktop wider than the baseline's, at which the `sizes` of a picture is judged too. */
+export const WIDE_DESKTOP: Viewport = { width: 1920, height: 1080 }
+
+/**
+ * The viewport beyond a baseline one at which the rules that turn on a width of its own are judged too.
+ * @param viewport the viewport a page was just judged at.
+ * @returns the narrower phone after the phone, the wider desktop after the desktop, and undefined after any other.
+ */
+export const outerViewportOf = (viewport: Viewport | undefined): Viewport | undefined => {
+  const [phone, desktop]: readonly Viewport[] = STRESS_VIEWPORTS
+  if (viewport === undefined) {
+    return undefined
+  }
+  if (viewport.width === phone?.width && viewport.height === phone.height) {
+    return NARROW_PHONE
+  }
+  return viewport.width === desktop?.width && viewport.height === desktop.height ? WIDE_DESKTOP : undefined
+}
+
 /**
  * The viewports the interaction and disclosure passes drive a location at. A story renders one component
  * apart from any page, and its layout at every width is already judged at rest and by the width sweep, so

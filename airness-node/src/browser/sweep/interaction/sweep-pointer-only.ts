@@ -20,7 +20,6 @@ import {
 import {
   COMPOSITE_OWNERS,
   INTERACTIVE_ROLES,
-  isWalkComplete,
   type LabelControl,
   OPERABLE_SELECTOR,
   type OwnFacts,
@@ -39,9 +38,6 @@ declare const scrollBy: (options: ScrollToOptions) => void
 /** The attribute the page sets on every element keyboard focus reaches during the walk. */
 const REACHED_ATTRIBUTE: string = 'data-airness-reached'
 
-/** The value of that attribute on the first element reached, which a walk that wrapped comes back to. */
-const FIRST_REACHED: string = 'first'
-
 /** The attribute naming, for one reading, each element that presents as operable. */
 const CANDIDATE_ATTRIBUTE: string = 'data-airness-pointer-only'
 
@@ -52,18 +48,17 @@ const MAX_PROBED: number = 20
 /** How a finding on an element is judged against the exemptions above it, as the interaction pass does it. */
 export type CarryFinding = (finding: BrowserFinding, facts: TargetFacts | undefined) => Visit
 
-// Marks every element focus reaches from now on, the first one apart, without moving focus itself. The page
-// keeps its own state across the walk, which no Node-side record of the stops could: an element inside a
-// shadow root is reported as its host, which is what stands in for it.
-const trackReachInPage = ([attribute, first]: readonly [string, string]): void => {
+// Marks every element focus reaches from now on, without moving focus itself. The page keeps its own state across the
+// walk, which no Node-side record of the stops could: an element inside a shadow root is reported as its host, which is
+// what stands in for it.
+const trackReachInPage = (attribute: string): void => {
   document.addEventListener(
     'focusin',
     (event: FocusEvent): void => {
       const target: EventTarget | null = event.target
-      if (!(target instanceof Element) || target.hasAttribute(attribute)) {
-        return
+      if (target instanceof Element) {
+        target.setAttribute(attribute, '')
       }
-      target.setAttribute(attribute, document.querySelector(`[${CSS.escape(attribute)}]`) === null ? first : '')
     },
     { capture: true },
   )
@@ -74,21 +69,7 @@ const trackReachInPage = ([attribute, first]: readonly [string, string]): void =
  * @param page the page, loaded and settled, with focus at its start.
  */
 export const trackKeyboardReach = async (page: Page): Promise<void> => {
-  await page.evaluate(trackReachInPage, [REACHED_ATTRIBUTE, FIRST_REACHED] as const)
-}
-
-/** How the walk ended, as the page saw it. */
-interface WalkEnd {
-  readonly reached: number
-  readonly hasWrapped: boolean
-}
-
-const walkEndInPage = ([attribute, first]: readonly [string, string]): WalkEnd => {
-  const active: DomElement | null = document.activeElement
-  return {
-    reached: document.querySelectorAll(`[${CSS.escape(attribute)}]`).length,
-    hasWrapped: active === null || active === document.body || active.getAttribute(attribute) === first,
-  }
+  await page.evaluate(trackReachInPage, REACHED_ATTRIBUTE)
 }
 
 /** What the page functions reading the candidates need to know. */
@@ -239,31 +220,14 @@ const pointerOnlyAt = async (
 }
 
 /**
- * Judge, after a keyboard walk, every element on the page that presents as operable and that neither the
- * walk nor a control standing in for it reached. A walk that did not cross the whole page judges nothing and
- * says so in a note.
+ * Judge, after a keyboard walk that crossed the page, every element on it that presents as operable and that neither
+ * the walk nor a control standing in for it reached.
  * @param page the page, as the walk left it, with its reach tracked from the walk's start.
  * @param place where findings are made.
- * @param cap the most stops the walk could take.
  * @param carry how a finding on an element is judged against the exemptions above it.
  * @returns the visit carrying the findings.
  */
-export const pointerOnlyVisit = async (
-  page: Page,
-  place: FindingPlace,
-  cap: number,
-  carry: CarryFinding,
-): Promise<Visit> => {
-  const end: WalkEnd = await page.evaluate(walkEndInPage, [REACHED_ATTRIBUTE, FIRST_REACHED] as const)
-  if (!isWalkComplete({ ...end, cap })) {
-    return {
-      ...EMPTY_VISIT,
-      notes: [
-        `${place.location}: the keyboard walk did not cross the whole page, so what only a pointer reaches went ` +
-          'unjudged',
-      ],
-    }
-  }
+export const pointerOnlyVisit = async (page: Page, place: FindingPlace, carry: CarryFinding): Promise<Visit> => {
   const query: CandidateQuery = {
     reached: REACHED_ATTRIBUTE,
     candidate: CANDIDATE_ATTRIBUTE,

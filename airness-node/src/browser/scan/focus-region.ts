@@ -23,6 +23,9 @@ interface StyledElement {
   readonly setAttribute: (name: string, value: string) => void
   readonly removeAttribute: (name: string) => void
   readonly blur?: () => void
+  /** What holds focus inside an open component, and inside a frame of the page's own origin. */
+  readonly shadowRoot?: { readonly activeElement: StyledElement | null } | null
+  readonly contentDocument?: { readonly activeElement: StyledElement | null } | null
 }
 
 declare const document: {
@@ -97,8 +100,17 @@ const unmarkInPage = (name: string): void => {
   document.querySelector(`[${CSS.escape(name)}]`)?.removeAttribute(name)
 }
 
+// Blurs the element that holds focus inside the component or the frame the document names for it. To take focus off the
+// frame itself would send the next Tab to the top of the page.
 const blurInPage = (): void => {
-  document.activeElement?.blur?.()
+  const innermost = (element: StyledElement): StyledElement => {
+    const inner: StyledElement | null | undefined =
+      element.shadowRoot?.activeElement ?? element.contentDocument?.activeElement
+    return inner === null || inner === undefined ? element : innermost(inner)
+  }
+  if (document.activeElement !== null) {
+    innermost(document.activeElement).blur?.()
+  }
 }
 
 /** How a keyboard-focused element shows its focus. */

@@ -6,6 +6,7 @@ import type { DigitCell } from './layout-facts.js'
 import type { fieldOf } from './layout-fields.js'
 import type { nameOf } from './layout-names.js'
 import type { overrideStyle, PageInlineStyle } from './layout-override.js'
+import type { pendingSourceOf, placeholderOf } from './layout-reserved.js'
 import type { ElementPlace, UnmeasuredElement } from './layout-scope.js'
 import type {
   FontFaceFacts,
@@ -73,6 +74,7 @@ export interface PageElement {
   readonly removeAttribute: (name: string) => void
   readonly setAttribute: (name: string, value: string) => void
   readonly before: (node: PageElement) => void
+  readonly append: (node: PageElement) => void
   readonly remove: () => void
   readonly complete?: boolean
   readonly naturalWidth?: number
@@ -137,6 +139,8 @@ export interface LayoutTools extends SizesTools, ElementTools, DesignTools, Besi
   readonly overrideStyle: typeof overrideStyle
   readonly stuckOffsetOf: typeof stuckOffsetOf
   readonly describe: (element: PageElement, context: NodeContext, tools: LayoutTools) => LayoutNode
+  readonly pendingSourceOf: typeof pendingSourceOf
+  readonly placeholderOf: typeof placeholderOf
   readonly reservedBoxOf: (element: PageElement, tools: LayoutTools) => PageBox
   readonly contentSizeOf: (box: PageBox, style: PageStyle) => Pick<MediaFacts, 'contentHeight' | 'contentWidth'>
   readonly weightOf: (source: string) => number

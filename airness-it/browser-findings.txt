@@ -11,6 +11,7 @@
 [image-oversized] /image-oversized @390x844 (chromium, resting): image source 1600x1200px fills a 160x120px box at 10.0 source pixels per CSS pixel
 [image-heavy] /image-heavy @390x844 (chromium, resting): image source 240x180px weighs
 [image-sizes] /image-sizes @390x844 (chromium, resting): image sizes gives a 390px slot to an image drawn 160px wide
+[image-sizes] /image-sizes-wide @1920x1080 (chromium, resting): image sizes gives a 1920px slot to an image drawn
 [image-sizes] /image-sizes @1280x800 (chromium, resting): image sizes gives a 800px slot to an image drawn 160px wide
 [media-space] /media-space @390x844 (chromium, resting): img reserves 160x0px before loading
 [image-upscaled] /srcset-image @390x844 (chromium, resting): image source 160x120px displayed at 150%
@@ -106,6 +107,7 @@ size-large has no effect: size-small on the same element sets font-size under th
 [document-size] /document-size (chromium, discovery): /document-size sends
 [text-contrast] /text-contrast-gradient @390x844 (chromium, resting): p.gradient-lead
 [text-contrast] /text-contrast-gradient @390x844 (chromium, resting): h2.gradient-split
+[text-contrast] /text-contrast-narrow @360x800 (chromium, resting): h2
 [text-contrast] /text-contrast-hover @1280x800 (chromium, hover): span
 [uppercase-text] /uppercase-text @390x844 (chromium, resting): running text of
 [placeholder-text] /filler-text @390x844 (chromium, resting): text shows "Lorem ipsum", filler nobody replaced

@@ -30,7 +30,7 @@ import { loadedSourceOf, mediaOf, weightOf } from './layout-media.js'
 import { type NamedSubject, nameOf } from './layout-names.js'
 import { overrideStyle } from './layout-override.js'
 import type { LayoutTools, NodeContext, OwnText, PageElement, PageRange, PageRect, PageText } from './layout-page.js'
-import { reservedBoxOf } from './layout-reserved.js'
+import { pendingSourceOf, placeholderOf, reservedBoxOf } from './layout-reserved.js'
 import {
   type ElementPlace,
   type MeasuredPage,
@@ -407,6 +407,8 @@ const STEPS: Readonly<Record<keyof LayoutTools, Step>> = {
   overrideStyle,
   stuckOffsetOf,
   describe,
+  pendingSourceOf,
+  placeholderOf,
   reservedBoxOf,
   contentSizeOf,
   ...SIZES_STEPS,

@@ -156,6 +156,10 @@
     "browser:settle-fonts": "node scripts/browser/settle-fonts.ts",
     "browser:main-picture": "node scripts/browser/main-picture.ts",
     "browser:settle-images": "node scripts/browser/settle-images.ts",
+    "browser:scan-parity": "node scripts/browser/scan-parity.ts",
+    "browser:outer-widths": "node scripts/browser/outer-widths.ts",
+    "browser:whole-pages": "node scripts/browser/whole-pages.ts",
+    "browser:scrollbar-loop": "node scripts/browser/scrollbar-loop.ts",
     "browser:fragment-requests": "node scripts/browser/fragment-requests.ts",
     "browser:table-text": "node scripts/browser/table-text.ts",
     "browser:refused-forms": "node scripts/browser/refused-forms.ts",
@@ -260,7 +264,7 @@
       },
       {
         "pattern": "src/browser/settle.ts",
-        "reason": "the wait before a scan, which runs only in the browser page Playwright drives during the e2e gate"
+        "reason": "the wait before a scan and the watch over a page that never rests, which run only in the browser page Playwright drives during the e2e gate"
       },
       {
         "pattern": "src/browser/security.ts",
@@ -279,7 +283,7 @@
         "reason": "the TCP probe of the browser endpoint, which opens sockets and resolves hostnames; the decisions it feeds are measured in browser-server-policy.ts"
       },
       {
-        "pattern": "src/browser/{scan/scanner,scan/axe-probe,scan/picture-choice,page-health,scan/browser-scope,scan/focus-region,scan/region-pixels,scan/sweep-screenshot,scan/sweep-text-contrast,scan/text-contrast-page,font-settle,layout/page-style}.ts",
+        "pattern": "src/browser/{scan/scanner,scan/page-scan,scan/outer-scan,scan/axe-probe,scan/picture-choice,page-health,scan/browser-scope,scan/focus-region,scan/region-pixels,scan/sweep-screenshot,scan/sweep-text-contrast,scan/text-contrast-page,font-settle,layout/page-style}.ts",
         "reason": "browser measurements, the sweep's own screenshots, the pixel measurement of text axe left undecided and trusted view scoping execute inside the real Playwright contracts; pure snapshot policies, text-contrast-policy.ts among them, have their own measured unit suites"
       },
       {

@@ -112,25 +112,6 @@ export interface StandInFacts {
 /** Everything the browser reports about an element that may present itself as operable. */
 export type PointerCandidate = OwnFacts & StandInFacts
 
-/** What a walk that has ended reports, which decides whether its silence about an element means anything. */
-export interface KeyboardWalk {
-  /** How many distinct elements the walk focused. */
-  readonly reached: number
-  /** The most stops the walk could take. */
-  readonly cap: number
-  /** Whether focus left the document, or came back to the first element it reached, when the walk ended. */
-  readonly hasWrapped: boolean
-}
-
-/**
- * Whether a keyboard walk crossed the whole page. A walk that stopped at its cap, or inside an embedded
- * frame, whose content keeps focus without the document seeing it move, never reached what lies beyond, so
- * nothing it did not reach can be judged.
- * @param walk what the walk reports.
- * @returns whether it crossed every stop the page has.
- */
-export const isWalkComplete = (walk: KeyboardWalk): boolean => walk.hasWrapped && walk.reached < walk.cap
-
 /**
  * What presents an element as operable to a pointer, in the words a finding uses: an interactive role, an
  * inline `onclick`, or a pointer cursor it sets itself rather than inherits.
