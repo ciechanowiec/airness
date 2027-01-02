@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -51,6 +52,8 @@ public final class AcceptedFlows {
     @GetMapping("/accepted/command")
     void command() throws IOException {
         new ProcessBuilder("git", "--version").start();
+        new ProcessBuilder(List.of("keytool", "-list")).start();
+        new ProcessBuilder("keytool", "-keystore", Files.createTempDirectory("x").resolve("y").toString()).start();
     }
 
     @GetMapping("/accepted/{id}")

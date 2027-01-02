@@ -117,10 +117,10 @@
     <Match>
         <!--  At normal confidence these say that the origin of a value is unknown, not that a request carried
               it. That is what every redirect beneath the context path, every view name chosen between two,
-              every path built from a setting, every class path resource opened through its URL and every
-              statement ordered by a column an enum names looks like. High confidence means the value was
-              followed from a request, and is kept:  -->
-        <Bug pattern="SQL_INJECTION,SQL_INJECTION_SPRING_JDBC,UNVALIDATED_REDIRECT,SPRING_FILE_DISCLOSURE,PATH_TRAVERSAL_IN,URLCONNECTION_SSRF_FD"/>
+              every path built from a setting, every class path resource opened through its URL, every command
+              handed over as a list and every statement ordered by a column an enum names looks like. High
+              confidence means the value was followed from a request, and is kept:  -->
+        <Bug pattern="COMMAND_INJECTION,SQL_INJECTION,SQL_INJECTION_SPRING_JDBC,UNVALIDATED_REDIRECT,SPRING_FILE_DISCLOSURE,PATH_TRAVERSAL_IN,URLCONNECTION_SSRF_FD"/>
         <Or>
             <Confidence value="2"/>
             <Confidence value="3"/>
