@@ -223,7 +223,13 @@ public final class RepositorySites {
         return relative.toString().replace(File.separatorChar, '/');
     }
 
-    private static List<File> projectFiles(Path root) {
+    /**
+     * Every project file of the repository a commit would carry, without the ones that are data.
+     *
+     * @param root the repository root
+     * @return the files, sorted
+     */
+    static List<File> projectFiles(Path root) {
         List<Path> committable = Repository.committableFiles(root).orElseThrow(
             () -> new IllegalStateException(
                 "Git could not list the files of " + root + ", whose project files decide the managed files"

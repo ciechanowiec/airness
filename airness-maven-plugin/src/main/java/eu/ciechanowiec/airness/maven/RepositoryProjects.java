@@ -113,11 +113,16 @@ public final class RepositoryProjects {
             .anyMatch(basedir -> tree.equals(basedir.toPath().toAbsolutePath().normalize()));
     }
 
-    // The top-level project owns the repository-wide checks when it is this repository's own aggregator or
-    // inherits an Airness parent somewhere up its chain.
-    private static boolean ownsRepositoryChecks(MavenProject topLevel) {
-        return selfRepository(topLevel)
-            || Stream.iterate(topLevel, Objects::nonNull, MavenProject::getParent).anyMatch(
+    /**
+     * Whether a project can own the repository-wide checks: it is this repository's own aggregator, or it inherits an
+     * Airness parent somewhere up its chain.
+     *
+     * @param project the project to judge
+     * @return whether it can
+     */
+    public static boolean ownsRepositoryChecks(MavenProject project) {
+        return selfRepository(project)
+            || Stream.iterate(project, Objects::nonNull, MavenProject::getParent).anyMatch(
                 RepositoryProjects::harnessParent
             );
     }

@@ -9,7 +9,6 @@ import eu.ciechanowiec.airness.governance.metadata.RootLicenseCheck;
 import eu.ciechanowiec.airness.governance.scanner.SecretScanConfiguration;
 import eu.ciechanowiec.airness.governance.scanner.ToolConfigurationFiles;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
-import eu.ciechanowiec.airness.maven.CommaList;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -46,7 +45,7 @@ public final class AssetsCheckMojo extends AbstractRepositoryMojo {
      * <p>Say why beside each one. Nothing checks that you did, which is worth stating rather than
      * leaving to be assumed, and an opt-out whose reason nobody wrote down is one nobody can retire.
      */
-    @Parameter(property = "airness.assets.unmanaged")
+    @Parameter(property = RepositorySettings.UNMANAGED)
     private @Nullable String unmanaged;
 
     private final ProjectBuilder builder;
@@ -63,9 +62,11 @@ public final class AssetsCheckMojo extends AbstractRepositoryMojo {
 
     @Override
     protected List<Findings> findings() {
-        List<String> exempt = CommaList.entries(this.unmanaged);
-        exempt.forEach(path -> this.getLog().info("This project owns " + path + " rather than the harness"));
         Path root = this.repositoryRoot();
+        List<String> exempt = RepositorySettings.of(
+            this.builder, this.session().getProjectBuildingRequest(), this.project(), root
+        ).entries(RepositorySettings.UNMANAGED, this.unmanaged);
+        exempt.forEach(path -> this.getLog().info("This project owns " + path + " rather than the harness"));
         AssetCatalogue catalogue = TreeCatalogue.of(this.project(), root);
         List<AssetSite> sites = RepositorySites.read(
             this.builder, this.session().getProjectBuildingRequest(), root,
