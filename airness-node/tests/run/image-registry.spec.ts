@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
+import { inspect } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { run } from '@/exec.js'
 import { asRecord } from '@/json-shapes.js'
@@ -99,6 +100,17 @@ describe('the packages served to the image builds', () => {
   ])('cannot be read while the registry refuses %s', async (_what: string, answers: (address: string) => Answers) => {
     await withRegistry(answers, async (projectRoot: string): Promise<void> => {
       await expect(servedFiles(projectRoot)).rejects.toThrow('while the harness packages of the images were read')
+    })
+  })
+
+  it.each([
+    ['http://reader:hidden@127.0.0.1:9/?key=hidden#', 'http://127.0.0.1:9/ could not be asked'],
+    ['reader:hidden@registry', 'a registry without a web address could not be asked'],
+  ])('cannot be read from %s, and the error holds no credential', async (registry: string, problem: string) => {
+    await withProject({ '.npmrc': `@airness:registry=${registry}\n` }, async (projectRoot: string): Promise<void> => {
+      const [outcome] = await Promise.allSettled([servedFiles(projectRoot)])
+      expect(inspect(outcome)).toContain(problem)
+      expect(inspect(outcome)).not.toContain('hidden')
     })
   })
 })
