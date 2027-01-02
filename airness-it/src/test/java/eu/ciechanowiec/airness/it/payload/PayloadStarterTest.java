@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
-// What every starter promises, held to the application made from the payload-cms starter. Its image copies the
-// standalone server the build leaves, so the image gate boots it under a SNAPSHOT harness too.
+// What every starter promises, held to the application made from the payload-cms starter.
 @Tag("payload")
 @ResourceLock("payload")
 @Timeout(value = StarterApplication.VERIFICATION_MINUTES, unit = TimeUnit.MINUTES)

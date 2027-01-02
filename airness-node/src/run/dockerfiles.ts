@@ -73,17 +73,6 @@ const baseOf = (stages: readonly Stage[]): string => {
 export const cLibraryOf = (dockerfile: string): CLibrary =>
   ALPINE.test(baseOf(stagesOf(dockerfile))) ? 'musl' : 'glibc'
 
-// A command that installs packages from a registry, as each package manager spells it: `npm ci`, `npm install` and
-// `npm i`, `pnpm install`, `pnpm i`, `pnpm add`, `pnpm fetch` and `pnpm deploy`, `yarn` alone, `yarn install` and
-// `yarn add`, and `bun install`, `bun i` and `bun add`.
-const PACKAGE_INSTALLS: readonly RegExp[] = [
-  /\bnpm\s+(?:ci|install|i)\b/u,
-  /\bpnpm\s+(?:install|i|add|fetch|deploy)\b/u,
-  /\byarn\s+(?:install|add)\b/u,
-  /\byarn\s*(?:$|&&|;|\|)/u,
-  /\bbun\s+(?:install|i|add)\b/u,
-]
-
 // Every instruction, with the lines a trailing backslash continues joined to it and every comment and blank line left
 // out.
 const instructions = (dockerfile: string): readonly string[] =>
@@ -92,20 +81,6 @@ const instructions = (dockerfile: string): readonly string[] =>
     .split(/\r?\n/u)
     .map((line: string): string => line.trim())
     .filter((line: string): boolean => line !== '' && !line.startsWith('#'))
-
-// A `RUN` instruction.
-const runInstructions = (dockerfile: string): readonly string[] =>
-  instructions(dockerfile).filter((line: string): boolean => /^RUN\s/iu.test(line))
-
-/**
- * Whether a Dockerfile installs packages from a registry while it builds.
- * @param dockerfile the Dockerfile's text.
- * @returns true when one of its `RUN` instructions runs a package manager's install.
- */
-export const doesInstallPackages = (dockerfile: string): boolean =>
-  runInstructions(dockerfile).some((instruction: string): boolean =>
-    PACKAGE_INSTALLS.some((install: RegExp): boolean => install.test(instruction)),
-  )
 
 /** A `COPY` instruction of a Dockerfile's final stage. */
 export interface StageCopy {

@@ -40,6 +40,45 @@ const isUnreadableForm = (request: NextRequest): boolean => {
 // failure of their own. No address of the application holds one, so it is refused here, before either reads it.
 const isNamingNul = ({ nextUrl }: NextRequest): boolean => `${nextUrl.pathname}${nextUrl.search}`.includes('%00')
 
+// An address whose escapes form no text, as `/_next/%FF`, which Next.js answers as a failure of its own.
+const isUndecodable = ({ url }: NextRequest): boolean => {
+  try {
+    decodeURIComponent(new URL(url).pathname)
+    return false
+  } catch {
+    return true
+  }
+}
+
+// The extensions the files of `public` have. A page may have a dot in its address, so a dot alone names no file.
+const STATIC_EXTENSIONS: ReadonlySet<string> = new Set<string>(
+  (
+    'avif css csv doc docx eot gif gz htm html ico jpeg jpg js json m4a map md mjs mov mp3 mp4 ogg ogv otf pdf png ppt pptx ' +
+    'svg ttf txt vtt wasm wav webm webmanifest webp woff woff2 xls xlsx xml zip'
+  ).split(' '),
+)
+
+// Next.js serves a file of `public` to a GET or a HEAD and answers any other method at one as a failure of its own. An
+// address below `/api/` is a route handler's.
+const isWritingFile = ({ method, url }: NextRequest): boolean => {
+  const { pathname }: URL = new URL(url)
+  const extension: string = pathname.slice(pathname.lastIndexOf('.') + 1).toLowerCase()
+  return !(['GET', 'HEAD'].includes(method) || pathname.startsWith('/api/')) && STATIC_EXTENSIONS.has(extension)
+}
+
+// What answers a request Next.js or Payload would fail on, so no visitor can raise the alarms of a real failure.
+const refusalOf = (request: NextRequest): NextResponse | undefined => {
+  if (isWritingFile(request)) {
+    return new NextResponse('Method Not Allowed', {
+      status: 405,
+      headers: { allow: 'GET, HEAD', 'cache-control': 'no-store' },
+    })
+  }
+  return isUnreadableForm(request) || isUndecodable(request) || isNamingNul(request)
+    ? new NextResponse('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } })
+    : undefined
+}
+
 /**
  * Answer a request with the security headers the application has decided on.
  * @param request - the incoming request, whose headers carry the nonce through to the renderer.
@@ -58,10 +97,7 @@ export const proxy = (request: NextRequest): NextResponse => {
   forwarded.set('x-nonce', nonce)
   forwarded.set('content-security-policy', policy)
 
-  const response: NextResponse =
-    isUnreadableForm(request) || isNamingNul(request)
-      ? new NextResponse('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } })
-      : NextResponse.next({ request: { headers: forwarded } })
+  const response: NextResponse = refusalOf(request) ?? NextResponse.next({ request: { headers: forwarded } })
   response.headers.set('content-security-policy', policy)
   for (const [name, value] of Object.entries(headers)) {
     response.headers.set(name, value)
@@ -74,5 +110,5 @@ export const proxy = (request: NextRequest): NextResponse => {
  * would only pay the cost of running it on each one.
  */
 export const config: { readonly matcher: readonly string[] } = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image).*)'],
 }

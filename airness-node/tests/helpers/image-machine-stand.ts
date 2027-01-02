@@ -1,9 +1,11 @@
 // A stand-in for the machine the image gate builds, lists and boots images on, which records what the gate asked
 // of it, and the member projects the image gate specs plant their Dockerfiles in.
+import type { OwnershipFailure } from '@/browser/run-ownership.js'
 import type { RunResult } from '@/exec.js'
 import type { Member } from '@/project.js'
 import type { BootRequest } from '@/run/image-boot.js'
 import type { BootOutcome, ImageMachine } from '@/run/image-machine.js'
+import type { HarnessRegistry } from '@/run/image-registry.js'
 import type { ScannerBuild, ScannerPins } from '@/run/image-scanner.js'
 import { removeProject, temporaryProject } from './temporary-project.js'
 
@@ -17,7 +19,7 @@ interface Recorded {
   readonly built: readonly string[]
   readonly removed: readonly string[]
   readonly boots: readonly BootRequest[]
-  /** What the machine did to images, in order: `catalogue <tag>` and `remove <tag>`. */
+  /** What the machine did to images, in order: `catalogue <tag>` and `remove <tag>`, and when it served the harness. */
   readonly events: readonly string[]
 }
 
@@ -43,6 +45,8 @@ interface MachineOptions {
   readonly nuclei?: ScannerPins | undefined
   /** What building the scanner of booted applications came back with. */
   readonly scannerBuilt?: RunResult
+  /** Why the packages of an unpublished harness cannot be served; they are unless a test says so. */
+  readonly unserved?: OwnershipFailure
 }
 
 export interface Machine {
@@ -78,25 +82,40 @@ const BOOTED: BootOutcome = {
 }
 
 /* eslint-disable functional/immutable-data -- the stand-in machine records what the gate built, booted and removed, which is what the tests read */
-export const stand = (options: MachineOptions = {}): Machine => {
-  const recorded: {
-    built: string[]
-    removed: string[]
-    boots: BootRequest[]
-    events: string[]
-  } = {
-    built: [],
-    removed: [],
-    boots: [],
-    events: [],
+interface Recording {
+  readonly built: string[]
+  readonly removed: string[]
+  readonly boots: BootRequest[]
+  readonly events: string[]
+}
+
+const served =
+  (events: string[], unserved: OwnershipFailure | undefined): ImageMachine['serveHarness'] =>
+  async (_member: Member, scanner: string): Promise<HarnessRegistry | OwnershipFailure> => {
+    await Promise.resolve()
+    events.push(`serve from ${scanner}`)
+    const close = (): void => {
+      events.push('close the registry')
+    }
+    return unserved ?? { address: 'the-registry', close }
   }
+
+export const stand = (options: MachineOptions = {}): Machine => {
+  const recorded: Recording = { built: [], removed: [], boots: [], events: [] }
   const machine: ImageMachine = {
     tag: (): string => `airness-image-${String(recorded.built.length)}:verification`,
-    build: async (_member: Member, dockerfile: string, tag: string): Promise<RunResult> => {
-      recorded.built.push(`${dockerfile}=${tag}`)
+    build: async (
+      _member: Member,
+      dockerfile: string,
+      tag: string,
+      registry: HarnessRegistry | undefined,
+    ): Promise<RunResult> => {
+      const source: string = registry === undefined ? '' : ` from ${registry.address}`
+      recorded.built.push(`${dockerfile}=${tag}${source}`)
       await Promise.resolve()
       return options.build?.(dockerfile) ?? answered('built')
     },
+    serveHarness: served(recorded.events, options.unserved),
     metadata: (): RunResult => options.configured ?? answered(configured('1000:1000', '{"3000/tcp":{}}')),
     remove: (tag: string): void => {
       recorded.removed.push(tag)

@@ -17,7 +17,7 @@ import { cachingProblems } from '#src/browser/caching-headers'
 import { disclosureProblems } from '#src/browser/security-headers'
 import type { RunResult } from '#src/exec'
 import { asRecord, isArray, parseJsonc } from '#src/json-shapes'
-import { defectFindings, type Read, type Reading } from './image-defects.js'
+import { type BeyondPages, defectFindings, type Read, type Reading } from './image-defects.js'
 import { type BootNetworks, joinNetworks, networksOf } from './image-networks.js'
 import type { SentRequest } from './image-request.js'
 import { type ScanRequest, type ScanVerdict, scanRunning } from './image-scan.js'
@@ -40,12 +40,19 @@ export interface BootRequest {
   readonly serverUrlVariables: readonly string[]
   /** The paths asked, each of which must answer below 500. */
   readonly probes: readonly string[]
+  /** What is asked once beside those paths, each of which must answer below 500 too. */
+  readonly beyond: BeyondPages
   /** The scan of the application, undefined for a gate run outside `mvn verify`, which pins no scanner. */
   readonly scan: ScanRequest | undefined
 }
 
 const isTextList = (raw: unknown): raw is readonly string[] =>
   isArray(raw) && raw.every((entry: unknown): boolean => typeof entry === 'string')
+
+const isBeyondPages = (raw: unknown): raw is BeyondPages => {
+  const { undecodable, staticFile } = asRecord(raw)
+  return typeof undecodable === 'string' && (staticFile === undefined || typeof staticFile === 'string')
+}
 
 const isPortNumber = (raw: unknown): raw is number => typeof raw === 'number' && Number.isSafeInteger(raw)
 
@@ -58,6 +65,19 @@ const isScanRequest = (raw: unknown): raw is ScanRequest => {
 
 const isOptionalScan = (raw: unknown): raw is ScanRequest | undefined => raw === undefined || isScanRequest(raw)
 
+const isBootRequest = (raw: unknown): raw is BootRequest => {
+  const { image, containerPort, serverUrl, serverUrlVariables, probes, beyond, scan } = asRecord(raw)
+  return [
+    typeof image === 'string',
+    isPortNumber(containerPort),
+    isOrigin(serverUrl),
+    isTextList(serverUrlVariables),
+    isTextList(probes),
+    isBeyondPages(beyond),
+    isOptionalScan(scan),
+  ].every(Boolean)
+}
+
 /**
  * Read a request from the JSON the image gate passed.
  * @param text the JSON, undefined when none was passed.
@@ -65,13 +85,7 @@ const isOptionalScan = (raw: unknown): raw is ScanRequest | undefined => raw ===
  */
 export const parseBootRequest = (text: string | undefined): BootRequest | undefined => {
   const record: Record<string, unknown> = asRecord(text === undefined ? undefined : parseJsonc(text).value)
-  const { image, containerPort, serverUrl, serverUrlVariables, probes, scan } = record
-  if (!(isTextList(serverUrlVariables) && isTextList(probes) && isOptionalScan(scan))) {
-    return undefined
-  }
-  return typeof image === 'string' && isPortNumber(containerPort) && isOrigin(serverUrl)
-    ? { image, containerPort, serverUrl, serverUrlVariables, probes, scan }
-    : undefined
+  return isBootRequest(record) ? record : undefined
 }
 
 /** The answer to one request, with its headers named in lower case, or why none came. */
@@ -381,7 +395,10 @@ const judgedBoot = async (runtime: BootRuntime, plan: Plan): Promise<BootVerdict
     return end.verdict
   }
   const read: Read = async (url, asked) => await runtime.read(url, port, asked)
-  const given: readonly string[] = [...end.verdict.findings, ...(await defectFindings(read, origin, request.probes))]
+  const given: readonly string[] = [
+    ...end.verdict.findings,
+    ...(await defectFindings(read, origin, request.probes, request.beyond)),
+  ]
   const findings: readonly string[] =
     request.scan === undefined ? given : [...given, ...scanned(runtime, plan, request.scan)]
   return { ok: findings.length === 0, findings }

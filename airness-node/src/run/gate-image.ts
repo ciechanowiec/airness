@@ -17,18 +17,24 @@
 // which is the only moment the image can be read, for the closing step's vulnerability check. Every image of a member's
 // Dockerfile is removed afterwards, also when the gate is stopped. Before any image is built, the final stage of every
 // Dockerfile of a Next.js application must copy the standalone output, or the module's third-party notices, from the
-// build context, so the image ships the notices airness:shipped-packages copied there.
+// build context, so the image ships the notices airness:shipped-packages copied there. A build that installs a harness
+// not yet published gets it from the gate, as `image-registry.ts` describes, so an image is judged before a release.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import type { OwnershipFailure } from '#src/browser/run-ownership'
 import { type RunResult, tailOf } from '#src/exec'
 import { isBrowserApp, isNextApp } from '#src/facets'
 import { failed, type GateContext, type GateResult, notApplicable, passed } from '#src/gate-result'
 import { isHarnessPackage } from '#src/harness-packages'
-import { asRecord, declaredDependencies, parseJsonc } from '#src/json-shapes'
-import type { Member } from '#src/project'
-import { doesInstallPackages, memberDockerfiles } from './dockerfiles.js'
+import { LOCKFILE, type Lockfile, type ResolvedPackage, readLockfile } from '#src/install/lockfile'
+import { asRecord, parseJsonc } from '#src/json-shapes'
+import { type Member, readText } from '#src/project'
+import { workingTreeFiles } from '#src/working-tree'
+import { memberDockerfiles } from './dockerfiles.js'
 import { type CatalogueOutcome, catalogue, type ImageRun } from './image-catalogue.js'
-import { type BootOutcome, type ImageMachine, SYSTEM_IMAGE_MACHINE } from './image-machine.js'
+import type { BeyondPages } from './image-defects.js'
+import { type BootOutcome, type ImageMachine, SYSTEM_IMAGE_MACHINE, TRIVY_IMAGE_VARIABLE } from './image-machine.js'
+import { type HarnessRegistry, routedDockerfile, SNAPSHOT_SUFFIX } from './image-registry.js'
 import type { ScanRequest } from './image-scan.js'
 import {
   NUCLEI_IMAGE_VARIABLE,
@@ -97,6 +103,36 @@ const probePaths = (member: Member): readonly string[] => [
   ...new Set<string>([new URL(member.settings.serverUrl).pathname, ...member.settings.imageProbes]),
 ]
 
+// An escape of a byte no character of UTF-8 begins with.
+const UNDECODABLE: string = '%FF'
+const PUBLIC_DIRECTORY: string = 'public/'
+
+/**
+ * What a boot asks once beside those paths. Next.js serves the addresses under `/_next/` and the files of `public`
+ * itself, so a page that refuses a malformed request proves nothing of them.
+ * @param member the member.
+ * @returns the undecodable address, and the first file of `public` the member ships.
+ */
+const beyondPages = (member: Member): BeyondPages => {
+  if (!isNextApp(member)) {
+    return { undecodable: `/${UNDECODABLE}`, staticFile: undefined }
+  }
+  const file: string | undefined = workingTreeFiles(member.root).find(
+    (shipped: string): boolean => shipped.startsWith(PUBLIC_DIRECTORY) && !shipped.includes('/.'),
+  )
+  return {
+    undecodable: `/_next/${UNDECODABLE}`,
+    staticFile:
+      file === undefined
+        ? undefined
+        : `/${file
+            .slice(PUBLIC_DIRECTORY.length)
+            .split('/')
+            .map((name: string): string => encodeURIComponent(name))
+            .join('/')}`,
+  }
+}
+
 /** The one port an image serves on, or why it cannot be booted on one. */
 type ContainerPort = { readonly port: number } | { readonly problem: string }
 
@@ -132,6 +168,7 @@ const bootFindings = async (
     serverUrl: member.settings.serverUrl,
     serverUrlVariables: member.settings.serverUrlVariables,
     probes: probePaths(member),
+    beyond: beyondPages(member),
     scan: run.scan,
   })
   if (outcome.verdict === undefined) {
@@ -161,7 +198,7 @@ const scannedWith = (run: ImageRun): readonly string[] => {
 const imageOutcome = async (run: ImageRun, dockerfile: string): Promise<ImageOutcome> => {
   const { machine, member } = run
   const tag: string = machine.tag()
-  const built: RunResult = await machine.build(member, dockerfile, tag)
+  const built: RunResult = await machine.build(member, dockerfile, tag, run.registry)
   // Docker tags an image only once its build succeeded, so a failed build leaves nothing to remove.
   if (built.code !== 0) {
     return {
@@ -223,11 +260,11 @@ const judged = async (
 }
 
 // The verdict over every image built, carrying the evidence written for the images it could list.
-const verdictOf = (member: Member, ready: readonly string[], left: string, outcome: ImageOutcome): GateResult => {
+const verdictOf = (member: Member, dockerfiles: readonly string[], outcome: ImageOutcome): GateResult => {
   const what: string = isBrowserApp(member) ? 'builds an image that boots against empty services' : 'builds'
   const verdict: GateResult =
     outcome.findings.length === 0
-      ? passed(`every Dockerfile (${ready.join(', ')}) ${what}${left}`)
+      ? passed(`every Dockerfile (${dockerfiles.join(', ')}) ${what}`)
       : failed(
           `an image of ${member.path} does not build, cannot be listed or does not pass its boot`,
           outcome.findings,
@@ -241,34 +278,14 @@ const verdictOf = (member: Member, ready: readonly string[], left: string, outco
 
 const EMPTY_CONTEXT: GateContext = { evidenceDirectory: undefined }
 
-const SNAPSHOT_SUFFIX: string = '-SNAPSHOT'
-
-// A SNAPSHOT harness package is never published: the build installs it from a registry on this machine's loopback,
-// which a Docker build cannot reach, and the public registry does not hold it. An image whose build installs the
-// member's packages therefore cannot be built until the harness is released. An image that installs nothing, one
-// that copies the sources it runs or an artifact the build made, reaches no registry, so it is built and booted
-// all the same. The gate decides this on its own, because the version the member installs is the harness's, not a
-// setting the member could use to switch the gate off.
-const snapshotHarnessPackages = (member: Member): readonly string[] =>
-  Object.entries(declaredDependencies(member.packageJson))
-    .filter(
-      ([name, version]: readonly [string, string]): boolean =>
-        isHarnessPackage(name) && version.endsWith(SNAPSHOT_SUFFIX),
-    )
-    .map(([name, version]: readonly [string, string]): string => `${name}@${version}`)
-
-// The Dockerfiles that wait for a released harness: those whose build installs packages, while the member installs a
-// harness that is not yet published.
-const waitingDockerfiles = (
-  member: Member,
-  dockerfiles: readonly string[],
-  snapshots: readonly string[],
-): readonly string[] =>
-  snapshots.length === 0
-    ? []
-    : dockerfiles.filter((dockerfile: string): boolean =>
-        doesInstallPackages(readFileSync(path.join(member.root, dockerfile), 'utf8')),
-      )
+// Whether an install of the node project, which an image makes by the project's lockfile, brings a harness that is not
+// published, which the image can get from the gate alone.
+const doesInstallSnapshot = (member: Member): boolean => {
+  const lockfile: Lockfile | undefined = readLockfile(readText(path.join(member.projectRoot, LOCKFILE)) ?? '')
+  return (lockfile?.packages ?? []).some(
+    ({ name, version }: ResolvedPackage): boolean => isHarnessPackage(name) && version.endsWith(SNAPSHOT_SUFFIX),
+  )
+}
 
 // A path relative to the build context with forward slashes, or undefined when it lies outside the context.
 const contextPath = (context: string, target: string): string | undefined => {
@@ -277,8 +294,8 @@ const contextPath = (context: string, target: string): string | undefined => {
 }
 
 // Every Dockerfile of a Next.js application whose image would ship without the module's third-party notices. It reads
-// the Dockerfiles alone, so it holds also those whose build waits for a released harness. A gate run outside
-// airness:node-gate knows no module, and a module that ships no third-party component has no notices.
+// the Dockerfiles alone. A gate run outside airness:node-gate knows no module, and a module that ships no third-party
+// component has no notices.
 const noticesFindings = (member: Member, context: GateContext, dockerfiles: readonly string[]): readonly string[] => {
   const location: NoticesLocation | undefined = noticesLocationOf(context.evidenceDirectory)
   if (location === undefined || !isNextApp(member) || !hasNotices(location)) {
@@ -326,9 +343,44 @@ const scannerOf = async (machine: ImageMachine, member: Member, context: GateCon
       }
 }
 
-// Every image judged, each application scanned with the one scanner, without which none is built.
-const judgedWithScanner = async (
-  run: Omit<ImageRun, 'scan'>,
+/** What serves an unpublished harness to the image builds, or why nothing does. */
+type Served = { readonly registry: HarnessRegistry | undefined } | { readonly problem: readonly string[] }
+
+// A registry for the builds that run a command while the member installs an unpublished harness: any command may be the
+// one that installs it. A gate run outside airness:node-gate is handed no image to serve it from, and the packages are
+// served to no such run anyway, so its builds find the packages a registry holds.
+const registryOf = async (
+  { machine, member, context }: Omit<ImageRun, 'registry' | 'scan'>,
+  dockerfiles: readonly string[],
+): Promise<Served> => {
+  const isNeeded: boolean =
+    doesInstallSnapshot(member) &&
+    dockerfiles.some((dockerfile: string): boolean => {
+      const text: string = readFileSync(path.join(member.root, dockerfile), 'utf8')
+      return routedDockerfile(text) !== text
+    })
+  const scanner: string | undefined = machine.trivyImage()
+  if (!isNeeded || (scanner === undefined && context.evidenceDirectory === undefined)) {
+    return { registry: undefined }
+  }
+  const served: HarnessRegistry | OwnershipFailure =
+    scanner === undefined
+      ? { problem: `${TRIVY_IMAGE_VARIABLE} names no image to serve them from`, details: [] }
+      : await machine.serveHarness(member, scanner)
+  return 'problem' in served
+    ? {
+        problem: [
+          `the images of ${member.path} cannot install the unpublished harness, because ${served.problem}`,
+          ...served.details,
+        ],
+      }
+    : { registry: served }
+}
+
+// Every image judged, each application scanned with the one scanner, without which none is built, and each build
+// reaching the one registry of an unpublished harness.
+const judgedWithTools = async (
+  run: Omit<ImageRun, 'registry' | 'scan'>,
   dockerfiles: readonly string[],
   isStopped: () => boolean,
 ): Promise<ImageOutcome> => {
@@ -337,10 +389,18 @@ const judgedWithScanner = async (
   if ('problem' in scanner) {
     return { findings: scanner.problem, evidence: [], tools: [] }
   }
+  const served: Served = await registryOf(run, dockerfiles)
+  if ('problem' in served) {
+    return { findings: served.problem, evidence: [], tools: [] }
+  }
   const { id } = scanner
   const scan: ScanRequest | undefined =
     id === undefined ? undefined : { scanner: id, exemptions: member.settings.scanExemptions }
-  return await judged({ ...run, scan }, dockerfiles, isStopped)
+  try {
+    return await judged({ ...run, scan, registry: served.registry }, dockerfiles, isStopped)
+  } finally {
+    served.registry?.close()
+  }
 }
 
 /**
@@ -349,9 +409,9 @@ const judgedWithScanner = async (
  * @param member the member.
  * @param context the gate's context, beside whose result the packages of every built image are written.
  * @param machine the machine, replaced only by tests.
- * @returns not applicable for a member without a Dockerfile, or whose every Dockerfile installs a harness not yet
- * released; a failure, before any image is built, for a Next.js application whose image would ship without the
- * module's third-party notices; otherwise the verdict over every image it can build, listing the evidence it wrote.
+ * @returns not applicable for a member without a Dockerfile; a failure, before any image is built, for a Next.js
+ * application whose image would ship without the module's third-party notices; otherwise the verdict over every image,
+ * listing the evidence it wrote.
  */
 export const image = async (
   member: Member,
@@ -366,23 +426,9 @@ export const image = async (
   if (unnoticed.length > 0) {
     return failed(`an image of ${member.path} would ship without the third-party notices`, unnoticed)
   }
-  const snapshots: readonly string[] = snapshotHarnessPackages(member)
-  const waiting: readonly string[] = waitingDockerfiles(member, dockerfiles, snapshots)
-  const unpublished: string = `${member.path} installs the unpublished harness ${snapshots.join(', ')}, which a Docker build cannot reach`
-  const ready: readonly string[] = dockerfiles.filter((dockerfile: string): boolean => !waiting.includes(dockerfile))
-  if (ready.length === 0) {
-    return notApplicable(
-      `${unpublished}, and every Dockerfile of it installs packages; its images are built and booted once it ` +
-        'depends on a released harness',
-    )
-  }
   const outcome: ImageOutcome = await machine.holdStops(
     async (isStopped: () => boolean): Promise<ImageOutcome> =>
-      await judgedWithScanner({ machine, member, context }, ready, isStopped),
+      await judgedWithTools({ machine, member, context }, dockerfiles, isStopped),
   )
-  const left: string =
-    waiting.length === 0
-      ? ''
-      : `; ${waiting.join(', ')} installs packages, and is built once the harness is released: ${unpublished}`
-  return verdictOf(member, ready, left, outcome)
+  return verdictOf(member, dockerfiles, outcome)
 }

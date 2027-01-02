@@ -16,6 +16,7 @@ class ImageApplicabilityTest {
     private static final String UNBUILT = "image_unbuilt";
     private static final String ABSENT = "image_absent";
     private static final String MEMBER = "image_member";
+    private static final String INSTALLED = "image_installed";
 
     @Test
     void aDockerfileThatCannotBuildFails() {
@@ -61,5 +62,23 @@ class ImageApplicabilityTest {
             ImageFixtures.imagesLeftAfter(MEMBER).isEmpty(),
             () -> "images left behind: " + ImageFixtures.imagesLeftAfter(MEMBER)
         );
+    }
+
+    @Test
+    void anImageThatInstallsAnUnpublishedHarnessIsBuiltAndBooted() {
+        Execution run = ImageFixtures.execution(INSTALLED);
+        assertEquals(0, run.status(), run::toString);
+        assertTrue(
+            ConsumerSteps.anyLineMatches(
+                ImageFixtures.installedLog(), "builds an image that boots against empty services"
+            ), run::toString
+        );
+    }
+
+    @Test
+    void theInstallingImageTakesTheHarnessFromTheRegistryOfTheGate() {
+        Execution run = ImageFixtures.execution(INSTALLED);
+        assertTrue(ConsumerSteps.anyLineMatches(ImageFixtures.installedLog(), "id=airness-npmrc"), run::toString);
+        assertTrue(ImageFixtures.imagesLeftAfter(INSTALLED).isEmpty(), run::toString);
     }
 }

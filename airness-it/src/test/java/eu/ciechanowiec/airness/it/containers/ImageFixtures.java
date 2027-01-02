@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.it.containers;
 import eu.ciechanowiec.airness.it.Consumer;
 import eu.ciechanowiec.airness.it.Execution;
 import eu.ciechanowiec.airness.it.Harness;
+import eu.ciechanowiec.airness.it.NodeProjectSteps;
 import eu.ciechanowiec.airness.it.NpmRegistry;
 import eu.ciechanowiec.airness.it.PomEdits;
 import java.util.List;
@@ -77,6 +78,16 @@ final class ImageFixtures {
         USER 1000:1000
         CMD ["node", "--version"]
         """;
+
+    // The stage that installs holds the harness, which this build never published, and the image takes its manifest
+    // along as the proof.
+    private static final String INSTALLING_STAGE = """
+        FROM node:26.8.2-alpine@sha256:ef24c5053d50fdc3e4e56eb4e7ddb7861874ab0fdc797046ba897581deb8e868 AS installed
+        WORKDIR /app
+        RUN npm install --global pnpm@%s
+        COPY . .
+        RUN pnpm install --frozen-lockfile --ignore-scripts
+        """.formatted(NodeProjectSteps.pinned("pnpm"));
 
     private static final String REPOSITORY_SERVED = """
           if (request.headers.host !== new URL(origin).host) {
@@ -174,6 +185,15 @@ final class ImageFixtures {
         return Run.MEMBER_LOG;
     }
 
+    /**
+     * The gate's log of the image that installs the harness, as it was right after the build that booted it.
+     *
+     * @return its text, or nothing when the gate wrote none
+     */
+    static Optional<String> installedLog() {
+        return Run.INSTALLED_LOG;
+    }
+
     private static final class Run {
 
         private static final Consumer CONSUMER = recorded(prepared(), "an image that migrates at startup");
@@ -238,6 +258,17 @@ final class ImageFixtures {
             restored("an image that exempts nothing again").edit(SERVER, replacing(HANDLER, HANDLER + LEAKING)),
             "an image that gives away its sources and its failures"
         ).maven("image_leaked", EXTENDED, GATE);
+        // A SNAPSHOT harness is on no registry a Docker build reaches, so the gate serves it to the build itself.
+        private static final Execution INSTALLED = recorded(
+            restored("an image that gives nothing away again").edit(
+                DOCKERFILE, dockerfile -> INSTALLING_STAGE + dockerfile.replace(
+                    USER, "COPY --from=installed /app/node_modules/@airness/node/package.json ./harness.json\n" + USER
+                )
+            ),
+            "an image that installs the unpublished harness"
+        ).maven("image_installed", EXTENDED, GATE);
+        private static final Optional<String> INSTALLED_LOG = ContainerSteps.firstFile(CONSUMER, LOGS, GATE_LOG);
+        private static final List<String> INSTALLED_LEFT = ContainerSteps.imagesLeft();
         // Without Cache-Control a CDN in front of the image applies its own default lifetime, so the gate fails the
         // image whose answers declare none, wherever it answers.
         private static final Execution UNCACHED = recorded(
@@ -276,17 +307,17 @@ final class ImageFixtures {
         private static final Optional<String> MEMBER_LOG = ContainerSteps.firstFile(CONSUMER, LOGS, GATE_LOG);
         private static final List<String> MEMBER_LEFT = ContainerSteps.imagesLeft();
         private static final Map<String, Execution> BY_ID = Stream.of(
-            BOOTS, REPORT, UPGRADE, ROOT, READONLY, VOLUME, SCANNED, EXEMPTED, LEAKED, UNCACHED, UNMIGRATED, UNBUILT,
-            ABSENT, MEMBER
+            BOOTS, REPORT, UPGRADE, ROOT, READONLY, VOLUME, SCANNED, EXEMPTED, LEAKED, INSTALLED, UNCACHED, UNMIGRATED,
+            UNBUILT, ABSENT, MEMBER
         ).collect(Collectors.toUnmodifiableMap(Execution::id, Function.identity()));
         private static final Map<String, List<String>> LEFT = Map.of(
             BOOTS.id(), BOOTS_LEFT, REPORT.id(), REPORT_LEFT, ROOT.id(), ROOT_LEFT, VOLUME.id(), VOLUME_LEFT,
-            SCANNED.id(), SCANNED_LEFT, UNCACHED.id(), UNCACHED_LEFT, UNMIGRATED.id(), UNMIGRATED_LEFT, MEMBER.id(),
-            MEMBER_LEFT
+            SCANNED.id(), SCANNED_LEFT, INSTALLED.id(), INSTALLED_LEFT, UNCACHED.id(), UNCACHED_LEFT, UNMIGRATED.id(),
+            UNMIGRATED_LEFT, MEMBER.id(), MEMBER_LEFT
         );
 
-        // The managed ignore files keep the installed dependencies and the registry's .npmrc out of the commit and
-        // the build context, as in a governed project.
+        // The managed ignore files keep the installed dependencies out of the commit and the build context, and the
+        // registry's .npmrc out of the commit, as in a governed project.
         @SneakyThrows
         private static Consumer prepared() {
             Consumer fixture = Consumer.empty("node-image").copyFrom(Harness.fixture("node-image"), ".")

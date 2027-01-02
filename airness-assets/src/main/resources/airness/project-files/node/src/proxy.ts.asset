@@ -67,6 +67,45 @@ const isUnreadableForm = (request: NextRequest): boolean => {
   return /^\s*multipart\//iu.test(type) && !/;\s*boundary=\s*"?[^\s";]/iu.test(type)
 }
 
+// An address whose escapes form no text, as `/_next/%FF`, which Next.js answers as a failure of its own.
+const isUndecodable = ({ url }: NextRequest): boolean => {
+  try {
+    decodeURIComponent(new URL(url).pathname)
+    return false
+  } catch {
+    return true
+  }
+}
+
+// The extensions the files of `public` have. A page may have a dot in its address, so a dot alone names no file.
+const STATIC_EXTENSIONS: ReadonlySet<string> = new Set<string>(
+  (
+    'avif css csv doc docx eot gif gz htm html ico jpeg jpg js json m4a map md mjs mov mp3 mp4 ogg ogv otf pdf png ppt pptx ' +
+    'svg ttf txt vtt wasm wav webm webmanifest webp woff woff2 xls xlsx xml zip'
+  ).split(' '),
+)
+
+// Next.js serves a file of `public` to a GET or a HEAD and answers any other method at one as a failure of its own. An
+// address below `/api/` is a route handler's.
+const isWritingFile = ({ method, url }: NextRequest): boolean => {
+  const { pathname }: URL = new URL(url)
+  const extension: string = pathname.slice(pathname.lastIndexOf('.') + 1).toLowerCase()
+  return !(['GET', 'HEAD'].includes(method) || pathname.startsWith('/api/')) && STATIC_EXTENSIONS.has(extension)
+}
+
+// What answers a request Next.js would fail on, so no visitor can raise the alarms of a real failure.
+const refusalOf = (request: NextRequest): NextResponse | undefined => {
+  if (isWritingFile(request)) {
+    return new NextResponse('Method Not Allowed', {
+      status: 405,
+      headers: { allow: 'GET, HEAD', 'cache-control': 'no-store' },
+    })
+  }
+  return isUnreadableForm(request) || isUndecodable(request)
+    ? new NextResponse('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } })
+    : undefined
+}
+
 /**
  * Send the security headers with every response this application serves.
  * @param request the incoming request, whose headers carry the nonce onward to the renderer.
@@ -80,9 +119,7 @@ export default function proxy(request: NextRequest): NextResponse {
   requestHeaders.set(NONCE_HEADER, nonce)
   requestHeaders.set(CONTENT_SECURITY_POLICY, policy)
 
-  const response: NextResponse = isUnreadableForm(request)
-    ? new NextResponse('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } })
-    : NextResponse.next({ request: { headers: requestHeaders } })
+  const response: NextResponse = refusalOf(request) ?? NextResponse.next({ request: { headers: requestHeaders } })
   response.headers.set(CONTENT_SECURITY_POLICY, policy)
   // One correct value, and the only header here that encodes no choice: without it a browser may
   // re-interpret a response as a type this application never declared.
@@ -100,8 +137,6 @@ export default function proxy(request: NextRequest): NextResponse {
 }
 
 export const config: MiddlewareConfig = {
-  // Everything but Next's own static output, which is served without a policy and needs none. The
-  // literal dot is a character class rather than an escape because Next analyses this export
-  // statically and cannot evaluate every escape form.
-  matcher: ['/((?!_next/static|_next/image|favicon[.]ico).*)'],
+  // Everything but Next's own static output, which is served without a policy and needs none.
+  matcher: ['/((?!_next/static|_next/image).*)'],
 }

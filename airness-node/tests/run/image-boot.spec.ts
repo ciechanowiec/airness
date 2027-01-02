@@ -9,6 +9,7 @@ const REQUEST: BootRequest = {
   serverUrl: 'http://localhost:3000',
   serverUrlVariables: ['NEXT_PUBLIC_SERVER_URL'],
   probes: ['/', '/admin'],
+  beyond: { undecodable: '/%FF', staticFile: '/file.txt' },
   scan: undefined,
 }
 
@@ -419,5 +420,6 @@ describe('a boot request', () => {
     expect(parseBootRequest(JSON.stringify({ ...REQUEST, containerPort: '3000' }))).toBeUndefined()
     expect(parseBootRequest(JSON.stringify({ ...REQUEST, serverUrl: 'not a url' }))).toBeUndefined()
     expect(parseBootRequest(JSON.stringify({ ...REQUEST, probes: [1] }))).toBeUndefined()
+    expect(parseBootRequest(JSON.stringify({ ...REQUEST, beyond: {} }))).toBeUndefined()
   })
 })

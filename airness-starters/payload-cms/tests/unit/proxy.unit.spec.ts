@@ -104,10 +104,42 @@ describe('an address holding a NUL character', () => {
   )
 })
 
+// Next.js answers each of these 500 before any page or route handler runs.
+describe('a request Next.js itself would fail on', () => {
+  it.each(['/_next/%FF', '/posts/%', '/%E0%A4%A'])('is refused at the undecodable address %s', (address: string) => {
+    expect(statusOf(address)).toBe(400)
+  })
+
+  const written = (method: string, address: string): NextResponse =>
+    proxy(new NextRequest(new Request(`http://localhost:3000${address}`, { method })))
+
+  it.each([
+    ['POST', '/robots.txt'],
+    ['PUT', '/images/harbour.PNG'],
+    ['POST', '/favicon.ico'],
+    ['POST', '/fonts/harbour.ttf'],
+  ])('is refused when it is a %s to the static file %s', (method: string, address: string) => {
+    const response: NextResponse = written(method, address)
+    expect(response.status).toBe(405)
+    expect(response.headers.get('allow')).toBe('GET, HEAD')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it.each([
+    ['GET', '/robots.txt'],
+    ['HEAD', '/robots.txt'],
+    ['POST', '/posts/version-1.2'],
+    ['POST', '/api/export.json'],
+  ])('is no %s to %s, which is passed on', (method: string, address: string) => {
+    expect(written(method, address).status).toBe(200)
+  })
+})
+
 describe('where the proxy runs', () => {
   it('skips the static assets, which carry no markup for a policy to govern', () => {
     const [matcher] = config.matcher
     expect(matcher).toContain('_next/static')
+    expect(matcher).not.toContain('favicon')
   })
 })
 
