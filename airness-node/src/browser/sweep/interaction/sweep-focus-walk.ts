@@ -29,6 +29,7 @@ import {
 } from '#src/browser/sweep/sweep-shared'
 import { projectSettings } from '#src/project-settings'
 import type { CarryFinding } from './sweep-pointer-only.js'
+import { type Landing, nextOf, type WalkEnd, walkLimit } from './walk-policy.js'
 
 // The browser surface the page functions below touch, declared for the reason `settle.ts` records.
 declare const document: DomDocument
@@ -173,30 +174,124 @@ export const obscuredVisit = (
   )
 }
 
-/** Where a keyboard walk is: the elements it has visited, what the stop before told it, and the presses inside it. */
-export interface Walked<Carry> {
-  readonly seen: ReadonlySet<string>
+/** Where a keyboard walk is: how many controls it judged, what the last told it, and the presses at one place. */
+interface Walked<Carry> {
+  readonly made: number
   readonly carry: Carry | undefined
-  readonly last: string | undefined
   readonly inside: number
 }
 
-/** Where every keyboard walk starts: nothing visited, nothing told. */
-export const WALK_START: Walked<never> = { seen: new Set<string>(), carry: undefined, last: undefined, inside: 0 }
+/** What a walk, or what is left of one, came to: the visit of each stop, and how it ended. */
+export interface WalkResult {
+  readonly visits: readonly Visit[]
+  readonly end: WalkEnd
+}
 
-/** A keyboard walk: the key it presses, and how each stop it reaches is judged. */
+/** Where every keyboard walk starts: nothing visited, nothing told. */
+const WALK_START: Walked<never> = { made: 0, carry: undefined, inside: 0 }
+
+/** A keyboard walk: the key it presses, the most stops it takes, and how each stop it reaches is judged. */
 export interface Walk<Carry> {
   readonly key: 'Tab' | 'Shift+Tab'
+  readonly limit: number
   readonly stopAt: (carry: Carry | undefined) => Promise<WalkStop<Carry>>
 }
 
-// A date, time or similar field takes a Tab press for each of its parts while focus stays on the one element, so
-// a press that leaves focus where the stop before left it moves within that control rather than coming back to
-// it. The walk presses on without judging the control again, because judging takes focus off it and the next press
-// would enter it at its first part once more. Judged once, the field is entered twice, so the fullest one, a date and
-// time down to the millisecond in a locale of twelve hours, keeps focus for nine presses. Beyond this many, the
-// control is taken to hold focus.
-const MAX_PRESSES_INSIDE: number = 10
+/** What the page keeps of a walk: where focus is, each place it came to, and each control of the document it was in. */
+interface WalkMemory {
+  /** The control of the document that holds focus, and the element inside it that does. */
+  held: readonly [Element, Element] | undefined
+  /** The number of the place the last press left focus at, -1 before the first. */
+  before: number
+  readonly places: Element[]
+  readonly controls: Element[]
+}
+
+/** Where the page keeps it. */
+declare const window: { airnessWalk?: WalkMemory }
+
+/* eslint-disable functional/immutable-data -- the page's own memory of the walk, which no value handed back and forth could hold, since it is made of elements */
+const forgetWalkInPage = (): void => {
+  window.airnessWalk = { held: undefined, before: -1, places: [], controls: [] }
+}
+
+// Where focus is now, and whether it is in the page at all. The document names a component or a frame for every control
+// inside it, so focus is followed into each open shadow root and each frame of the page's own origin.
+const isFocusInPage = (): boolean => {
+  const innermost = (element: Element): Element => {
+    const inner: Element | null | undefined =
+      element.shadowRoot?.activeElement ??
+      (element instanceof HTMLIFrameElement ? element.contentDocument?.activeElement : undefined)
+    return inner === null || inner === undefined ? element : innermost(inner)
+  }
+  const control: Element | null = document.activeElement
+  const isInPage: boolean = control !== null && control !== document.body
+  if (window.airnessWalk !== undefined) {
+    window.airnessWalk.held = control !== null && isInPage ? [control, innermost(control)] : undefined
+  }
+  return isInPage
+}
+
+// The elements themselves are remembered rather than their positions, which a page that draws more content above a
+// control, or takes a row of a long list away, gives to others. Only a control the page draws anew once focus leaves it
+// is told by what it shows, since it is another element at every pass and the walk would never end.
+const landingInPage = (): Landing | undefined => {
+  const memory: WalkMemory | undefined = window.airnessWalk
+  if (memory?.held === undefined) {
+    return undefined
+  }
+  const { before, places, controls } = memory
+  const [control, focused] = memory.held
+  const isGone: boolean = places[before]?.isConnected === false
+  const isDrawnAnew = (place: Element): boolean =>
+    isGone && !place.isConnected && place.textContent === focused.textContent
+  const known: number = places.findLastIndex((place: Element): boolean => place === focused || isDrawnAnew(place))
+  const isJudged: boolean = controls.includes(control)
+  if (known === -1) {
+    places.push(focused)
+  }
+  if (!isJudged) {
+    controls.push(control)
+  }
+  memory.before = known === -1 ? places.length - 1 : known
+  return { place: known === -1 ? undefined : known, before, isJudged }
+}
+/* eslint-enable functional/immutable-data -- nothing else of the page is written */
+
+// Where a press of the key left focus, and the control that holds it, or nothing once focus is out of the page.
+const pressed = async (page: Page, key: string): Promise<readonly [Landing, TargetFacts] | undefined> => {
+  await page.keyboard.press(key)
+  const landing: Landing | undefined = (await page.evaluate(isFocusInPage))
+    ? await page.evaluate(landingInPage)
+    : undefined
+  const facts: TargetFacts | undefined = landing === undefined ? undefined : await targetFacts(page, null)
+  return landing === undefined || facts === undefined ? undefined : [landing, facts]
+}
+
+const walkOnward = async <Carry>(page: Page, walk: Walk<Carry>, walked: Walked<Carry>): Promise<WalkResult> => {
+  if (walked.made >= walk.limit) {
+    return { visits: [], end: { kind: 'limit', stops: walk.limit } }
+  }
+  // The rest of the walk, on a stack of its own, so the calls of each stop record its frames rather than a frame
+  // for every stop before it.
+  const walkOn = async (onward: Walked<Carry>): Promise<WalkResult> =>
+    await onFreshStack(async (): Promise<WalkResult> => await walkOnward(page, walk, onward))
+  const reached: readonly [Landing, TargetFacts] | undefined = await pressed(page, walk.key)
+  if (reached === undefined) {
+    return { visits: [], end: { kind: 'crossed' } }
+  }
+  const [landing, facts] = reached
+  const next: ReturnType<typeof nextOf> = nextOf(landing, facts.label, walked.inside)
+  if (next === 'press') {
+    return await walkOn({ ...walked, inside: landing.place === undefined ? 0 : walked.inside + 1 })
+  }
+  if (next !== 'judge') {
+    return { visits: [], end: next }
+  }
+  const judged: WalkStop<Carry> = await walk.stopAt(walked.carry)
+  const rest: WalkResult = await walkOn({ made: walked.made + 1, carry: judged.carry, inside: 0 })
+  return { ...rest, visits: [judged.visit, ...rest.visits] }
+}
 
 /**
  * Press the walk's key through the page once from where focus is: each stop is judged, and the walk ends when
@@ -204,42 +299,11 @@ const MAX_PRESSES_INSIDE: number = 10
  * judged, and a visited element is not judged again, so focus is left where the walk ended for the checks after it.
  * @param page the page.
  * @param walk the key and how each stop is judged.
- * @param remaining how many more stops the walk may judge.
- * @param walked where the walk is.
- * @returns each stop's visit.
+ * @returns each stop's visit, and how the walk ended.
  */
-export const walkFocus = async <Carry>(
-  page: Page,
-  walk: Walk<Carry>,
-  remaining: number,
-  walked: Walked<Carry>,
-): Promise<readonly Visit[]> => {
-  if (remaining <= 0) {
-    return []
-  }
-  // The rest of the walk, on a stack of its own, so the calls of each stop record its frames rather than a frame
-  // for every stop before it.
-  const walkOn = async (left: number, onward: Walked<Carry>): Promise<readonly Visit[]> =>
-    await onFreshStack(async (): Promise<readonly Visit[]> => await walkFocus(page, walk, left, onward))
-  await page.keyboard.press(walk.key)
-  const reached: TargetFacts | undefined = await targetFacts(page, null)
-  const key: string | undefined = reached?.key
-  if (key !== undefined && key === walked.last && walked.inside < MAX_PRESSES_INSIDE) {
-    return await walkOn(remaining, { ...walked, inside: walked.inside + 1 })
-  }
-  if (key === undefined || walked.seen.has(key)) {
-    return []
-  }
-  const stop: WalkStop<Carry> = await walk.stopAt(walked.carry)
-  return [
-    stop.visit,
-    ...(await walkOn(remaining - 1, {
-      seen: new Set<string>([...walked.seen, key]),
-      carry: stop.carry,
-      last: key,
-      inside: 0,
-    })),
-  ]
+export const walkFocus = async <Carry>(page: Page, walk: Walk<Carry>): Promise<WalkResult> => {
+  await page.evaluate(forgetWalkInPage)
+  return await walkOnward(page, walk, WALK_START)
 }
 
 /** The attribute of the mark the backward walk starts from, after everything else on the page. */
@@ -322,10 +386,10 @@ const backwardStop = async (page: Page, place: FindingPlace, carry: CarryFinding
   return { visit: obscuredVisit(backwardPlace, facts, samples, carry), carry: undefined }
 }
 
-/** How far the backward walk may go, and whether the page is held still, as the walk forward settled it. */
-export interface BackwardWalk {
-  readonly cap: number
+/** How a backward walk goes. */
+interface BackwardWalk {
   readonly isStill: boolean
+  readonly controls: number
 }
 
 /**
@@ -334,29 +398,27 @@ export interface BackwardWalk {
  * does not scroll to it; only a walk back reaches it from below, where the later panel covers it.
  * @param page the page, loaded and settled.
  * @param place where the page is loaded.
- * @param walk how far the walk may go.
- * @param walk.cap how many stops the walk may judge.
+ * @param walk how the walk goes.
  * @param walk.isStill whether the page is held still, as the walk forward settled it.
+ * @param walk.controls how many controls discovery counted on the page, which the most stops of the walk follow.
  * @param carry how a finding is judged against the element's exemptions.
  * @returns the findings of the walk.
  */
 export const shiftTabThrough = async (
   page: Page,
   place: FindingPlace,
-  { cap, isStill }: BackwardWalk,
+  { isStill, controls }: BackwardWalk,
   carry: CarryFinding,
 ): Promise<Visit> => {
   await page.evaluate(focusEndInPage, WALK_END_ATTRIBUTE)
   await settleForScan(page, isStill)
   try {
-    return merged(
-      await walkFocus(
-        page,
-        { key: 'Shift+Tab', stopAt: async (): Promise<WalkStop<never>> => await backwardStop(page, place, carry) },
-        cap,
-        WALK_START,
-      ),
-    )
+    const walked: WalkResult = await walkFocus(page, {
+      key: 'Shift+Tab',
+      limit: walkLimit(controls),
+      stopAt: async (): Promise<WalkStop<never>> => await backwardStop(page, place, carry),
+    })
+    return merged(walked.visits)
   } finally {
     await page.evaluate(removeEndInPage, WALK_END_ATTRIBUTE)
   }

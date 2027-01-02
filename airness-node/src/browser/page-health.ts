@@ -14,6 +14,7 @@ import {
   pageOwnEntries,
   reportedText,
 } from './browser-health.js'
+import { requestsSinceNavigation } from './page-requests.js'
 
 // A request cancelled because the page moved on is not a failure of the page.
 const CANCELLED: RegExp = /ERR_ABORTED|NS_BINDING_ABORTED|cancelled/iu
@@ -46,40 +47,19 @@ const requestFinding = (place: FindingPlace, request: Request, origins: readonly
     : []
 }
 
-/** The most requests a page retains for `requests()`; a full log may have lost earlier ones. */
-const RETAINED_REQUESTS: number = 100
-
-/**
- * Where a page's main frame last navigated among the requests it retained.
- * @param page the page.
- * @param requests what the page's `requests()` retained.
- * @returns the index of that navigation request, or -1 when the log holds none.
- */
-export const lastNavigationIndex = (page: Page, requests: readonly Request[]): number =>
-  requests.findLastIndex(
-    (request: Request): boolean => request.isNavigationRequest() && request.frame() === page.mainFrame(),
-  )
-
-/** What the browser reported while a page was at one place. */
-export interface HealthReading {
-  readonly findings: readonly BrowserFinding[]
-  /** Whether the request log was full, so earlier requests of the navigation may be missing. */
-  readonly isRequestLogFull: boolean
-}
-
 /**
  * The page errors, console errors and failed requests since the page's last navigation, after which the
  * stored console and error logs are cleared so the next place starts empty.
  * @param page the page.
  * @param place where it is.
  * @param origins the origins the network guard allows.
- * @returns the findings, and whether the request log may have lost requests.
+ * @returns the findings.
  */
 export const healthFindings = async (
   page: Page,
   place: FindingPlace,
   origins: readonly string[],
-): Promise<HealthReading> => {
+): Promise<readonly BrowserFinding[]> => {
   const errors: readonly Error[] = await page.pageErrors()
   const logged: readonly ConsoleMessage[] = await page.consoleMessages()
   const messages: readonly ConsoleEntry[] = pageOwnEntries(
@@ -95,23 +75,17 @@ export const healthFindings = async (
       .map((message: ConsoleMessage): ConsoleEntry => ({ type: message.type(), text: message.text() })),
     place.engine,
   )
-  const requests: readonly Request[] = await page.requests()
-  const lastNavigation: number = lastNavigationIndex(page, requests)
+  const requests: readonly Request[] = await requestsSinceNavigation(page)
   await page.clearPageErrors()
   await page.clearConsoleMessages()
-  return {
-    findings: distinctFindings([
-      ...errors.map(
-        (error: Error): BrowserFinding => findingAt(place, PAGE_ERROR_RULE, `uncaught ${reportedText(String(error))}`),
-      ),
-      ...messages.flatMap((entry: ConsoleEntry): readonly BrowserFinding[] => {
-        const message: string | undefined = consolePageError(entry)
-        return message === undefined ? [] : [findingAt(place, PAGE_ERROR_RULE, reportedText(message))]
-      }),
-      ...requests
-        .slice(Math.max(0, lastNavigation))
-        .flatMap((request: Request): readonly BrowserFinding[] => requestFinding(place, request, origins)),
-    ]),
-    isRequestLogFull: requests.length >= RETAINED_REQUESTS && lastNavigation <= 0,
-  }
+  return distinctFindings([
+    ...errors.map(
+      (error: Error): BrowserFinding => findingAt(place, PAGE_ERROR_RULE, `uncaught ${reportedText(String(error))}`),
+    ),
+    ...messages.flatMap((entry: ConsoleEntry): readonly BrowserFinding[] => {
+      const message: string | undefined = consolePageError(entry)
+      return message === undefined ? [] : [findingAt(place, PAGE_ERROR_RULE, reportedText(message))]
+    }),
+    ...requests.flatMap((request: Request): readonly BrowserFinding[] => requestFinding(place, request, origins)),
+  ])
 }

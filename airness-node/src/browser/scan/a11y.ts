@@ -28,14 +28,15 @@ export type {
 } from './a11y-hit-target.js'
 export { classifyHitTarget } from './a11y-hit-target.js'
 export { findDefiniteIncomplete } from './a11y-incomplete.js'
+export { expectNoLayoutDefects, layoutDefectsOf } from './page-scan.js'
 export { expectPerceivable } from './perceivable.js'
-export { expectNoLayoutDefects, layoutDefectsOf } from './scanner.js'
 
 import { type Dirent, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { type APIResponse, expect, type Page, type Request, type Response, type TestInfo, test } from '@playwright/test'
 import { accessibilityLevels } from '#src/accessibility-levels'
+import { requestsBesideDocument } from '#src/browser/page-requests'
 import { type NotFoundBoundary, notFoundBoundaries } from '#src/browser/routes/not-found-routes'
 import { findUnsweptRoutes, type UnsweptRoute } from '#src/browser/routes/route-coverage'
 import { isSkippedRoute } from '#src/browser/routes/route-exclusions'
@@ -64,10 +65,11 @@ import {
   type PageRequest,
 } from './htmx-fragments.js'
 import { scanInOtherEngines } from './other-engines.js'
+import { scanPageInPlace } from './page-scan.js'
 import { silentRefusals } from './refused-forms.js'
 import { contextOptionsOf } from './reopening-options.js'
 import { recordCompletedScan } from './scan-evidence.js'
-import { lastNavigationIndex, locationOf, scanPageInPlace } from './scanner.js'
+import { locationOf } from './scanner.js'
 
 export const SKIPPED_ROUTE_PREFIXES: readonly string[] = projectSettings.accessibilitySkipRoutes
 
@@ -122,8 +124,8 @@ export const expectNoAxeDefects = (scan: AxeResults, label: string): void => {
  */
 export const expectSweptPage = async (page: Page): Promise<void> => {
   const url: string = page.url()
-  // Read before the scan too: the page keeps only its latest requests, and one that polls would push out the first.
-  const loaded: readonly FragmentAnswer[] = await loadedFragments(page)
+  // Read before the scan, which has the page's requests collected from here on: the page itself keeps only its latest.
+  await loadedFragments(page)
   const scanned: readonly BrowserFinding[] = [
     ...(await scanPageInPlace(page, true)),
     ...(await silentRefusals(page, contextOptionsOf(test.info().project.use))),
@@ -133,10 +135,11 @@ export const expectSweptPage = async (page: Page): Promise<void> => {
   const findings: readonly string[] = scanned.map((finding: BrowserFinding): string => findingLine(finding))
   expect(findings, `defects on ${locationOf(page)}`).toEqual([])
   expect(page.url(), 'the page changed address during its scan').toBe(url)
-  const fragments: FragmentVerdict = await requestedFragments(page, await fragmentValues(page), [
-    ...loaded,
-    ...(await loadedFragments(page)),
-  ])
+  const fragments: FragmentVerdict = await requestedFragments(
+    page,
+    await fragmentValues(page),
+    await loadedFragments(page),
+  )
   expect(fragments.problems, `htmx fragments of ${locationOf(page)}`).toEqual([])
   const info: TestInfo = test.info()
   recordCompletedScan(info.project.outputDir, info.testId, url)
@@ -230,11 +233,9 @@ const pageRequestOf = (request: Request): PageRequest => {
  * @returns the answer of each distinct fragment address on the page's origin.
  */
 export const loadedFragments = async (page: Page): Promise<readonly FragmentAnswer[]> => {
-  const requests: readonly Request[] = await page.requests()
+  const requests: readonly Request[] = await requestsBesideDocument(page)
   return observedFragments(
-    requests
-      .slice(lastNavigationIndex(page, requests) + 1)
-      .map((request: Request): PageRequest => pageRequestOf(request)),
+    requests.map((request: Request): PageRequest => pageRequestOf(request)),
     new URL(page.url()).origin,
   )
 }

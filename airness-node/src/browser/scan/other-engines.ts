@@ -24,8 +24,9 @@ import {
 } from '#src/browser/browser-run'
 import { coversEveryEngine } from '#src/change/change-scope-policy'
 import type { BrowserFinding } from './browser-findings.js'
+import { scanPageInPlace } from './page-scan.js'
 import { contextOptionsOf } from './reopening-options.js'
-import { engineOf, scanPageInPlace } from './scanner.js'
+import { engineOf } from './scanner.js'
 import { type SessionState, sessionStateIn } from './session-state.js'
 
 const OTHER_ENGINES: readonly BrowserType[] = [firefox, webkit]

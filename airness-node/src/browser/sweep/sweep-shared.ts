@@ -7,6 +7,7 @@ import { REAL_CLOCK, type ShardItem, type SweepPass } from '#src/browser/browser
 import { outlineElements } from '#src/browser/layout/layout'
 import { LAYOUT_RULES } from '#src/browser/layout/layout-defects'
 import { adoptStyle } from '#src/browser/layout/page-style'
+import { collectRequests } from '#src/browser/page-requests'
 import {
   type DiscoveredStory,
   storyLocation,
@@ -21,7 +22,7 @@ import {
   type Viewport,
 } from '#src/browser/scan/browser-findings'
 import { RESTING_ELEMENT_RULES, RESTING_PAGE_RULES } from '#src/browser/scan/browser-rules'
-import { engineOf, type HealthReading, healthFindings, type PlaceScan } from '#src/browser/scan/scanner'
+import { engineOf, healthFindings, type PlaceScan } from '#src/browser/scan/scanner'
 import { sweepScreenshot } from '#src/browser/scan/sweep-screenshot'
 import { projectSettings } from '#src/project-settings'
 import { leaveStory, loadStory } from './story/story-load.js'
@@ -128,8 +129,9 @@ export const guardNetwork = async (target: Pick<Page, 'route'>): Promise<void> =
   )
 }
 
-/** Block every request outside the application and its auxiliary servers, and fix the browser's `Date`. */
+/** Collect the page's requests, block those outside the application and its auxiliary servers, and fix its `Date`. */
 export const preparePage = async (page: Page): Promise<void> => {
+  collectRequests(page)
   await guardNetwork(page)
   if (projectSettings.clock !== REAL_CLOCK) {
     await page.addInitScript(fixDateInPage, Date.parse(projectSettings.clock))
@@ -144,16 +146,10 @@ const hasStoryFailedInPage = (): boolean => document.querySelector('body.sb-show
  * @param place where the page is.
  * @returns the visit carrying them.
  */
-export const healthOf = async (page: Page, place: FindingPlace): Promise<Visit> => {
-  const reading: HealthReading = await healthFindings(page, { ...place, viewport: undefined }, ORIGINS)
-  return {
-    ...EMPTY_VISIT,
-    findings: reading.findings,
-    notes: reading.isRequestLogFull
-      ? [`${place.location}: the request log was full, so earlier requests went unread`]
-      : [],
-  }
-}
+export const healthOf = async (page: Page, place: FindingPlace): Promise<Visit> => ({
+  ...EMPTY_VISIT,
+  findings: await healthFindings(page, { ...place, viewport: undefined }, ORIGINS),
+})
 
 /** Where findings about a load are made, and how the page is to move. */
 type LoadPlace = FindingPlace & {

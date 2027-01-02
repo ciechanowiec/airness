@@ -1,6 +1,7 @@
 // The wait every browser scan takes before it measures, shared by the accessibility and layout scans.
 import type { Page } from '@playwright/test'
 import { loadFontFacesInPage, usedFontFamiliesInPage } from './font-settle.js'
+import type { SeenStates } from './layout-states.js'
 
 // Why a scan needs a wait at all: `page.goto` resolves at the `load` event, and a React application
 // hydrates after that. axe measured in between reads a tree still being assembled - a heading whose
@@ -123,6 +124,7 @@ interface PageImage {
 }
 
 declare const document: {
+  readonly documentElement: { readonly clientWidth: number; readonly scrollHeight: number }
   readonly fonts: { readonly ready: Promise<unknown> } | undefined
   readonly timeline: unknown
   readonly getAnimations: (() => readonly PageAnimation[]) | undefined
@@ -320,5 +322,53 @@ export const settleForScan = async (page: Page, shouldWaitForMotion: boolean = t
     // A route that redirects on mount destroys the execution context while this is in flight, and a
     // closed page cannot be asked anything. The caller decides what that means for its scan.
     return 'interrupted'
+  }
+}
+
+// Enough frames for a page that changes on each to come back to every state more than once, and a ceiling for a page
+// that stopped drawing.
+const WATCHED_FRAMES: number = 30
+const WATCH_CEILING_MS: number = 2000
+
+// Self-contained for the reason above.
+const statesInPage = async ([frames, ceilingMs]: readonly [number, number]): Promise<SeenStates> => {
+  const nextFrame = async (): Promise<void> => {
+    await new Promise<void>((resolve: () => void): void => {
+      requestAnimationFrame(resolve)
+      setTimeout(resolve, ceilingMs / frames)
+    })
+  }
+  const watch = async (seen: SeenStates['states'], left: number): Promise<SeenStates['states']> => {
+    const state: SeenStates['states'][number] = {
+      elements: document.querySelectorAll('*').length,
+      clientWidth: document.documentElement.clientWidth,
+      documentHeight: document.documentElement.scrollHeight,
+    }
+    const isSeen: boolean = seen.some(
+      (earlier: SeenStates['states'][number]): boolean =>
+        earlier.elements === state.elements &&
+        earlier.clientWidth === state.clientWidth &&
+        earlier.documentHeight === state.documentHeight,
+    )
+    const states: SeenStates['states'] = isSeen ? seen : [...seen, state]
+    if (left === 0) {
+      return states
+    }
+    await nextFrame()
+    return await watch(states, left - 1)
+  }
+  return { states: await watch([], frames), windowHeight: innerHeight }
+}
+
+/**
+ * Watch the states a page goes through for half a second or so.
+ * @param page the page.
+ * @returns the states, or none from a page that navigated or closed meanwhile.
+ */
+export const watchStates = async (page: Page): Promise<SeenStates> => {
+  try {
+    return await page.evaluate(statesInPage, [WATCHED_FRAMES, WATCH_CEILING_MS] as const)
+  } catch {
+    return { states: [], windowHeight: 0 }
   }
 }

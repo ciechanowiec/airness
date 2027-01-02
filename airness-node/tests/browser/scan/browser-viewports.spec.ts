@@ -5,8 +5,11 @@ import {
   breakpointEdges,
   drivenViewports,
   failingRanges,
+  NARROW_PHONE,
+  outerViewportOf,
   pageViewports,
   sweepWidths,
+  WIDE_DESKTOP,
 } from '@/browser/scan/browser-viewports'
 
 describe('breakpoint edges', () => {
@@ -81,5 +84,18 @@ describe('driven viewports', () => {
   it('drives a route at the phone and the desktop, and a story at the desktop only', () => {
     expect(drivenLabels(false)).toEqual(['390x844', '1280x800'])
     expect(drivenLabels(true)).toEqual(['1280x800'])
+  })
+})
+
+describe('the viewport beyond a baseline one', () => {
+  it.each([
+    ['the phone', { width: 390, height: 844 }, NARROW_PHONE],
+    ['the desktop', { width: 1280, height: 800 }, WIDE_DESKTOP],
+    ['a tablet', { width: 768, height: 1024 }, undefined],
+    ['a phone of another height', { width: 390, height: 600 }, undefined],
+    ['a desktop of another height', { width: 1280, height: 900 }, undefined],
+    ['a window of no known size', undefined, undefined],
+  ])('is judged after %s only where it has one', (_name, viewport, expected) => {
+    expect(outerViewportOf(viewport)).toEqual(expected)
   })
 })

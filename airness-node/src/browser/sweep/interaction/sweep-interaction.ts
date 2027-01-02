@@ -62,7 +62,7 @@ import {
   focusShapeInPage,
   obscuredVisit,
   shiftTabThrough,
-  WALK_START,
+  type WalkResult,
   type WalkStop,
   walkFocus,
 } from './sweep-focus-walk.js'
@@ -73,6 +73,7 @@ import { pasteVisit } from './sweep-paste.js'
 import { pointerOnlyVisit, trackKeyboardReach } from './sweep-pointer-only.js'
 import { SECTION_RULE, sectionLinksVisit } from './sweep-sections.js'
 import { STALE_TITLE_RULE, viewTitleVisit } from './sweep-view-title.js'
+import { KEYBOARD_WALK_RULE, walkGap, walkLimit } from './walk-policy.js'
 
 // The contrast rules a hovered or focused control is probed with, at the level the project holds text to.
 const CONTRAST_RULES: readonly string[] = contrastRules(projectSettings.accessibilityContrast)
@@ -314,41 +315,42 @@ const focusStop = async (
 }
 
 // Tab through the page once from its start, judging every rule a focused element answers to.
-const tabThrough = async (page: Page, place: FindingPlace, cap: number): Promise<readonly Visit[]> =>
-  await walkFocus(
-    page,
-    {
-      key: 'Tab',
-      stopAt: async (previous: PreviousStop | undefined): Promise<WalkStop<PreviousStop>> =>
-        await focusStop(page, place, previous),
-    },
-    cap,
-    WALK_START,
-  )
+const tabThrough = async (page: Page, place: FindingPlace, controls: number): Promise<WalkResult> =>
+  await walkFocus(page, {
+    key: 'Tab',
+    limit: walkLimit(controls),
+    stopAt: async (previous: PreviousStop | undefined): Promise<WalkStop<PreviousStop>> =>
+      await focusStop(page, place, previous),
+  })
 
-// The tab walk may take this many stops beyond the controls discovery counted.
-const EXTRA_TAB_STOPS: number = 2
+// What a walk that did not cross the page is reported as, wherever the page was walked.
+const gapVisit = (place: FindingPlace, { end }: WalkResult): Visit => {
+  const gap: string | undefined = walkGap(end)
+  return gap === undefined
+    ? EMPTY_VISIT
+    : { ...EMPTY_VISIT, findings: [findingAt({ ...place, state: 'keyboard' }, KEYBOARD_WALK_RULE, gap)] }
+}
 
 /**
  * Walk a page loaded with normal motion and settled with Tab from its start and with Shift+Tab from its end, judging
  * whether each element reached is perceivable and what covers it, as the interaction pass's normal-motion walks do.
  * @param page the page, loaded and settled with normal motion.
  * @param place where the page is loaded, in the state `normal motion`, which leaves the still pixel checks out.
- * @param controls how many controls discovery counted on the location, which bounds the walks.
+ * @param controls how many controls discovery counted on the location, which the most stops of a walk follow.
  * @returns the findings of both walks.
  */
 export const keyboardWalks = async (page: Page, place: FindingPlace, controls: number): Promise<Visit> => {
-  const cap: number = controls + EXTRA_TAB_STOPS
-  const forward: readonly Visit[] = await tabThrough(page, place, cap)
-  const back: Visit = await shiftTabThrough(page, place, { cap, isStill: false }, carried)
-  return merged([...forward, back])
+  const forward: WalkResult = await tabThrough(page, place, controls)
+  const back: Visit = await shiftTabThrough(page, place, { isStill: false, controls }, carried)
+  return merged([...forward.visits, gapVisit(place, forward), back])
 }
 
 // What a still page is judged by once its keyboard walk has ended. What the keyboard reached is known only
 // then; the paste follows, since a field may act on it, and the controls carrying no text are shot last,
 // with the page as the keyboard and the paste left it and its focus taken away.
-const stillChecks = async (page: Page, place: FindingPlace, cap: number): Promise<readonly Visit[]> => {
-  const pointerOnly: Visit = await pointerOnlyVisit(page, { ...place, state: 'keyboard' }, cap, carried)
+const stillChecks = async (page: Page, place: FindingPlace, walk: WalkResult): Promise<readonly Visit[]> => {
+  const pointerOnly: Visit =
+    walk.end.kind === 'crossed' ? await pointerOnlyVisit(page, { ...place, state: 'keyboard' }, carried) : EMPTY_VISIT
   const pasted: Visit = await pasteVisit(page, place, carried)
   const graphics: Visit = await graphicContrastVisit(page, place, carried)
   return [pointerOnly, pasted, graphics]
@@ -408,11 +410,10 @@ const interactionVisit = async (page: Page, item: InteractionPlace, scope: Inter
   if (isStill) {
     await trackKeyboardReach(page)
   }
-  const cap: number = item.location.controls + EXTRA_TAB_STOPS
-  const focused: readonly Visit[] = await tabThrough(page, place, cap)
-  const afterWalk: readonly Visit[] = isStill ? await stillChecks(page, place, cap) : []
+  const walk: WalkResult = await tabThrough(page, place, item.location.controls)
+  const afterWalk: readonly Visit[] = isStill ? await stillChecks(page, place, walk) : []
   // Walked back last, so what the still checks read of the walk forward is left as that walk left it.
-  const walkedBack: Visit = await shiftTabThrough(page, place, { cap, isStill }, carried)
+  const walkedBack: Visit = await shiftTabThrough(page, place, { isStill, controls: item.location.controls }, carried)
   const health: Visit = await healthOf(page, place)
   // Followed last of all: a link to a section scrolls the page, and one may lead away from it.
   const sections: Visit = isStill ? await sectionLinksVisit(page, place, carried) : EMPTY_VISIT
@@ -420,7 +421,8 @@ const interactionVisit = async (page: Page, item: InteractionPlace, scope: Inter
   return merged([
     { ...EMPTY_VISIT, findings: [...loaded, ...unsettled, ...reloaded] },
     ...hovered,
-    ...focused,
+    ...walk.visits,
+    gapVisit(place, walk),
     ...afterWalk,
     walkedBack,
     health,
@@ -453,6 +455,7 @@ const INTERACTION_RULES: readonly string[] = [
   'focus-order',
   SECTION_RULE,
   'pointer-only',
+  KEYBOARD_WALK_RULE,
   'paste-blocked',
   'graphic-contrast',
   ...HOVER_RULES,

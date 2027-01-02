@@ -95,6 +95,12 @@ export const AXE_PAGES: Readonly<Record<string, AxeVariant>> = {
     defect: gradientPage(''),
     valid: gradientPage(' deep'),
   },
+  // A heading that keeps to the right edge of a picture kept at the left one, so its first letter reaches the pale
+  // stripe of the picture only on a phone narrower than 390px; repaired, the picture holds no such stripe.
+  'text-contrast-narrow': {
+    defect: '<div className="striped"><h2>Harbour lights</h2></div>',
+    valid: '<div className="striped even"><h2>Harbour lights</h2></div>',
+  },
   // A card whose hover lays a pale veil under its white title, which axe cannot read past; repaired, it darkens.
   'text-contrast-hover': {
     defect: '<a href="/" className="hover-card"><span>Season tickets</span></a>',
@@ -122,6 +128,10 @@ export const AXE_STYLES: string = `
   background: linear-gradient(90deg, #f2f4f8, #1d2a44); }
 .gradient-lead.deep, .gradient-split.deep { background: linear-gradient(90deg, #1e293b, #0f172a); }
 .gradient-split span { display: inline-block; }
+.striped { margin: 0 calc(50% - 50vw); padding: 24px 40px; background: #0f172a linear-gradient(90deg, #0f172a 105px,
+  #e2e8f0 105px, #e2e8f0 145px, #0f172a 145px) 0 0 / 390px 100% no-repeat; }
+.striped.even { background: #0f172a linear-gradient(90deg, #0f172a, #1e293b) 0 0 / 390px 100% no-repeat; }
+.striped h2 { width: 200px; text-wrap: balance; margin: 0 0 0 auto; color: #ffffff; }
 .gradient-shadowed { text-shadow: 0 1px 2px #000000; }
 .gradient-spacer { height: 150vh; }
 .gradient-easing { margin: 0; padding: 12px; color: #ffffff; background: linear-gradient(90deg, #1e293b, #0f172a);

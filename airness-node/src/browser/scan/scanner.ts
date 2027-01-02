@@ -5,14 +5,16 @@
 // Every verdict is a governance function over measured values. This module measures, and collects what
 // the browser reports, and nothing else.
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, type Locator, type Page, type Request } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import { type AccessibilityLevels, accessibilityLevels } from '#src/accessibility-levels'
 import { movedMessage, PAGE_NOT_STABLE_RULE, reportedText } from '#src/browser/browser-health'
-import { LAYOUT_SCAN_VIEWPORTS, measurePage } from '#src/browser/layout/layout'
-import { type JudgedPage, judgeLayout, LAYOUT_RULES } from '#src/browser/layout/layout-defects'
+import { measurePage } from '#src/browser/layout/layout'
+import { type JudgedPage, judgeLayout } from '#src/browser/layout/layout-defects'
 import { heldFontFaces } from '#src/browser/layout/layout-fonts'
 import type { LayoutSnapshot } from '#src/browser/layout/layout-snapshot'
-import { type SettleOutcome, settleForScan } from '#src/browser/settle'
+import { statesClause } from '#src/browser/layout-states'
+import { requestsSinceNavigation } from '#src/browser/page-requests'
+import { type SettleOutcome, settleForScan, watchStates } from '#src/browser/settle'
 import { hitTargetInPage } from '#src/browser/sweep/interaction/sweep-hit-target'
 import { isArray } from '#src/json-shapes'
 import { projectSettings } from '#src/project-settings'
@@ -21,29 +23,13 @@ import { classifyHitTarget } from './a11y-hit-target.js'
 import { findDefiniteIncomplete, undecidedContrastNodes } from './a11y-incomplete.js'
 import { type AxeRunOptions, axeRunOptions, TARGET_SIZE_RULE, targetSizeHelp } from './axe-rules.js'
 import { axeRulesExcludedAt } from './browser-discovery.js'
-import { type DeclaredExemption, staleExemptions, type UsedExemption } from './browser-exemptions.js'
-import {
-  type BrowserFinding,
-  distinctFindings,
-  type FindingPlace,
-  findingAt,
-  findingLine,
-  type Viewport,
-} from './browser-findings.js'
-import {
-  instability,
-  type PageFinding,
-  RESTING_ELEMENT_RULES,
-  restingCandidates,
-  restingPageFindings,
-} from './browser-rules.js'
-import { hasMarkedLayerView, unmarkLayerView, VIEW_ROOT_SELECTOR } from './browser-scope.js'
+import { type BrowserFinding, type FindingPlace, findingAt, type Viewport } from './browser-findings.js'
+import { instability, type PageFinding, restingCandidates, restingPageFindings } from './browser-rules.js'
 import { STRESS_VIEWPORTS } from './browser-viewports.js'
-import { choosePictures } from './picture-choice.js'
 import { undecidedContrastFindings } from './sweep-text-contrast.js'
 
 // Collected beside the scan, and read where a sweep pass reads the scan.
-export { type HealthReading, healthFindings, lastNavigationIndex } from '#src/browser/page-health'
+export { healthFindings } from '#src/browser/page-health'
 
 // The browser names the page functions below call, declared for the reason `settle.ts` records.
 declare const requestAnimationFrame: (callback: () => void) => number
@@ -62,9 +48,6 @@ declare const document: {
   readonly body: GuardElement
   readonly querySelector: (selector: string) => GuardElement | null
 }
-
-/** Every rule the resting scan applies to elements, for judging which exemptions are stale. */
-const RESTING_RULES: readonly string[] = [...LAYOUT_RULES, ...RESTING_ELEMENT_RULES]
 
 /** What scanning one place yields. */
 export interface PlaceScan extends JudgedPage {
@@ -97,7 +80,11 @@ export const settleFindings = async (
   shouldWaitForMotion: boolean = true,
 ): Promise<readonly BrowserFinding[]> => {
   const outcome: SettleOutcome = await settleForScan(page, shouldWaitForMotion)
-  return outcome === 'settled' ? [] : [findingAt(place, PAGE_NOT_STABLE_RULE, SETTLE_MESSAGES[outcome])]
+  if (outcome === 'settled') {
+    return []
+  }
+  const states: string = outcome === 'ceiling' ? statesClause(await watchStates(page)) : ''
+  return [findingAt(place, PAGE_NOT_STABLE_RULE, `${SETTLE_MESSAGES[outcome]}${states}`)]
 }
 
 // Two measurements inside one frame read the same layout whatever the page is doing, so the second is
@@ -113,7 +100,7 @@ const nextFramesInPage = async (): Promise<void> => {
 }
 
 const answeredRequests = async (page: Page): Promise<readonly Request[]> => {
-  const requests: readonly Request[] = await page.requests()
+  const requests: readonly Request[] = await requestsSinceNavigation(page)
   return requests.filter((request: Request): boolean => request.existingResponse() !== null)
 }
 
@@ -142,8 +129,9 @@ export const judgeRestingPlace = async (page: Page, place: FindingPlace): Promis
   const moved: string | undefined = instability(first, second)
   if (moved !== undefined) {
     const answered: readonly string[] = await answeredSince(page, answeredBefore)
+    const states: string = statesClause(await watchStates(page))
     return {
-      findings: [findingAt(place, PAGE_NOT_STABLE_RULE, movedMessage(moved, answered))],
+      findings: [findingAt(place, PAGE_NOT_STABLE_RULE, `${movedMessage(moved, answered)}${states}`)],
       used: [],
       declared: [],
       snapshot: second,
@@ -341,13 +329,6 @@ export const axeFindings = async (
   )
 }
 
-/** The findings of every place one page was scanned at, with the exemptions they used and declared. */
-interface PageScan {
-  readonly findings: readonly BrowserFinding[]
-  readonly used: readonly UsedExemption[]
-  readonly declared: readonly DeclaredExemption[]
-}
-
 /**
  * Whether a viewport is one the axe scans and the text-stress passes run at.
  * @param viewport the viewport.
@@ -357,95 +338,3 @@ export const isStressViewport = (viewport: Viewport): boolean =>
   STRESS_VIEWPORTS.some(
     (stress: Viewport): boolean => stress.width === viewport.width && stress.height === viewport.height,
   )
-
-const placeOf = (page: Page, viewport: Viewport, state: string): FindingPlace => ({
-  location: locationOf(page),
-  state,
-  engine: engineOf(page),
-  viewport,
-})
-
-/**
- * Scan a page in place at every required viewport, then restore its viewport.
- *
- * What a project's own specification calls on a state the sweep cannot reach. The page is resized
- * rather than reloaded, so the state the specification drove it into is what is judged. A trusted stack
- * layer may identify the view's content roots, leaving its framework's frame outside that scan.
- * @param page the page, on the route and in the state to judge.
- * @param shouldRunAxe whether to run axe as well, at the phone and desktop viewports.
- * @returns every finding, stale exemptions included.
- */
-export const scanPageInPlace = async (page: Page, shouldRunAxe: boolean): Promise<readonly BrowserFinding[]> => {
-  const isView: boolean = await hasMarkedLayerView(page)
-  try {
-    return await scanMarkedPage(page, shouldRunAxe, isView)
-  } finally {
-    await unmarkLayerView(page)
-  }
-}
-
-const scanMarkedPage = async (
-  page: Page,
-  shouldRunAxe: boolean,
-  isView: boolean,
-): Promise<readonly BrowserFinding[]> => {
-  const original: Viewport | null = page.viewportSize()
-  const scans: readonly PageScan[] = await LAYOUT_SCAN_VIEWPORTS.reduce(
-    async (earlier: Promise<readonly PageScan[]>, viewport: Viewport): Promise<readonly PageScan[]> => {
-      const done: readonly PageScan[] = await earlier
-      await page.setViewportSize(viewport)
-      await choosePictures(page, engineOf(page))
-      const place: FindingPlace = placeOf(page, viewport, 'resting')
-      const unsettled: readonly BrowserFinding[] = await settleFindings(page, place)
-      const judged: PlaceScan = await judgeRestingPlace(page, place)
-      const axe: readonly BrowserFinding[] =
-        shouldRunAxe && isStressViewport(viewport)
-          ? await axeFindings(
-              page,
-              place,
-              (builder: AxeBuilder): AxeBuilder => (isView ? builder.include(VIEW_ROOT_SELECTOR) : builder),
-            )
-          : []
-      return [...done, { ...judged, findings: [...unsettled, ...judged.findings, ...axe] }]
-    },
-    Promise.resolve<readonly PageScan[]>([]),
-  )
-  if (original !== null) {
-    await page.setViewportSize(original)
-  }
-  return distinctFindings([
-    ...scans.flatMap((scan: PageScan): readonly BrowserFinding[] => scan.findings),
-    ...staleExemptions(
-      scans.flatMap((scan: PageScan): readonly DeclaredExemption[] => scan.declared),
-      scans.flatMap((scan: PageScan): readonly UsedExemption[] => scan.used),
-      RESTING_RULES,
-      engineOf(page),
-    ),
-  ])
-}
-
-/**
- * Measure the page as it stands at every required viewport, and report what is wrong with its layout,
- * text and media.
- *
- * The page is resized in place rather than reloaded, so whatever state a spec drove it into - a
- * signed-in view, an open dialog - is what gets measured. Its viewport is restored afterwards.
- * @param page the page to measure, already on the route and in the state to judge.
- * @returns one line per defect, empty when there is none.
- */
-export const layoutDefectsOf = async (page: Page): Promise<readonly string[]> => {
-  const findings: readonly BrowserFinding[] = await scanPageInPlace(page, false)
-  return findings.map((finding: BrowserFinding): string => findingLine(finding))
-}
-
-/**
- * Fail the calling test when the page has a layout, text or media defect at any required viewport.
- *
- * Call it in a project's own specification for a page the sweep cannot reach - one behind a sign-in,
- * or one whose address exists only once a record does - after driving the page into the state to judge.
- * @param page the page to measure.
- * @returns nothing; it fails the test with one line per defect.
- */
-export const expectNoLayoutDefects = async (page: Page): Promise<void> => {
-  expect(await layoutDefectsOf(page), `layout defects on ${locationOf(page)}`).toEqual([])
-}

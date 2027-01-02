@@ -7,11 +7,12 @@ import { BROKEN_LINK_RULE } from '#src/browser/browser-health'
 import { servedByOf } from '#src/browser/browser-server-policy'
 import { cachingProblems, type Exchange } from '#src/browser/caching-headers'
 import { DOCUMENT_RULE, documentProblems } from '#src/browser/document-budget'
+import { requestsBesideDocument } from '#src/browser/page-requests'
 import { coversRequestedRoute } from '#src/browser/routes/route-coverage'
 import { isSkippedSweepRoute, loadedFragments, requestedFragments } from '#src/browser/scan/a11y'
 import { type BrowserFinding, findingAt } from '#src/browser/scan/browser-findings'
 import type { FragmentAnswer, FragmentVerdict } from '#src/browser/scan/htmx-fragments'
-import { engineOf, lastNavigationIndex } from '#src/browser/scan/scanner'
+import { engineOf } from '#src/browser/scan/scanner'
 import { securityHeaderProblems } from '#src/browser/security-headers'
 import { STATEMENT_RULE, statementProblems } from '#src/browser/statement-budget'
 import { projectSettings } from '#src/project-settings'
@@ -145,10 +146,9 @@ export const answerFindings = async (
   location: string,
   judged: ReadonlySet<string>,
 ): Promise<JudgedAnswers> => {
-  const requests: readonly Request[] = await page.requests()
   const loaded: readonly Request[] = [
     ...redirectsBefore(navigation.request().redirectedFrom()),
-    ...requests.slice(lastNavigationIndex(page, requests) + 1),
+    ...(await requestsBesideDocument(page)),
   ]
   return await loaded.reduce(
     async (earlier: Promise<JudgedAnswers>, request: Request): Promise<JudgedAnswers> => {

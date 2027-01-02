@@ -147,12 +147,12 @@ describe('what a story that did not finish is reported as', () => {
     const failed: Visit = failedStory(TIMEOUT, 'the story did not finish rendering', {
       ...EMPTY_VISIT,
       findings: [thrown],
-      notes: ['the request log was full'],
+      notes: ['the story was loaded twice'],
     })
     expect(failed).toEqual({
       ...EMPTY_VISIT,
       findings: [findingAt(TIMEOUT.place, 'page-error', 'the story did not finish rendering'), thrown],
-      notes: ['the request log was full'],
+      notes: ['the story was loaded twice'],
     })
   })
 })
