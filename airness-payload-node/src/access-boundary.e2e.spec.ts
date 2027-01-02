@@ -30,6 +30,7 @@ import {
   withoutBookkeeping,
 } from './access-boundary.js'
 import type { ConfiguredFields } from './configured-fields.js'
+import { internalDeclarations } from './internal-fields.js'
 import type { DeclaredAccess } from './payload-settings.js'
 import { subtreeCoverage } from './subtree-coverage.js'
 
@@ -72,7 +73,7 @@ const builtFields = async (): Promise<ConfiguredFields> => {
   return configured
 }
 
-// Printed before the verdict, so a run that passes shows it too. An entry fails nothing by what it covers.
+// Printed before the verdict, so a run that passes shows it too. The coverage itself fails nothing.
 const printCoverage = (caller: string, lines: readonly string[]): void => {
   const marked: readonly string[] = lines.map((line: string): string => runLogLine(`Open to ${caller}: ${line}`))
   process.stdout.write(marked.map((line: string): string => `${line}\n`).join(''))
@@ -105,6 +106,12 @@ test.describe('Access boundary', () => {
       staleDeclarations(report, declared, configured),
       'the project declares these under airnessPayload.publicAccess, and the running application grants none of ' +
         'them to anyone. Correct the path, or remove the entry',
+    ).toEqual([])
+    expect(
+      internalDeclarations(report, declared, configured),
+      'the project opens these fields to anyone, and their label or description says they are internal or for ' +
+        'editors. Close each with a read rule of its own and take it out of the entry, or, where anyone may read it, ' +
+        'correct the label or name the field in the reason of the entry',
     ).toEqual([])
   })
 })
