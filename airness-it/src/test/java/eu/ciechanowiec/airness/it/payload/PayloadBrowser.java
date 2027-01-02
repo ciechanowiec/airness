@@ -147,7 +147,8 @@ final class PayloadBrowser {
             Execution undeclaredGrant = gates(UNDECLARED_ID, browser, environment);
             browser.copyFrom(Harness.fixture("payload/browser-broken-sign-in"), ".")
                 .delete("tests/e2e/sign-in.setup.ts").delete("src/app/(site)/account")
-                .edit("package.json", manifest -> OPEN_ROUTES.matcher(manifest).replaceFirst("$1[]")).commit(
+                .edit("package.json", manifest -> OPEN_ROUTES.matcher(manifest).replaceFirst("$1[]"))
+                .edit("src/collections/Posts.ts", posts -> posts.replace(" (for editors)", "")).commit(
                     "test(payload): sign the only account in by a header that names nobody",
                     "The access-boundary check must refuse to judge a stranger in place of the account."
                 );
