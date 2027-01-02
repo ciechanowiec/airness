@@ -3,9 +3,9 @@ package eu.ciechanowiec.airness.maven.asset;
 import eu.ciechanowiec.airness.governance.Repository;
 import eu.ciechanowiec.airness.governance.asset.AssetCatalogue;
 import eu.ciechanowiec.airness.governance.asset.AssetSync;
-import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 import javax.inject.Inject;
 import org.apache.maven.execution.MavenSession;
@@ -29,7 +29,7 @@ public final class AssetsInitMojo extends AbstractMojo {
     @Parameter(property = "skipTests", defaultValue = "false")
     private boolean skip;
 
-    @Parameter(property = "airness.assets.unmanaged")
+    @Parameter(property = RepositorySettings.UNMANAGED)
     private @Nullable String unmanaged;
 
     private final ProjectBuilder builder;
@@ -62,8 +62,11 @@ public final class AssetsInitMojo extends AbstractMojo {
             return;
         }
         Path root = Repository.rootFrom(current.getTopLevelProject().getBasedir().toPath());
+        List<String> taken = RepositorySettings.of(
+            this.builder, current.getProjectBuildingRequest(), current.getCurrentProject(), root
+        ).entries(RepositorySettings.UNMANAGED, this.unmanaged);
         new AssetSync(
-            root, new AssetCatalogue(AssetsInitMojo.class.getClassLoader()), CommaList.entries(this.unmanaged),
+            root, new AssetCatalogue(AssetsInitMojo.class.getClassLoader()), taken,
             RepositorySites.read(this.builder, current.getProjectBuildingRequest(), root)
         ).scaffold().forEach(file -> this.getLog().info("Created project scaffold " + file));
     }

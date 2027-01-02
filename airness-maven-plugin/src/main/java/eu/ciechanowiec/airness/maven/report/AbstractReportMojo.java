@@ -2,10 +2,8 @@ package eu.ciechanowiec.airness.maven.report;
 
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
-import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
-import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
-import eu.ciechanowiec.airness.maven.asset.RepositorySites;
+import eu.ciechanowiec.airness.maven.asset.RepositorySettings;
 import eu.ciechanowiec.airness.maven.image.ModuleImages;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import eu.ciechanowiec.airness.maven.report.software.SoftwareReportModel;
@@ -37,7 +35,7 @@ public abstract class AbstractReportMojo extends AbstractGovernanceMojo {
     /**
      * Repository-relative paths of further files a generator owns, comma-separated.
      */
-    @Parameter(property = "airness.generated.files")
+    @Parameter(property = RepositorySettings.GENERATED)
     private @Nullable String generated;
 
     /**
@@ -53,12 +51,24 @@ public abstract class AbstractReportMojo extends AbstractGovernanceMojo {
     }
 
     /**
-     * The files the project declares generated.
+     * The settings that govern the repository, whichever module this goal runs in.
      *
+     * @return the settings
+     */
+    protected final RepositorySettings settings() {
+        return RepositorySettings.of(
+            this.builder, this.session().getProjectBuildingRequest(), this.project(), this.repositoryRoot()
+        );
+    }
+
+    /**
+     * The files the repository declares generated.
+     *
+     * @param settings the settings that govern the repository
      * @return their repository-relative paths
      */
-    protected final List<String> generated() {
-        return CommaList.entries(this.generated);
+    protected final List<String> generated(RepositorySettings settings) {
+        return settings.entries(RepositorySettings.GENERATED, this.generated);
     }
 
     /**
@@ -97,10 +107,7 @@ public abstract class AbstractReportMojo extends AbstractGovernanceMojo {
         );
         Path root = this.repositoryRoot();
         SoftwareReportModel model = SoftwareReportModel.of(
-            root, this.reactor(), projects, OwnedFiles.generated(
-                root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
-                this.generated()
-            )
+            root, this.reactor(), projects, this.settings().generatedFiles(this.generated)
         );
         ReportGeneration.Written report = qualified.apply(
             ReportGeneration.from(this.session(), this.project(), this.enforced())

@@ -3,11 +3,9 @@ package eu.ciechanowiec.airness.maven.repository;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.indentation.EditorconfigCheck;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
-import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.Scope;
-import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
-import eu.ciechanowiec.airness.maven.asset.RepositorySites;
+import eu.ciechanowiec.airness.maven.asset.RepositorySettings;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
@@ -42,7 +40,7 @@ public final class EditorconfigMojo extends AbstractRepositoryMojo {
      * Repository-relative paths of further files a generator owns, comma-separated, which the check leaves unread
      * beside the files the stack layers and the node projects declare generated.
      */
-    @Parameter(property = "airness.generated.files")
+    @Parameter(property = RepositorySettings.GENERATED)
     private @Nullable String generated;
 
     private final ProjectBuilder builder;
@@ -60,10 +58,9 @@ public final class EditorconfigMojo extends AbstractRepositoryMojo {
     @Override
     protected List<Findings> findings() {
         Path root = this.repositoryRoot();
-        List<String> owned = OwnedFiles.generated(
-            root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
-            CommaList.entries(this.generated)
-        );
+        List<String> owned = RepositorySettings.of(
+            this.builder, this.session().getProjectBuildingRequest(), this.project(), root
+        ).generatedFiles(this.generated);
         Stream<String> self = RepositoryProjects.selfTree(this.project(), root)
             ? SELF_GENERATED.stream() : Stream.empty();
         List<String> unread = Stream.concat(owned.stream(), self).toList();

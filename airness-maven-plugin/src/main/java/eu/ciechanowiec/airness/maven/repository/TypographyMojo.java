@@ -3,11 +3,9 @@ package eu.ciechanowiec.airness.maven.repository;
 import eu.ciechanowiec.airness.governance.Findings;
 import eu.ciechanowiec.airness.governance.content.TypographyScanCheck;
 import eu.ciechanowiec.airness.maven.AbstractRepositoryMojo;
-import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.Scope;
-import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
-import eu.ciechanowiec.airness.maven.asset.RepositorySites;
+import eu.ciechanowiec.airness.maven.asset.RepositorySettings;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
@@ -27,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 @Mojo(name = "typography", defaultPhase = LifecyclePhase.PACKAGE, threadSafe = true)
 public final class TypographyMojo extends AbstractRepositoryMojo {
 
+    private static final String EXCLUDES = "airness.typography.excludes";
     private static final List<String> SELF_FIXTURES = List.of(
         "airness-it/typography-fixture.txt"
     );
@@ -40,14 +39,14 @@ public final class TypographyMojo extends AbstractRepositoryMojo {
      * itself reported, and a harness whose first build fails on its own default teaches a consumer to
      * reach for the switch rather than the list.
      */
-    @Parameter(property = "airness.typography.excludes")
+    @Parameter(property = EXCLUDES)
     private @Nullable String excludes;
 
     /**
      * Repository-relative paths of further files a generator owns, comma-separated, which the scan leaves unread
      * beside the files the stack layers and the node projects declare generated.
      */
-    @Parameter(property = "airness.generated.files")
+    @Parameter(property = RepositorySettings.GENERATED)
     private @Nullable String generated;
 
     private final ProjectBuilder builder;
@@ -65,11 +64,12 @@ public final class TypographyMojo extends AbstractRepositoryMojo {
     @Override
     protected List<Findings> findings() {
         Path root = this.repositoryRoot();
-        List<String> owned = OwnedFiles.generated(
-            root, RepositorySites.read(this.builder, this.session().getProjectBuildingRequest(), root),
-            CommaList.entries(this.generated)
+        RepositorySettings settings = RepositorySettings.of(
+            this.builder, this.session().getProjectBuildingRequest(), this.project(), root
         );
-        TypographyScanCheck check = new TypographyScanCheck(root, this.exclusions(), owned);
+        List<String> owned = settings.generatedFiles(this.generated);
+        List<String> exclusions = this.exclusions(settings);
+        TypographyScanCheck check = new TypographyScanCheck(root, exclusions, owned);
         this.getLog().info("Typography left " + check.generated() + " generated file(s) unread");
         check.skipped().forEach(
             (prefix, count) -> this.getLog().info(
@@ -77,12 +77,12 @@ public final class TypographyMojo extends AbstractRepositoryMojo {
             )
         );
         this.getLog().info("Typography read " + check.scanned() + " tracked file(s)");
-        Scope.requireRead(check.scanned(), "files", this.exclusions());
+        Scope.requireRead(check.scanned(), "files", exclusions);
         return check.findings();
     }
 
-    private List<String> exclusions() {
-        Stream<String> configured = CommaList.entries(this.excludes).stream();
+    private List<String> exclusions(RepositorySettings settings) {
+        Stream<String> configured = settings.entries(EXCLUDES, this.excludes).stream();
         Stream<String> fixtures = RepositoryProjects.selfTree(this.project(), this.repositoryRoot())
             ? SELF_FIXTURES.stream() : Stream.empty();
         return Stream.concat(configured, fixtures).distinct().toList();

@@ -5,7 +5,6 @@ import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.asset.AssetSync;
 import eu.ciechanowiec.airness.governance.asset.OwnedFileDenial;
 import eu.ciechanowiec.airness.governance.markdown.SkillLinks;
-import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -49,14 +48,14 @@ public final class AssetsSyncMojo extends AbstractMojo {
     /**
      * Repository-relative paths this project has taken over, comma-separated. These are left alone.
      */
-    @Parameter(property = "airness.assets.unmanaged")
+    @Parameter(property = RepositorySettings.UNMANAGED)
     private @Nullable String unmanaged;
 
     /**
      * Repository-relative paths of further files a generator owns, comma-separated, whose edit
      * denials are removed beside those of the generated and pinned files the harness places.
      */
-    @Parameter(property = "airness.generated.files")
+    @Parameter(property = RepositorySettings.GENERATED)
     private @Nullable String generated;
 
     private final ProjectBuilder builder;
@@ -107,11 +106,14 @@ public final class AssetsSyncMojo extends AbstractMojo {
         );
         leftOut.forEach(unread -> this.getLog().warn(unread.description()));
         refuseMissingLayers(leftOut);
-        List<String> unmanagedFiles = CommaList.entries(this.unmanaged);
+        RepositorySettings declared = RepositorySettings.of(
+            this.builder, this.session().getProjectBuildingRequest(), this.project(), root
+        );
+        List<String> unmanagedFiles = declared.entries(RepositorySettings.UNMANAGED, this.unmanaged);
         AssetSync assets = new AssetSync(root, TreeCatalogue.of(this.project(), root), unmanagedFiles, sites);
         List<String> files = assets.write();
         List<String> owned = OwnedFiles.generatedAndPinned(
-            root, sites, CommaList.entries(this.generated), unmanagedFiles
+            root, sites, declared.entries(RepositorySettings.GENERATED, this.generated), unmanagedFiles
         );
         Path settings = root.resolve(ClaudeSettings.SHARED);
         // A file the harness once pinned and now forbids may still have its old denial.

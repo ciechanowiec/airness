@@ -5,12 +5,12 @@ import eu.ciechanowiec.airness.governance.asset.AssetSite;
 import eu.ciechanowiec.airness.governance.java.JavaSuppressionCeilingCheck;
 import eu.ciechanowiec.airness.governance.java.UnbuiltJavaCheck;
 import eu.ciechanowiec.airness.governance.node.NodeSuppressionCeilingCheck;
-import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.CompletionSession;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.Scope;
 import eu.ciechanowiec.airness.maven.TreeState;
 import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
+import eu.ciechanowiec.airness.maven.asset.RepositorySettings;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
 import eu.ciechanowiec.airness.maven.report.AbstractReportMojo;
@@ -53,7 +53,7 @@ public final class ModuleCompleteMojo extends AbstractReportMojo {
     /**
      * Repository-relative paths this project has taken over from the harness, comma-separated.
      */
-    @Parameter(property = "airness.assets.unmanaged")
+    @Parameter(property = RepositorySettings.UNMANAGED)
     private @Nullable String unmanaged;
 
     private final LifecycleExecutionPlanCalculator plans;
@@ -145,9 +145,10 @@ public final class ModuleCompleteMojo extends AbstractReportMojo {
     // project declares generated are left out. The files a manifest takes out of the coverage floor count.
     private List<Findings> nodeSuppressions(List<Path> directories) {
         Path root = this.repositoryRoot();
+        RepositorySettings settings = this.settings();
         List<AssetSite> sites = RepositorySites.read(this.builder(), this.session().getProjectBuildingRequest(), root);
         List<String> excluded = OwnedFiles.generatedAndPinned(
-            root, sites, this.generated(), CommaList.entries(this.unmanaged)
+            root, sites, this.generated(settings), settings.entries(RepositorySettings.UNMANAGED, this.unmanaged)
         );
         NodeSuppressionCeilingCheck check = new NodeSuppressionCeilingCheck(
             root, Closing.nodeSources(root, directories, excluded), DeclaredExclusions.node(root, directories)

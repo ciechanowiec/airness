@@ -5,6 +5,7 @@ import eu.ciechanowiec.airness.maven.AbstractGovernanceMojo;
 import eu.ciechanowiec.airness.maven.CommaList;
 import eu.ciechanowiec.airness.maven.RepositoryProjects;
 import eu.ciechanowiec.airness.maven.asset.OwnedFiles;
+import eu.ciechanowiec.airness.maven.asset.RepositorySettings;
 import eu.ciechanowiec.airness.maven.asset.RepositorySites;
 import eu.ciechanowiec.airness.maven.node.project.DependencySpecifiers;
 import eu.ciechanowiec.airness.maven.node.project.FrontendCoverage;
@@ -48,14 +49,14 @@ public final class NodeProjectsMojo extends AbstractGovernanceMojo {
      * Repository-relative paths of further files a generator owns, comma-separated, which the frontend
      * inventory passes over as generated.
      */
-    @Parameter(property = "airness.generated.files")
+    @Parameter(property = RepositorySettings.GENERATED)
     private @Nullable String generated;
 
     /**
      * Repository-relative paths this project has taken over from the harness, comma-separated, which the
      * frontend inventory reads as authored rather than as placed by the harness.
      */
-    @Parameter(property = "airness.assets.unmanaged")
+    @Parameter(property = RepositorySettings.UNMANAGED)
     private @Nullable String unmanaged;
 
     private final ProjectBuilder builder;
