@@ -35,19 +35,19 @@ public final class AirnessCoordinates {
     public static final String GROUP = "eu.ciechanowiec";
 
     /**
-     * The artifactId of the Airness aggregator, which every module of the Airness build descends from.
-     */
-    static final String AGGREGATOR = "airness";
-
-    /**
      * The artifactId of the Airness Maven plugin.
      */
-    static final String PLUGIN = "airness-maven-plugin";
+    public static final String PLUGIN = "airness-maven-plugin";
 
     /**
      * The Airness Maven plugin as {@code groupId:artifactId}, the form a planned execution names its plugin in.
      */
     public static final String PLUGIN_KEY = GROUP + ':' + PLUGIN;
+
+    /**
+     * The artifactId of the Airness aggregator, which every module of the Airness build descends from.
+     */
+    static final String AGGREGATOR = "airness";
 
     /**
      * Whether a project is the Airness artifact with an artifactId.

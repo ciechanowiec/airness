@@ -2,7 +2,6 @@ package eu.ciechanowiec.airness.maven.report;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.ciechanowiec.airness.Justification;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
 import eu.ciechanowiec.airness.maven.npm.NpmEvidence;
@@ -13,6 +12,7 @@ import eu.ciechanowiec.airness.maven.report.evidence.ReportGraph;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportLicenses;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
+import eu.ciechanowiec.airness.maven.shipped.Coordinate;
 import eu.ciechanowiec.airness.maven.shipped.ListedComponent;
 import eu.ciechanowiec.airness.maven.shipped.ReportLicenseChoice;
 import java.nio.file.Files;
@@ -45,8 +45,20 @@ final class ReportSbom {
      */
     static final String USE = "airness:use";
 
+    /**
+     * The properties of a component.
+     */
+    static final String PROPERTIES = "properties";
+
+    /**
+     * The licenses of a component.
+     */
+    static final String LICENSES = "licenses";
+
     private static final int VERSION = 1;
     private static final String PACKAGE_URL = "pkg:";
+    private static final int COORDINATE = 4;
+    private static final String COMPONENTS = CycloneDx.COMPONENTS;
 
     static String assemble(Collection<ReportPackage> packages, Collection<ReportModule> modules) {
         Set<String> coordinates = packages.stream().map(ReportPackage::coordinate).collect(
@@ -62,14 +74,14 @@ final class ReportSbom {
             documents.stream().flatMap(ReportSbom::npmComponents),
             packages.stream().map(ReportSbom::component), projects
         ).flatMap(stream -> stream).collect(
-            Collectors.toMap(ReportSbom::reference, component -> component, ReportSbom::richer, LinkedHashMap::new)
+            Collectors.toMap(ReportSbom::reference, component -> component, MergedComponent::of, LinkedHashMap::new)
         );
         List<Map<String, Object>> components = List.copyOf(merged.values());
         List<Map<String, Object>> dependencies = graph(modules, documents);
         String json = ReportJson.encode(
             Map.of(
                 "bomFormat", "CycloneDX", "specVersion", "1.6", "version", VERSION,
-                "components", components, "dependencies", dependencies
+                COMPONENTS, components, "dependencies", dependencies
             )
         );
         validateAggregate(json);
@@ -103,7 +115,7 @@ final class ReportSbom {
     }
 
     static void validate(JsonNode sbom, Collection<ReportPackage> dependencies) {
-        JsonNode components = sbom.path("components");
+        JsonNode components = sbom.path(COMPONENTS);
         Set<String> covered = components.valueStream().map(
             component -> component.path("group").asText() + ':'
                 + component.path("name").asText() + ':' + component.path("version").asText()
@@ -154,7 +166,7 @@ final class ReportSbom {
     private static Stream<Map<String, Object>> npmComponents(JsonNode document) {
         JsonNode root = document.path("metadata").path("component");
         Stream<JsonNode> project = root.path(CycloneDx.REFERENCE).asText().isEmpty() ? Stream.empty() : Stream.of(root);
-        return Stream.concat(document.path("components").valueStream(), project).map(ReportSbom::plain);
+        return Stream.concat(document.path(COMPONENTS).valueStream(), project).map(ReportSbom::plain);
     }
 
     private static Stream<Map.Entry<String, List<String>>> documentEdges(JsonNode document) {
@@ -165,20 +177,7 @@ final class ReportSbom {
         );
     }
 
-    // The npm document's entry, which carries the package's scope and its direct-dependency mark, with the module
-    // uses the inventory's entry records, so neither half's facts are lost.
-    @SuppressWarnings("unchecked")
-    @Justification("JSON objects read as maps hold lists of maps under properties, as the CycloneDX schema has them")
-    private static Map<String, Object> richer(Map<String, Object> first, Map<String, Object> second) {
-        List<Object> properties = Stream.of(first, second)
-            .flatMap(component -> ((Collection<Object>) component.getOrDefault("properties", List.of())).stream())
-            .distinct().toList();
-        Map<String, Object> merged = new LinkedHashMap<>(first);
-        merged.put("properties", properties);
-        return merged;
-    }
-
-    private static Map<String, Object> plain(JsonNode component) {
+    static Map<String, Object> plain(JsonNode component) {
         ObjectMapper json = new ObjectMapper();
         return json.convertValue(
             component, json.getTypeFactory().constructMapType(Map.class, String.class, Object.class)
@@ -197,8 +196,15 @@ final class ReportSbom {
         String[] parts = coordinate.split(":", -1);
         return Map.of(
             "type", "library", "bom-ref", coordinate, "group", parts[0], "name", parts[1],
-            "version", parts[parts.length - 1]
+            "version", parts[parts.length - 1], "purl", mavenUrl(parts)
         );
+    }
+
+    // A coordinate is groupId:artifactId:type:version, with a classifier before the version where there is one.
+    private static String mavenUrl(String... parts) {
+        String classifier = parts.length > COORDINATE ? parts[COORDINATE - 1] : "";
+        String version = parts[parts.length - 1];
+        return new Coordinate(parts[0], parts[1], parts[2], classifier, version, version).purl();
     }
 
     private static Map<String, Object> component(ReportPackage entry) {
@@ -213,18 +219,16 @@ final class ReportSbom {
     private static Map<String, Object> file(ReportPackage entry) {
         return Map.of(
             "type", "file", "bom-ref", entry.coordinate(), "name",
-            entry.coordinate().substring(ListedComponent.FILE_REFERENCE.length()), "licenses",
-            ReportLicenseChoice.from(entry.licenses()), "properties", properties(entry)
+            entry.coordinate().substring(ListedComponent.FILE_REFERENCE.length()), LICENSES,
+            ReportLicenseChoice.from(entry.licenses()), PROPERTIES, properties(entry)
         );
     }
 
     private static Map<String, Object> artifact(ReportPackage entry) {
-        String[] coordinate = entry.coordinate().split(":", -1);
-        return Map.of(
-            "type", "library", "bom-ref", entry.coordinate(), "group", coordinate[0],
-            "name", coordinate[1], "version", coordinate[coordinate.length - 1], "licenses",
-            ReportLicenseChoice.from(entry.licenses()), "properties", properties(entry)
-        );
+        Map<String, Object> component = new LinkedHashMap<>(moduleComponent(entry.coordinate()));
+        component.put(LICENSES, ReportLicenseChoice.from(entry.licenses()));
+        component.put(PROPERTIES, properties(entry));
+        return component;
     }
 
     private static List<Map<String, Object>> properties(ReportPackage entry) {

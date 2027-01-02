@@ -1,6 +1,7 @@
 package eu.ciechanowiec.airness.maven.report;
 
 import eu.ciechanowiec.airness.governance.Repository;
+import eu.ciechanowiec.airness.governance.report.ReportSource;
 import eu.ciechanowiec.airness.governance.software.AsciiDocText;
 import eu.ciechanowiec.airness.maven.image.ImageEvidence;
 import eu.ciechanowiec.airness.maven.image.ImageSource;
@@ -16,7 +17,7 @@ import lombok.experimental.UtilityClass;
 import org.apache.maven.project.MavenProject;
 
 /**
- * The images a project ships whose packages nobody listed, because the {@code image} gate of a node project skipped or
+ * The images a project ships whose packages nobody listed, because the {@code image} gate of a node project
  * refused them, or the closing step never reached them. Without a word about them the report would look as if there
  * were
  * none.
@@ -62,6 +63,6 @@ final class UnlistedImages {
     private static String reason(Path file) {
         String path = Repository.rootFrom(file.resolveSibling("")).relativize(file).toString().replace('\\', '/');
         return "The components of the container image that " + TEXT.code(path)
-            + " creates are missing, because the build didn't examine the image.";
+            + " creates are missing, " + ReportSource.UNEXAMINED_IMAGE;
     }
 }

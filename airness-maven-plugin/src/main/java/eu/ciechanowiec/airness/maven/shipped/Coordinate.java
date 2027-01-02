@@ -3,6 +3,7 @@ package eu.ciechanowiec.airness.maven.shipped;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -56,10 +57,10 @@ public record Coordinate(
      *
      * @return the package URL
      */
-    String purl() {
+    public String purl() {
         String qualifier = this.classifier.isEmpty() ? "" : "classifier=" + this.classifier + '&';
-        return "pkg:maven/" + this.group + '/' + this.artifact + '@' + this.base + '?' + qualifier + "type="
-            + this.type;
+        return "pkg:maven/" + this.group + '/' + this.artifact + '@'
+            + URLEncoder.encode(this.base, StandardCharsets.UTF_8) + '?' + qualifier + "type=" + this.type;
     }
 
     /**

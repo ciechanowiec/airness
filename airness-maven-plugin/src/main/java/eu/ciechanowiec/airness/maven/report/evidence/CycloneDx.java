@@ -21,6 +21,11 @@ public final class CycloneDx {
     public static final String IMAGE = "airness:image";
 
     /**
+     * The property that says whether the host that built the inventory installed an npm package.
+     */
+    public static final String INSTALLED = "airness:installed";
+
+    /**
      * The key a CycloneDX component is referenced by.
      */
     public static final String REFERENCE = "bom-ref";

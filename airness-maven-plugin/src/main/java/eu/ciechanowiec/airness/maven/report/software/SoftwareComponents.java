@@ -35,7 +35,6 @@ record SoftwareComponents(
 
     private static final Set<String> PROJECT_PARTS = Set.of("application", "operating-system", "container");
     private static final String TYPE = "type";
-    private static final String INSTALLED = "airness:installed";
     private static final String NOT_INSTALLED = "false";
     private static final Comparator<SoftwareComponent> ORDER = Comparator.comparing(SoftwareComponent::group)
         .thenComparing(component -> component.name().toLowerCase(Locale.ROOT)).thenComparing(SoftwareComponent::version)
@@ -101,7 +100,7 @@ record SoftwareComponents(
 
     // What the license policy never read: a package only an image holds, or one limited to other platforms.
     private SoftwareComponent unjudged(JsonNode entry) {
-        Stream<ComponentGroup> absent = properties(entry, INSTALLED).filter(NOT_INSTALLED::equals)
+        Stream<ComponentGroup> absent = properties(entry, CycloneDx.INSTALLED).filter(NOT_INSTALLED::equals)
             .map(_ -> ComponentGroup.ABSENT);
         Stream<ComponentGroup> image = properties(entry, CycloneDx.IMAGE).map(_ -> ComponentGroup.IMAGE);
         return Stream.concat(image, absent).findFirst().map(group -> this.other(entry, group)).orElseThrow(

@@ -5,14 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import eu.ciechanowiec.airness.governance.report.ReportPackage;
 import eu.ciechanowiec.airness.governance.report.ReportUse;
+import eu.ciechanowiec.airness.governance.software.SoftwareProject;
 import eu.ciechanowiec.airness.maven.CompletionSession;
 import eu.ciechanowiec.airness.maven.NpmFixture;
 import eu.ciechanowiec.airness.maven.npm.NpmReportInputs;
+import eu.ciechanowiec.airness.maven.report.evidence.ReportJson;
 import eu.ciechanowiec.airness.maven.report.evidence.ReportModule;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.eclipse.aether.DefaultSessionData;
 import org.eclipse.aether.SessionData;
 import org.junit.jupiter.api.Test;
@@ -20,10 +25,13 @@ import org.junit.jupiter.api.Test;
 class ReportAggregationTest {
 
     private static final int SHA256_LENGTH = 64;
+    private static final String FIRST = "first";
+    private static final String COMPILE = "compile";
+    private static final String MIT = "MIT";
 
     @Test
     void rejectsConflictingNoticeBytesForTheSamePublishedArtifact() {
-        ReportModule first = module("first", "compile", "MIT");
+        ReportModule first = module(FIRST, COMPILE, MIT);
         ReportPackage original = first.packages().getFirst();
         ReportPackage changed = new ReportPackage(
             original.coordinate(), original.licenses(), original.uses(),
@@ -35,11 +43,11 @@ class ReportAggregationTest {
 
     @Test
     void mergesSharedCoordinatesWithoutLosingModuleScopes() {
-        ReportModule first = module("first", "compile", "MIT");
-        ReportModule second = module("second", "test", "MIT");
+        ReportModule first = module(FIRST, COMPILE, MIT);
+        ReportModule second = module("second", "test", MIT);
         List<ReportPackage> packages = ReportAggregation.packages(List.of(first, second));
         assertEquals(1, packages.size());
-        assertEquals(List.of("compile", "test"), packages.getFirst().uses().stream().map(ReportUse::scope).toList());
+        assertEquals(List.of(COMPILE, "test"), packages.getFirst().uses().stream().map(ReportUse::scope).toList());
         assertTrue(packages.getFirst().production());
     }
 
@@ -48,7 +56,7 @@ class ReportAggregationTest {
         assertThrows(
             IllegalStateException.class,
             () -> ReportAggregation.packages(
-                List.of(module("first", "compile", "MIT"), module("second", "test", "BSD"))
+                List.of(module(FIRST, COMPILE, MIT), module("second", "test", "BSD"))
             )
         );
     }
@@ -77,7 +85,7 @@ class ReportAggregationTest {
 
     @Test
     void embedsAllResolvedVersionsAndSupplierLicenseNamesInTheAggregateSbom() {
-        List<ReportModule> modules = List.of(module("first", "compile", "MIT License"));
+        List<ReportModule> modules = List.of(module(FIRST, COMPILE, "MIT License"));
         String sbom = ReportSbom.assemble(ReportAggregation.packages(modules), modules);
         assertTrue(sbom.contains("\"bomFormat\":\"CycloneDX\""));
         assertTrue(sbom.contains("\"name\":\"MIT License\""));
@@ -87,7 +95,7 @@ class ReportAggregationTest {
     @Test
     void mergesTheNpmDocumentsAndTheToolchainIntoTheOneSbom() {
         ReportModule web = webModule();
-        List<ReportModule> modules = List.of(module("first", "compile", "MIT"), web);
+        List<ReportModule> modules = List.of(module(FIRST, COMPILE, MIT), web);
         String sbom = ReportSbom.assemble(ReportAggregation.packages(modules), modules);
         assertTrue(sbom.contains("\"purl\":\"pkg:npm/%40scope/kit@2.0.0\""), "the npm document's packages");
         assertTrue(sbom.contains("\"bom-ref\":\"pkg:npm/web@1.0.0\""), "the node project itself");
@@ -97,12 +105,74 @@ class ReportAggregationTest {
         assertTrue(sbom.contains("\"ref\":\"sample:web:pom:1\""), "one graph joins the module to its node project");
     }
 
+    @Test
+    void namesEachMavenComponentByItsPackageUrlAndTheProductTheDocumentDescribes() {
+        ReportPackage classified = new ReportPackage(
+            "example:native:jar:linux-x86_64:1.0+2", List.of(), List.of(new ReportUse(FIRST, COMPILE, "Direct")),
+            Map.of()
+        );
+        List<ReportModule> modules = List.of(
+            module(FIRST, COMPILE, MIT),
+            new ReportModule("sample:second:jar:1", List.of(classified), List.of(), Map.of())
+        );
+        JsonNode sbom = ReportJson.parse(
+            DescribedSbom.of(
+                ReportSbom.assemble(ReportAggregation.packages(modules), modules),
+                new SoftwareProject("Shop", "A shop", "3.1", "Owner", "owner@example.org"), "2027-01-02T03:04:05Z"
+            )
+        );
+        assertEquals(
+            Set.of(
+                "pkg:maven/example/library@1.0?type=jar",
+                "pkg:maven/example/native@1.0%2B2?classifier=linux-x86_64&type=jar",
+                "pkg:maven/sample/first@1?type=jar", "pkg:maven/sample/second@1?type=jar"
+            ),
+            sbom.path("components").valueStream().map(component -> component.path("purl").asText())
+                .collect(Collectors.toSet())
+        );
+        JsonNode metadata = sbom.path("metadata");
+        assertEquals("2027-01-02T03:04:05Z", metadata.path("timestamp").asText());
+        assertEquals("airness-maven-plugin", metadata.at("/tools/components/0/name").asText());
+        assertEquals(
+            "Shop 3.1", metadata.at("/component/name").asText() + ' ' + metadata.at("/component/version").asText()
+        );
+    }
+
+    @Test
+    void listsAPackageOneNodeProjectInstallsAsInstalledWithItsLicense() {
+        String absent = platformDocument("[]", "optional", "false");
+        String present = platformDocument("[{\"expression\": \"MIT\"}]", "required", "true");
+        for (List<String> documents : List.of(List.of(absent, present), List.of(present, absent))) {
+            JsonNode component = onlyComponent(documents);
+            assertEquals(
+                "[{\"name\":\"airness:installed\",\"value\":\"true\"}]", component.path("properties").toString()
+            );
+            assertEquals(MIT, component.at("/licenses/0/expression").asText());
+            assertEquals("required", component.path("scope").asText());
+        }
+    }
+
+    private static JsonNode onlyComponent(List<String> documents) {
+        ReportModule module = new ReportModule(
+            "sample:web:pom:1", List.of(), List.of(), Map.of(NpmReportInputs.DOCUMENTS, documents.toString())
+        );
+        return ReportJson.parse(ReportSbom.assemble(List.of(), List.of(module))).path("components").path(0);
+    }
+
+    private static String platformDocument(String licenses, String scope, String installed) {
+        return """
+            {"components": [{"type": "library", "bom-ref": "pkg:npm/%%40esbuild/linux-x64@1.0.0", "name": "linux-x64",
+              "version": "1.0.0", "licenses": %s, "scope": "%s",
+              "properties": [{"name": "airness:installed", "value": "%s"}]}]}
+            """.formatted(licenses, scope, installed);
+    }
+
     private static ReportModule webModule() {
         ReportPackage npm = new ReportPackage(
             "pkg:npm/left-pad@1.3.0", List.of("SSPL-1.0"), List.of(new ReportUse("web", "npm", "direct")), Map.of()
         );
         ReportPackage node = new ReportPackage(
-            "pkg:generic/node@26.11.1?checksum=sha256:" + "b".repeat(SHA256_LENGTH), List.of("MIT"),
+            "pkg:generic/node@26.11.1?checksum=sha256:" + "b".repeat(SHA256_LENGTH), List.of(MIT),
             List.of(new ReportUse("web", "build", "direct")), Map.of()
         );
         return new ReportModule(
