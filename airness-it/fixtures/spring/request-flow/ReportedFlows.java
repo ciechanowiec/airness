@@ -11,7 +11,9 @@ import java.net.http.HttpRequest;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -46,6 +48,12 @@ public final class ReportedFlows {
     @GetMapping("/command")
     void command(@RequestParam(name = "value", required = true) String value) throws IOException {
         new ProcessBuilder("sh", "-c", value).start(); // COMMAND_INJECTION
+    }
+
+    @GetMapping("/listed-command")
+    void listed(@RequestParam(name = "value", required = true) String value) throws IOException {
+        new ProcessBuilder(List.of("sh", "-c", value)).start(); // COMMAND_INJECTION
+        new ProcessBuilder(Stream.of("sh", "-c", value).toList()).start(); // COMMAND_INJECTION
     }
 
     @GetMapping("/path")

@@ -29,3 +29,24 @@ java/util/Optional.orElseThrow(Ljava/util/function/Supplier;)Ljava/lang/Object;:
 java/util/Optional.orElse(Ljava/lang/Object;)Ljava/lang/Object;:0,1
 java/util/Optional.of(Ljava/lang/Object;)Ljava/util/Optional;:0
 java/util/Optional.ofNullable(Ljava/lang/Object;)Ljava/util/Optional;:0
+- A list made of values holds them, such as the command a process is started with.
+java/util/List.of(Ljava/lang/Object;)Ljava/util/List;:0
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2,3
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2,3,4
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2,3,4,5
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2,3,4,5,6
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2,3,4,5,6,7
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2,3,4,5,6,7,8
+java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;:0,1,2,3,4,5,6,7,8,9
+java/util/List.of([Ljava/lang/Object;)Ljava/util/List;:0
+java/util/List.copyOf(Ljava/util/Collection;)Ljava/util/List;:0
+- So does a stream of them. A filter or a mapping is left out, since either can be what makes a value safe.
+java/util/Collection.stream()Ljava/util/stream/Stream;:0
+java/util/Collection.toArray(Ljava/util/function/IntFunction;)[Ljava/lang/Object;:1
+java/util/stream/Stream.of(Ljava/lang/Object;)Ljava/util/stream/Stream;:0
+java/util/stream/Stream.of([Ljava/lang/Object;)Ljava/util/stream/Stream;:0
+java/util/stream/Stream.concat(Ljava/util/stream/Stream;Ljava/util/stream/Stream;)Ljava/util/stream/Stream;:0,1
+java/util/stream/Stream.toList()Ljava/util/List;:0
+java/util/stream/Stream.collect(Ljava/util/stream/Collector;)Ljava/lang/Object;:1
